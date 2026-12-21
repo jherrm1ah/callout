@@ -173,10 +173,111 @@
     set(V.whine.frequency, 200 + sp * (18 + gear * 2), .05);
     set(V.whineG.gain, garage ? 0 : Math.max(0, tr - .4) * .05 * Math.min(1, sp / 20), .1);
     set(V.mechG.gain, w * .03 * (.3 + rpm), .1);
+    rivals(garage, run, inside);
+  }
+
+  // Rival engines: each rival car is a positioned sound source with its own
+  // engine, distance falloff, Doppler pitch shift as it passes, a tyre and
+  // wind rush up close, and lift-off pops when it brakes for a corner.
+  const RIVAL_CAR = { NEONDAY: 'b8k', FRACTAL: 'auron', KADA: 'b8v', ORBIT: 'veyronis', VOLT: 'b8z' };
+  const SHIFT = [0, 14, 24, 34, 45, 57, 70, 999]; // m/s at which a rival changes gear
+  const rv = new Map();
+  let lastT = 0, lp = null;
+  const _n = { x: 0, y: 0, z: 0 };
+
+  function rivalVoice(b, idx) {
+    const { A, gain, filt, nb } = V;
+    const name = (g('names', [])[idx]) || '', p = voiceFor(RIVAL_CAR[name] || FALLBACK[idx % FALLBACK.length]);
+    const pan = A.createPanner();
+    Object.assign(pan, { panningModel: 'HRTF', distanceModel: 'inverse', refDistance: 5, maxDistance: 600, rolloffFactor: 1.4 });
+    pan.connect(V.cabin);
+    const out = gain(0, pan);
+    const r = { p, name, pan, out, prev: null, vel: { x: 0, y: 0, z: 0 }, dop: 1, sp: 0, thr: true, popT: 0 };
+    if (p.electric) {
+      r.e1 = A.createOscillator(); r.e1.type = 'sine'; r.e1.connect(gain(.5, out)); r.e1.start();
+      r.e2 = A.createOscillator(); r.e2.type = 'triangle'; r.e2.connect(gain(.15, out)); r.e2.start();
+    } else {
+      const shaper = A.createWaveShaper(); shaper.curve = curve(1.1 + p.synth * 4 + .8); shaper.connect(gain(.8, out));
+      const high = filt('highshelf', 3000, .7, shaper, p.hi), peak = filt('peaking', p.pf, 1.2, high, p.pg), low = filt('lowshelf', 140, .7, peak, p.low + 2);
+      r.clipG = gain(0, low);
+      const clips = g('clips', {});
+      if (clips.engine) { r.clip = A.createBufferSource(); r.clip.buffer = clips.engine; r.clip.loop = true; r.clip.connect(r.clipG); r.clip.start(A.currentTime + Math.random() * .3, Math.random() * clips.engine.duration); }
+      r.lp = filt('lowpass', 900, 1.2, gain(p.synth * 1.6, low));
+      r.fire = A.createOscillator(); r.fire.type = 'sawtooth'; r.fire.connect(r.lp); r.fire.start();
+      r.popBus = filt('bandpass', 1200, 1.3, gain(1, out));
+    }
+    // Tyre roar and wind as it goes by.
+    const rush = A.createBufferSource(); rush.buffer = nb; rush.loop = true;
+    r.rushG = gain(0, pan); rush.connect(filt('bandpass', 700, .6, r.rushG)); rush.start(A.currentTime, Math.random());
+    return r;
+  }
+
+  function rivalPop(r, amt) {
+    const { A, nb } = V, t = A.currentTime, s = A.createBufferSource(), e = A.createGain();
+    s.buffer = nb; s.playbackRate.value = .6 + Math.random() * .8;
+    e.gain.setValueAtTime(amt, t); e.gain.exponentialRampToValueAtTime(.001, t + .05);
+    s.connect(e); e.connect(r.popBus); s.start(t, Math.random() * .8); s.stop(t + .07);
+  }
+
+  function rivals(garage, run, inside) {
+    const A = V.A, t = A.currentTime, dt = Math.min(.1, Math.max(.001, t - lastT)); lastT = t;
+    const bots = g('bots', []), cam = g('cam'), all = g('ALL', null) || bots;
+    const live = new Set();
+    // Listener follows the camera.
+    if (cam) {
+      const L = A.listener, pos = cam.position, fw = cam.getWorldDirection(new cam.position.constructor()), up = cam.up;
+      const lvx = lp ? (pos.x - lp.x) / dt : 0, lvy = lp ? (pos.y - lp.y) / dt : 0, lvz = lp ? (pos.z - lp.z) / dt : 0;
+      lp = { x: pos.x, y: pos.y, z: pos.z, vx: lvx, vy: lvy, vz: lvz };
+      if (L.positionX) { L.positionX.setTargetAtTime(pos.x, t, .02); L.positionY.setTargetAtTime(pos.y, t, .02); L.positionZ.setTargetAtTime(pos.z, t, .02);
+        L.forwardX.setTargetAtTime(fw.x, t, .02); L.forwardY.setTargetAtTime(fw.y, t, .02); L.forwardZ.setTargetAtTime(fw.z, t, .02);
+        L.upX.value = up.x; L.upY.value = up.y; L.upZ.value = up.z; }
+      else { L.setPosition(pos.x, pos.y, pos.z); L.setOrientation(fw.x, fw.y, fw.z, up.x, up.y, up.z); }
+    }
+    for (const b of bots) {
+      if (!b || !b.g) continue;
+      live.add(b);
+      let r = rv.get(b);
+      if (!r) { r = rivalVoice(b, Math.max(0, all.indexOf(b))); rv.set(b, r); }
+      const o = b.g.position;
+      if (r.prev) { const k = Math.min(1, dt * 8); r.vel.x += ((o.x - r.prev.x) / dt - r.vel.x) * k; r.vel.y += ((o.y - r.prev.y) / dt - r.vel.y) * k; r.vel.z += ((o.z - r.prev.z) / dt - r.vel.z) * k; }
+      r.prev = { x: o.x, y: o.y, z: o.z };
+      if (r.pan.positionX) { r.pan.positionX.setTargetAtTime(o.x, t, .02); r.pan.positionY.setTargetAtTime(o.y + .5, t, .02); r.pan.positionZ.setTargetAtTime(o.z, t, .02); }
+      else r.pan.setPosition(o.x, o.y + .5, o.z);
+      const dist = cam ? cam.position.distanceTo(o) : 1e9;
+      const audible = run && !garage && b.g.visible !== false && dist < 260;
+      // Doppler: pitch rises as it closes in and drops as it pulls away.
+      let dop = 1;
+      if (cam && lp && dist > .5) {
+        _n.x = (cam.position.x - o.x) / dist; _n.y = (cam.position.y - o.y) / dist; _n.z = (cam.position.z - o.z) / dist;
+        const vs = r.vel.x * _n.x + r.vel.y * _n.y + r.vel.z * _n.z, vl = -(lp.vx * _n.x + lp.vy * _n.y + lp.vz * _n.z);
+        dop = Math.max(.75, Math.min(1.3, (343 + vl) / (343 - vs)));
+      }
+      r.dop += (dop - r.dop) * Math.min(1, dt * 10);
+      // Engine state from its speed: gear bands and throttle from acceleration.
+      const sp = Math.abs(b.v || 0), acc = (sp - r.sp) / dt; r.sp = sp;
+      r.thr = acc > -1.5;
+      let gi = 1; while (sp > SHIFT[gi] && gi < SHIFT.length - 1) gi++;
+      const band = (sp - SHIFT[gi - 1]) / (SHIFT[gi] - SHIFT[gi - 1]), rpm = r.p.electric ? Math.min(1, sp / 85) : Math.min(1, .3 + band * .65 + (gi === 1 ? 0 : .05));
+      r.out.gain.setTargetAtTime(audible ? (r.thr ? .55 : .35) : 0, t, .08);
+      r.rushG.gain.setTargetAtTime(audible ? Math.min(.5, sp * sp * .00012) * Math.max(0, 1 - dist / 40) * (inside ? .6 : 1) : 0, t, .08);
+      if (r.p.electric) {
+        const f = (180 + rpm * 3600) * r.dop;
+        r.e1.frequency.setTargetAtTime(f, t, .03); r.e2.frequency.setTargetAtTime(f * 1.5, t, .03);
+      } else {
+        if (!r.clip) { const clips = g('clips', {}); if (clips.engine) { r.clip = A.createBufferSource(); r.clip.buffer = clips.engine; r.clip.loop = true; r.clip.connect(r.clipG); r.clip.start(); } }
+        if (r.clip) r.clip.playbackRate.setTargetAtTime((r.p.idle + rpm * r.p.span) * r.dop, t, .04);
+        r.clipG.gain.setTargetAtTime(r.thr ? 1 : .5, t, .05);
+        r.fire.frequency.setTargetAtTime((1000 + rpm * 7000) * r.p.cyl / 120 * r.dop, t, .03);
+        r.lp.frequency.setTargetAtTime(300 + rpm * 1600 + (r.thr ? 500 : 0), t, .05);
+        if (audible && !r.thr && rpm > .35 && dist < 90 && Math.random() < r.p.crackle * .08) rivalPop(r, .2 + Math.random() * .3);
+      }
+    }
+    // Cars removed from the race (duel mode) fall silent.
+    for (const [b, r] of rv) if (!live.has(b)) { r.out.gain.setTargetAtTime(0, t, .05); r.rushG.gain.setTargetAtTime(0, t, .05); }
   }
 
   const orig = sound;
   sound = function () { orig.apply(this, arguments); try { drive(); } catch (err) { if (!window.__engErr) { window.__engErr = err; console.warn('engine voice', err); } } };
 
-  window.engineVoice = { VOICES, voiceFor, get graph() { return V; }, say };
+  window.engineVoice = { VOICES, voiceFor, RIVAL_CAR, get graph() { return V; }, get rivals() { return rv; }, say };
 })();
