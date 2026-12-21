@@ -187,12 +187,12 @@
 
   function rivalVoice(b, idx) {
     const { A, gain, filt, nb } = V;
-    const name = (g('names', [])[idx]) || '', p = voiceFor(RIVAL_CAR[name] || FALLBACK[idx % FALLBACK.length]);
+    const name = (g('names', [])[idx]) || '', p = voiceFor(b.car || RIVAL_CAR[name] || FALLBACK[idx % FALLBACK.length]);
     const pan = A.createPanner();
     Object.assign(pan, { panningModel: 'HRTF', distanceModel: 'inverse', refDistance: 5, maxDistance: 600, rolloffFactor: 1.4 });
     pan.connect(V.cabin);
     const out = gain(0, pan);
-    const r = { p, name, pan, out, prev: null, vel: { x: 0, y: 0, z: 0 }, dop: 1, sp: 0, thr: true, popT: 0 };
+    const r = { key: rivalKey(b, idx), p, name, pan, out, prev: null, vel: { x: 0, y: 0, z: 0 }, dop: 1, sp: 0, thr: true, popT: 0 };
     if (p.electric) {
       r.e1 = A.createOscillator(); r.e1.type = 'sine'; r.e1.connect(gain(.5, out)); r.e1.start();
       r.e2 = A.createOscillator(); r.e2.type = 'triangle'; r.e2.connect(gain(.15, out)); r.e2.start();
@@ -210,6 +210,12 @@
     const rush = A.createBufferSource(); rush.buffer = nb; rush.loop = true;
     r.rushG = gain(0, pan); rush.connect(filt('bandpass', 700, .6, r.rushG)); rush.start(A.currentTime, Math.random());
     return r;
+  }
+
+  const rivalKey = (b, idx) => b.car ? 'car:' + b.car : 'name:' + ((g('names', [])[idx]) || idx);
+  function dropVoice(r) {
+    for (const n of [r.out, r.rushG]) try { n.gain.cancelScheduledValues(0); n.gain.value = 0; n.disconnect(); } catch (e) {}
+    for (const o of [r.clip, r.fire, r.e1, r.e2]) try { if (o) o.stop(); } catch (e) {}
   }
 
   function rivalPop(r, amt) {
@@ -237,7 +243,9 @@
       if (!b || !b.g) continue;
       live.add(b);
       let r = rv.get(b);
-      if (!r) { r = rivalVoice(b, Math.max(0, all.indexOf(b))); rv.set(b, r); }
+      const bi = Math.max(0, all.indexOf(b));
+      if (r && r.key !== rivalKey(b, bi)) { dropVoice(r); r = null; } // a friend took this car over, or handed it back
+      if (!r) { r = rivalVoice(b, bi); rv.set(b, r); }
       const o = b.g.position;
       if (r.prev) { const k = Math.min(1, dt * 8); r.vel.x += ((o.x - r.prev.x) / dt - r.vel.x) * k; r.vel.y += ((o.y - r.prev.y) / dt - r.vel.y) * k; r.vel.z += ((o.z - r.prev.z) / dt - r.vel.z) * k; }
       r.prev = { x: o.x, y: o.y, z: o.z };

@@ -8,6 +8,7 @@ const T = require('./twilio');
 const auth = require('./auth');
 const { Callouts } = require('./callouts');
 const { attachRelay } = require('./relay');
+const { attachMatches } = require('./match');
 const { voiceFor } = require('./rival');
 const R = require('../shared/rivals');
 
@@ -240,7 +241,8 @@ function createApp({ cfg, store, makeClient, log = console, metrics = new Metric
     }
   });
   attachRelay(server, { cfg, callouts, makeClient, log, metrics });
-  return { server, callouts, store, cfg, metrics };
+  const matches = attachMatches(server, { log, metrics });
+  return { server, callouts, store, cfg, metrics, matches };
 }
 
 module.exports = { createApp };

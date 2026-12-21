@@ -1,0 +1,326 @@
+// Private match: race a friend with a code.
+// Create a match, send the code (or the link), your friend joins, the host
+// picks the circuit and starts, and both games count down to the same GO.
+//   Versus: you against your friend (and anyone else in the room).
+//   Team:   you and your friend against the rivals. If either of you
+//           takes the win, the team wins. If a rival wins, the team loses.
+// Each game drives its own car and shows the others from live positions. In
+// Team mode the host's game drives the rivals and streams them, so everyone
+// races the same field.
+(() => {
+  if (typeof startRace !== 'function' || typeof ALL === 'undefined') return;
+  const $$ = (id) => document.getElementById(id);
+  const stage = $$('stage');
+  const store = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
+
+  // ---------------------------------------------------------------- styles and shell
+  const css = document.createElement('style');
+  css.textContent = `
+#pm{position:absolute;inset:0;z-index:46;display:none;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 30%,#14213acc,#05080ff2);color:#eef2f7;font-family:Inter,system-ui,sans-serif}
+#pm .box{width:min(860px,94%);max-height:94%;overflow:auto;padding:22px 24px;border-radius:16px;background:#0b1220e6;border:1px solid #ffffff1c;box-shadow:0 20px 60px #0009}
+#pm h2{margin:0 0 4px;font:800 26px Inter,system-ui,sans-serif;letter-spacing:.04em}
+#pm .sub{opacity:.7;font-size:13px;margin-bottom:16px}
+#pm .row{display:flex;gap:14px;flex-wrap:wrap}
+#pm .card{flex:1 1 240px;padding:16px;border-radius:12px;background:#ffffff0a;border:1px solid #ffffff18}
+#pm .card b{display:block;font-size:18px;margin-bottom:4px;letter-spacing:.06em}
+#pm .card p{margin:0 0 12px;font-size:13px;opacity:.75;line-height:1.45}
+#pm button{padding:10px 16px;border-radius:9px;border:1px solid #ffffff30;background:#e8761f;color:#fff;font:700 13px Inter,system-ui,sans-serif;letter-spacing:.05em;cursor:pointer}
+#pm button.ghost{background:#ffffff10}
+#pm button:disabled{opacity:.4;cursor:default}
+#pm input{padding:10px 12px;border-radius:9px;border:1px solid #ffffff30;background:#00000055;color:#fff;font:700 15px Inter,system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;width:140px}
+#pm .code{font:800 46px ui-monospace,Menlo,monospace;letter-spacing:.28em;padding:8px 16px;border-radius:12px;background:#000a;border:1px solid #ffffff22;display:inline-block}
+#pm .pl{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:9px;background:#ffffff0a;margin:6px 0}
+#pm .pl small{opacity:.65}
+#pm .tag2{font-size:10px;padding:2px 6px;border-radius:5px;background:#e8761f;margin-left:auto}
+#pm .err{color:#ff8a7a;font-size:13px;min-height:18px;margin-top:10px}
+#pm .seg{display:inline-flex;border-radius:9px;overflow:hidden;border:1px solid #ffffff30}
+#pm .seg button{border:0;border-radius:0;background:#ffffff08}
+#pm .seg button.on{background:#e8761f}
+#pm .big{font:900 54px Inter,system-ui,sans-serif;letter-spacing:.06em;margin:4px 0 8px}
+#pmx{position:absolute;top:calc(10px + var(--t));left:50%;transform:translateX(-50%);z-index:12;padding:6px 12px;border-radius:8px;background:#0b1220c8;font:600 12px Inter,system-ui,sans-serif;color:#eef2f7;pointer-events:none;display:none;margin-top:52px}
+`;
+  document.head.appendChild(css);
+  const pm = document.createElement('div'); pm.id = 'pm'; stage.appendChild(pm);
+  const bar = document.createElement('div'); bar.id = 'pmx'; stage.appendChild(bar);
+  const E = (tag, attrs, kids) => { const e = document.createElement(tag); for (const k in attrs || {}) { if (attrs[k] == null) continue; if (k === 'on') for (const ev in attrs.on) e.addEventListener(ev, attrs.on[ev]); else if (k === 'text') e.textContent = attrs.text; else if (k === 'html') e.innerHTML = attrs.html; else e.setAttribute(k, attrs[k]); } for (const c of kids || []) if (c) e.appendChild(c); return e; };
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+  // ---------------------------------------------------------------- state
+  const M = { ws: null, id: null, room: null, offset: 0, rtt: 1e9, screen: 'home', err: '', active: false, starting: false,
+    members: [], meIdx: 0, net: new Map(), ai: [], fins: new Map(), result: null, saved: null, sendT: 0, wasDone: false, outcome: null };
+  const carName = (id) => (typeof CN !== 'undefined' && CN[id]) || id;
+  const mapName = (i) => (typeof MAPS !== 'undefined' && MAPS[i] && MAPS[i].n) || 'Coastline';
+  const myName = () => store.get('apex-name') || 'DRIVER';
+  const currentMap = () => +(store.get('apex-map') || 0);
+
+  // ---------------------------------------------------------------- connection
+  function connect() {
+    if (M.ws && M.ws.readyState <= 1) return Promise.resolve();
+    return new Promise((ok, no) => {
+      const ws = new WebSocket(location.origin.replace(/^http/, 'ws') + '/race'); M.ws = ws;
+      ws.onopen = () => { send({ t: 'hello', name: myName(), car: g('curCar', 'concept') }); for (let k = 0; k < 5; k++) setTimeout(() => send({ t: 'ping', c: Date.now() }), k * 150); ok(); };
+      ws.onerror = () => { M.err = 'Could not reach the match server.'; draw(); no(); };
+      ws.onclose = () => { if (M.ws === ws) { M.ws = null; if (M.room) { M.err = 'Connection lost.'; M.room = null; endMatch(); M.screen = 'home'; draw(); } } };
+      ws.onmessage = (ev) => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } onMsg(m); };
+    });
+  }
+  const send = (m) => { if (M.ws && M.ws.readyState === 1) M.ws.send(JSON.stringify(m)); };
+  const g = (k, d) => { try { const r = eval(k); return r === undefined ? d : r; } catch (e) { return d; } };
+
+  function onMsg(m) {
+    switch (m.t) {
+      case 'hello': M.id = m.id; break;
+      case 'pong': { const now = Date.now(), rtt = now - m.c; if (rtt < M.rtt) { M.rtt = rtt; M.offset = m.s - (m.c + rtt / 2); } break; }
+      case 'error': M.err = m.error; draw(); break;
+      case 'room':
+        M.room = m.room; M.err = '';
+        if (!m.room) { M.screen = 'home'; endMatch(); }
+        else if (M.screen !== 'race' && M.screen !== 'result') M.screen = 'lobby';
+        draw(); break;
+      case 'start': begin(m); break;
+      case 's': onState(m); break;
+      case 'fin': M.fins.set(m.id, { time: m.time, place: m.place }); checkOutcome(); break;
+      case 'result': M.result = m.result; checkOutcome(true); break;
+      case 'left': { const n = M.net.get(m.id); if (n && n.b) { n.gone = true; n.b.g.visible = false; n.b.p = -1e9; } if (M.active) toast(`${(n && n.name) || 'Your friend'} left the match.`); break; }
+    }
+  }
+
+  // ---------------------------------------------------------------- screens
+  function open(code) { pm.style.display = 'flex'; if (code) { M.pendingJoin = code; } draw(); connect().then(() => { if (M.pendingJoin) { send({ t: 'join', code: M.pendingJoin }); M.pendingJoin = null; } }).catch(() => {}); }
+  function close() { pm.style.display = 'none'; }
+  function draw() {
+    if (pm.style.display === 'none') return;
+    pm.innerHTML = '';
+    const box = E('div', { class: 'box' }); pm.appendChild(box);
+    const err = E('div', { class: 'err', text: M.err || '' });
+    if (M.screen === 'home' || !M.room) {
+      const name = E('input', { value: myName(), maxlength: 12, style: 'width:180px', 'aria-label': 'Your name' });
+      name.addEventListener('change', () => { store.set('apex-name', name.value.toUpperCase().slice(0, 12)); send({ t: 'hello', name: name.value, car: g('curCar', 'concept') }); });
+      const mk = (mode) => () => { store.set('apex-name', name.value.toUpperCase().slice(0, 12)); connect().then(() => { send({ t: 'hello', name: name.value, car: g('curCar', 'concept') }); send({ t: 'create', mode, map: currentMap() }); }).catch(() => {}); };
+      const code = E('input', { placeholder: 'CODE', maxlength: 6, 'aria-label': 'Match code' });
+      const join = () => { const c = code.value.trim(); if (c.length < 6) { M.err = 'Codes are six characters.'; draw(); return; } store.set('apex-name', name.value.toUpperCase().slice(0, 12)); connect().then(() => { send({ t: 'hello', name: name.value, car: g('curCar', 'concept') }); send({ t: 'join', code: c }); }).catch(() => {}); };
+      code.addEventListener('keydown', (e) => { if (e.key === 'Enter') join(); e.stopPropagation(); });
+      name.addEventListener('keydown', (e) => e.stopPropagation());
+      box.append(
+        E('h2', { text: 'PRIVATE MATCH' }),
+        E('div', { class: 'sub', text: 'Race a friend. Create a match, send them the code, and start when they join.' }),
+        E('div', { class: 'row', style: 'align-items:center;margin-bottom:14px' }, [E('span', { text: 'Your name', style: 'opacity:.7;font-size:13px' }), name]),
+        E('div', { class: 'row' }, [
+          E('div', { class: 'card' }, [E('b', { text: 'VERSUS' }), E('p', { text: 'You against your friend. First across the line takes it.' }), E('button', { text: 'Create versus match', on: { click: mk('versus') } })]),
+          E('div', { class: 'card' }, [E('b', { text: 'TEAM' }), E('p', { text: 'You and your friend against the rivals. If either of you wins, you both win. If a rival wins, you both lose.' }), E('button', { text: 'Create team match', on: { click: mk('team') } })]),
+        ]),
+        E('div', { class: 'card', style: 'margin-top:14px' }, [E('b', { text: 'HAVE A CODE?' }), E('div', { class: 'row', style: 'align-items:center' }, [code, E('button', { text: 'Join match', on: { click: join } })])]),
+        err,
+        E('div', { style: 'margin-top:12px' }, [E('button', { class: 'ghost', text: 'Close', on: { click: close } })]),
+      );
+      return;
+    }
+    const r = M.room, host = r.host === M.id;
+    if (M.screen === 'result') return drawResult(box);
+    const link = location.origin + location.pathname + '?join=' + r.code;
+    const copy = (txt, label) => (e) => { const b = e.target; (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => { b.textContent = 'Copied'; setTimeout(() => b.textContent = label, 1200); }).catch(() => { prompt('Copy this:', txt); }); };
+    const share = () => { if (navigator.share) navigator.share({ title: 'Apex Run', text: `Race me in Apex Run. Code ${r.code}`, url: link }).catch(() => {}); else copy(link, 'Share link')({ target: shareB }); };
+    const shareB = E('button', { class: 'ghost', text: 'Share link', on: { click: share } });
+    const seg = (on, items, pickF) => E('div', { class: 'seg' }, items.map(([v, label]) => E('button', { text: label, class: v === on ? 'on' : '', on: { click: () => pickF(v) } })));
+    const players = r.players.map((p) => E('div', { class: 'pl', html: `<b>${esc(p.name)}</b> <small>${esc(carName(p.car))}</small>${p.id === M.id ? ' <small>(you)</small>' : ''}${p.id === r.host ? '<span class="tag2">HOST</span>' : ''}` }));
+    const nMaps = (typeof MAPS !== 'undefined' && MAPS.length) || 1;
+    box.append(
+      E('h2', { text: r.mode === 'team' ? 'TEAM MATCH' : 'VERSUS MATCH' }),
+      E('div', { class: 'sub', text: r.mode === 'team' ? `You and your friends against ${Math.max(1, 6 - r.players.length)} rivals. Any of you wins, the team wins. A rival wins, the team loses.` : 'Head to head. First across the line wins.' }),
+      E('div', { class: 'row', style: 'align-items:center;margin-bottom:14px' }, [
+        E('div', { class: 'code', text: r.code }),
+        E('div', {}, [E('div', { text: 'Send this code to your friend', style: 'font-size:13px;opacity:.75;margin-bottom:8px' }),
+          E('div', { class: 'row', style: 'gap:8px' }, [E('button', { class: 'ghost', text: 'Copy code', on: { click: copy(r.code, 'Copy code') } }), shareB])]),
+      ]),
+      E('div', { class: 'row' }, [
+        E('div', { class: 'card' }, [E('b', { text: `DRIVERS ${r.players.length}/4` }), ...players, r.players.length < 2 ? E('div', { text: 'Waiting for your friend to join…', style: 'opacity:.6;font-size:13px;margin-top:8px' }) : null]),
+        E('div', { class: 'card' }, [
+          E('b', { text: 'RACE' }),
+          E('div', { style: 'margin:8px 0' }, [host ? seg(r.mode, [['versus', 'Versus'], ['team', 'Team']], (v) => send({ t: 'set', mode: v })) : E('span', { text: r.mode === 'team' ? 'Team' : 'Versus' })]),
+          E('div', { class: 'row', style: 'align-items:center;gap:8px;margin:10px 0' }, [
+            host ? E('button', { class: 'ghost', text: '‹', on: { click: () => send({ t: 'set', map: (r.map + nMaps - 1) % nMaps }) } }) : null,
+            E('span', { text: mapName(r.map), style: 'font-weight:700;min-width:140px;text-align:center' }),
+            host ? E('button', { class: 'ghost', text: '›', on: { click: () => send({ t: 'set', map: (r.map + 1) % nMaps }) } }) : null,
+          ]),
+          E('p', { text: `${g('LAPS', 3)} laps, clear weather. Each driver brings their own car and upgrades.` }),
+          host ? E('button', { text: 'Start race', disabled: r.players.length < 2 ? 'disabled' : null, on: { click: () => send({ t: 'start' }) } }) : E('div', { text: 'Waiting for the host to start…', style: 'opacity:.7;font-size:13px' }),
+        ]),
+      ]),
+      err,
+      E('div', { style: 'margin-top:12px' }, [E('button', { class: 'ghost', text: 'Leave match', on: { click: () => { send({ t: 'leave' }); } } }), E('button', { class: 'ghost', text: 'Hide', style: 'margin-left:8px', on: { click: close } })]),
+    );
+  }
+
+  function drawResult(box) {
+    const o = M.outcome || {}, r = M.room;
+    const rows = (o.rows || []).map((x) => E('div', { class: 'pl', html: `<b>${x.place ? 'P' + x.place : '—'}</b> ${esc(x.name)}${x.me ? ' <small>(you)</small>' : ''}<small style="margin-left:auto">${x.time ? x.time.toFixed(2) + ' s' : 'did not finish'}</small>` }));
+    box.append(
+      E('div', { class: 'sub', text: r.mode === 'team' ? 'TEAM RESULT' : 'VERSUS RESULT' }),
+      E('div', { class: 'big', text: o.title || 'RACE OVER', style: `color:${o.good ? '#7fe3a0' : o.good === false ? '#ff8a7a' : '#eef2f7'}` }),
+      E('div', { class: 'sub', text: o.line || '' }),
+      ...rows,
+      E('div', { class: 'row', style: 'margin-top:14px;gap:8px' }, [
+        r.host === M.id ? E('button', { text: 'Rematch', on: { click: () => { M.screen = 'lobby'; send({ t: 'start' }); } } }) : E('span', { text: 'The host can start a rematch.', style: 'opacity:.7;font-size:13px;align-self:center' }),
+        E('button', { class: 'ghost', text: 'Back to lobby', on: { click: () => { M.screen = 'lobby'; draw(); } } }),
+        E('button', { class: 'ghost', text: 'Leave match', on: { click: () => send({ t: 'leave' }) } }),
+      ]),
+    );
+  }
+
+  // ---------------------------------------------------------------- the race
+  function setupField(room) {
+    const bots = g('bots'), names = g('names');
+    if (!M.saved) M.saved = { names: names.slice(), duel: g('duel', false), wx: g('wx', 0) };
+    const members = room.players, me = members.findIndex((p) => p.id === M.id), others = members.filter((p) => p.id !== M.id);
+    M.members = members; M.meIdx = Math.max(0, me); M.net.clear(); M.fins.clear(); M.result = null; M.outcome = null; M.ai = [];
+    const n = room.mode === 'team' ? ALL.length : Math.min(ALL.length, others.length);
+    try { duel = false; } catch (e) {}
+    bots.splice(0, bots.length, ...ALL.slice(0, n));
+    ALL.forEach((b) => { b.g.visible = bots.includes(b); delete b.net; delete b.hostAI; delete b.car; });
+    for (let i = 0; i < names.length; i++) names[i] = M.saved.names[i];
+    others.forEach((p, k) => {
+      const b = ALL[k]; b.net = p.id; b.car = p.car; names[k] = p.name;
+      M.net.set(p.id, { b, name: p.name, st: null, grid: members.indexOf(p) });
+    });
+    // In team mode the host drives the rivals and the others follow its stream.
+    const hostIsMe = room.host === M.id;
+    if (room.mode === 'team') for (let k = others.length; k < ALL.length; k++) { if (!hostIsMe) ALL[k].hostAI = true; M.ai.push(ALL[k]); }
+    try { tags.forEach((e, i) => { if (i >= bots.length) e.style.display = 'none'; }); } catch (e) {}
+  }
+
+  // Grid: the humans line up behind the rivals, two by two.
+  const gridSlot = (j) => ({ p: -10 - 3 * j, off: j % 2 ? 3.5 : -3.5 });
+  function placeMe() {
+    const s = gridSlot(M.meIdx), i = wrap(L0 + s.p);
+    prog = s.p; idx = i; x = P[i].x + D[i].z * s.off; z = P[i].z - D[i].x * s.off; h = va = Math.atan2(D[i].x, D[i].z); v = 0; first = true;
+    for (const [, n] of M.net) { const t = gridSlot(n.grid); n.b.p = t.p; n.b.off = t.off; n.b.v = 0; pose(n.b.g, L0 + t.p, t.off); }
+  }
+
+  function begin(m) {
+    M.room = m.room; M.screen = 'race'; close();
+    if (currentMap() !== M.room.map) loadMap(M.room.map);
+    try { wx = 0; setTime(); } catch (e) {}
+    setupField(M.room);
+    try { reset(); } catch (e) {}
+    placeMe();
+    M.active = true; M.wasDone = false; M.starting = true;
+    // Both games press start at the same server time, three seconds before GO.
+    const localGo = m.at - M.offset, wait = Math.max(0, localGo - 3000 - Date.now());
+    bar.style.display = ''; bar.textContent = `${M.room.mode === 'team' ? 'TEAM' : 'VERSUS'} · ${M.room.code} · get ready`;
+    setTimeout(() => { M.starting = false; try { reset(); } catch (e) {} placeMe(); startRace(); hud(); }, wait);
+  }
+
+  function hud() {
+    if (!M.active) { bar.style.display = 'none'; return; }
+    const parts = [M.room.mode === 'team' ? 'TEAM' : 'VERSUS'];
+    for (const [, n] of M.net) { if (n.gone) continue; const gap = (n.b.p - g('prog', 0)) * g('len', 1) / g('N', 700); parts.push(`${n.name} ${gap >= 0 ? '+' : ''}${Math.round(gap)} m`); }
+    bar.textContent = parts.join('  ·  ');
+  }
+
+  function onState(m) {
+    const n = M.net.get(m.id);
+    if (n && m.d) n.st = { p: +m.d.p || 0, o: +m.d.o || 0, v: +m.d.v || 0, t: performance.now() };
+    if (m.ai && M.room && M.room.mode === 'team' && M.room.host === m.id) {
+      const now = performance.now();
+      M.ai.forEach((b, k) => { const a = m.ai[k]; if (a) b.st = { p: +a[0] || 0, o: +a[1] || 0, v: +a[2] || 0, t: now }; });
+    }
+  }
+
+  // Cars driven by the network leave the AI loop and follow their stream.
+  function follow(b, st, dt) {
+    if (!st) return;
+    const step = g('len', 1) / g('N', 700), age = Math.min(.4, (performance.now() - st.t) / 1000);
+    const tp = st.p + st.v * age / step;
+    if (Math.abs(tp - b.p) > 25) b.p = tp; else b.p += (tp - b.p) * Math.min(1, dt * 10);
+    b.off += (st.o - b.off) * Math.min(1, dt * 8); b.v = st.v;
+    pose(b.g, L0 + b.p, b.off);
+    for (const w of b.ws || []) w.rotation.x += b.v * dt / .36;
+    // Same contact push the rivals use.
+    const dx = x - b.g.position.x, dz = z - b.g.position.z, d = Math.hypot(dx, dz);
+    if (d < 2.8 && d > .01) { x += dx / d * (2.8 - d); z += dz / d * (2.8 - d); v *= 1 - .8 * dt; }
+  }
+
+  const origRace = race;
+  race = function (dt) {
+    if (!M.active) return origRace.apply(this, arguments);
+    const B = g('bots'), held = B.filter((b) => b.net || b.hostAI);
+    for (const b of held) B.splice(B.indexOf(b), 1);
+    try { origRace.apply(this, arguments); } finally { for (const b of held) B.push(b); B.sort((a, b) => ALL.indexOf(a) - ALL.indexOf(b)); }
+    if (g('count', 0) > 0) return;
+    for (const b of held) { if (b.net) { const n = M.net.get(b.net); if (n && !n.gone) follow(b, n.st, dt); } else follow(b, b.st, dt); }
+  };
+
+  // Send our car (and, as team host, the rivals) about 15 times a second.
+  function pump(now) {
+    requestAnimationFrame(pump);
+    if (!M.active || M.starting) return;
+    if (now - M.sendT > 66) {
+      M.sendT = now;
+      const i = g('idx', 0), off = (g('x', 0) - P[i].x) * D[i].z - (g('z', 0) - P[i].z) * D[i].x;
+      const msg = { t: 's', d: { p: +g('prog', 0).toFixed(3), o: +off.toFixed(2), v: +g('v', 0).toFixed(2), l: g('lapN', 1) } };
+      if (M.room && M.room.mode === 'team' && M.room.host === M.id) msg.ai = M.ai.map((b) => [+b.p.toFixed(3), +b.off.toFixed(2), +b.v.toFixed(2)]);
+      send(msg);
+      hud();
+    }
+    const done = g('done', false);
+    if (done && !M.wasDone) {
+      M.wasDone = true;
+      const place = typeof rank === 'function' ? rank() : 0, time = g('time', 0);
+      M.fins.set(M.id, { time, place });
+      send({ t: 'fin', time, place });
+      checkOutcome();
+    }
+  }
+  requestAnimationFrame(pump);
+
+  // ---------------------------------------------------------------- results
+  function checkOutcome(final) {
+    if (!M.room) return;
+    const team = M.room.mode === 'team';
+    const rows = M.members.map((p) => { const f = M.fins.get(p.id) || {}; return { name: p.name, me: p.id === M.id, time: f.time, place: f.place }; })
+      .sort((a, b) => (a.time || 1e9) - (b.time || 1e9));
+    const finished = rows.filter((r) => r.time);
+    if (!finished.length) return;
+    let o;
+    if (team) {
+      // The first of us across the line settles it: P1 means a team win.
+      const first = finished[0];
+      o = first.place === 1
+        ? { title: 'TEAM WIN', good: true, line: `${first.me ? 'You' : first.name} took the win for the team.` }
+        : { title: 'TEAM LOSS', good: false, line: `A rival won. Best of the team: ${first.me ? 'you' : first.name} in P${first.place}.` };
+    } else {
+      const w = finished[0];
+      o = { title: w.me ? 'YOU WIN' : `${w.name} WINS`, good: w.me, line: rows.length > 1 && rows[1].time ? `by ${(rows[1].time - w.time).toFixed(2)} s` : 'Waiting for the others to finish…' };
+    }
+    o.rows = rows;
+    const announce = !M.outcome || M.outcome.title !== o.title;
+    M.outcome = o;
+    if (announce) {
+      toast(`${o.title} · ${o.line}`);
+      try { if (typeof vspeak === 'function' && g('VS', {}).an) vspeak('ann', team ? (o.good ? 'Team win! ' + o.line : 'A rival takes it. Team loss.') : (o.good ? 'You win the match!' : o.title.toLowerCase().replace(/^./, (c) => c.toUpperCase()) + '!'), 3); } catch (e) {}
+    }
+    // Show the result once we have finished, or when the server settles it.
+    if (M.wasDone || final) setTimeout(() => { if (M.room) { M.screen = 'result'; open(); } }, final ? 600 : 2500);
+    if (final) { M.active = false; bar.style.display = 'none'; }
+  }
+
+  function endMatch() {
+    if (!M.saved) return;
+    M.active = false; bar.style.display = 'none';
+    const names = g('names');
+    for (let i = 0; i < names.length; i++) names[i] = M.saved.names[i];
+    ALL.forEach((b) => { delete b.net; delete b.hostAI; delete b.car; delete b.st; });
+    try { setMode(M.saved.duel); } catch (e) {}
+    M.saved = null; M.net.clear();
+  }
+
+  let toastT = 0;
+  function toast(t) { bar.style.display = ''; bar.textContent = t; clearTimeout(toastT); toastT = setTimeout(() => { if (M.active) hud(); else bar.style.display = 'none'; }, 4000); }
+
+  // ---------------------------------------------------------------- entry points
+  try { const b = btn('Private match', $$('m'), () => open()); b.classList.add('gbk'); } catch (e) {}
+  const q = new URLSearchParams(location.search).get('join');
+  if (q) { const go = () => open(q.toUpperCase()); if (document.readyState === 'complete') setTimeout(go, 300); else addEventListener('load', () => setTimeout(go, 300)); }
+
+  window.privateMatch = { open, close, state: M, send };
+})();

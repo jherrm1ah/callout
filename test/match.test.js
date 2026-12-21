@@ -1,0 +1,114 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const WebSocket = require('ws');
+const { createApp } = require('../server/app');
+const { load } = require('../server/config');
+const { MemoryStore } = require('../server/store');
+const { Rooms, CHARS } = require('../server/match');
+
+const quiet = { info() {}, warn() {}, error() {} };
+
+async function boot() {
+  const app = createApp({ cfg: load({ SESSION_SECRET: 'x' }), store: new MemoryStore(), log: quiet });
+  await new Promise((ok) => app.server.listen(0, ok));
+  return { app, url: `ws://127.0.0.1:${app.server.address().port}/race` };
+}
+
+// A test client that queues messages so the test can wait for a given type.
+function client(url) {
+  const ws = new WebSocket(url), box = [], waiters = [];
+  ws.on('message', (b) => {
+    const m = JSON.parse(b);
+    const i = waiters.findIndex((w) => w.t === m.t && (!w.f || w.f(m)));
+    if (i >= 0) waiters.splice(i, 1)[0].ok(m); else box.push(m);
+  });
+  return {
+    ws,
+    open: () => new Promise((ok) => ws.on('open', ok)),
+    send: (m) => ws.send(JSON.stringify(m)),
+    next: (t, f) => {
+      const i = box.findIndex((m) => m.t === t && (!f || f(m)));
+      if (i >= 0) return Promise.resolve(box.splice(i, 1)[0]);
+      return new Promise((ok, no) => { waiters.push({ t, f, ok }); setTimeout(() => no(new Error('timeout waiting for ' + t)), 3000); });
+    },
+    close: () => ws.close(),
+  };
+}
+
+test('codes use the unambiguous alphabet', () => {
+  const r = new Rooms();
+  for (let k = 0; k < 200; k++) { const c = r.code(); assert.match(c, new RegExp(`^[${CHARS}]{6}$`)); }
+});
+
+test('create a match, join with the code, race and get a result', async () => {
+  const { app, url } = await boot();
+  const a = client(url), b = client(url);
+  await Promise.all([a.open(), b.open()]);
+  a.send({ t: 'hello', name: 'jay!!', car: 'b8v' }); const ha = await a.next('hello');
+  b.send({ t: 'hello', name: 'Sam', car: 'auron' }); const hb = await b.next('hello');
+
+  a.send({ t: 'create', mode: 'team', map: 2 });
+  const made = await a.next('room');
+  assert.equal(made.room.mode, 'team'); assert.equal(made.room.map, 2);
+  assert.equal(made.room.host, ha.id); assert.equal(made.room.players[0].name, 'JAY');
+
+  b.send({ t: 'join', code: made.room.code.toLowerCase() });
+  const joined = await b.next('room');
+  assert.deepEqual(joined.room.players.map((p) => p.name), ['JAY', 'SAM']);
+  await a.next('room', (m) => m.room.players.length === 2);
+
+  b.send({ t: 'start' });                       // only the host can start
+  assert.match((await b.next('error')).error, /host/);
+
+  a.send({ t: 'start' });
+  const [sa, sb] = await Promise.all([a.next('start'), b.next('start')]);
+  assert.equal(sa.at, sb.at); assert.ok(sa.at > sa.now);
+
+  a.send({ t: 's', d: { p: 12.5, o: -3, v: 40 }, ai: [[1, 2, 3]] });
+  const st = await b.next('s');
+  assert.equal(st.id, ha.id); assert.equal(st.d.p, 12.5); assert.deepEqual(st.ai, [[1, 2, 3]]);
+  b.send({ t: 's', d: { p: 10, o: 3, v: 39 }, ai: [[9, 9, 9]] });
+  const st2 = await a.next('s');
+  assert.equal(st2.ai, undefined, 'only the host drives the AI cars');
+
+  b.send({ t: 'fin', time: 151.2 });
+  assert.equal((await a.next('fin')).time, 151.2);
+  a.send({ t: 'fin', time: 149.9 });
+  const res = await a.next('result');
+  assert.deepEqual(res.result.order.map((x) => x.id), [ha.id, hb.id]);
+  assert.equal(res.result.mode, 'team');
+  a.close(); b.close(); app.server.close();
+});
+
+test('bad codes, full rooms and a player dropping out', async () => {
+  const { app, url } = await boot();
+  const cs = [0, 1, 2, 3, 4].map(() => client(url));
+  await Promise.all(cs.map((c) => c.open()));
+  cs[0].send({ t: 'join', code: 'ZZZZZZ' });
+  assert.match((await cs[0].next('error')).error, /No match/);
+
+  cs[0].send({ t: 'create', mode: 'versus', map: 0 });
+  const { room } = await cs[0].next('room');
+  for (const c of cs.slice(1, 4)) { c.send({ t: 'join', code: room.code }); await c.next('room'); }
+  cs[4].send({ t: 'join', code: room.code });
+  assert.match((await cs[4].next('error')).error, /full/);
+
+  // Start a race, one player finishes, the other leaves: the race still settles.
+  for (const c of cs.slice(2, 4)) { c.send({ t: 'leave' }); await c.next('room', (m) => m.room === null); }
+  cs[0].send({ t: 'start' }); await cs[0].next('start'); await cs[1].next('start');
+  cs[1].send({ t: 'fin', time: 140 });
+  cs[0].close();
+  const res = await cs[1].next('result');
+  assert.equal(res.result.order.length, 1);
+  const after = await cs[1].next('room', (m) => m.room && m.room.players.length === 1);
+  assert.equal(after.room.host, after.room.players[0].id, 'host passes to the player left');
+  for (const c of cs) c.close();
+  app.server.close();
+});
+
+test('the callout relay still refuses unknown paths', async () => {
+  const { app } = await boot();
+  const port = app.server.address().port;
+  await assert.rejects(new Promise((ok, no) => { const w = new WebSocket(`ws://127.0.0.1:${port}/nope`); w.on('open', ok); w.on('error', no); }));
+  app.server.close();
+});

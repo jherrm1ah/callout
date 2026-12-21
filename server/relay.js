@@ -14,6 +14,7 @@ function attachRelay(server, { cfg, callouts, makeClient, log = console, metrics
 
   server.on('upgrade', async (req, socket, head) => {
     const url = new URL(req.url, 'http://x');
+    if (url.pathname === '/race') return; // private matches, see match.js
     if (url.pathname !== '/relay') return socket.destroy();
     const id = url.searchParams.get('id');
     if (!validRelay(cfg.secret, id, url.searchParams.get('k'))) {
