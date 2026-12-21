@@ -5,7 +5,7 @@
   const X = THREE, D = DRIVERS, me = D.me, AT = new X.Vector3(1.0, 200, 3.75), HAT = new X.Vector3(-.15, 201.02, 4.35);
   const FACES = JSON.parse((document.getElementById('drv-faces') || {}).textContent || '{}');
   let tab = 'driver', pv = null, lvl = null, shown = null, rot = 0, ls = 0, t = 0, msg = '', k = 0;
-  const stage = new X.Group(); stage.visible = false; S.add(stage);
+  const stage = new X.Group(); stage.visible = false; stage.userData.garage = 1; S.add(stage);
   // A lit plinth for the helmet and a soft contact shadow for the driver.
   const plinth = new X.Group(), pm = new X.MeshStandardMaterial({ color: 0x0c0d10, roughness: .35, metalness: .5 }), gm = new X.MeshStandardMaterial({ color: 0, emissive: 0x5fe9ff, emissiveIntensity: 1.6 });
   { const a = new X.Mesh(new X.CylinderGeometry(.17, .21, .84, 48), pm); a.position.y = .42; a.castShadow = a.receiveShadow = true; plinth.add(a); const b = new X.Mesh(new X.TorusGeometry(.172, .005, 8, 64).rotateX(Math.PI / 2), gm); b.position.y = .842; plinth.add(b); plinth.position.set(HAT.x, 200, HAT.z); stage.add(plinth); }
