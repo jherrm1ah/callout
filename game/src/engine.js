@@ -15,6 +15,12 @@
     auron:    { label: 'Naturally aspirated V10', cyl: 10, idle: .72, span: 1.38, low: 0, pf: 950, pg: 6, hi: 4, synth: .13, turbo: 0, sc: 0, burble: 0, crackle: .35 },
     b8v:      { label: 'Cross-plane V8',       cyl: 8,  idle: .54, span: 1.0,  low: 8, pf: 300, pg: 5,  hi: 0,  synth: .16, turbo: 0,  sc: 0,  burble: 1,  crackle: .6 },
     b8k:      { label: 'Supercharged V8',      cyl: 8,  idle: .52, span: 1.02, low: 7, pf: 340, pg: 4,  hi: 1,  synth: .14, turbo: 0,  sc: .9, burble: .6, crackle: .4 },
+    fiend:    { label: 'Supercharged big-block V8', cyl: 8, idle: .44, span: .90, low: 10, pf: 260, pg: 6, hi: -1, synth: .17, turbo: 0, sc: 1.25, burble: 1.3, crackle: .75 },
+    vanta:    { label: 'Twin-turbo V8 hybrid', cyl: 8, idle: .60, span: 1.10, low: 4, pf: 420, pg: 4, hi: 1, synth: .10, turbo: .8, sc: 0, burble: .1, crackle: .5, ev: .35 },
+    razor:    { label: 'Naturally aspirated V12 hybrid', cyl: 12, idle: .66, span: 1.26, low: 2, pf: 620, pg: 6, hi: 4, synth: .16, turbo: 0, sc: 0, burble: 0, crackle: .9, ev: .15 },
+    mantis:   { label: 'Twin-turbo flat-plane V8', cyl: 8, idle: .58, span: 1.12, low: 3, pf: 480, pg: 5, hi: 2, synth: .12, turbo: .9, sc: 0, burble: 0, crackle: .7 },
+    brute:    { label: 'Supercharged V8', cyl: 8, idle: .47, span: .94, low: 8, pf: 300, pg: 5, hi: 0, synth: .13, turbo: 0, sc: 1.0, burble: 1.1, crackle: .6 },
+    kestrel:  { label: 'High-revving flat six', cyl: 6, idle: .64, span: 1.22, low: 3, pf: 540, pg: 6, hi: 3, synth: .14, turbo: 0, sc: 0, burble: .25, crackle: .6 },
     b8z:      { label: 'Dual electric motors', electric: true },
   };
   const FALLBACK = ['concept', 'auron', 'b8v', 'veyronis'];

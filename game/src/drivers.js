@@ -1,0 +1,285 @@
+// Drivers and helmets: real human bodies (MakeHuman's CC0 mesh, see tools/drivers), skin, hair and race suits
+// drawn in shaders, helmets in four levels, and the DRIVERS screen where credits buy them.
+// Exposes window.DRIVERS (see the end of the file).
+(() => {
+  const X = THREE, V3 = X.Vector3, PI = Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sm = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
+  const g = (n, d) => { try { const v = (0, eval)(n); return v === undefined ? d : v; } catch (e) { return d; } };
+  const col = (c) => new X.Color(c);
+
+  // ------------------------------------------------------------------ the cast
+  const CAST = [
+    { id: 'ace', name: 'Ace', full: 'Ace Carter', tag: 'The Rookie', price: 0, perk: 'Crowd favourite', does: '10% more credits from every race and battle.', line: 'First season. Last place is not in the plan.',
+      skin: 0x9a6243, lip: 0x8a4a40, hair: { kind: 'curl', c: 0x14100d, top: .017, side: .0035 }, stub: .35, brow: 1, iris: 0x3a2314, suit: { a: 0xe9ebee, b: 0x15171b, c: 0x18b8f0, d: 0xe6212a, no: '7' }, glove: { full: false, c: 0x15171b, c2: 0x18b8f0 } },
+    { id: 'nova', name: 'Nova', full: 'Nova Lindqvist', tag: 'The Mind Reader', price: 6000, perk: 'Poker face', does: 'A right answer on a rival call pays 400 more credits.', line: 'You hesitated. That means you are bluffing.',
+      skin: 0xe0ac8d, lip: 0xb05a58, hair: { kind: 'tail', c: 0xb9a07a, top: .006, side: .004 }, stub: 0, brow: .8, browC: 0x5c452d, iris: 0x4f7f9a, suit: { a: 0x14161c, b: 0x7a2cff, c: 0x29e6ff, d: 0x29e6ff, no: '21' }, glove: { full: true, c: 0x14161c, c2: 0x7a2cff } },
+    { id: 'blaze', name: 'Blaze', full: 'Kofi "Blaze" Mensah', tag: 'The Wall', price: 9000, perk: 'Iron ribs', does: 'Takes 10% less damage in the arena.', line: 'Hit me. See which one of us is still rolling.',
+      skin: 0x5a3422, lip: 0x5c312a, hair: { kind: 'buzz', c: 0x0b0908, top: .0022, side: .0014 }, beard: .007, stub: .5, brow: 1.1, iris: 0x24140c, suit: { a: 0xb3150f, b: 0x111113, c: 0xffb400, d: 0xffb400, no: '3' }, glove: { full: true, c: 0x111113, c2: 0xffb400 } },
+    { id: 'yuki', name: 'Yuki', full: 'Yuki Tanabe', tag: 'The Drifter', price: 9000, perk: 'Sideways', does: 'Drifting fills your nitro 25% faster.', line: 'Straight lines are for people in a hurry.',
+      skin: 0xe3b08c, lip: 0xb4605c, hair: { kind: 'bun', c: 0x0d0c10, top: .007, side: .005 }, stub: 0, brow: .8, browC: 0x18120f, iris: 0x2e1a10, suit: { a: 0xf4f4f6, b: 0xff4f93, c: 0x101116, d: 0xff4f93, no: '86' }, glove: { full: false, c: 0x101116, c2: 0xff4f93 } },
+    { id: 'bear', name: 'Bear', full: 'Viktor "Bear" Dragan', tag: 'The Veteran', price: 14000, perk: 'Heavy foot', does: 'Your rams hit 15% harder in the arena.', line: 'Twenty years. Eleven cars. Zero apologies.',
+      skin: 0xcf9474, lip: 0xa0605a, hair: { kind: 'crop', c: 0x4a4038, top: .014, side: .006 }, beard: .013, stub: .6, brow: 1.35, browC: 0x3a3029, iris: 0x5d7a62, suit: { a: 0x2c3a2a, b: 0x14150f, c: 0xd9822b, d: 0xd9822b, no: '50' }, glove: { full: true, c: 0x3a2a1c, c2: 0xd9822b } },
+    { id: 'zuri', name: 'Zuri', full: 'Zuri Okafor', tag: 'The Launch', price: 14000, perk: 'Quick hands', does: 'Shifts gears 20% faster.', line: 'Lights out. I am already gone.',
+      skin: 0x6b3f28, lip: 0x7a3c36, hair: { kind: 'puff', c: 0x0c0908, top: .005, side: .004 }, stub: 0, brow: .9, iris: 0x2a170d, suit: { a: 0xf2b400, b: 0x101114, c: 0xffffff, d: 0x101114, no: '11' }, glove: { full: true, c: 0xe9ebee, c2: 0xf2b400 } },
+  ];
+  const HELM = [
+    { n: 'Street visor', price: 0, d: 'Gear, speed, revs and shift light on the visor.' },
+    { n: 'Pro visor', price: 4000, d: 'Wider view. Adds nitro, tyre heat and the next corner.' },
+    { n: 'Elite visor', price: 9000, d: 'Adds a live track map with every rival, and the gaps ahead and behind.' },
+    { n: 'Oracle visor', price: 18000, d: 'Widest view. Locks on to rivals, warns when a car is beside you, and marks where to brake.' },
+  ];
+  const GLOW = [['Ice blue', '#5fe9ff'], ['Lime', '#a6ff4d'], ['Amber', '#ffc04d'], ['Red', '#ff5a4d'], ['Violet', '#c08bff'], ['White', '#eaf6ff']];
+  const SHELL = [['Team', null], ['White', 0xeceef0], ['Black', 0x0c0d10], ['Red', 0xb30f12], ['Blue', 0x0a3fbf], ['Lime', 0x8fd01e], ['Gold', 0xc9982f], ['Pink', 0xff4f93]];
+
+  // ------------------------------------------------------------------ what the player owns
+  const me = Object.assign({ own: ['ace'], sel: 'ace', lvl: 0, glow: 0, shell: 0 }, (() => { try { return JSON.parse(localStorage.getItem('apex-driver') || '{}'); } catch (e) { return {}; } })());
+  if (!Array.isArray(me.own) || !me.own.includes('ace')) me.own = ['ace'].concat(me.own || []); me.own = me.own.filter((i) => CAST.some((c) => c.id === i)); if (!me.own.includes(me.sel)) me.sel = 'ace';
+  me.lvl = clamp(me.lvl | 0, 0, 3); me.glow = clamp(me.glow | 0, 0, GLOW.length - 1); me.shell = clamp(me.shell | 0, 0, SHELL.length - 1);
+  const save = () => { try { localStorage.setItem('apex-driver', JSON.stringify(me)); } catch (e) {} };
+  const of = (id) => CAST.find((c) => c.id === id) || CAST[0], perk = (id) => me.sel === id;
+
+  // ------------------------------------------------------------------ mesh data
+  const IDX = JSON.parse(document.getElementById('drv-index').textContent); let BUF = null;
+  function buf() { if (!BUF) { const e = document.getElementById('drv-data'), s = atob(e.textContent.trim()); BUF = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) BUF[i] = s.charCodeAt(i); BUF = BUF.buffer; e.remove(); } return BUF; }
+  const vec = (r, k) => { const a = new Int16Array(buf(), r[0], r[1]), o = new Float32Array(a.length); for (let i = 0; i < a.length; i++) o[i] = a[i] / k; return o; };
+  const faces = (r) => new Uint16Array(buf(), r[0], r[1]);
+
+  // Catmull-Clark: the topology is worked out once, then any per-vertex data can be carried through it.
+  function subdiv(F, n) {
+    const E = new Map(), ea = [], eb = [], f1 = [], f2 = [], nf = F.length / 4, fe = new Uint32Array(F.length), val = new Uint16Array(n), bnd = new Uint8Array(n);
+    for (let f = 0; f < nf; f++) for (let k = 0; k < 4; k++) { const a = F[f * 4 + k], b = F[f * 4 + (k + 1) % 4], key = a < b ? a * n + b : b * n + a; let e = E.get(key); if (e === undefined) { e = ea.length; E.set(key, e); ea.push(a); eb.push(b); f1.push(f); f2.push(-1); val[a]++; val[b]++; } else f2[e] = f; fe[f * 4 + k] = e; }
+    const ne = ea.length, out = new Uint32Array(nf * 16), of0 = n, oe = n + nf; for (let e = 0; e < ne; e++) if (f2[e] < 0) bnd[ea[e]] = bnd[eb[e]] = 1;
+    for (let f = 0; f < nf; f++) for (let k = 0; k < 4; k++) out.set([F[f * 4 + k], oe + fe[f * 4 + k], of0 + f, oe + fe[f * 4 + (k + 3) % 4]], f * 16 + k * 4);
+    const N = n + nf + ne;
+    const apply = (P, s, linear) => {
+      const O = new Float32Array(N * s), cnt = new Uint16Array(n), q = new Float32Array(n * s), r = new Float32Array(n * s), bq = new Float32Array(n * s);
+      for (let f = 0; f < nf; f++) for (let c = 0; c < s; c++) { const v = (P[F[f * 4] * s + c] + P[F[f * 4 + 1] * s + c] + P[F[f * 4 + 2] * s + c] + P[F[f * 4 + 3] * s + c]) / 4; O[(of0 + f) * s + c] = v; if (!linear) for (let k = 0; k < 4; k++) q[F[f * 4 + k] * s + c] += v; }
+      for (let f = 0; f < nf; f++) for (let k = 0; k < 4; k++) cnt[F[f * 4 + k]]++;
+      for (let e = 0; e < ne; e++) for (let c = 0; c < s; c++) { const a = P[ea[e] * s + c], b = P[eb[e] * s + c], m = (a + b) / 2; O[(oe + e) * s + c] = linear || f2[e] < 0 ? m : (a + b + O[(of0 + f1[e]) * s + c] + O[(of0 + f2[e]) * s + c]) / 4; r[ea[e] * s + c] += m; r[eb[e] * s + c] += m; if (f2[e] < 0) { bq[ea[e] * s + c] += m; bq[eb[e] * s + c] += m; } }
+      for (let i = 0; i < n; i++) for (let c = 0; c < s; c++) { const p = P[i * s + c], v = val[i]; O[i * s + c] = linear || !v ? p : bnd[i] ? p / 2 + bq[i * s + c] / 4 : (q[i * s + c] / cnt[i] + 2 * r[i * s + c] / v + (v - 3) * p) / v; }
+      return O;
+    };
+    return { F: out, n: N, apply };
+  }
+  const topoCache = {};
+  function topo(part, levels) { const key = part + levels; if (topoCache[key]) return topoCache[key]; let F = faces(IDX.parts[part].f), n = IDX.parts[part].n; const st = []; for (let i = 0; i < levels; i++) { const s = subdiv(F, n); st.push(s); F = s.F; n = s.n; } const I = new Uint32Array(F.length / 4 * 6); for (let i = 0, j = 0; i < F.length; i += 4) { I[j++] = F[i]; I[j++] = F[i + 1]; I[j++] = F[i + 2]; I[j++] = F[i]; I[j++] = F[i + 2]; I[j++] = F[i + 3]; } return topoCache[key] = { F, n, I, up: (P, s = 3, lin = false) => st.reduce((p, q) => q.apply(p, s, lin), P) }; }
+  function mesh(T, P, attrs) { const G = new X.BufferGeometry(); G.setAttribute('position', new X.BufferAttribute(P, 3)); for (const k in attrs || {}) G.setAttribute(k, new X.BufferAttribute(attrs[k][0], attrs[k][1])); G.setIndex(new X.BufferAttribute(T.I, 1)); G.computeVertexNormals(); return G; }
+
+  // ------------------------------------------------------------------ shaders
+  const NOISE = `
+float h31(vec3 p){p=fract(p*.3183099+vec3(.71,.113,.419));p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float vn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float fbm(vec3 p){return vn(p)*.5+vn(p*2.03)*.25+vn(p*4.01)*.125+vn(p*8.1)*.0625;}
+vec3 bumpN(vec3 n,vec3 p,float h,float k){vec3 dx=dFdx(p),dy=dFdy(p),r1=cross(dy,n),r2=cross(n,dx);float det=dot(dx,r1);vec3 gr=sign(det)*(dFdx(h)*r1+dFdy(h)*r2);return normalize(abs(det)*n-k*gr+1e-9*n);}
+`;
+  // A standard material with its own colour, roughness and bump code. `v` are extra varyings fed from attributes.
+  let uid = 0;
+  let shade = function (o, attrs, U, code) {
+    const m = new (o.cc ? X.MeshPhysicalMaterial : X.MeshStandardMaterial)(Object.assign({ color: 0xffffff, roughness: .6, metalness: 0, envMapIntensity: .55 }, o.cc ? { clearcoat: o.cc, clearcoatRoughness: .05 } : {}, o.m || {}));
+    m.extensions = { derivatives: true }; const id = 'drv' + (o.key || uid++); m.customProgramCacheKey = () => id;
+    m.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, U); const dv = Object.keys(attrs).map((k) => `varying ${attrs[k]} v_${k};`).join(''), un = Object.keys(U).map((k) => `uniform ${U[k].t} ${k};`).join('');
+      sh.vertexShader = Object.keys(attrs).map((k) => `attribute ${attrs[k]} ${k};`).join('') + dv + 'varying vec3 vVp;' + (o.vh || '') + '\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + Object.keys(attrs).map((k) => `v_${k}=${k};`).join('') + (o.vs || '')).replace('#include <project_vertex>', '#include <project_vertex>\nvVp=mvPosition.xyz;');
+      sh.fragmentShader = dv + un + 'varying vec3 vVp;' + NOISE + (o.fh || '') + '\n' + sh.fragmentShader
+        .replace('#include <color_fragment>', '#include <color_fragment>\nfloat rg=roughness,bh=0.,bk=1.,mt=metalness,ao=1.;vec3 em=vec3(0.);' + code + '\n')
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(rg,.04,1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=mt;')
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=bumpN(normal,vVp,bh,bk);')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=em;')
+        .replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', (o.post || '') + 'outgoingLight*=ao;gl_FragColor = vec4( outgoingLight, diffuseColor.a );');
+    };
+    return m;
+  };
+  const u = (t, value) => ({ t, value });
+
+  // Skin. `bp` is the position on the shared neutral head, so one drawing of lips, brows and stubble fits every face.
+  const SKIN = `
+vec3 b=v_bp;float ax=abs(b.x);float front=smoothstep(.75,1.,b.z);vec3 c=uSkin;
+float n1=fbm(b*3.),n2=vn(b*34.),n3=vn(b*88.);
+c*=.92+.16*n1;c=mix(c,c*vec3(.86,.72,.68),smoothstep(.55,.8,vn(b*9.))*.18);
+float red=exp(-dot(vec2(ax-.40,b.y-6.98)*vec2(5.,5.5),vec2(ax-.40,b.y-6.98)*vec2(5.,5.5)))*.7+exp(-dot(vec2(ax,b.y-6.95)*vec2(9.,8.),vec2(ax,b.y-6.95)*vec2(9.,8.)))*.8*front+smoothstep(.74,.82,ax)*step(6.75,b.y)*step(b.y,7.4)*.8;
+c=mix(c,c*vec3(1.10,.80,.76),red*.45);
+// eye sockets, crease under the lower lip, nostrils
+vec2 ey=vec2(ax-.315,b.y-7.29);float er=length(ey*vec2(1.,1.9));c*=1.-.30*exp(-pow(max(0.,er-.12)*9.,2.))*front;
+float rim=length(ey*vec2(8.,20.));c=mix(c,uBrowC*.35,smoothstep(1.32,1.02,rim)*smoothstep(-.01,.03,ey.y)*front*.85);
+c*=1.-.75*smoothstep(1.,.35,length(vec2(ax-.075,b.y-6.872)*vec2(18.,34.)))*front;
+c*=1.-.16*exp(-pow((b.y-6.455)*22.,2.)-pow(b.x*5.,2.))*front;
+// lips
+float lx=clamp(ax/.272,0.,1.),yu=6.612+.082*pow(1.-lx*lx,.9)-.016*exp(-pow(ax*22.,2.)),yl=6.612-.118*sqrt(1.-lx*lx);
+float lip=smoothstep(-.012,.010,yu-b.y)*smoothstep(-.012,.010,b.y-yl)*step(ax,.275)*front;c=mix(c,uLip*(.85+.3*vn(b*vec3(70.,14.,14.))),lip*.82);
+c*=1.-.55*exp(-pow((b.y-6.612)*55.,2.))*step(ax,.27)*front;
+// brows: short strokes along an arch
+float bx=(ax-.11)/.41,by=7.415+.075*sin(clamp(bx,0.,1.)*2.35)-.02*bx;float th=.040*uBrow*(1.-.72*smoothstep(.35,1.,bx))*smoothstep(-.08,.12,bx);
+float bs=vn(vec3((ax*.75-b.y*.9)*95.,(ax+b.y*.6)*16.,1.));float brow=smoothstep(1.,.35,abs(b.y-by)/max(th,.001)+(bs-.5)*.9)*step(-.08,bx)*step(bx,1.02)*front;c=mix(c,uBrowC,brow*.88);
+// beard shadow
+float bd=0.;if(uStub>0.){float jl=mix(6.78,7.12,smoothstep(.28,.74,ax));bd=smoothstep(jl+.05,jl-.09,b.y)*smoothstep(5.95,6.25,b.y)*smoothstep(-.1,.45,b.z);bd=max(bd,smoothstep(.30,.24,ax)*smoothstep(6.68,6.72,b.y)*smoothstep(6.86,6.80,b.y)*front);bd*=1.-lip;bd*=1.-.6*exp(-pow((ax-.0)*8.,2.)-pow((b.y-6.44)*14.,2.))*0.;c=mix(c,mix(c*.55,uHairC,.45),bd*uStub*(.45+.75*step(.52,vn(b*120.))));}
+// scalp under the hair
+float sc=smoothstep(-.05,.06,v_hm+(vn(b*26.)-.5)*.07);c=mix(c,mix(uHairC,c,.22),sc*uScalp);
+diffuseColor.rgb=c;
+rg=.50+.12*n2-.10*exp(-pow(ax*4.,2.))*front-.16*lip+.1*bd;bh=(n3*.35+n2*.5)*.00009+brow*.0003*bs;ao=.72+.28*smoothstep(5.75,6.35,b.y+max(0.,-b.z)*.6);`;
+  const SKINPOST = `float fr=pow(1.-clamp(dot(normalize(vViewPosition),normal),0.,1.),2.5);outgoingLight+=diffuseColor.rgb*vec3(.55,.18,.10)*fr*.22*(.3+outgoingLight);`;
+
+  function hairLine(x, y, z) { // height above the hairline on the neutral head
+    const a = Math.atan2(Math.abs(x), z - .45), K = [[0, 7.93], [.45, 7.97], [.85, 7.86], [1.12, 7.55], [1.3, 7.16], [1.42, 7.12], [1.52, 7.40], [2.0, 7.38], [2.2, 7.05], [2.6, 6.78], [3.15, 6.70]];
+    let i = 0; while (i < K.length - 2 && a > K[i + 1][0]) i++; const t = clamp((a - K[i][0]) / (K[i + 1][0] - K[i][0]), 0, 1); return y - (K[i][1] + (K[i + 1][1] - K[i][1]) * t);
+  }
+  function beardMask(x, y, z) { const ax = Math.abs(x), jl = 6.60 + .10 * sm(.24, .40, ax) + .42 * sm(.44, .74, ax); let m = sm(jl + .04, jl - .10, y) * sm(6.02, 6.24, y + .15 * sm(.6, 1.1, z)) * sm(-.02, .35, z); m = Math.max(m, sm(.31, .25, ax) * sm(6.69, 6.73, y) * sm(6.87, 6.81, y) * (z > .9 ? 1 : 0)); const lx = clamp(ax / .29, 0, 1); if (z > .9 && y < 6.70 - .0 * lx && y > 6.485 && ax < .285) m = 0; return m * sm(.735, .68, ax) * (1 - .8 * sm(.9, .3, z) * sm(6.55, 6.35, y)); }
+
+  // Hair is drawn as stacked shells: each layer keeps only the strands long enough to reach it.
+  function hairShells(T, P, N, bp, len, hc, kind, layers) {
+    const n = P.length / 3, use = new Uint8Array(n); for (let i = 0; i < n; i++) use[i] = len[i] > .0004 ? 1 : 0;
+    const I = []; for (let i = 0; i < T.I.length; i += 3) if (use[T.I[i]] || use[T.I[i + 1]] || use[T.I[i + 2]]) I.push(T.I[i], T.I[i + 1], T.I[i + 2]);
+    const map = new Int32Array(n).fill(-1), list = []; for (const i of I) if (map[i] < 0) { map[i] = list.length; list.push(i); }
+    const m = list.length, pos = new Float32Array(m * layers * 3), nor = new Float32Array(m * layers * 3), b = new Float32Array(m * layers * 3), la = new Float32Array(m * layers * 2), idx = new Uint32Array(I.length * layers);
+    const comb = /curl|puff|buzz/.test(kind) ? 0 : kind === 'beard' ? .5 : 1;
+    for (let l = 0; l < layers; l++) { const t = (l + .6) / layers; for (let k = 0; k < m; k++) { const i = list[k], o = (l * m + k) * 3, L = Math.max(0, len[i]); let dx = 0, dy = 0, dz = 0; if (comb) { if (kind === 'beard') { dy = -1; } else { dz = -1; dy = -.25; } const d = dx * N[i * 3] + dy * N[i * 3 + 1] + dz * N[i * 3 + 2]; dx -= d * N[i * 3]; dy -= d * N[i * 3 + 1]; dz -= d * N[i * 3 + 2]; }
+      const h = L * t * (comb && kind !== 'buzz' ? .62 : 1), s = L * t * t * comb * 1.1; pos[o] = P[i * 3] + N[i * 3] * h + dx * s; pos[o + 1] = P[i * 3 + 1] + N[i * 3 + 1] * h + dy * s; pos[o + 2] = P[i * 3 + 2] + N[i * 3 + 2] * h + dz * s; for (let c = 0; c < 3; c++) { nor[o + c] = N[i * 3 + c]; b[o + c] = bp[i * 3 + c]; } la[(l * m + k) * 2] = t; la[(l * m + k) * 2 + 1] = L; }
+      for (let q = 0; q < I.length; q++) idx[l * I.length + q] = l * m + map[I[q]]; }
+    const G = new X.BufferGeometry(); G.setAttribute('position', new X.BufferAttribute(pos, 3)); G.setAttribute('normal', new X.BufferAttribute(nor, 3)); G.setAttribute('bp', new X.BufferAttribute(b, 3)); G.setAttribute('la', new X.BufferAttribute(la, 2)); G.setIndex(new X.BufferAttribute(idx, 1));
+    const curly = kind === 'curl' || kind === 'puff' || kind === 'buzz', o = new X.Mesh(G, hairMat(hc, curly, kind)); o.castShadow = false; return o;
+  }
+  const hairMat = (hc, curly, kind) => shade({ key: 'hair' + (curly ? 1 : 0), m: { side: X.DoubleSide, envMapIntensity: .12 } }, { bp: 'vec3', la: 'vec2' }, { uHairC: u('vec3', col(hc)), uHd: u('float', kind === 'buzz' ? 1.25 : 1) }, curly
+    ? `vec3 b=v_bp*uHd;float t=v_la.x;vec3 q=b*52.+vec3(sin(b.y*96.+t*5.),cos(b.x*90.+t*4.),sin(b.z*93.-t*4.))*.6;float s=vn(q*1.7),clump=vn(b*21.);if(v_la.y<.0002+.0007*vn(b*90.)||s*.75+clump*.45<.30+t*.42)discard;
+diffuseColor.rgb=uHairC*(.35+1.5*t*(.6+.8*s));rg=.88;bh=s*.0010;`
+    : `vec3 b=v_bp*uHd;float t=v_la.x;vec2 g=vec2(atan(b.x,b.y-6.6)*46.,length(b.xy-vec2(0.,6.9))*3.+b.z*2.2);float s=vn(vec3(g.x*3.1,g.y,b.z*3.));float f=vn(vec3(b*vec3(95.,95.,60.)));float k=mix(f,s,smoothstep(.003,.010,v_la.y));if(v_la.y<.0002+.0009*f||k<t*.62+.12)discard;
+diffuseColor.rgb=uHairC*(.45+1.25*t*(.5+k));rg=.56;bh=s*.0006;`);
+
+  // Race suit. Colours come from where the point sits on the neutral body.
+  const SUIT = `
+vec3 b=v_bp;float ax=abs(b.x),s=sign(b.x);float arm=smoothstep(1.72,1.95,ax)*step(2.6,b.y);vec3 nn=normalize(v_bn);
+vec3 c=uA;float outer=nn.x*s;float bod=(1.-arm)*smoothstep(4.5,4.3,b.y);float side=bod*smoothstep(.70,.80,outer);
+float yoke=smoothstep(.0,.03,b.y-(4.55+.55*smoothstep(0.,1.6,ax)));c=mix(c,uB,yoke*(1.-arm));c=mix(c,uB,side);
+float st=bod*smoothstep(.60,.63,outer)*(1.-smoothstep(.70,.73,outer));c=mix(c,uC,st);
+float al=dot(vec2(ax-1.75,5.1-b.y),vec2(.77,.64));c=mix(c,uB,arm*smoothstep(1.62,1.65,al));c=mix(c,uC,arm*smoothstep(.02,.0,abs(al-1.55)-.07));c=mix(c,uC,arm*smoothstep(.02,.0,abs(al-1.32)-.03));
+c=mix(c,uB,arm*smoothstep(.62,.72,nn.y)*step(al,1.2));
+float belt=smoothstep(.02,.0,abs(b.y-1.05)-.17);c=mix(c,uB*.8,belt);float knee=smoothstep(.03,0.,abs(b.y+4.15)-.55)*step(.35,nn.z)*(1.-arm);c=mix(c,uB,knee);c=mix(c,uB,smoothstep(-6.9,-6.95,b.y));
+// zip, seams, quilting
+float seam=0.;seam=max(seam,smoothstep(.020,.008,abs(b.x))*step(.3,nn.z)*step(1.2,b.y));seam=max(seam,smoothstep(.018,.006,abs(abs(b.y-1.05)-.17)));seam=max(seam,arm*smoothstep(.022,.008,abs(al-.10)));seam=max(seam,smoothstep(.02,.008,abs(abs(b.y+4.15)-.55))*step(.35,nn.z)*(1.-arm));
+float q=smoothstep(.05,.0,abs(fract((b.y+ax*.4)*3.2)-.5))*max(yoke,knee)*.9;
+vec2 pt=vec2(b.x/1.05,(b.y-3.35)/1.05);if(nn.z>.25&&arm<.5&&abs(pt.x)<1.&&abs(pt.y)<1.){vec4 tx=texture2D(uFront,pt*.5+.5);c=mix(c,tx.rgb,tx.a);}
+vec2 pb=vec2(-b.x/1.25,(b.y-3.6)/1.25);if(nn.z<-.25&&arm<.5&&abs(pb.x)<1.&&abs(pb.y)<1.){vec4 tx=texture2D(uBack,pb*.5+.5);c=mix(c,tx.rgb,tx.a);}
+float wv=sin(b.x*260.)*sin(b.y*260.+b.z*120.);float dirt=fbm(b*2.4);c*=.90+.18*dirt;c*=1.-.55*seam;diffuseColor.rgb=c;
+rg=.72+.10*vn(b*30.);bh=(fbm(b*vec3(3.4,2.2,3.4)+3.)*.0036+vn(b*11.)*.0004+wv*.00003-seam*.0010-q*.0009);`;
+
+  const texOf = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new X.CanvasTexture(c); t.encoding = X.sRGBEncoding; t.anisotropy = 4; return t; };
+  const css = (c) => '#' + new X.Color(c).getHexString();
+  const lin = (c) => col(c).convertSRGBToLinear();
+  function patches(d) {
+    const S = d.suit, ink = lum(S.a) > .45 ? '#15171b' : '#f2f4f6';
+    return {
+      front: texOf(512, 512, (x) => { x.textAlign = 'center'; x.fillStyle = ink; x.font = 'italic 900 58px Inter,Arial,sans-serif'; x.fillText('APEX RUN', 256, 214); x.fillStyle = css(S.c); x.fillRect(110, 232, 292, 9); x.font = '700 26px Inter,Arial,sans-serif'; x.fillStyle = ink; x.fillText('RACING DIVISION', 256, 276); x.font = 'italic 900 30px Inter,Arial,sans-serif'; x.textAlign = 'left'; x.fillText(d.name.toUpperCase(), 322, 110); x.fillStyle = css(S.d); x.beginPath(); x.moveTo(120, 78); x.lineTo(176, 78); x.lineTo(160, 118); x.lineTo(104, 118); x.fill(); x.fillStyle = lum(S.d) > .45 ? '#111' : '#fff'; x.textAlign = 'center'; x.font = 'italic 900 34px Inter,Arial,sans-serif'; x.fillText(S.no, 140, 111); }),
+      back: texOf(512, 512, (x) => { x.textAlign = 'center'; x.fillStyle = ink; x.font = 'italic 900 62px Inter,Arial,sans-serif'; x.fillText(d.name.toUpperCase(), 256, 120); x.font = 'italic 900 250px Inter,Arial,sans-serif'; x.fillStyle = css(S.c); x.fillText(S.no, 256, 350); }),
+    };
+  }
+  const lum = (c) => { const k = col(c); return k.r * .3 + k.g * .59 + k.b * .11; };
+
+  // ------------------------------------------------------------------ a whole driver
+  const figs = {};
+  function figure(id) {
+    if (figs[id]) return figs[id];
+    const d = of(id), C = IDX.cast[id], G0 = new X.Group(), Q = 16000, J = {}; for (const k in C.j) J[k] = new V3(...C.j[k]);
+    const add = (geo, mat, sh = true) => { const o = new X.Mesh(geo, mat); o.castShadow = sh; o.receiveShadow = true; G0.add(o); return o; };
+    // Head
+    const T = topo('head', 1), P = T.up(vec(C.head, Q)), bp = T.up(vec(IDX.parts.head.base, 3500)), n = P.length / 3, hm = new Float32Array(n); for (let i = 0; i < n; i++) hm[i] = hairLine(bp[i * 3], bp[i * 3 + 1], bp[i * 3 + 2]);
+    const geo = mesh(T, P, { bp: [bp, 3], hm: [hm, 1] }), H = d.hair;
+    add(geo, shade({ key: 'skin', m: { side: X.DoubleSide, envMapIntensity: .35 }, post: SKINPOST }, { bp: 'vec3', hm: 'float' }, { uSkin: u('vec3', lin(d.skin)), uLip: u('vec3', lin(d.lip)), uHairC: u('vec3', lin(H.c)), uBrowC: u('vec3', lin(d.browC || H.c)), uBrow: u('float', d.brow), uStub: u('float', d.stub), uScalp: u('float', .92) }, SKIN));
+    const N = geo.attributes.normal.array, len = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const y = bp[i * 3 + 1], up = sm(7.55, 8.05, y), e = sm(-.06, .24, hm[i]); len[i] = (H.side + (H.top - H.side) * up) * e * (y < 7.45 ? sm(.775, .745, Math.abs(bp[i * 3])) : 1); }
+    const hcol = lin(H.c); G0.add(hairShells(T, P, N, bp, len, hcol, H.kind, H.kind === 'curl' ? 22 : 12));
+    if (d.beard) { const bl = new Float32Array(n); for (let i = 0; i < n; i++) bl[i] = d.beard * beardMask(bp[i * 3], bp[i * 3 + 1], bp[i * 3 + 2]); G0.add(hairShells(T, P, N, bp, bl, hcol, 'beard', 12)); }
+    extraHair(d, J, G0, P, bp, hcol);
+    // Eyes: the mesh gives the place and size, the iris is drawn.
+    { const E = vec(C.eyes, Q), m = E.length / 6; for (const s of [0, 1]) { const bx = new X.Box3(); for (let i = 0; i < m; i++) bx.expandByPoint(new V3(E[(s * m + i) * 3], E[(s * m + i) * 3 + 1], E[(s * m + i) * 3 + 2])); const c = bx.getCenter(new V3()), r = (bx.max.x - bx.min.x) / 2; const o = add(new X.SphereGeometry(r, 32, 24), eyeMat(d.iris), false); o.position.copy(c); o.name = 'eye'; } }
+    // Suit, with cloth folds where the body bends
+    const TS = topo('suit', 2), sb = TS.up(vec(IDX.parts.suit.base, 3500)), SP = TS.up(vec(C.suit, Q)), g0 = mesh(TS, sb, {}), bn = g0.attributes.normal.array, g1 = mesh(TS, SP, {}), sn = g1.attributes.normal.array; g0.dispose(); g1.dispose();
+    for (let i = 0; i < SP.length / 3; i++) { const x = sb[i * 3], y = sb[i * 3 + 1], z = sb[i * 3 + 2], ax = Math.abs(x), a = ax > 1.85 && y > 2 ? 1 : 0, al = (ax - 1.75) * .77 + (5.1 - y) * .64; let k = a ? .5 + 1.1 * Math.exp(-Math.pow((al - 1.25) * 1.6, 2)) + sm(2.1, 2.6, al) : .35 + 1.1 * Math.exp(-Math.pow((y + 4.3) * 1.2, 2)) + .9 * Math.exp(-Math.pow((y + .3) * .9, 2)) + 1.5 * sm(-6.2, -7.2, y) + .7 * Math.exp(-Math.pow((y - 1.9) * 1.4, 2)); const w = a ? al : y, ph = Math.sin(x * 2.1 + z * 2.7) * 1.1 + Math.sin(z * 4.3 - x * 3.1) * .5, r = Math.sin(w * 7.3 + ph) * .6 + Math.sin(w * 12.1 + ph * 1.9 + 1.3) * .35, f = (Math.abs(r) - .35) * .0048 * k; const blt = !a && Math.abs(y - 1.05) < .2 ? 0 : 1; for (let c = 0; c < 3; c++) SP[i * 3 + c] += sn[i * 3 + c] * f * blt; }
+    const pt = patches(d); add(mesh(TS, SP, { bp: [sb, 3], bn: [bn, 3] }), shade({ key: 'suit', m: { side: X.DoubleSide, envMapIntensity: .3 } }, { bp: 'vec3', bn: 'vec3' }, { uA: u('vec3', lin(d.suit.a)), uB: u('vec3', lin(d.suit.b)), uC: u('vec3', lin(d.suit.c)), uFront: u('sampler2D', pt.front), uBack: u('sampler2D', pt.back) }, SUIT));
+    // Boots and gloves
+    const bm = shade({ key: 'boot', cc: .3, m: { side: X.DoubleSide } }, {}, { uB: u('vec3', lin(lum(d.suit.b) > .25 ? 0x17181c : d.suit.b)), uC: u('vec3', lin(d.suit.c)) }, 'vec3 b=vLp;float sole=smoothstep(.021,.019,b.y);vec3 c=uB*1.1+.006;c=mix(c,uC,smoothstep(.0015,0.,abs(b.y-.030-.14*max(0.,.12-b.z))-.0045)*step(b.z,.135));float lc=smoothstep(.0015,.0,abs(fract(b.z*62.)-.5)*.016-.0035)*step(abs(b.x),.021)*step(.055,b.y)*step(.03,b.z);c=mix(c,vec3(.55),lc*.8);c=mix(c,uC,smoothstep(.0012,0.,abs(b.y-.128)-.007));c=mix(c,vec3(.010),sole);diffuseColor.rgb=c;rg=mix(.42,.9,sole);bh=vn(b*260.)*.00015+lc*.0009+fbm(b*50.)*.0008;', 1);
+    for (const s of ['L', 'R']) { const a = J['foot' + s], t = J['toe' + s], o = new X.Mesh(bootGeo((C.y - .2) / 1.62, s === 'L' ? 1 : -1), bm); o.castShadow = o.receiveShadow = true; o.position.set(a.x, 0, a.z); o.rotation.y = Math.atan2(t.x - a.x, t.z - a.z) * .8; G0.add(o); }
+    for (const s of ['L', 'R']) add(mesh(topo('hand' + s, 0), vec(C['hand' + s], Q)), shade({ key: 'gl' + (d.glove.full ? 1 : 0), m: { side: X.DoubleSide } }, {}, { uB: u('vec3', lin(d.glove.c)), uC: u('vec3', lin(d.glove.c2)), uSkin: u('vec3', lin(d.skin)), uW: u('vec3', J['wrist' + s]), uF: u('vec3', J['fing' + s]) }, `vec3 b=vLp;float t=dot(b-uW,normalize(uF-uW))/distance(uF,uW);vec3 c=uB;c=mix(c,uC,smoothstep(.05,.0,abs(t-.12)-.10));rg=.7;${d.glove.full ? '' : 'float sk=smoothstep(1.18,1.22,t);c=mix(c,uSkin,sk);rg=mix(.7,.5,sk);'}diffuseColor.rgb=c;bh=vn(b*900.)*.0002;`, 1));
+    const F = { g: G0, id, J, d, helmet: null, y: C.y }; G0.userData.F = F; return figs[id] = F;
+  }
+  // A race boot: outlines stacked from sole to cuff.
+  function bootGeo(k, s) {
+    const K = [[0, .182, -.070, .040], [.006, .192, -.076, .046], [.020, .194, -.078, .0475], [.036, .184, -.077, .0465], [.052, .160, -.075, .044], [.066, .126, -.072, .0415], [.080, .096, -.069, .040], [.098, .076, -.066, .0395], [.120, .066, -.066, .0405], [.150, .064, -.070, .044], [.178, .066, -.074, .049]], n = 44, pos = [], idx = [], R = K.length;
+    const ring = (y, f, b, w) => { for (let i = 0; i < n; i++) { const a = i / n * 2 * PI, c = Math.cos(a), q = Math.sin(a), z = c > 0 ? Math.pow(c, .82) * f : -Math.pow(-c, .9) * -b, t = clamp((z - b) / (f - b), 0, 1), low = sm(.09, .03, y), wd = w * (1 + low * (.10 * Math.sin(t * PI * 1.25 - .5) - .16 * sm(.8, 1, t))), x = Math.sign(q) * Math.pow(Math.abs(q), .85) * wd + s * low * .012 * Math.sin(t * PI); pos.push(x * k, y * Math.min(1, k + .04), z * k); } };
+    pos.push(0, 0, .05 * k); K.forEach((q) => ring(...q)); for (let i = 0; i < n; i++) { idx.push(0, 1 + (i + 1) % n, 1 + i); for (let j = 0; j < R - 1; j++) { const a = 1 + j * n + i, b = 1 + j * n + (i + 1) % n; idx.push(a, b, a + n, b, b + n, a + n); } }
+    const G = new X.BufferGeometry(); G.setAttribute('position', new X.Float32BufferAttribute(pos, 3)); G.setIndex(idx); G.computeVertexNormals(); return G;
+  }
+  const eyeMat = (c) => shade({ key: 'eye', cc: 1, m: { envMapIntensity: .9 } }, {}, { uI: u('vec3', lin(c)), uGaze: u('vec3', new V3(0, 0, 1)) }, `vec3 d=normalize(vLp);float a=acos(clamp(dot(d,normalize(uGaze)),-1.,1.));vec3 w=vec3(.46,.43,.41)*(1.-.35*smoothstep(.5,1.3,a));float an=atan(d.y,d.x);w=mix(w,vec3(.55,.18,.14),smoothstep(.62,.9,vn(vec3(an*7.,a*5.,2.)))*.25*smoothstep(.5,1.,a));float fi=vn(vec3(an*16.,a*7.,1.));vec3 ir=uI*(.55+1.5*fi)*(1.2-.9*smoothstep(.38,.50,a));vec3 c=mix(ir,w,smoothstep(.47,.52,a));c=mix(vec3(.004),c,smoothstep(.17,.20,a));c*=.55+.45*smoothstep(.45,-.05,d.y);diffuseColor.rgb=c;rg=.12;`, 1);
+
+  // Ponytail, bun and puff: strand-textured solids placed on the back of the head.
+  function extraHair(d, J, G0, P, bp, hc) {
+    const K = d.hair.kind; if (!/tail|bun|puff/.test(K)) return; const back = new V3(), crown = new V3(); let a = -1e9, b = -1e9;
+    for (let i = 0; i < P.length / 3; i++) { const x = bp[i * 3], y = bp[i * 3 + 1], z = bp[i * 3 + 2]; if (Math.abs(x) < .08) { const u1 = -Math.pow(y - 7.75, 2) - (z > .4 ? 9 : 0), u2 = -Math.pow(y - 8.15, 2) - (z > .35 ? 9 : 0); if (u1 > a) { a = u1; back.set(0, P[i * 3 + 1], P[i * 3 + 2]); } if (u2 > b) { b = u2; crown.set(0, P[i * 3 + 1], P[i * 3 + 2]); } } }
+    const strand = (key) => shade({ key: 'str' + key, m: { side: X.DoubleSide, envMapIntensity: .3 } }, {}, { uHairC: u('vec3', hc) }, 'float s=vn(vec3(vUv2.x*70.,vUv2.y*3.,1.)),f=vn(vec3(vUv2.x*190.,vUv2.y*5.,4.));if(f*.6+s*.4<vUv2.z)discard;diffuseColor.rgb=uHairC*(.4+1.5*s*f+.25*f);rg=.42;bh=(s+f)*.0011;', 1, 1);
+    const add = (g1, m) => { const o = new X.Mesh(g1, m); o.castShadow = true; G0.add(o); return o; };
+    if (K === 'tail') { const c = new X.CatmullRomCurve3([crown.clone().add(new V3(0, -.012, .006)), crown.clone().add(new V3(0, .006, -.045)), crown.clone().add(new V3(.004, -.06, -.085)), crown.clone().add(new V3(.012, -.17, -.075)), crown.clone().add(new V3(.02, -.27, -.05))]); for (let l = 0; l < 4; l++) add(taper(c, (t) => (.013 + .026 * Math.sin(Math.min(1, t * 1.25) * PI * .62)) * (1 - .75 * Math.pow(t, 5)) * (1 + l * .07), l * .13), strand('t')); const r = add(new X.TorusGeometry(.015, .006, 10, 24), new X.MeshStandardMaterial({ color: d.suit.c, roughness: .5 })); r.position.copy(crown).add(new V3(0, .001, -.016)); r.lookAt(crown.clone().add(new V3(0, .02, -1))); }
+    if (K === 'bun') { const c = crown.clone().add(new V3(0, .022, -.030)); for (let l = 0; l < 4; l++) { const g1 = new X.TorusGeometry(.020, .0205 * (1 + l * .06), 20, 40); setT(g1, l * .13); const o = add(g1, strand('b')); o.position.copy(c); o.rotation.set(-.95, 0, l * .3); } }
+    if (K === 'puff') { const g1 = new X.IcosahedronGeometry(1, 5), c = crown.clone().add(new V3(0, .050, -.038)), pos = g1.attributes.position, n = pos.count, bpp = new Float32Array(n * 3), idx = new Uint32Array(n); for (let i = 0; i < n; i++) { idx[i] = i; for (let k = 0; k < 3; k++) bpp[i * 3 + k] = pos.array[i * 3 + k] * .85 + 3; } const p2 = new Float32Array(n * 3), nn = new Float32Array(n * 3), ln = new Float32Array(n).fill(.030); for (let i = 0; i < n; i++) { const q = new V3().fromBufferAttribute(pos, i); nn.set([q.x, q.y, q.z], i * 3); p2.set([c.x + q.x * .056, c.y + q.y * .048, c.z + q.z * .052], i * 3); } G0.add(hairShells({ I: idx }, p2, nn, bpp, ln, hc, 'puff', 18)); const r = add(new X.TorusGeometry(.030, .006, 10, 28), new X.MeshStandardMaterial({ color: d.suit.a, roughness: .5 })); r.position.copy(crown).add(new V3(0, .008, -.008)); r.lookAt(c.clone().add(new V3(0, .06, -.05))); }
+  }
+  function setT(g1, t) { const uv = g1.attributes.uv, a = new Float32Array(uv.count * 3); for (let i = 0; i < uv.count; i++) a.set([uv.getY(i), uv.getX(i) * 4, t], i * 3); g1.setAttribute('uv2v', new X.BufferAttribute(a, 3)); }
+  function taper(c, r, t) { const g1 = new X.TubeGeometry(c, 60, 1, 22), p = g1.attributes.position, q = new V3(); for (let i = 0; i <= 60; i++) { const k = i / 60; c.getPointAt(k, q); for (let j = 0; j <= 22; j++) { const o = i * 23 + j, R1 = r(k); p.setXYZ(o, q.x + (p.getX(o) - q.x) * R1, q.y + (p.getY(o) - q.y) * R1, q.z + (p.getZ(o) - q.z) * R1); } } const uv = g1.attributes.uv; setT(g1, t); const a = g1.attributes.uv2v; for (let i = 0; i < uv.count; i++) a.setXYZ(i, uv.getY(i), uv.getX(i) * 3, t + .5 * Math.pow(uv.getX(i), 6)); g1.computeVertexNormals(); return g1; }
+  // `shade` with the object-space position (vLp) and, when asked, the strand coordinates (vUv2).
+  { const base = shade; shade = function (o, at, U, code, lp, st) { if (!lp) return base(o, at, U, code); return base(Object.assign({}, o, { vh: (o.vh || '') + 'varying vec3 vLp;' + (st ? 'attribute vec3 uv2v;varying vec3 vUv2;' : ''), vs: (o.vs || '') + 'vLp=position;' + (st ? 'vUv2=uv2v;' : ''), fh: 'varying vec3 vLp;' + (st ? 'varying vec3 vUv2;' : '') + (o.fh || '') }), at, U, code); }; }
+
+  // ------------------------------------------------------------------ helmets
+  // Centred on the head, facing +z, about 25 cm wide. Every level adds real hardware as well as paint.
+  const shellAt = (a, y) => { const q = shellGeo(0, a, a + .01, y, y + .01, 1, 1).attributes.position; return new V3(q.getX(0), q.getY(0), q.getZ(0)); };
+  function shellGeo(grow, a0, a1, y0, y1, nu, nv) {
+    const pos = [], idx = [], bpv = []; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
+      const a = a0 + (a1 - a0) * i / nu, y = y0 + (y1 - y0) * j / nv, sa = Math.sin(a), ca = Math.cos(a), k = Math.sin(clamp(y, -1, 1) * PI / 2), cr = Math.cos(clamp(y, -1, 1) * PI / 2), r = Math.pow(cr, .80);
+      const chin = sm(-.12, -.62, k) * Math.pow(Math.max(0, ca), 2.2), low = sm(-.15, -.9, k), X0 = .1235 * r * (1 - .06 * low), Zf = .150 * r + .030 * chin, Zb = .158 * r * (1 - .20 * low);
+      let px = sa * X0 * (1 + .04 * Math.pow(Math.abs(sa * ca) * 2, 2)), pz = ca * (ca > 0 ? Zf : Zb), py = k * (k > 0 ? .138 : .150) + .012 * sm(.2, 1, -ca) * 0;
+      const l = Math.hypot(px, py, pz) || 1; pos.push(px * (1 + grow / l), py * (1 + grow / l), pz * (1 + grow / l)); bpv.push(px, py, pz); if (i < nu && j < nv) { const o = j * (nu + 1) + i; idx.push(o, o + 1, o + nu + 1, o + 1, o + nu + 2, o + nu + 1); } }
+    const G = new X.BufferGeometry(); G.setAttribute('position', new X.Float32BufferAttribute(pos, 3)); G.setAttribute('bp', new X.Float32BufferAttribute(bpv, 3)); G.setIndex(idx); G.computeVertexNormals(); if (a1 - a0 > 6.2) { const N = G.attributes.normal; for (let j = 0; j <= nv; j++) { const p = j * (nu + 1), q = p + nu, v = new V3(N.getX(p) + N.getX(q), N.getY(p) + N.getY(q), N.getZ(p) + N.getZ(q)).normalize(); N.setXYZ(p, v.x, v.y, v.z); N.setXYZ(q, v.x, v.y, v.z); } } return G;
+  }
+  const PORT = 'float port(vec3 b){float az=atan(abs(b.x),b.z);float top=.050-.012*az*az,bot=-.034+.010*az*az;return max(max(b.y-top,bot-b.y)*1.,(az-1.38)*.10);}';
+  function buildHelmet(d, lvl, shell, glow) {
+    const S = d.suit, G0 = new X.Group(), base = shell != null ? shell : S.a, bC = S.b, cC = S.c, gl = col(glow || GLOW[0][1]);
+    const add = (g1, m, x = 0, y = 0, z = 0) => { const o = new X.Mesh(g1, m); o.position.set(x, y, z); o.castShadow = true; G0.add(o); return o; };
+    const carbon = new X.MeshPhysicalMaterial({ color: 0x0b0c0e, roughness: .35, metalness: .3, clearcoat: 1, envMapIntensity: .8 }), rub = new X.MeshStandardMaterial({ color: 0x060607, roughness: .9 });
+    const art = [`k1=smoothstep(.0015,0.,abs(b.y-.080-.10*b.z)-.010);`, `k1=smoothstep(.0015,0.,abs(abs(b.x)-.030)-.012)*step(.05,b.y);k2=smoothstep(.002,0.,b.y+.045-.25*max(0.,-b.z))*1.;`, `float w=b.y-.045-.42*b.z-.10*abs(b.x);k2=smoothstep(.002,0.,w)*step(b.z,.06);k1=smoothstep(.0015,0.,abs(w)-.007)*step(b.z,.075);k1=max(k1,smoothstep(.0015,0.,abs(b.x)-.014)*step(.06,b.y));`, `float w=b.y-.030-.55*b.z-.18*abs(b.x)+.012*sin(b.z*70.);k2=smoothstep(.002,0.,w);k1=smoothstep(.0015,0.,abs(w+.012)-.005);k1=max(k1,smoothstep(.0015,0.,abs(w+.030)-.0025));cf=smoothstep(.002,0.,abs(b.x)-.034)*step(.05,b.y);nl=smoothstep(.0016,0.,abs(abs(b.x)-.037)-.0014)*step(.055,b.y);`][lvl];
+    add(shellGeo(0, -PI, PI, -.72, 1, 96, 64), shade({ key: 'helm' + lvl, cc: 1, fh: PORT, m: { side: X.DoubleSide, envMapIntensity: .9 } }, { bp: 'vec3' }, { uA: u('vec3', lin(base)), uB: u('vec3', lin(bC)), uC: u('vec3', lin(cC)), uG: u('vec3', gl) }, `vec3 b=v_bp;float pt=port(b);if(pt<0.)discard;float k1=0.,k2=0.,cf=0.,nl=0.;${art}
+vec3 c=mix(uA,uB,k2);c=mix(c,uC,k1);vec2 cc2=floor(vec2(b.x+b.y,b.z-b.y)*260.);float ck=mod(cc2.x+cc2.y,2.);c=mix(c,vec3(.012+.018*ck),cf);c=mix(c,vec3(.010),smoothstep(.009,.007,pt));float line=smoothstep(.0012,.0003,abs(pt-.013));c*=1.-.7*line;rg=.24+.03*vn(b*400.);mt=.15;em=uG*nl*2.2;
+if(!gl_FrontFacing){c=vec3(.012);rg=.95;em=vec3(0.);}diffuseColor.rgb=c;`));
+    // Visor: a tinted, mirrored shell a few millimetres proud of the opening.
+    const tint = [0x1c232b, 0x142a3a, 0x2a1c3a, 0x0b1a24][lvl]; const vm = shade({ key: 'vis', cc: 1, fh: PORT, m: { transparent: true, side: X.FrontSide, envMapIntensity: 1.5, depthWrite: false } }, { bp: 'vec3' }, { uT: u('vec3', lin(tint)), uG: u('vec3', gl), uL: u('float', lvl) }, `vec3 b=v_bp;float pt=port(b);if(pt>.0055)discard;float fr=pow(1.-clamp(dot(normalize(vVp*-1.),normalize(vNormal)),0.,1.),2.);diffuseColor.rgb=uT+fr*mix(vec3(.05,.10,.18),uG*.35,.3+.2*uL);diffuseColor.a=clamp(.80+.2*fr,0.,1.);if(b.y>.036-.010*b.x*b.x*40.&&uL>.5)diffuseColor=vec4(uG*.05,1.);rg=.06;mt=.75;em=uG*smoothstep(.0011,.0,abs(b.y+.012-.02*b.x))*step(abs(abs(b.x)-.060),.022)*step(2.5,uL)*1.6;`); add(shellGeo(.0032, -1.55, 1.55, -.32, .48, 60, 18), vm).castShadow = false;
+    // Lower edge, chin vents, visor pivots
+    { const pts = []; for (let i = 0; i < 48; i++) { const a = i / 48 * 2 * PI, ca = Math.cos(a), sa = Math.sin(a), k = Math.sin(-.72 * PI / 2), r = Math.pow(Math.cos(.72 * PI / 2), .8), chin = Math.pow(Math.max(0, ca), 2.2) * sm(-.12, -.62, k), low = sm(-.15, -.9, k); pts.push(new V3(sa * .1235 * r * (1 - .06 * low) * (1 + .04 * Math.pow(Math.abs(sa * ca) * 2, 2)), k * .15, ca * (ca > 0 ? .15 * r + .03 * chin : .158 * r * (1 - .2 * low)))); } add(new X.TubeGeometry(new X.CatmullRomCurve3(pts, true), 96, .0055, 8, true), rub); }
+    for (const s of [-1, 1]) { const p = add(new X.CylinderGeometry(.013, .015, .008, 28).rotateZ(PI / 2), lvl > 1 ? carbon : rub, s * .1235, .008, .022); p.rotation.y = s * -.1; add(new X.CylinderGeometry(.005, .005, .010, 16).rotateZ(PI / 2), new X.MeshStandardMaterial({ color: lvl === 3 ? gl : 0xb9bdc4, metalness: lvl === 3 ? 0 : 1, roughness: .3, emissive: lvl === 3 ? gl : 0 }), s * .1245, .008, .022); for (let i = 0; i < 3; i++) { const y = -.56 - i * .055, a = s * (.24 + i * .02), q = shellAt(a, y), v = add(new X.BoxGeometry(.026 - i * .003, .0042, .006), rub, q.x, q.y, q.z); v.lookAt(q.clone().multiplyScalar(2).setY(q.y - .02)); } }
+    if (lvl >= 1) for (const s of [-1, 0, 1]) { const v = add(new X.BoxGeometry(.020, .008, .030), carbon, s * .036, .133 - Math.abs(s) * .008, .040); v.rotation.x = .28; }
+    if (lvl >= 2) { const sh = new X.Shape(); [[-.085, 0], [-.060, .014], [0, .019], [.060, .014], [.085, 0], [.060, .002], [0, .007], [-.060, .002]].forEach((p, i) => i ? sh.lineTo(...p) : sh.moveTo(...p)); const w = add(new X.ExtrudeGeometry(sh, { depth: .052, bevelEnabled: true, bevelSize: .0015, bevelThickness: .0015, bevelSegments: 1 }), carbon, 0, .070, -.178); w.rotation.x = -.16; }
+    if (lvl >= 3) for (const s of [-1, 1]) { const f = add(new X.BoxGeometry(.004, .020, .085), carbon, s * .062, .112, -.055); f.rotation.x = -.42; const l = add(new X.BoxGeometry(.0015, .003, .075), new X.MeshStandardMaterial({ color: 0, emissive: gl, emissiveIntensity: 2.4 }), s * .0645, .1215, -.055); l.rotation.x = -.42; }
+    G0.userData.helm = 1; return G0;
+  }
+
+  // ------------------------------------------------------------------ hands for the cockpit
+  const GLOVE = `
+vec3 q=v_al;float tip=v_tip,back=-v_bn.z;vec3 c=uB;float cuff=smoothstep(-.012,-.016,q.x);float palm=smoothstep(.25,.6,v_pn);
+c=mix(c,uC,smoothstep(.0015,0.,abs(q.x-.030-.15*abs(q.y))-.0045)*(1.-palm)*step(tip,.05));c=mix(c,uC,cuff*smoothstep(.0012,0.,abs(q.x+.026)-.0035));c=mix(c,uC*.55+uB*.45,palm*.8);
+float seam=smoothstep(.0011,.0004,abs(q.x+.013));for(int i=0;i<3;i++){float y=-.017+.0185*float(i);seam=max(seam,smoothstep(.0011,.0004,abs(q.y-y))*step(.022,q.x)*step(q.x,.078)*step(tip,.02)*(1.-palm));}
+float jn=exp(-pow((tip-1.)*7.,2.))+exp(-pow((tip-2.)*7.,2.));float pad=(1.-palm)*smoothstep(.25,.0,abs(tip-.45)-.16)*step(.12,tip);c=mix(c,uC,pad*.55);
+float wv=sin(q.x*3600.)*sin(q.y*3600.);bh=wv*.00001+vn(q*900.)*.00005+fbm(q*150.)*.0009*(.4+jn)-seam*.0006+pad*.0010+palm*.00006*sin(q.x*2600.)*sin(q.y*2600.);rg=mix(.80,.62,palm);c*=(.82+.34*fbm(q*90.))*(1.-.5*seam)*(1.-.22*jn);`;
+  const BARE = `
+float cut=1.12+.05*sin(q.y*160.);float sk=smoothstep(cut,cut+.03,tip);vec3 s=uSkin*(.90+.20*fbm(q*120.));s=mix(s,s*vec3(1.12,.74,.68),jn*.55*(1.-palm));s=mix(s,s*vec3(1.10,.92,.88)+.02,palm*.5);float cr=0.;cr=max(cr,exp(-pow((tip-2.)*22.,2.)))*(1.-palm);s*=1.-.35*cr*vn(q*vec3(900.,300.,900.));
+float nail=smoothstep(2.50,2.56,tip)*smoothstep(3.05,2.98,tip)*smoothstep(.55,.75,-v_pn);s=mix(s,mix(uSkin,vec3(.80,.60,.55),.55),nail*.85);s=mix(s,vec3(.78,.72,.66),nail*smoothstep(2.90,2.96,tip)*.7);
+c=mix(c,s,sk);float hem=smoothstep(.05,.0,abs(tip-cut+.03)-.03);c=mix(c,uC*.8,hem*.7);rg=mix(rg,mix(.52,.22,nail),sk);bh=mix(bh,(vn(q*1500.)*.00010+vn(q*420.)*.00022)*(1.-nail)-cr*.0003,sk);`;
+  const hands = {};
+  function gripHand(id) {
+    const d = of(id), key = d.id; if (hands[key]) return hands[key];
+    const sex = /nova|yuki|zuri/.test(id) ? 'female' : 'male', T = topo('grip', 1), I = IDX.parts.grip, Gd = IDX.grip[sex], P = T.up(vec(Gd.v, 90000)), al = T.up(vec(I.along, 10000)), tip = T.up(vec(I.tip, 8000), 1), n = P.length / 3; for (let i = 0; i < al.length; i++) al[i] *= .1;
+    const g0 = mesh(T, T.up(vec(I.base, 14000))), bn = g0.attributes.normal.array.slice(), gA = mesh(T, al.slice()), an = gA.attributes.normal.array, pn = new Float32Array(n); // along-axes normal: z is the palm side
+    for (let i = 0; i < n; i++) pn[i] = an[i * 3 + 2];
+    // The axes may be mirrored; the palm side must point the way fingers curl (+p).
+    { let s = 0; for (let i = 0; i < n; i++) s += pn[i] * al[i * 3 + 2]; if (s < 0) for (let i = 0; i < n; i++) pn[i] *= -1; }
+    const g1 = mesh(T, P); const N = g1.attributes.normal.array; // cloth thickness, looser at the cuff
+    for (let i = 0; i < n; i++) { const cut = d.glove.full ? 9 : 1.15, q = al[i * 3], t = tip[i], k = (t < cut ? .0011 : 0) + .0030 * sm(-.010, -.030, q) + .0010 * Math.sin(q * 420 + al[i * 3 + 1] * 60) * sm(.004, -.012, q); for (let c = 0; c < 3; c++) P[i * 3 + c] += N[i * 3 + c] * k; }
+    // The wrist drops from the wheel's plane down to the forearm.
+    for (let i = 0; i < n; i++) { const w = sm(.016, -.026, al[i * 3]); if (!w) continue; const f = -.72 * w, c = Math.cos(f), q = Math.sin(f), y = P[i * 3 + 1] - Gd.wrist[1], z = P[i * 3 + 2] - Gd.wrist[2] - .012; P[i * 3 + 1] = Gd.wrist[1] + y * c - z * q; P[i * 3 + 2] = Gd.wrist[2] + .012 + y * q + z * c; }
+    const geo = mesh(T, P, { al: [al, 3], tip: [tip, 1], pn: [pn, 1], bn: [bn, 3] });
+    const mat = shade({ key: 'grip' + (d.glove.full ? 1 : 0), m: { side: X.DoubleSide, envMapIntensity: .4 }, post: d.glove.full ? '' : SKINPOST }, { al: 'vec3', tip: 'float', pn: 'float', bn: 'vec3' }, { uB: u('vec3', lin(d.glove.c)), uC: u('vec3', lin(d.glove.c2)), uSkin: u('vec3', lin(d.skin)) }, GLOVE + (d.glove.full ? '' : BARE) + 'diffuseColor.rgb=c;');
+    return hands[key] = { geo, mat, wrist: new V3(...Gd.wrist), d };
+  }
+
+  window.DRIVERS = { CAST, HELM, GLOW, SHELL, me, of, perk, save, figure, buildHelmet, gripHand, shade: (...a) => shade(...a), u, lin, lum, NOISE, texOf, sm, get cur() { return of(me.sel); }, get level() { return me.lvl; }, get glow() { return GLOW[me.glow][1]; }, get shell() { return SHELL[me.shell][1]; } };
+})();

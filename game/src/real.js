@@ -1,7 +1,6 @@
 // Realism pass. Runs after the game script and works on its globals:
 // cockpit trim, road surface detail, sky motion, a clean desktop screen,
-// and instruments that read like a real car: a tachometer in chase view and
-// a projected windscreen display in cockpit view.
+// and a tachometer in chase view (cockpit.js draws the visor display).
 (() => {
   if (typeof S === 'undefined') return;
   const q = new URLSearchParams(location.search);
@@ -13,7 +12,6 @@
 body.fine #cl,body.fine #cr{display:none!important}
 #gauge{position:absolute;right:calc(16px + var(--r));bottom:calc(10px + var(--b));width:236px;height:236px;pointer-events:none;z-index:5}
 body.touchui #gauge{right:auto;left:50%;transform:translateX(-50%);width:170px;height:170px;bottom:calc(2px + var(--b))}
-#whud{position:absolute;left:50%;top:47%;transform:translateX(-50%) perspective(600px) rotateX(8deg);width:340px;height:120px;pointer-events:none;z-index:5;display:none;opacity:.9}
 `;
   document.head.appendChild(css);
   document.body.classList.add(coarse ? 'touchui' : 'fine');
@@ -21,11 +19,10 @@ body.touchui #gauge{right:auto;left:50%;transform:translateX(-50%);width:170px;h
 
   const stage = document.getElementById('stage');
   const mk = (id) => { const c = document.createElement('canvas'); c.id = id; stage.appendChild(c); return c; };
-  const gauge = mk('gauge'), whud = mk('whud');
+  const gauge = mk('gauge');
   const dpr = Math.min(2, devicePixelRatio || 1);
   gauge.width = gauge.height = 236 * dpr;
-  whud.width = 340 * dpr; whud.height = 120 * dpr;
-  const gx = gauge.getContext('2d'), hx = whud.getContext('2d');
+  const gx = gauge.getContext('2d');
 
   const g = (k, d) => { try { return eval(k); } catch (e) { return d; } }; // reads the game's top-level lets
   const MAXR = 8000, RED = 7000;
@@ -75,32 +72,6 @@ body.touchui #gauge{right:auto;left:50%;transform:translateX(-50%);width:170px;h
     if (tyre != null) {
       const col = tyre < 70 ? '#7fb7ff' : tyre > 110 ? '#ff7a5a' : '#9be59b';
       c.font = '600 10px Inter,system-ui,sans-serif'; c.fillStyle = col; c.fillText('TYRES ' + Math.round(tyre) + '°', cx, cy + 95);
-    }
-  }
-
-  // Projected windscreen display: speed, gear, shift lights and the next bend.
-  function drawHud(rpm, gear, kmh, turn) {
-    const c = hx, W = 340, H = 120;
-    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
-    const col = 'rgba(210,255,236,'; c.shadowColor = 'rgba(120,255,200,.55)'; c.shadowBlur = 8;
-    // shift lights
-    const lit = Math.max(0, Math.min(10, Math.round((rpm - 4500) / 300)));
-    for (let k = 0; k < 10; k++) {
-      const on = k < lit, red = k >= 7;
-      c.fillStyle = on ? (red ? 'rgba(255,80,60,.95)' : col + '.9)') : col + '.12)';
-      c.fillRect(W / 2 - 95 + k * 19, 6, 14, 5);
-    }
-    c.textAlign = 'center'; c.textBaseline = 'alphabetic';
-    c.fillStyle = col + '.95)'; c.font = '600 54px Inter,system-ui,sans-serif'; c.fillText(String(kmh), W / 2, 72);
-    c.font = '600 12px Inter,system-ui,sans-serif'; c.fillStyle = col + '.7)'; c.fillText('km/h', W / 2, 90);
-    c.font = '700 30px Inter,system-ui,sans-serif'; c.fillStyle = col + '.9)'; c.fillText(gear, W / 2 - 110, 66);
-    if (turn) {
-      const x = W / 2 + 112, y = 52, s = turn.dir;
-      c.strokeStyle = col + '.9)'; c.lineWidth = 3.5; c.lineCap = 'round'; c.lineJoin = 'round';
-      c.beginPath(); c.moveTo(x - s * 6, y + 22); c.lineTo(x - s * 6, y + 2);
-      c.quadraticCurveTo(x - s * 6, y - 10, x + s * 10, y - 10 - (turn.sharp ? 6 : 0)); c.stroke();
-      c.beginPath(); c.moveTo(x + s * 4, y - 17 - (turn.sharp ? 6 : 0)); c.lineTo(x + s * 12, y - 10 - (turn.sharp ? 6 : 0)); c.lineTo(x + s * 4, y - 3 - (turn.sharp ? 6 : 0)); c.stroke();
-      c.font = '600 12px Inter,system-ui,sans-serif'; c.fillStyle = col + '.8)'; c.fillText(turn.m + ' m', x, y + 38);
     }
   }
 
@@ -171,11 +142,9 @@ body.touchui #gauge{right:auto;left:50%;transform:translateX(-50%);width:170px;h
     const showG = !garage && !inside && !(g('lscr') === 'menu' && !run);
     const menuOpen = (() => { const m = document.getElementById('m'); return m && getComputedStyle(m).display !== 'none'; })();
     gauge.style.display = showG && !menuOpen ? '' : 'none';
-    whud.style.display = inside && !garage && !menuOpen ? 'block' : 'none';
     if (now - lastDraw > 33) {
       lastDraw = now;
       if (gauge.style.display !== 'none') drawGauge(rpm, gear, kmh, g('nitro', 0), g('temp', null));
-      if (whud.style.display !== 'none') drawHud(rpm, gear, kmh, nextTurn());
     }
     requestAnimationFrame(tick);
   }

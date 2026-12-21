@@ -30,10 +30,19 @@
     auron: { n: 'INFERNO RAM', d: 'A blazing charge. Rams hit twice as hard and mines cannot touch you.', col: '#ff5a1c' },
     b8v: { n: 'THUNDERSTORM', d: 'Lightning strikes the three closest rivals and stuns them.', col: '#c9b8ff' },
     b8k: { n: 'GRAVITY WELL', d: 'A black hole that drags rivals in and crushes them.', col: '#b04dff' },
+    fiend: { n: 'GROUND ZERO', d: 'Launches on its back wheels, then slams down and splits the floor open ahead.', col: '#ff3b2a' },
+    vanta: { n: 'PHASE STRIKE', d: 'Vanishes, then reappears behind its target with a blast.', col: '#f2f4f6' },
+    razor: { n: 'LANCE', d: 'A beam from the nose that burns every rival in its path.', col: '#ff2038' },
+    mantis: { n: 'SWARM', d: 'Launches a swarm of small homing missiles.', col: '#ffd23a' },
+    brute: { n: 'IRON HEART', d: 'Repairs the car and throws back everyone close to it.', col: '#7be3a2' },
+    kestrel: { n: 'SLOW MOTION', d: 'Time slows for every rival nearby, and their missiles fall. Not for you.', col: '#6fb8ff' },
     b8z: { n: 'EMP OVERLOAD', d: 'A pulse that shorts every rival nearby: no weapons, no skills, no speed.', col: '#38f2c8' },
   };
   // What the Workshop's Skill upgrade adds to each car's skill, per level (0 to 3); every level also charges 15% faster.
   const SKUP = {
+    vanta: (l) => `the blast hits for ${24 + 4 * l}`, razor: (l) => `the beam burns for ${(1.6 + .25 * l).toFixed(2)} s`, mantis: (l) => `${5 + l} missiles launch`,
+    brute: (l) => `repairs ${30 + 6 * l} health`, kestrel: (l) => `lasts ${(4 + .5 * l).toFixed(1)} s`,
+    fiend: (l) => `the crack runs ${40 + 6 * l} m and hits for ${28 + 3 * l}`,
     concept: (l) => `Titan Form lasts ${8 + l} s`, veyronis: (l) => `${7 + l} swords fall`, auron: (l) => `Inferno Ram lasts ${(4.5 + .7 * l).toFixed(1)} s`,
     b8v: (l) => `lightning hits for ${22 + 3 * l}`, b8k: (l) => `the black hole lasts ${(4.6 + .6 * l).toFixed(1)} s`, b8z: (l) => `the pulse reaches ${26 + 2 * l} m and jams for ${(5 + .6 * l).toFixed(1)} s`,
   };
@@ -51,7 +60,7 @@
   const armUp = (f) => { const r = f.gear ? f.gear.rack : 0; f.autoSh = !!(f.gear && f.gear.shield); if (r && !f.w) { f.w = r === 1 ? 'gun' : 'missile'; f.ammo = r === 1 ? 1 : r; } };
   // Rivals gear up as well: about as much as you have (in a private match, the same everywhere: one of each kind by slot),
   // spent the way each car likes to fight.
-  const TASTE = { b8k: ['armour', 'ram', 'shield', 'rack'], auron: ['ram', 'ram', 'armour', 'rack'], b8v: ['rack', 'armour', 'shield', 'ram'], veyronis: ['rack', 'shield', 'armour', 'ram'], b8z: ['shield', 'rack', 'armour', 'ram'], concept: ['armour', 'rack', 'ram', 'shield'] };
+  const TASTE = { b8k: ['armour', 'ram', 'shield', 'rack'], auron: ['ram', 'ram', 'armour', 'rack'], b8v: ['rack', 'armour', 'shield', 'ram'], veyronis: ['rack', 'shield', 'armour', 'ram'], b8z: ['shield', 'rack', 'armour', 'ram'], concept: ['armour', 'rack', 'ram', 'shield'], fiend: ['ram', 'armour', 'rack', 'shield'], vanta: ['rack', 'ram', 'shield', 'armour'], razor: ['ram', 'rack', 'armour', 'shield'], mantis: ['rack', 'shield', 'armour', 'ram'], brute: ['armour', 'ram', 'shield', 'rack'], kestrel: ['shield', 'ram', 'rack', 'armour'] };
   function rivalGear(f) {
     const o = { shield: 0, armour: 0, ram: 0, rack: 0 }, t = TASTE[f.car] || TASTE.concept, own = gearOf(), mine = own.shield + own.armour + own.ram + own.rack;
     let pts = AR.net ? 2 : Math.max(0, Math.min(12, mine + (f.i % 3) - 1)); for (let k = 0; pts > 0 && k < 40; k++) { const q = t[k % 4]; if (o[q] < 3) { o[q]++; pts--; } } return o;
@@ -65,8 +74,12 @@
     'concept+veyronis': 'KNIGHT TITAN', 'auron+concept': 'MOLTEN COLOSSUS', 'b8v+concept': 'STORM TITAN', 'b8k+concept': 'DARK COLOSSUS', 'b8z+concept': 'OVERCLOCK',
     'auron+veyronis': 'FLAMING BLADES', 'b8v+veyronis': 'THUNDER BLADES', 'b8k+veyronis': 'BLADE VORTEX', 'b8z+veyronis': 'STATIC EDGE',
     'auron+b8v': 'FIRESTORM', 'auron+b8k': 'SUPERNOVA', 'auron+b8z': 'BURNOUT', 'b8k+b8v': 'DARK STORM', 'b8v+b8z': 'BLACKOUT', 'b8k+b8z': 'DEAD STAR',
+    'concept+fiend': 'EARTHBREAKER', 'fiend+veyronis': 'BLADE CANYON', 'auron+fiend': 'ERUPTION', 'b8v+fiend': 'STORMQUAKE', 'b8k+fiend': 'ABYSS', 'b8z+fiend': 'AFTERSHOCK',
   };
-  const comboName = (a, b) => a === b ? 'DOUBLE ' + (SK[a] || SK.concept).n : COMBO[[a, b].sort().join('+')] || 'TEAM STRIKE';
+  // Pairs without a name of their own take a word from each car.
+  const WORD = { concept: ['TITAN', 'COLOSSUS'], veyronis: ['BLADE', 'EDGE'], auron: ['MOLTEN', 'INFERNO'], b8v: ['STORM', 'THUNDER'], b8k: ['DARK', 'VORTEX'], b8z: ['STATIC', 'BLACKOUT'], fiend: ['SEISMIC', 'QUAKE'], vanta: ['PHANTOM', 'PHASE'], razor: ['CRIMSON', 'LANCE'], mantis: ['HORNET', 'SWARM'], brute: ['IRON', 'HAMMER'], kestrel: ['FROZEN', 'HOUR'] };
+  const pairName = (a, b) => { const [p, q] = [a, b].sort(); return WORD[p] && WORD[q] ? `${WORD[p][0]} ${WORD[q][1]}` : 'TEAM STRIKE'; };
+  const comboName = (a, b) => a === b ? 'DOUBLE ' + (SK[a] || SK.concept).n : COMBO[[a, b].sort().join('+')] || pairName(a, b);
   const WP = {
     missile: { n: 'MISSILES', a: 2, col: '#ff5d3a' }, gun: { n: 'MACHINE GUN', a: 1, col: '#ffd23a' }, mines: { n: 'MINES', a: 3, col: '#ff3a6a' },
     shield: { n: 'SHIELD', a: 1, col: '#5fb8ff' }, shock: { n: 'SHOCKWAVE', a: 1, col: '#9dffb0' },
@@ -242,6 +255,7 @@
   }
   const mate = (a, b) => !!(AR.team && a && b && a !== b && a.side && a.side === b.side);
   const enemies = (f) => AR.F.filter((o) => o !== f && o.alive && !mate(o, f));
+  const bear = (f) => f.me && window.DRIVERS && window.DRIVERS.perk('bear') ? 1.15 : 1;
   const teamKO = (sd) => AR.F.reduce((n, f) => n + (f.side === sd ? f.ko : 0), 0);
   const teamDeaths = (sd) => AR.F.reduce((n, f) => n + (f.side === sd ? f.deaths : 0), 0);
   // In a private match each game drives its own car and the host drives the AI cars.
@@ -257,6 +271,7 @@
     if (f.shield > 0) { f.shield = Math.max(0, f.shield - amt / 25); puff(f.x, 1.2, f.z, 4, .25, 'glow'); sfx('hit', f.x, f.z, .6); return 0; }
     if (f.titan > 0) amt *= .4;
     if (f.gear) amt *= 1 - .08 * f.gear.armour;
+    if (f.me && window.DRIVERS && window.DRIVERS.perk('blaze')) amt *= .9;
     // In a private match each game only applies damage to the cars it drives.
     f.hp -= amt; f.sk = Math.min(1, f.sk + amt / 220 * chg(f));
     if (by && by !== f) { f.last = { by, t: performance.now(), why }; if (!remote || !AR.net) { by.dmg += amt; by.sk = Math.min(1, by.sk + amt / 130 * chg(by)); } }
@@ -343,6 +358,7 @@
   const rings = [];
   function ring(x0, z0, r, col, dur) { const m = new X.Mesh(new X.TorusGeometry(1, .18, 8, 48), new X.MeshBasicMaterial({ color: col, transparent: true, toneMapped: false, blending: X.AdditiveBlending, depthWrite: false })); m.rotation.x = PI / 2; m.position.set(x0, .6, z0); G0.add(m); rings.push({ m, r, t: 0, d: dur }); }
   function weaponsTick(dt) {
+    cracksTick(dt); beamsTick(dt);
     for (const f of AR.F) {
       if (f.gunT > 0 && f.alive) {
         f.gunT -= dt; f.gunCd -= dt;
@@ -366,7 +382,7 @@
       const wallHit = Math.hypot(p.x - AX, p.z - AZ) > RW - .5 || PIL.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < q.r + .2);
       if (hit || wallHit || p.life <= 0) {
         explode(p.x, p.z, .9);
-        for (const o of AR.F) { if (!o.alive) continue; const d = Math.hypot(o.x - p.x, o.z - p.z); if (o === hit) { damage(o, 30, p.o, 'a missile'); knock(o, Math.sin(p.h) * 16, Math.cos(p.h) * 16); } else if (d < 6 && o !== p.o) damage(o, 12 * (1 - d / 6), p.o, 'a missile'); }
+        for (const o of AR.F) { if (!o.alive) continue; const d = Math.hypot(o.x - p.x, o.z - p.z); if (o === hit) { damage(o, p.dm || 30, p.o, 'a missile'); const kk = p.dm ? 5 : 16; knock(o, Math.sin(p.h) * kk, Math.cos(p.h) * kk); } else if (d < 6 && o !== p.o) damage(o, (p.dm ? 3 : 12) * (1 - d / 6), p.o, 'a missile'); }
         G0.remove(p.m); AR.proj.splice(i, 1);
       }
     }
@@ -394,6 +410,12 @@
       case 'b8v': thunder(f); break;
       case 'b8k': well(f); break;
       case 'b8z': emp(f); break;
+      case 'fiend': quake(f); break;
+      case 'vanta': blink(f, tg); break;
+      case 'razor': lance(f); break;
+      case 'mantis': swarm(f); break;
+      case 'brute': heart(f); break;
+      case 'kestrel': slowmo(f); break;
       default: titan(f);
     }
     if (AR.team && isHost()) tryCombo(f);
@@ -429,10 +451,11 @@
         c.hit = true; explode(c.x, c.z, 2, 'big'); ring(c.x, c.z, 16, 0xffffff, .5); try { cheer = 1; } catch (e) {}
         if (has('b8v')) { sfx('thunder', c.x, c.z, 1.2); for (let k = 0; k < 4; k++) bolt(c.x + (Math.random() - .5) * 14, c.z + (Math.random() - .5) * 14); }
         if (has('veyronis')) { sfx('clang', c.x, c.z, 1.3); for (let k = 0; k < 10; k++) { const a = k / 10 * 2 * PI, m = swordMesh(); m.position.set(c.x + Math.sin(a) * 8, 1.2, c.z + Math.cos(a) * 8); m.rotation.set(PI, a, 0); if (m.trail) m.trail.visible = false; G0.add(m); AR.swords.push({ s: m, o: c.f, x: m.position.x, z: m.position.z, y: .2, d: 0, stuck: 0, hit: true }); } }
+        if (has('fiend')) { sfx('stomp', c.x, c.z, 1.4); for (let k = 0; k < 6; k++) crack(c.x, c.z, k * PI / 3, 16); }
         for (const [o, d] of near(14)) {
           const kn = has('concept') * 16 + 10; damage(o, (26 + 10 * has('veyronis') + 5 * has('concept')) * (1 - d / 28), c.f, c.n);
           if (!has('b8k')) knock(o, (o.x - c.x) / (d || 1) * kn, (o.z - c.z) / (d || 1) * kn);
-          if (has('b8v')) o.stun = Math.max(o.stun, 1.1 * has('b8v')); if (has('b8z')) { o.emp = Math.max(o.emp, 3 * has('b8z')); o.slow = Math.max(o.slow, 2); o.gunT = 0; }
+          if (has('b8v')) o.stun = Math.max(o.stun, 1.1 * has('b8v')); if (has('fiend')) o.stun = Math.max(o.stun, .9 * has('fiend')); if (has('kestrel')) o.slow = Math.max(o.slow, 3 * has('kestrel')); if (has('vanta')) o.stun = Math.max(o.stun, .6); if (has('b8z')) { o.emp = Math.max(o.emp, 3 * has('b8z')); o.slow = Math.max(o.slow, 2); o.gunT = 0; }
         }
       }
       c.beam.material.opacity = Math.max(0, .9 - (c.t - .9) * 2); c.grp.children[1].visible = false;
@@ -468,12 +491,62 @@
     const visor = new X.Mesh(new X.BoxGeometry(1.1, .1, .1), lit); visor.position.set(0, 1.25, 1.1); k.add(visor);
     return k;
   }
+  // The Fiend's skill: a wheelie, a slam, and a crack that races away from the nose.
+  function quake(f) {
+    f.whl = .62; sfx('servo', f.x, f.z, .9); sfx('fire', f.x, f.z, .8); if (f.me) v = Math.max(v, 24); else f.v = Math.max(f.v, 24);
+    setTimeout(() => {
+      if (!AR.on || !f.alive) return; const L = 40 + 6 * f.slv, hh = f.h, sx = f.x + Math.sin(hh) * 2.5, sz = f.z + Math.cos(hh) * 2.5; sfx('stomp', sx, sz, 1.5); ring(sx, sz, 9, 0xff3b2a, .35); crack(sx, sz, hh, L); if (f.me) shake = Math.max(g('shake', 0), .5);
+      for (const o of enemies(f)) { const dx = o.x - sx, dz = o.z - sz, u = dx * Math.sin(hh) + dz * Math.cos(hh), w = Math.abs(dx * Math.cos(hh) - dz * Math.sin(hh)); if (u > -3 && u < L && w < 4.6) { damage(o, 28 + 3 * f.slv, f, 'Ground Zero'); knock(o, Math.sin(hh) * 14, Math.cos(hh) * 14); o.stun = Math.max(o.stun, .9); } }
+    }, 620);
+  }
+  // Vanta: gone, then behind the target.
+  function blink(f, tg) {
+    sfx('whoosh', f.x, f.z, 1.2); puff(f.x, 1, f.z, 7, .5, 'glow'); ring(f.x, f.z, 5, 0xf2f4f6, .3);
+    if (tg && owns(f)) { let nx = tg.x - Math.sin(tg.h) * 6, nz = tg.z - Math.cos(tg.h) * 6; const r = Math.hypot(nx - AX, nz - AZ), M = RW - 4; if (r > M) { nx = AX + (nx - AX) * M / r; nz = AZ + (nz - AZ) * M / r; } for (const p of PIL) { const d = Math.hypot(nx - p.x, nz - p.z), m = p.r + 2.4; if (d < m) { nx = p.x + (nx - p.x) / (d || 1) * m; nz = p.z + (nz - p.z) / (d || 1) * m; } }
+      const hh = Math.atan2(tg.x - nx, tg.z - nz); f.x = nx; f.z = nz; f.h = hh; f.kx = f.kz = 0; f.inv = Math.max(f.inv, .5); if (f.me) { x = nx; z = nz; h = va = hh; v = Math.max(v, 16); window._cy = hh; } else f.v = Math.max(f.v, 16); }
+    setTimeout(() => { if (!AR.on || !f.alive) return; sfx('shock', f.x, f.z); puff(f.x, 1, f.z, 8, .4, 'glow'); ring(f.x, f.z, 10, 0xf2f4f6, .4); for (const o of enemies(f)) { const dx = o.x - f.x, dz = o.z - f.z, d = Math.hypot(dx, dz); if (d < 10) { damage(o, 24 + 4 * f.slv, f, 'Phase Strike'); knock(o, dx / (d || 1) * 13, dz / (d || 1) * 13); } } }, 260);
+  }
+  // Razor: a beam that follows the nose.
+  const beams = [];
+  function lance(f) {
+    const mk = (r, c, o) => { const m = new X.Mesh(new X.CylinderGeometry(r, r, 55, 12, 1, true).rotateX(PI / 2).translate(0, 0, 29.5), new X.MeshBasicMaterial({ color: c, transparent: true, opacity: o, blending: X.AdditiveBlending, depthWrite: false, toneMapped: false })); m.frustumCulled = false; return m; };
+    const g1 = new X.Group(); g1.add(mk(.09, 0xffffff, 1), mk(.26, 0xff2038, .55), mk(.7, 0xff2038, .16)); G0.add(g1); beams.push({ f, g: g1, t: 1.6 + .25 * f.slv, d: 0 }); sfx('fire', f.x, f.z, 1);
+  }
+  function beamsTick(dt) { for (let i = beams.length - 1; i >= 0; i--) { const b = beams[i], f = b.f; b.t -= dt; b.d -= dt; b.g.position.set(f.x, .75, f.z); b.g.rotation.y = f.h; const w = .85 + .3 * Math.random(); b.g.scale.set(w, w, 1);
+    if (b.d <= 0 && f.alive) { b.d = .2; for (const o of enemies(f)) { const dx = o.x - f.x, dz = o.z - f.z, u = dx * Math.sin(f.h) + dz * Math.cos(f.h), q = Math.abs(dx * Math.cos(f.h) - dz * Math.sin(f.h)); if (u > 0 && u < 55 && q < 1.9 && !blocked(f.x, f.z, o.x, o.z)) { damage(o, 5, f, 'the Lance'); puff(o.x, 1, o.z, 2.5, .2); } } }
+    if (b.t <= 0 || !f.alive) { G0.remove(b.g); b.g.children.forEach((m) => { m.geometry.dispose(); m.material.dispose(); }); beams.splice(i, 1); } } }
+  // Mantis: small missiles shared out among the nearest rivals.
+  function swarm(f) {
+    const near = enemies(f).filter((o) => o.alive).sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z)).slice(0, 3), close = near.filter((o) => Math.hypot(o.x - f.x, o.z - f.z) < 45), T = close.length ? close : near.slice(0, 1), n = 5 + f.slv;
+    for (let k = 0; k < n; k++) { const a = f.h + (k / (n - 1) - .5) * 1.1, m = new X.Mesh(AR.missileG, AR.missileM); m.scale.setScalar(.6); G0.add(m); AR.proj.push({ m, o: f, x: f.x + Math.sin(a) * 2.6, z: f.z + Math.cos(a) * 2.6, h: a, sp: 40 + k * 1.5, tg: T[k % (T.length || 1)], life: 3, dm: 9 }); } sfx('launch', f.x, f.z, 1.2);
+  }
+  // Brute: repairs itself and clears the space around it.
+  function heart(f) {
+    if (owns(f)) f.hp = Math.min(100, f.hp + 30 + 6 * f.slv); f.slow = f.stun = 0; sfx('shield', f.x, f.z, 1); sfx('stomp', f.x, f.z, .8); ring(f.x, f.z, 13, 0x7be3a2, .45); puff(f.x, 1.2, f.z, 6, .5, 'glow');
+    for (const o of enemies(f)) { const dx = o.x - f.x, dz = o.z - f.z, d = Math.hypot(dx, dz); if (d < 13) { damage(o, 10, f, 'Iron Heart'); knock(o, dx / (d || 1) * 20, dz / (d || 1) * 20); } }
+  }
+  // Kestrel: rivals crawl, and what they have fired drops.
+  function slowmo(f) {
+    sfx('emp', f.x, f.z, 1); ring(f.x, f.z, 45, 0x6fb8ff, .9); const T = 4 + .5 * f.slv;
+    for (const o of enemies(f)) if (Math.hypot(o.x - f.x, o.z - f.z) < 45) { o.slow = Math.max(o.slow, T); o.gunT = 0; if (o.me) v *= .5; else o.v *= .5; }
+    for (let i = AR.proj.length - 1; i >= 0; i--) { const p = AR.proj[i]; if (p.o !== f && !mate(p.o, f)) { puff(p.x, 1, p.z, 2, .3); G0.remove(p.m); AR.proj.splice(i, 1); } }
+  }
+  const cracks = [];
+  function crack(x0, z0, hh, L) {
+    const n = Math.round(L / .8), P = [], c = Math.cos(hh), s = Math.sin(hh); let off = 0; for (let i = 0; i <= n; i++) { off = off * .86 + (Math.random() - .5) * 1.1; P.push([i / n * L, off, (1 - i / n) * .55 + .10, Math.random(), Math.random()]); }
+    // A torn, dark fissure with a molten core; side cracks fork off it.
+    const strip = (k, y, col, add) => { const pos = [], idx = []; const seg = (a, b, wa, wb) => { const o = pos.length / 3; for (const [q, w] of [[a, wa], [b, wb]]) for (const e of [-1, 1]) { const v = q[1] + e * w * k; pos.push(x0 + s * q[0] + c * v, y, z0 + c * q[0] - s * v); } idx.push(o, o + 2, o + 1, o + 1, o + 2, o + 3); }; P.forEach((q, i) => { const w = q[2] * (.45 + .9 * q[3]), p = P[i - 1]; if (!i) return; seg(p, q, p[2] * (.45 + .9 * p[3]), w); const d = q[3] < .5 ? 1 : -1, l = q[4] > .55 ? 1 + 2.4 * q[4] * q[2] : 0; seg(q, [q[0] + l * .7, q[1] + d * l], l ? .13 : 0, 0); });
+      const G = new X.BufferGeometry(); G.setAttribute('position', new X.Float32BufferAttribute(pos, 3)); G.setIndex(idx); G.setDrawRange(0, 0); const m = new X.Mesh(G, new X.MeshBasicMaterial({ color: col, transparent: true, side: X.DoubleSide, toneMapped: !add, depthWrite: false })); m.frustumCulled = false; m.renderOrder = add ? 3 : 2; G0.add(m); m.n = idx.length; return m; };
+    const m0 = strip(1, .06, 0x0b0706, false), m = strip(.34, .075, 0xff5a1c, true); cracks.push({ m, m0, t: 0, n: m.n, x0, z0, s, c, L, e: 0 });
+  }
+  function cracksTick(dt) { for (let i = cracks.length - 1; i >= 0; i--) { const k = cracks[i]; k.t += dt; const u = Math.min(1, k.t / .35); k.m.geometry.setDrawRange(0, Math.floor(u * k.n / 6) * 6); k.m0.geometry.setDrawRange(0, Math.floor(u * k.n / 6) * 6); while (k.e < u * k.L) { puff(k.x0 + k.s * k.e, .8, k.z0 + k.c * k.e, 3, .5); if (k.e % 9 < 3) puff(k.x0 + k.s * k.e, .6, k.z0 + k.c * k.e, 5, .7, 'smoke'); k.e += 3; } k.m0.material.opacity = k.m.material.opacity = Math.max(0, 1 - Math.max(0, k.t - 1.4) / 1.4); k.m.material.color.setRGB(1, .35 * Math.max(.1, 1 - k.t * .4), .1 * Math.max(0, 1 - k.t)); if (k.t > 2.8) { for (const o of [k.m, k.m0]) { G0.remove(o); o.geometry.dispose(); o.material.dispose(); } cracks.splice(i, 1); } } }
   function titan(f) { f.titan = 8 + f.slv; f.cannon = 1; sfx('servo', f.x, f.z, 1.2); if (!f.kit) { f.kit = mechKit(); f.g.add(f.kit); } f.kit.visible = true; setTimeout(() => { if (f.titan > 0) stomp(f); }, 650); }
   function stomp(f) { sfx('stomp', f.x, f.z, 1.3); ring(f.x, f.z, 12, 0xff9a2e, .4); for (const o of enemies(f)) { const dx = o.x - f.x, dz = o.z - f.z, d = Math.hypot(dx, dz); if (d < 12) { damage(o, 16 * (1 - d / 18), f, 'the Titan stomp'); knock(o, dx / (d || 1) * 18, dz / (d || 1) * 18); } } puff(f.x, .5, f.z, 9, .6, 'smoke'); }
   function liftModel(f, hgt) {
     for (const c of f.g.children) { if (c === f.kit || c.userData.arShield) continue; if (c.userData.by == null) c.userData.by = c.position.y; c.position.y = c.userData.by + hgt; }
   }
   function titanTick(f, dt) {
+    f.whl = Math.max(0, (f.whl || 0) - dt); f.pit = f.whl ? .40 * Math.sin(PI * Math.pow(1 - f.whl / .62, 1.6)) : 0;
     const target = f.titan > 0 ? 2.1 : 0; f.lift += (target - f.lift) * Math.min(1, dt * 5); if (Math.abs(f.lift) < .005 && !f.titan) f.lift = 0;
     if (!f.kit) return; f.kit.visible = f.lift > .05; if (!f.kit.visible) { liftModel(f, 0); for (const w of (f.me ? g('wheels', []) : f.b.ws || [])) w.visible = true; return; }
     liftModel(f, f.lift); f.kit.position.y = f.lift + .35; const u = f.lift / 2.1;
@@ -601,7 +674,7 @@
     else if (f.w === 'shock' && enemies(f).some((o) => Math.hypot(o.x - f.x, o.z - f.z) < 10)) { fire(f); act = true; }
     if (f.sk >= 1) {
       const n12 = enemies(f).filter((o) => Math.hypot(o.x - f.x, o.z - f.z) < 22).length;
-      const go = { concept: n12 >= 1, veyronis: tg && d < 70, auron: tg && d < 40 && a < .3, b8v: enemies(f).some((o) => Math.hypot(o.x - f.x, o.z - f.z) < 55), b8k: tg && d < 30 && a < .4, b8z: n12 >= 2 || (n12 >= 1 && f.hp < 50) }[f.car];
+      const go = { concept: n12 >= 1, veyronis: tg && d < 70, auron: tg && d < 40 && a < .3, b8v: enemies(f).some((o) => Math.hypot(o.x - f.x, o.z - f.z) < 55), b8k: tg && d < 30 && a < .4, b8z: n12 >= 2 || (n12 >= 1 && f.hp < 50), fiend: tg && d < 38 && a < .22, vanta: tg && d < 60, razor: tg && d < 40 && a < .18, mantis: tg && d < 60, brute: f.hp < 55, kestrel: n12 >= 1 }[f.car];
       // AI allies wait up to eight seconds for a human teammate whose skill is nearly ready, then follow it up for the combo.
       const human = f.ally ? AR.F.filter((o) => (o.me || o.net) && o.alive && !o.gone) : [], cue = human.some((o) => o.skAt && performance.now() - o.skAt < COMBO_MS - 500);
       t.hold = human.some((o) => o.sk > .7) ? (t.hold || performance.now()) : 0;
@@ -654,7 +727,7 @@
       if (close < 5) continue;
       const now = performance.now(); if (a.ramT && now - a.ramT < 350 && a.ramW === b) continue; a.ramT = now; a.ramW = b;
       // Whoever drives into whom deals the damage; inferno triples it.
-      const toB = Math.max(0, va_ - 4) * .8 * (a.inferno > 0 ? 2 : 1) * (1 + .15 * (a.gear ? a.gear.ram : 0)), toA = Math.max(0, vb_ - 4) * .8 * (b.inferno > 0 ? 2 : 1) * (1 + .15 * (b.gear ? b.gear.ram : 0));
+      const toB = Math.max(0, va_ - 4) * .8 * (a.inferno > 0 ? 2 : 1) * (1 + .15 * (a.gear ? a.gear.ram : 0)) * bear(a), toA = Math.max(0, vb_ - 4) * .8 * (b.inferno > 0 ? 2 : 1) * (1 + .15 * (b.gear ? b.gear.ram : 0)) * bear(b);
       damage(b, toB, a, a.inferno > 0 ? 'an inferno ram' : 'a ram'); damage(a, toA, b, b.inferno > 0 ? 'an inferno ram' : 'a ram');
       knock(b, nx * (6 + toB * .5), nz * (6 + toB * .5)); knock(a, -nx * (6 + toA * .5), -nz * (6 + toA * .5));
       a.v *= .6; b.v *= .6; sfx('crash', (a.x + b.x) / 2, (a.z + b.z) / 2, Math.min(1, close / 25));
@@ -725,7 +798,7 @@
     for (const f of AR.F) {
       if (f.me) continue; const b = f.b; b.v = f.v; b.p = -1000 - f.i * 100;
       const dead = !f.alive && (f.gone || (!AR.team && f.rt < 2.6));
-      b.g.position.set(f.x, dead ? -60 : (!f.alive ? .4 : .02), f.z); b.g.rotation.set(0, f.h, !f.alive ? .5 : 0, 'YXZ');
+      b.g.position.set(f.x, dead ? -60 : (!f.alive ? .4 : .02), f.z); b.g.rotation.set(-(f.pit || 0), f.h, !f.alive ? .5 : 0, 'YXZ'); if (f.pit) b.g.position.y += Math.sin(f.pit) * 1.42;
       for (const w of b.ws || []) w.rotation.x += f.v * dt / .36;
     }
     shields();
@@ -1105,6 +1178,7 @@ ${AR.net ? '' : '<button style="background:#e8761f;color:#fff" data-again>Battle
       const r = rt.apply(this, arguments);
       try {
         const me = AR.on && AR.F[0];
+        if (me && me.pit && !g('inside', false)) { car.rotation.x -= me.pit; car.position.y += Math.sin(me.pit) * 1.42; }
         if (me && me.lift > .05 && !g('inside', false)) {
           const c = window._cy || h, L = me.lift;
           cam.position.x -= Math.sin(c) * L * 1.6; cam.position.z -= Math.cos(c) * L * 1.6; cam.position.y += L * 1.5;
