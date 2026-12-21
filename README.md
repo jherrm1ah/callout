@@ -35,6 +35,7 @@ Without Twilio keys, or when the page is opened without the server, the call hap
 - **Circuit**: a live timing tower at the start/finish line (positions, gaps, lap), floodlight towers around every track that light it at dusk and night, tail-light trails at night, a chequered flag on the gantry from the final lap, and fireworks when you finish.
 - **Effects** (Graphics: High, WebGL2): 4x anti-aliasing, bloom, a colour grade per time of day (crisp day, golden dusk, cool night with glowing lights), motion blur from 110 km/h, vignette and film grain. Toggle with **Effects** in the menu. If the frame rate drops below about 22 fps while racing, it switches itself off. `?fx=1` or `?fx=0` in the URL forces it.
 - **Realism**: circuit asphalt with aggregate, rubbered racing line, sealed cracks and white edge lines (no road markings); a sky with a sun disc, haze and drifting clouds; a crowd in real clothing colours sitting in roof shade; reflections that dim at dusk and night; a dark leather dashboard. The chase camera swings with the car in corners and pulls back with speed.
+- **Engine sound**: every car has its own engine: Car Concept a twin-turbo V6 hybrid, Veyronis a quad-turbo W16, Auron a naturally aspirated V10, B8 Velocita a cross-plane V8 with burble, B8 Black a supercharged V8 with whine, B8 Zero dual electric motors. Upgrades change the sound: engine stages open the exhaust (deeper, louder, more overrun crackle), nitro stages make the turbo whistle and blow-off louder, transmission stages add pops on upshifts and, from stage 2, straight-cut gear whine, and weight stages strip sound deadening so the cockpit gets louder. Buying an upgrade in the garage blips the engine so you hear the change.
 - **Instruments**: a tachometer with redline, gear, speed, boost and tyre temperature in chase view; in cockpit view, a windscreen display with speed, gear, shift lights and the distance to the next bend. On desktop the touch buttons and frame counter are hidden (`?touch=1` and `?debug` bring them back).
 
 ## Consent and privacy
@@ -96,7 +97,7 @@ game (browser) ──https──▶ server ──REST──▶ Twilio Voice ─�
 - `game/src/index.html`: Apex Run game source. Asset slots are `@ASSET_n@` placeholders.
 - `game/assets/`: the binary assets (HDR sky, textures, car GLB, engine/SFX WAVs, car thumbnails). `manifest.json` maps each placeholder to its file.
 - `game/src/callout.js`: the in-game side of rival calls (phone card, trigger, effects, on-screen phone).
-- `game/src/fx.js`: post-processing. `game/src/entry.js`: the Race Entry screen and best times. `game/src/circuit.js`: timing tower, floodlights, trails, flag and fireworks. `game/src/real.js`: realism pass and instruments.
+- `game/src/fx.js`: post-processing. `game/src/entry.js`: the Race Entry screen and best times. `game/src/circuit.js`: timing tower, floodlights, trails, flag and fireworks. `game/src/real.js`: realism pass and instruments. `game/src/engine.js`: engine sound for each car and upgrade.
 - `shared/rivals.js`: the five rivals, their voices, claims and tells, answer parsing and outcomes. Used by both the server and the game.
 - `server/`: the Node server (see Architecture). Dependencies: `ws`, `redis`, `@anthropic-ai/sdk`.
 - `tools/`: offline track generator and track layout specs. The generated tracks are baked into the maps in the game source. Needs `three` from npm.
