@@ -9,6 +9,7 @@
 (function () {
   const RV = window.CALLOUT_RIVALS;
   const TRIGGER_AT = 18;          // seconds into the race before the rival calls
+  const SECOND_GAP = 35;          // a second, final-lap call comes at least this long after the first
   const store = {
     get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} }
@@ -19,7 +20,9 @@
     phone: store.get('callout-phone') || '',
     token: store.get('callout-token') || '',   // signed player token from phone verification
     verify: false, engine: 'scripted',
-    fired: false, active: null, fx: null, lastTime: 0, hideAt: 0
+    hist: (() => { try { return JSON.parse(store.get('callout-hist') || '[]'); } catch (e) { return []; } })(),
+    serverRecord: null,             // the record the server keeps for a verified number
+    fired: false, fired2: false, first: null, active: null, fx: null, lastTime: 0, hideAt: 0
   };
 
   // ---- UI -----------------------------------------------------------------
@@ -59,7 +62,11 @@
     #coSet .small{font-size:11px;opacity:.65;margin-top:8px;line-height:1.4}
     #coCard .tr{margin-top:8px;max-height:120px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:3px}
     #coCard .tr div{font-size:12px;line-height:1.3}
-    #coCard .tr .me{color:#9fd0ff;text-align:right}`;
+    #coCard .tr .me{color:#9fd0ff;text-align:right}
+    #coCard .rec{font-size:11px;opacity:.7;margin-top:6px}
+    #coSet .recs{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:10px 0 2px}
+    #coSet .recs div{background:#0a1220;border:1px solid #ffffff1a;border-radius:8px;padding:6px 4px;text-align:center;font-size:10px;letter-spacing:.3px}
+    #coSet .recs b{display:block;font-size:15px;margin-top:2px}`;
 
   const card = el('div', null, stage); card.id = 'coCard';
   const menuBtn = el('button', null, $('m'));
@@ -76,6 +83,8 @@
         <input id="coCode" inputmode="numeric" autocomplete="one-time-code" placeholder="6-digit code" style="flex:2">
         <button id="coCheck" style="flex:1">Verify</button></div></div>
     </div>
+    <div class="small" style="margin-top:12px">Your reads against each rival</div>
+    <div class="recs" id="coRec" style="margin-top:4px"></div>
     <div class="ok" id="coOk"></div>
     <div class="err" id="coErr"></div>
     <div class="row"><button data-m="phone">Call my phone</button><button data-m="browser">On-screen phone</button><button data-m="off">Off</button></div>
@@ -150,7 +159,26 @@
     q('#coForget').style.display = S.verify && S.token ? '' : 'none';
     q('#coLegal').style.display = S.server === 'twilio' ? '' : 'none';
   }
-  function openSetup() { phoneIn.value = S.phone; panel.style.display = 'flex'; label(); }
+  function openSetup() {
+    phoneIn.value = S.phone; panel.style.display = 'flex'; label(); drawRecord();
+    if (S.token && S.server === 'twilio')
+      fetch('api/me', { headers: { Authorization: 'Bearer ' + S.token } }).then(r => r.ok ? r.json() : null)
+        .then(j => { if (j) { S.serverRecord = j.record; drawRecord(); } }).catch(() => {});
+  }
+  // Your reads against each rival. Phone calls are counted by the server too; show whichever knows more.
+  function recordFor() {
+    const local = RV.record(S.hist), srv = S.serverRecord || {}, out = {};
+    for (const n of names) {
+      const a = local[n] || { calls: 0, right: 0 }, b = srv[n] || { calls: 0, right: 0 };
+      out[n] = b.calls > a.calls ? b : a;
+    }
+    return out;
+  }
+  function drawRecord() {
+    const rec = recordFor();
+    q('#coRec').innerHTML = names.map(n => `<div>${esc(n)}<b>${rec[n].calls ? rec[n].right + '/' + rec[n].calls : '–'}</b></div>`).join('');
+    q('#coRec').title = 'Calls you read right against each rival';
+  }
   const effectiveMode = () => S.mode === 'phone' && (S.server !== 'twilio' || !S.phone || !verified()) ? 'browser' : S.mode;
 
   fetch('api/config').then(r => r.ok ? r.json() : null)
@@ -175,13 +203,20 @@
     return { i: best, name: names[best], context: bots[best].p > prog ? 'ahead' : 'behind' };
   }
 
-  function fire() {
+  function fire(round) {
     if (S.active || !run || done || !bots.length) return;
     const mode = effectiveMode();
     if (mode === 'off') return;
-    S.fired = true;
+    round = round === 2 ? 2 : 1;
+    if (round === 2) S.fired2 = true; else S.fired = true;
     const r = pickRival();
-    const c = S.active = { botIndex: r.i, rival: r.name, context: r.context, status: 'dialing', t0: performance.now() };
+    // A rival you busted wants revenge on the final lap.
+    if (round === 2 && S.first && S.first.key === 'busted') {
+      const i = names.indexOf(S.first.rival);
+      if (i >= 0 && bots[i]) Object.assign(r, { i, name: names[i], context: bots[i].p > prog ? 'ahead' : 'behind' });
+    }
+    const c = S.active = { botIndex: r.i, rival: r.name, context: r.context, status: 'dialing', t0: performance.now(),
+      round, prev: round === 2 && S.first ? S.first.key : undefined };
     if (mode === 'phone') phoneCall(c); else browserCall(c);
   }
 
@@ -190,7 +225,7 @@
     showCard('ring', who(c, 'Calling your phone…'));
     let v;
     try {
-      v = await api('api/callout', { phone: S.phone, rival: c.rival, context: c.context }, true);
+      v = await api('api/callout', { phone: S.phone, rival: c.rival, context: c.context, round: c.round, prev: c.prev }, true);
       if (v.status === 'failed') throw new Error(v.error || 'the call did not go through');
     } catch (e) {
       if (e.status === 401) { setToken(''); }   // token expired or revoked: verify again from the menu
@@ -232,7 +267,8 @@
 
   // On-screen phone: ring, speak the claim, then wait for 1 / 2.
   function browserCall(c) {
-    const m = RV.makeCallout(c.rival, c.context);
+    const m = RV.makeCallout(c.rival, c.context, Math.random, RV.bluffRate(S.hist));
+    if (c.round === 2) m.intro = c.prev === 'busted' ? `It's ${m.spoken}. Remember me? Final lap.` : `${m.spoken} again. Final lap.`;
     Object.assign(c, { bluff: m.bluff, line: m.line, status: 'ringing' });
     showCard('ring', who(c, 'Incoming call…'));
     ring();
@@ -256,7 +292,7 @@
     const c = S.active;
     if (e.key === '1' && c) answer(c, 'bluff');
     else if (e.key === '2' && c) answer(c, 'accept');
-    else if ((e.key === 'p' || e.key === 'P') && !e.repeat && run && !done && !S.active) fire();
+    else if ((e.key === 'p' || e.key === 'P') && !e.repeat && run && !done && !S.active) fire(S.fired ? 2 : 1);
   });
 
   // ---- outcome ---------------------------------------------------------------------
@@ -269,6 +305,15 @@
       b.top0 = b.top; b.top = Math.max(20, b.top + o.rivalDelta);
       S.fx = { b, until: time + o.seconds };
     }
+    if (c.round !== 2 || !S.first) S.first = { rival: c.rival, key: o.key, at: time };
+    if (o.key !== 'missed' || (v && v.bluff != null)) {
+      S.hist = S.hist.concat([{ rival: c.rival, choice: v && v.choice || 'none', outcome: o.key, at: Date.now() }]).slice(-60);
+      store.set('callout-hist', JSON.stringify(S.hist));
+      if (S.serverRecord && S.serverRecord[c.rival] && o.key !== 'missed') {   // keep the server copy in step until refetched
+        S.serverRecord[c.rival].calls++; if (o.key === 'busted' || o.key === 'duel') S.serverRecord[c.rival].right++;
+      }
+    }
+    const rec = recordFor()[c.rival];
     if (o.nitro === 'full') nitro = 1; else if (o.nitro === 'empty') nitro = 0;
     if (o.credits) { credits += o.credits; store.set('apex-credits', credits); }
     sign(o.title);
@@ -276,7 +321,8 @@
     const heard = v && v.heard ? `You said “${esc(v.heard)}”. ` : '';
     showCard('', `<div class="who"><span class="ico">📞</span><b>${esc(c.rival)}</b></div>
       <div class="ttl" style="color:${COLORS[o.key]}">${esc(o.title)}</div>
-      <div class="tx">${heard}${esc(truth)} ${esc(o.text)}${o.credits ? ` +${o.credits} credits.` : ''}</div>`, 6);
+      <div class="tx">${heard}${esc(truth)} ${esc(o.text)}${o.credits ? ` +${o.credits} credits.` : ''}</div>
+      ${rec && rec.calls ? `<div class="rec">Your reads on ${esc(c.rival)}: ${rec.right} of ${rec.calls}</div>` : ''}`, 6);
   }
   function endFx() { if (S.fx) { S.fx.b.top = S.fx.b.top0; S.fx = null; } }
 
@@ -310,10 +356,13 @@
   // ---- per-frame bookkeeping ----------------------------------------------------------
   function tick() {
     if (time + .5 < S.lastTime) {           // a new race started
-      endFx(); S.fired = false; S.active = null; card.style.display = 'none';
+      endFx(); S.fired = S.fired2 = false; S.first = null; S.active = null; card.style.display = 'none';
     }
     S.lastTime = time;
-    if (run && !done && count <= 0 && !S.fired && time >= TRIGGER_AT) fire();
+    if (run && !done && count <= 0 && !S.fired && time >= TRIGGER_AT) fire(1);
+    // Second call: final lap, once the first has settled and enough time has passed.
+    else if (run && !done && S.first && !S.fired2 && !S.active && typeof N !== 'undefined' &&
+             Math.floor(prog / N) + 1 >= LAPS && time - S.first.at >= SECOND_GAP) fire(2);
     const c = S.active;
     if (c && c.status === 'talking' && c.deadline && performance.now() > c.deadline) {
       land(c, RV.resolve(c.bluff, 'none'), { bluff: c.bluff });

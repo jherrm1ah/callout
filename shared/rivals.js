@@ -116,11 +116,12 @@
   const pick = (a, rnd) => a[Math.floor(rnd() * a.length) % a.length];
 
   /** Make a callout: which rival, whether they bluff, and the line they say. */
-  function makeCallout(rivalName, context, rnd = Math.random) {
+  /** bluffRate: how often this rival bluffs (0.5 by default; rivals adapt to how the player reads them). */
+  function makeCallout(rivalName, context, rnd = Math.random, bluffRate = 0.5) {
     const name = RIVALS[rivalName] ? rivalName : pick(Object.keys(RIVALS), rnd);
     const r = RIVALS[name];
     const ctx = context === 'ahead' ? 'ahead' : 'behind';
-    const bluff = rnd() < 0.5;
+    const bluff = rnd() < bluffRate;
     const line = pick((bluff ? r.bluff : r.honest)[ctx], rnd);
     return { rival: name, spoken: r.spoken, voice: r.voice, context: ctx, bluff, line,
              intro: `It's ${r.spoken}.` };
@@ -145,5 +146,26 @@
     return Object.assign({ key }, OUTCOMES[key]);
   }
 
-  return { RIVALS, OUTCOMES, PROMPT, SPEECH_HINTS, makeCallout, parseChoice, resolve };
+  /**
+   * Rivals adapt: a player who calls "bluff" most of the time meets more honest rivals, and the reverse.
+   * past: [{choice}] oldest first. Ranges 0.3 to 0.7; stays at 0.5 until there are 3 answers to go on.
+   */
+  function bluffRate(past) {
+    const answered = (past || []).filter(h => h.choice === 'bluff' || h.choice === 'accept').slice(-12);
+    if (answered.length < 3) return 0.5;
+    const callRate = answered.filter(h => h.choice === 'bluff').length / answered.length;
+    return Math.max(0.3, Math.min(0.7, 0.5 + (0.5 - callRate) * 0.8));
+  }
+
+  /** Reads per rival: { RIVAL: { calls, right } }. A read is right on BUSTED or DUEL. */
+  function record(past) {
+    const out = {};
+    for (const h of past || []) {
+      const r = out[h.rival] = out[h.rival] || { calls: 0, right: 0 };
+      r.calls++; if (h.outcome === 'busted' || h.outcome === 'duel') r.right++;
+    }
+    return out;
+  }
+
+  return { RIVALS, OUTCOMES, PROMPT, SPEECH_HINTS, makeCallout, parseChoice, resolve, bluffRate, record };
 });

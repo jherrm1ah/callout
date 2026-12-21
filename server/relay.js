@@ -9,7 +9,7 @@ const { Callouts } = require('./callouts');
 const R = require('../shared/rivals');
 const STRONG = /\b(bluff\w*|liar|lying|bring it|you'?re on|game on)\b/i;
 
-function attachRelay(server, { cfg, callouts, makeClient, log = console }) {
+function attachRelay(server, { cfg, callouts, makeClient, log = console, metrics }) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
 
   server.on('upgrade', async (req, socket, head) => {
@@ -41,6 +41,7 @@ function attachRelay(server, { cfg, callouts, makeClient, log = console }) {
       if (busy) brain.interrupt('');
       await callouts.finish(c.id, choice, heard);
       const fresh = await callouts.get(c.id);
+      if (metrics && fresh && fresh.outcome) metrics.inc('outcomes', { engine: 'live', outcome: fresh.outcome.key });
       const reply = lineOverride || (fresh && fresh.outcome ? fresh.outcome.reply : R.OUTCOMES.missed.reply);
       say(reply, true, false);
       await callouts.addLine(c.id, 'rival', reply).catch(() => {});
@@ -55,8 +56,12 @@ function attachRelay(server, { cfg, callouts, makeClient, log = console }) {
       const fresh = await callouts.get(c.id);
       const extra = pushed ? 'Time is nearly up. Demand that they make their call right now: bluff, or bring it.' : '';
       let spoken = '';
-      const run = busy = brain.turn(text, fresh && fresh.race, tok => { spoken += tok; say(tok, false); }, extra)
-        .catch(e => { log.error('[relay] model error:', e.message); return { error: true }; });
+      const t0 = Date.now();
+      const run = busy = brain.turn(text, fresh && fresh.race, tok => {
+        if (!spoken && metrics) metrics.observe('rival_first_token', Date.now() - t0);   // how long the player waits
+        spoken += tok; say(tok, false);
+      }, extra)
+        .catch(e => { log.error('[relay] model error:', e.message); if (metrics) metrics.inc('model_errors', { status: e.status || 'none' }); return { error: true }; });
       const res = await run;
       if (busy === run) busy = null;
       if (res.aborted || done) return;

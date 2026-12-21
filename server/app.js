@@ -1,6 +1,9 @@
 // HTTP routes: the game page, player verification, callouts, and Twilio's webhooks.
 const http = require('http');
 const fs = require('fs');
+const zlib = require('zlib');
+const crypto = require('crypto');
+const { Metrics } = require('./metrics');
 const T = require('./twilio');
 const auth = require('./auth');
 const { Callouts } = require('./callouts');
@@ -11,8 +14,8 @@ const R = require('../shared/rivals');
 const E164 = /^\+[1-9]\d{7,14}$/;
 const cleanPhone = p => String(p || '').replace(/[\s().-]/g, '');
 
-function createApp({ cfg, store, makeClient, log = console }) {
-  const callouts = new Callouts(store);
+function createApp({ cfg, store, makeClient, log = console, metrics = new Metrics() }) {
+  const callouts = new Callouts(store, cfg.secret);
   const tw = Object.assign({}, cfg.twilio);
   const mode = cfg.twilio.enabled ? 'twilio' : 'browser';
 
@@ -53,6 +56,7 @@ function createApp({ cfg, store, makeClient, log = console }) {
     if (!await limit('vs:' + phone, cfg.maxVerifyPerHour, 3600) || !await limit('vsip:' + ip(req), cfg.maxVerifyPerHour * 4, 3600))
       return send(res, 429, { error: 'Too many codes requested. Try again later.' });
     await T.startVerification(tw, phone);
+    metrics.inc('verify_started');
     send(res, 200, { sent: true });
   }
   async function verifyCheck(req, res) {
@@ -61,6 +65,7 @@ function createApp({ cfg, store, makeClient, log = console }) {
     if (!E164.test(phone) || !/^\d{4,10}$/.test(code)) return send(res, 400, { error: 'Enter the code from the text message' });
     if (!await limit('vc:' + phone, 10, 3600)) return send(res, 429, { error: 'Too many attempts. Try again later.' });
     if (!await T.checkVerification(tw, phone, code)) return send(res, 401, { error: 'That code is wrong or has expired' });
+    metrics.inc('verify_approved');
     // Record consent: this number asked to receive game calls.
     await store.set('consent:' + phone, { at: Date.now(), ip: ip(req) }, 400 * 24 * 3600);
     await store.del('revoked:' + phone);
@@ -71,7 +76,33 @@ function createApp({ cfg, store, makeClient, log = console }) {
     if (!p) return send(res, 401, { error: 'Not signed in' });
     await store.set('revoked:' + p.phone, Date.now(), 100 * 24 * 3600);
     await store.del('consent:' + p.phone);
+    await callouts.forgetHistory(p.phone);
     send(res, 200, { forgotten: true });
+  }
+
+  // The player's record against each rival, from the server's memory of their calls.
+  async function me(req, res) {
+    const p = await player(req);
+    if (!p) return send(res, 401, { error: 'Not signed in' });
+    send(res, 200, { phone: '•••• ' + p.phone.slice(-4), record: R.record(await callouts.history(p.phone)) });
+  }
+
+  // ---- the game page: gzip once, then serve from memory with an ETag ----------------
+  let pageCache = null;
+  function page(req, res) {
+    let st; try { st = fs.statSync(cfg.page); } catch { return send(res, 500, 'Run "npm run build" first.', 'text/plain'); }
+    if (!pageCache || pageCache.mtime !== st.mtimeMs) {
+      const raw = fs.readFileSync(cfg.page);
+      pageCache = { mtime: st.mtimeMs, raw, gz: zlib.gzipSync(raw, { level: 9 }),
+        etag: '"' + crypto.createHash('sha1').update(raw).digest('base64url').slice(0, 20) + '"' };
+    }
+    const h = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ETag: pageCache.etag, Vary: 'Accept-Encoding',
+      'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
+    if (req.headers['if-none-match'] === pageCache.etag) { res.writeHead(304, h); return res.end(); }
+    const gz = /\bgzip\b/.test(req.headers['accept-encoding'] || '');
+    const body = gz ? pageCache.gz : pageCache.raw;
+    res.writeHead(200, Object.assign(h, { 'Content-Length': body.length }, gz ? { 'Content-Encoding': 'gzip' } : {}));
+    res.end(req.method === 'HEAD' ? undefined : body);
   }
 
   // ---- callouts ----------------------------------------------------------------
@@ -93,13 +124,17 @@ function createApp({ cfg, store, makeClient, log = console }) {
     if (!await limit('day:' + phone, cfg.maxPerPhonePerDay, 86400)) return send(res, 429, { error: 'Daily call limit reached for this number' });
     if (!await limit('hour', cfg.maxPerHour, 3600)) return send(res, 429, { error: 'The server is at its hourly call limit' });
 
-    const c = await callouts.create({ phone, rival: body.rival, context: body.context, engine: cfg.engine });
+    const c = await callouts.create({ phone, rival: body.rival, context: body.context, engine: cfg.engine,
+      round: Number(body.round), prev: body.prev });
     const base = baseUrl(req);
+    metrics.inc('calls_started', { engine: c.engine });
     try {
-      const call = await T.createCall(tw, { to: phone, url: `${base}/twilio/voice?id=${c.id}`, statusCallback: `${base}/twilio/status?id=${c.id}` });
+      const call = await T.createCall(tw, { to: phone, url: `${base}/twilio/voice?id=${c.id}`, statusCallback: `${base}/twilio/status?id=${c.id}`,
+        timeLimit: (c.engine === 'live' ? cfg.rival.maxSeconds : 30) + 30, machineDetection: cfg.machineDetection });
       await callouts.update(c.id, x => { x.callSid = call.sid; });
     } catch (e) {
       log.error('[callout] call failed:', e.message);
+      metrics.inc('calls_failed', { reason: e.code || e.status || 'network' });
       await callouts.finish(c.id, 'none', '', 'failed');
       await callouts.update(c.id, x => { x.error = e.message; });
     }
@@ -137,6 +172,12 @@ function createApp({ cfg, store, makeClient, log = console }) {
     if (!c) return xml(res, T.twiml(['Say', {}, 'This race is over.'], ['Hangup']));
 
     if (url.pathname === '/twilio/voice') {
+      // Voicemail or a fax picked up: don't waste the rival on it.
+      if (/^(machine|fax)/.test(params.AnsweredBy || '')) {
+        metrics.inc('voicemail');
+        await callouts.finish(id, 'none');
+        return xml(res, T.twiml(['Hangup']));
+      }
       if (c.engine === 'live') {
         const ws = baseUrl(req).replace(/^http/, 'ws') + `/relay?id=${c.id}&k=${auth.relayKey(cfg.secret, c.id)}`;
         return xml(res, T.twiml(['Connect', { action: `/twilio/relay-done?id=${c.id}` },
@@ -153,6 +194,7 @@ function createApp({ cfg, store, makeClient, log = console }) {
       if (choice === 'none' && attempt < 2 && !Callouts.isDone(c))
         return xml(res, T.twiml(gather(c, 2, "Didn't catch that. Bluff, or bring it?")));
       const done = await callouts.finish(id, choice, params.SpeechResult || params.Digits);
+      if (done && done.outcome) metrics.inc('outcomes', { engine: 'scripted', outcome: done.outcome.key });
       return xml(res, T.twiml(['Say', { voice: c.voice }, (done || c).outcome.reply], ['Hangup']));
     }
     if (url.pathname === '/twilio/relay-done') return xml(res, T.twiml(['Hangup']));
@@ -171,11 +213,12 @@ function createApp({ cfg, store, makeClient, log = console }) {
     const url = new URL(req.url, 'http://x');
     const p = url.pathname, m = req.method;
     try {
-      if (m === 'GET' && (p === '/' || p === '/index.html')) {
-        if (!fs.existsSync(cfg.page)) return send(res, 500, 'Run "npm run build" first.', 'text/plain');
-        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
-        return fs.createReadStream(cfg.page).pipe(res);
+      if ((m === 'GET' || m === 'HEAD') && (p === '/' || p === '/index.html')) return page(req, res);
+      if (m === 'GET' && p === '/metrics') {
+        if (!cfg.metricsToken || req.headers.authorization !== 'Bearer ' + cfg.metricsToken) return send(res, 404, { error: 'not found' });
+        return send(res, 200, metrics.text(), 'text/plain; version=0.0.4');
       }
+      if (m === 'GET' && p === '/api/me') return await me(req, res);
       if (m === 'GET' && p === '/healthz') return send(res, 200, { ok: true });
       if (m === 'GET' && p === '/api/config') return send(res, 200, { mode, engine: cfg.engine, verify: cfg.requireVerify });
       if (m === 'POST' && p === '/api/verify/start') return await verifyStart(req, res);
@@ -196,8 +239,8 @@ function createApp({ cfg, store, makeClient, log = console }) {
       if (!res.headersSent) send(res, e.status === 429 ? 429 : 502, { error: e.status ? e.message : 'server error' });
     }
   });
-  attachRelay(server, { cfg, callouts, makeClient, log });
-  return { server, callouts, store, cfg };
+  attachRelay(server, { cfg, callouts, makeClient, log, metrics });
+  return { server, callouts, store, cfg, metrics };
 }
 
 module.exports = { createApp };

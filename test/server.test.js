@@ -17,7 +17,8 @@ const mockTwilio = http.createServer((req, res) => {
   let b = ''; req.on('data', d => b += d); req.on('end', () => {
     const p = new URLSearchParams(b), out = (code, o) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); };
     if (req.url.endsWith('/Calls.json')) {
-      twilio.calls.push({ url: req.url, auth: req.headers.authorization, to: p.get('To'), from: p.get('From'), voiceUrl: p.get('Url'), events: p.getAll('StatusCallbackEvent') });
+      twilio.calls.push({ url: req.url, auth: req.headers.authorization, to: p.get('To'), from: p.get('From'), voiceUrl: p.get('Url'), events: p.getAll('StatusCallbackEvent'),
+        timeLimit: p.get('TimeLimit'), amd: p.get('MachineDetection') });
       return p.get('To') === '+15550000666' ? out(400, { message: 'unverified number' }) : out(201, { sid: 'CA' + twilio.calls.length });
     }
     if (req.url.endsWith('/Verifications')) { twilio.verifications.push(p.get('To')); return out(201, { status: 'pending' }); }
@@ -59,7 +60,7 @@ test.before(async () => {
   const twBase = await listen(mockTwilio), clBase = await listen(mockClaude);
   const cfg = config.load({ TWILIO_ACCOUNT_SID: 'ACtest', TWILIO_AUTH_TOKEN: 'secret', TWILIO_FROM_NUMBER: '+15550001111',
     TWILIO_API_BASE: twBase, TWILIO_VERIFY_BASE: twBase, TWILIO_VERIFY_SERVICE_SID: 'VAtest', SESSION_SECRET: 's3cret',
-    CALL_ENGINE: 'live', COOLDOWN_SECONDS: '0', RIVAL_MAX_SECONDS: '30' });
+    CALL_ENGINE: 'live', COOLDOWN_SECONDS: '0', RIVAL_MAX_SECONDS: '30', METRICS_TOKEN: 'mtok' });
   app = createApp({ cfg, store: new MemoryStore(), makeClient: () => new Anthropic({ apiKey: 'test', baseURL: clBase, maxRetries: 0 }),
     log: { info() {}, warn() {}, error() {} } });
   base = await listen(app.server);
@@ -310,4 +311,80 @@ test('every rival has lines for every case, and bluffs carry their tell', () => 
     for (const l of r.bluff[ctx]) assert.match(l, tells[name], `${name} bluff missing tell: ${l}`);
     for (const l of r.honest[ctx]) assert.doesNotMatch(l, tells[name], `${name} honest line has the tell: ${l}`);
   }
+});
+
+// ---- memory, voicemail, page delivery, metrics ------------------------------------------
+async function quickCall(token, say = 'Bring it on!', body = {}) {
+  const v = await (await post('/api/callout', body, token)).json();
+  const s = relay(v.id); await s.opened;
+  s.send({ type: 'setup', callSid: 'CAq' });
+  s.send({ type: 'prompt', voicePrompt: say, last: true });
+  await s.waitFor(m => m.type === 'end');
+  s.ws.close();
+  return view(v.id);
+}
+
+test('rivals remember the player: record, memory in the prompt, final-lap call, and forgetting clears it', async () => {
+  const token = await signIn('+15551230020');
+  const first = await quickCall(token, 'You are bluffing', { rival: 'KADA' });
+  await quickCall(token, 'Bring it on!', { rival: 'VOLT' });
+  const me = await (await fetch(base + '/api/me', { headers: { Authorization: 'Bearer ' + token } })).json();
+  assert.strictEqual(me.record.KADA.calls, 1);
+  assert.strictEqual(me.record.VOLT.calls, 1);
+  assert.strictEqual(me.record.KADA.right, first.outcome.key === 'busted' ? 1 : 0);
+
+  // a second call from KADA on the final lap knows the history
+  const v = await (await post('/api/callout', { rival: 'KADA', round: 2, prev: 'busted' }, token)).json();
+  const s = relay(v.id); await s.opened;
+  s.send({ type: 'setup', callSid: 'CAm' });
+  claude.replies.push({ text: 'Not this time.' });
+  s.send({ type: 'prompt', voicePrompt: 'what do you want', last: true });
+  await s.waitFor(m => m.type === 'text' && m.last);
+  const sys = claude.requests.at(-1).body.system;
+  assert.match(sys, /Your earlier calls with this player/);
+  assert.match(sys, /second call of this race/);
+  assert.match(sys, /called your bluff and was right/);
+  assert.match(sys, /against other drivers they read \d of 1/);
+  s.send({ type: 'dtmf', digit: '1' }); await s.waitFor(m => m.type === 'end'); s.ws.close();
+
+  assert.strictEqual((await post('/api/forget', {}, token)).status, 200);
+  const token2 = await signIn('+15551230020');
+  const me2 = await (await fetch(base + '/api/me', { headers: { Authorization: 'Bearer ' + token2 } })).json();
+  assert.deepStrictEqual(me2.record, {});
+});
+
+test('rivals adapt their bluff rate to how the player answers', () => {
+  const many = c => Array.from({ length: 10 }, () => ({ choice: c }));
+  assert.strictEqual(R.bluffRate([]), 0.5);
+  assert.strictEqual(R.bluffRate(many('bluff')), 0.3);     // always calls bluff: rivals tell the truth more
+  assert.strictEqual(R.bluffRate(many('accept')), 0.7);    // always accepts: rivals bluff more
+  assert.strictEqual(R.bluffRate(many('none')), 0.5);      // no answers: no adjustment
+  let n = 0; for (let i = 0; i < 2000; i++) n += R.makeCallout('ORBIT', 'ahead', Math.random, 0.3).bluff;
+  assert.ok(n > 480 && n < 720, 'bluffs about 30% of the time: ' + n);
+});
+
+test('calls carry a time limit and voicemail detection; voicemail is hung up on', async () => {
+  const token = await signIn('+15551230021');
+  const v = await (await post('/api/callout', {}, token)).json();
+  const call = twilio.calls.at(-1);
+  assert.strictEqual(call.amd, 'Enable');
+  assert.strictEqual(call.timeLimit, '60');                // RIVAL_MAX_SECONDS 30 + 30
+  const r = await hook('/twilio/voice?id=' + v.id, { CallSid: 'CA1', AnsweredBy: 'machine_start' });
+  assert.match(await r.text(), /<Hangup\/>/);
+  assert.strictEqual((await view(v.id)).status, 'missed');
+});
+
+test('the page is gzipped with an ETag, and /metrics needs its token', async () => {
+  const r = await fetch(base + '/', { headers: { 'Accept-Encoding': 'gzip' } });
+  // fetch decodes gzip itself; the headers show what was sent
+  if (r.status === 200) {
+    assert.strictEqual(r.headers.get('content-encoding'), 'gzip');
+    const etag = r.headers.get('etag'); await r.arrayBuffer();
+    assert.strictEqual((await fetch(base + '/', { headers: { 'If-None-Match': etag } })).status, 304);
+  } else assert.strictEqual(r.status, 500);              // dist/ not built in this checkout
+  assert.strictEqual((await fetch(base + '/metrics')).status, 404);
+  const m = await (await fetch(base + '/metrics', { headers: { Authorization: 'Bearer mtok' } })).text();
+  assert.match(m, /callout_calls_started\{engine="live"\} \d+/);
+  assert.match(m, /callout_outcomes\{engine="live",outcome="\w+"\} \d+/);
+  assert.match(m, /callout_voicemail 1/);
 });

@@ -70,6 +70,10 @@ test('two instances share calls, limits and revocations through Redis', { skip: 
     assert.strictEqual(done.choice, 'bluff');
     assert.deepStrictEqual(done.transcript.map(t => t.who), ['rival', 'rival']);
 
+    // the rival's memory of the call, written by B's relay, is read on A
+    const me = await (await fetch(`${A.base}/api/me`, { headers: { Authorization: 'Bearer ' + token } })).json();
+    assert.strictEqual(me.record.ORBIT.calls, 1);
+
     // a revocation on B applies on A
     assert.strictEqual((await post(B, '/api/forget', {}, token)).status, 200);
     assert.strictEqual((await post(A, '/api/callout', {}, token)).status, 401);

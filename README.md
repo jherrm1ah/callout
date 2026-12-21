@@ -19,12 +19,21 @@ In racing it's a challenge, in the game your rival literally calls you, and you 
 
 Each rival has a tell when bluffing (a word they use, a habit of speech). The game never says what it is; you learn it race by race.
 
+**Rivals remember you.** The server keeps a short record of your calls (keyed by a keyed hash of your number, for 60 days). The live rival brings it up ("you got lucky last time"), and every rival hears how well you read the others.
+
+**Rivals adapt.** If you call "bluff" most of the time, rivals start telling the truth more; if you always accept, they bluff more (between 30% and 70%). Reading the tell beats any fixed habit.
+
+**Final-lap call.** If you're still racing on the last lap, a second rival calls. A rival you BUSTED earlier comes back for revenge.
+
+Your reads against each rival (right / total) show in the **Rival calls** panel and after every call.
+
 Without Twilio keys, or when the page is opened without the server, the call happens on an on-screen phone with speech synthesis, and you answer with 1 / 2 or the buttons. Choose the mode from **Rival calls** in the menu.
 
 ## Consent and privacy
 
 - With `TWILIO_VERIFY_SERVICE_SID` set, a number is only ever called after its owner confirms a text code (Twilio Verify). The game then holds a signed token; the server never takes a phone number from the page.
-- **Forget my number** in the Rival calls panel revokes every token for that number and removes its consent record. Nothing else about the player is stored; call records expire after 15 minutes.
+- **Forget my number** in the Rival calls panel revokes every token for that number and deletes its consent record and call history. Call records expire after 15 minutes; the per-number history (rival, outcome, time) after 60 days without play.
+- Calls have a hard time limit, and when voicemail answers the server hangs up straight away (answering machine detection), so nobody gets a message left by a rival.
 - Limits per number (cooldown, calls per day), per IP and for the whole server stop the game from being used to spam phones.
 
 ## Run it locally
@@ -52,6 +61,9 @@ The repo ships a `Dockerfile` (Node 22, non-root, health check on `/healthz`). A
 2. Point `PUBLIC_URL` at the service's https address.
 3. Set `REDIS_URL` (Upstash, Redis Cloud, ElastiCache, Memorystore...). With Redis, call state, rate limits and revocations are shared, so you can run as many instances as you like behind a load balancer: a Twilio webhook or the relay websocket can land on any instance. Without Redis, run a single instance.
 4. The server shuts down gracefully on SIGTERM, letting calls in progress finish for up to 10 seconds.
+5. Set `METRICS_TOKEN` and scrape `/metrics` (Prometheus format, per instance): calls started and failed, outcomes by engine, voicemail hang-ups, model errors, verification codes sent and approved, and how long players wait for the rival's first word (`callout_rival_first_token_ms_*`).
+
+The game page (about 8 MB, assets inlined) is gzipped once in memory and served with an ETag, so repeat visits are a 304.
 
 Serverless function hosts (Vercel functions, Lambda) don't fit: the live rival needs a long-lived websocket for each call.
 

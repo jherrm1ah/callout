@@ -40,9 +40,11 @@ async function twilioPost(cfg, url, form) {
 }
 
 /** Place an outbound call. Returns the Call resource JSON. */
-async function createCall(cfg, { to, url, statusCallback, timeout = 20 }) {
+async function createCall(cfg, { to, url, statusCallback, timeout = 20, timeLimit, machineDetection }) {
   const body = new URLSearchParams({ To: to, From: cfg.from, Url: url, Method: 'POST', Timeout: String(timeout),
     StatusCallback: statusCallback, StatusCallbackMethod: 'POST' });
+  if (timeLimit) body.set('TimeLimit', String(Math.ceil(timeLimit)));      // hard cap on call length (and cost)
+  if (machineDetection) body.set('MachineDetection', 'Enable');            // AnsweredBy arrives on the voice webhook
   for (const ev of ['initiated', 'ringing', 'answered', 'completed']) body.append('StatusCallbackEvent', ev);
   return twilioPost(cfg, `${cfg.apiBase}/2010-04-01/Accounts/${cfg.accountSid}/Calls.json`, body);
 }

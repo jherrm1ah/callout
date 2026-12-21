@@ -33,6 +33,25 @@ const DECIDE_TOOL = {
   eager_input_streaming: true
 };
 
+const SAID = { busted: 'called your bluff and was right', burned: 'called your bluff but you were honest',
+  duel: 'took you on when you were honest', fooled: 'fell for your bluff', missed: 'did not answer' };
+
+/** What this rival remembers about the player: earlier calls, and this race's first call. */
+function memory(c) {
+  const lines = [];
+  const mine = (c.past || []).filter(h => h.rival === c.rival).slice(-3);
+  const others = (c.past || []).filter(h => h.rival !== c.rival);
+  if (mine.length) lines.push(`Your earlier calls with this player, oldest first: ${mine.map(h => `they ${SAID[h.outcome] || 'hung up'}`).join('; ')}.`);
+  if (others.length) {
+    const right = others.filter(h => h.outcome === 'busted' || h.outcome === 'duel').length;
+    lines.push(`Word in the paddock: against other drivers they read ${right} of ${others.length} calls right.`);
+  }
+  if (c.round === 2) lines.push(`This is the second call of this race, on the final lap.` +
+    (c.prev ? ` On the first call the player ${SAID[c.prev] || 'hung up'}.` : ''));
+  if (!lines.length) return [];
+  return ['What you remember (bring it up when it helps rattle them, at most once, and never reveal it as data):', ...lines];
+}
+
 function systemPrompt(c) {
   const truth = c.bluff
     ? `You are BLUFFING. You do not have the advantage you claimed. Try to make the player believe you anyway. ` +
@@ -45,6 +64,7 @@ function systemPrompt(c) {
     `You opened the call by saying: "${c.intro} ${c.line}"`,
     truth,
     'The player must decide: call your bluff, or accept the challenge. You want them to get it wrong.',
+    ...memory(c),
     'How you talk:',
     '- This is a live phone call. Everything you write is spoken aloud. One or two short sentences, under 25 words.',
     '- Plain spoken English only: no lists, markdown, emojis, stage directions or sound effects in brackets. Write numbers as you would say them.',
@@ -142,4 +162,4 @@ const DEFAULT_VOICES = {
 };
 const voiceFor = (cfg, rival) => (cfg.voices && cfg.voices[rival]) || (cfg.ttsProvider === 'ElevenLabs' ? DEFAULT_VOICES[rival] : undefined);
 
-module.exports = { RivalBrain, systemPrompt, raceLine, voiceFor, DECIDE_TOOL, R };
+module.exports = { memory, RivalBrain, systemPrompt, raceLine, voiceFor, DECIDE_TOOL, R };

@@ -18,12 +18,13 @@ class MemoryStore {
     v.val = String(Number(v.val) + 1); return Number(v.val);
   }
   /** Read-modify-write with no await in between, so it is atomic in one Node process. */
-  async update(k, ttlSec, fn) {
-    const v = this._get(k); if (!v) return null;
-    const next = fn(JSON.parse(v.val));
+  async update(k, ttlSec, fn, upsert = false) {
+    const v = this._get(k); if (!v && !upsert) return null;
+    const next = fn(v ? JSON.parse(v.val) : null);
     this.m.set(k, { val: JSON.stringify(next), exp: Date.now() + ttlSec * 1000 });
     return next;
   }
+  upsert(k, ttlSec, fn) { return this.update(k, ttlSec, fn, true); }
   async close() { clearInterval(this.timer); }
 }
 
@@ -44,15 +45,15 @@ class RedisStore {
     return Number(n);
   }
   // Optimistic locking: retry if another instance changed the key between read and write.
-  async update(k, ttlSec, fn) {
+  async update(k, ttlSec, fn, upsert = false) {
     for (let i = 0; i < 40; i++) {
       if (i) await new Promise(r => setTimeout(r, Math.random() * Math.min(50, 2 * i)));
       try {
         return await this.run(async c => {
           await c.watch(k);
           const s = await c.get(k);
-          if (s == null) { await c.unwatch(); return null; }
-          const next = fn(JSON.parse(s));
+          if (s == null && !upsert) { await c.unwatch(); return null; }
+          const next = fn(s == null ? null : JSON.parse(s));
           await c.multi().set(k, JSON.stringify(next), { EX: Math.ceil(ttlSec) }).exec();
           return next;
         });
@@ -60,6 +61,8 @@ class RedisStore {
     }
     throw new Error('store update conflict: ' + k);
   }
+  /** update() that also creates the key: fn receives null when it does not exist yet. */
+  upsert(k, ttlSec, fn) { return this.update(k, ttlSec, fn, true); }
   async close() { await this.ready.catch(() => {}); await this.pool.close().catch(() => {}); }
 }
 
