@@ -1,0 +1,343 @@
+// Car bodies. Every car but the Car Concept (a scanned model) is sculpted here: a lofted body and
+// cabin from profile curves, wheel arches cut in the shader, panel gaps and intakes drawn as crisp
+// shader zones, then lights, grille, aero, mirrors and wheels as geometry placed on the surface.
+// The B8 trio follows the project's own B8 design pictures (assets/b8*.jpg).
+// Exposes window.CARLAB {build(id), skinBot(bot, id), wheelSet, addAero, mergeParts, SPEC}.
+(() => {
+  const X = THREE, V3 = X.Vector3, PI = Math.PI, WR = .396;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sm = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
+
+  // Monotone cubic through [z, value] knots: smooth, and never overshoots.
+  function curve1(k) {
+    k = k.slice().sort((a, b) => a[0] - b[0]); const n = k.length, d = [], m = [];
+    for (let i = 0; i < n - 1; i++) d.push((k[i + 1][1] - k[i][1]) / (k[i + 1][0] - k[i][0]));
+    m.push(d[0]); for (let i = 1; i < n - 1; i++) m.push(d[i - 1] * d[i] <= 0 ? 0 : 2 * d[i - 1] * d[i] / (d[i - 1] + d[i])); m.push(d[n - 2]);
+    return (z) => { if (z <= k[0][0]) return k[0][1]; if (z >= k[n - 1][0]) return k[n - 1][1]; let i = 0; while (z > k[i + 1][0]) i++; const h = k[i + 1][0] - k[i][0], t = (z - k[i][0]) / h, t2 = t * t, t3 = t2 * t; return (2 * t3 - 3 * t2 + 1) * k[i][1] + (t3 - 2 * t2 + t) * h * m[i] + (-2 * t3 + 3 * t2) * k[i + 1][1] + (t3 - t2) * h * m[i + 1]; };
+  }
+  // Catmull-Rom through section points; `per` samples a span.
+  function section(p, per) {
+    const out = [], n = p.length, at = (i) => i < 0 ? [-p[-i][0], p[-i][1]] : i >= n ? [-p[2 * n - 2 - i][0], p[2 * n - 2 - i][1]] : p[i];
+    for (let i = 0; i < n - 1; i++) for (let s = 0; s < per; s++) { const t = s / per, a = at(i - 1), b = at(i), c = at(i + 1), e = at(i + 2); out.push([0, 1].map((q) => .5 * (2 * b[q] + (c[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * c[q] - e[q]) * t * t + (3 * b[q] - a[q] - 3 * c[q] + e[q]) * t * t * t))); }
+    out.push(p[n - 1].slice()); return out;
+  }
+  function skin(rings) {
+    const M = rings[0].length, pos = [], idx = []; for (const r of rings) for (const v of r) pos.push(v[0], v[1], v[2]);
+    for (let k = 0; k < rings.length - 1; k++) for (let j = 0; j < M; j++) { const a = k * M + j, b = k * M + (j + 1) % M, c = a + M, d = b + M; idx.push(a, b, c, b, d, c); }
+    const g = new X.BufferGeometry(); g.setAttribute('position', new X.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    let top = 0; for (let i = 0; i < pos.length / 3; i++) if (pos[i * 3 + 1] > pos[top * 3 + 1]) top = i;
+    if (g.attributes.normal.getY(top) < 0) { for (let i = 0; i < idx.length; i += 3) { const t = idx[i]; idx[i] = idx[i + 1]; idx[i + 1] = t; } g.setIndex(idx); g.computeVertexNormals(); }
+    return g;
+  }
+  const mirror = (half) => half.concat(half.slice(1, -1).reverse().map((v) => [-v[0], v[1]]));
+
+  function bodyGeo(q) {
+    const c = {}; for (const k of ['hw', 'yS', 'yC', 'yb', 'tk']) c[k] = curve1(q[k]);
+    const K = 116, rings = [], ringAt = (z) => {
+      const w = c.hw(z), s = c.yS(z), h = c.yC(z), b = c.yb(z), t = c.tk(z), H = s - b, xs = q.xs || .8, fr = Math.max(...[q.wf, q.wr].map((a) => 1 - sm(.3, .62, Math.abs(z - a))));
+      return mirror(section([[0, b], [w * .78, b], [w * .92, b + .035], [w * .955 - t * .35, b + H * .2], [w - t, b + H * .45], [w, b + H * .76], [w * .955, b + H * .93], [w * xs, s], [w * (xs - .2 + .06 * fr), h + (s - h) * (.42 + .44 * fr)], [w * .34, h + .004], [0, h]], 6));
+    };
+    const warp = (v, ze, sg, L) => { const f = sm(ze - sg * .55, ze, v[2]) * (sg > 0 ? 1 : 1), k = sg > 0 ? f : 1 - sm(ze, ze + .55, v[2]); v[2] -= sg * k * (L.bow * Math.pow(Math.abs(v[0]) / .95, 2.2) + L.lean * (v[1] - .42)); return v; };
+    const fin = (r) => r.map((v) => warp(warp(v.slice(), q.zF, 1, q.nose), q.zR, -1, q.rear));
+    const cap = (ze, sg) => {
+      const base = ringAt(ze), b = c.yb(ze), t = Math.max(...base.map((v) => v[1])), ym = (b + t) / 2, hh = (t - b) / 2, w = c.hw(ze), R = .085, out = [];
+      for (let j = 1; j <= 5; j++) { const a = j / 5 * PI / 2, e = R * (1 - Math.cos(a)); out.push(base.map((v) => [v[0] * (w - e) / w, ym + (v[1] - ym) * (hh - e) / hh, ze + sg * R * Math.sin(a)])); }
+      const l = out[4]; for (let j = 1; j <= 7; j++) { const s = Math.max(.001, 1 - j / 7); out.push(l.map((v) => [v[0] * s, ym + (v[1] - ym) * s, v[2] + sg * .02 * (1 - s * s)])); }
+      return out;
+    };
+    rings.push(...cap(q.zR, -1).reverse()); for (let k = 0; k <= K; k++) { const z = q.zR + (q.zF - q.zR) * k / K; rings.push(ringAt(z).map((v) => [v[0], v[1], z])); } rings.push(...cap(q.zF, 1));
+    return skin(rings.map(fin));
+  }
+  function cabGeo(q) {
+    const a = q.cab, yr = curve1(a.yr), wb = curve1(a.wb), yC = curve1(q.yC), z0 = a.yr[0][0], z1 = a.yr[a.yr.length - 1][0], K = 64, rings = [];
+    for (let k = 0; k <= K; k++) {
+      const z = z1 + (z0 - z1) * k / K, b = yC(z) - .06, h = Math.max(.002, yr(z) - b), w = wb(z);
+      rings.push(mirror(section([[0, b - .02], [w * .8, b - .02], [w, b], [w * .985, b + h * .3], [w * .915, b + h * .66], [w * .8, b + h * .88], [w * .62, b + h * .965], [w * .3, b + h * .997], [0, b + h]], 6)).map((v) => [v[0], v[1], z - (a.bow || .22) * Math.pow(Math.abs(v[0]) / w, 2) * sm(z0 - 1.1, z0, z) + (a.bowR || .12) * Math.pow(Math.abs(v[0]) / w, 2) * (1 - sm(z1, z1 + 1, z))]));
+    }
+    return skin(rings);
+  }
+
+  // ------------------------------------------------------------------ shader zones
+  // A zone is a polygon seen from the side (z, y), from above (x, z) or from the front (x, y).
+  const f1 = (v) => { const s = (+v).toFixed(4); return s; };
+  const HEAD = `varying vec3 vP;uniform float uCp,uLiv,uTint;uniform vec3 uLivC;
+float sg2(vec2 p,vec2 a,vec2 b){vec2 q=p-a,e=b-a;return length(q-e*clamp(dot(q,e)/dot(e,e),0.,1.));}
+float ed(float d){float w=max(fwidth(d),.0008);return 1.-smoothstep(-w,w,d);}
+`;
+  const polyFn = (n, p) => `float ${n}(vec2 p){float d=1e9,s=1.;vec2 a,b;${p.map((v, i) => { const w = p[(i + 1) % p.length]; return `a=vec2(${f1(v[0])},${f1(v[1])});b=vec2(${f1(w[0])},${f1(w[1])});d=min(d,sg2(p,a,b));if((a.y>p.y)!=(b.y>p.y)&&p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x)s=-s;`; }).join('')}return s*d;}\n`;
+  const VIEW = { side: 'vec2(vP.z,vP.y)', top: 'vec2(ax,vP.z)', front: 'vec2(ax,vP.y)' };
+  function zoneMat(o, z, U) {
+    const m = new X.MeshPhysicalMaterial({ name: o.name || 'Paint 1', color: o.c, metalness: o.met != null ? o.met : .45, roughness: o.rou != null ? o.rou : .22, clearcoat: o.cc != null ? o.cc : 1, clearcoatRoughness: .04, envMapIntensity: o.env || .8, side: X.DoubleSide });
+    m.extensions = { derivatives: true };
+    let fn = '', main = 'float ax=abs(vP.x);float blk=0.,gls=0.,gap=0.,two=0.;';
+    (z.polys || []).forEach((p, i) => { fn += polyFn('z' + i, p.p); main += `if(${p.if || 'true'})${p.to || 'blk'}=max(${p.to || 'blk'},ed(z${i}(${VIEW[p.v]})));`; });
+    (z.lines || []).forEach((l) => { for (let i = 0; i < l.p.length - 1; i++) main += `if(${l.if || 'true'})gap=max(gap,ed(sg2(${VIEW[l.v]},vec2(${l.p[i].map(f1)}),vec2(${l.p[i + 1].map(f1)}))-.0035));`; });
+    main += z.glsl || '';
+    const cut = (z.arch || []).map((a) => `if((abs(vP.x)>.79||(abs(vP.x)>.45&&vP.y<.6))&&distance(vP.zy,vec2(${f1(a[0])},${f1(WR + .01)}))<${f1(a[1])})discard;`).join('');
+    const src = `sh.uniforms.uCp=U.cp;sh.uniforms.uLiv=U.liv;sh.uniforms.uLivC=U.livC;sh.uniforms.uTint=U.tint;
+sh.vertexShader='varying vec3 vP;\\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\\nvP=position;');
+sh.fragmentShader=${JSON.stringify(HEAD + fn)}+sh.fragmentShader.replace('void main() {',${JSON.stringify('void main() {\n' + cut + (z.cab ? 'if(uCp>.5)discard;' : 'if(uCp>.5&&vP.z<.55&&vP.z>-1.3)discard;'))})
+.replace('#include <color_fragment>',${JSON.stringify('#include <color_fragment>\n' + main + LIVERY + `diffuseColor.rgb=mix(diffuseColor.rgb,vec3(${new X.Color(o.c2 != null ? o.c2 : 0x0b0b0d).toArray().map(f1)}),two);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.006),blk);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.012,.016,.02)*uTint,gls);diffuseColor.rgb*=1.-.93*gap;`)})
+.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\\nroughnessFactor=mix(mix(roughnessFactor,.36,blk),.05,gls);')
+.replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\\nmetalnessFactor=mix(metalnessFactor,.1,max(blk,gls));');`;
+    // The source text differs for each car, so three.js never shares one car's program with another.
+    m.onBeforeCompile = new Function('U', `return function(sh){${src}}`)(U);
+    // `mine` stops the garage from cloning the material, `cp`/`u` hand it the cockpit cut-away switch.
+    m.userData = { mine: true, cp: 1, u: U.cp, U }; return m;
+  }
+  // Liveries, over the paint and under the black parts.
+  const LIVERY = `float lv=0.;
+if(uLiv>.5&&uLiv<1.5)lv=ed(abs(ax-.215)-.115);
+else if(uLiv>1.5&&uLiv<2.5)lv=ax>.55?ed(abs(vP.y-.46-.09*vP.z)-.035-.03*smoothstep(1.8,-1.8,vP.z)):0.;
+else if(uLiv>2.5&&uLiv<3.5)lv=ed(vP.y-.47-.06*sin(vP.z*1.3+.6));
+else if(uLiv>3.5&&uLiv<4.5)lv=ed(abs(abs(vP.x+.42)-.0)-.085);
+else if(uLiv>4.5){vec2 c=floor(vP.zy*9.+vec2(0.,vP.x*3.));float n=fract(sin(dot(c,vec2(12.9,78.2)))*43758.5);lv=step(1.-smoothstep(1.2,-2.2,vP.z)*.8,n);}
+diffuseColor.rgb=mix(diffuseColor.rgb,uLivC,lv);`;
+
+  // ------------------------------------------------------------------ the cars
+  const flat = (v) => [[-3, v], [3, v]];
+  const SPEC = {
+    // Long bonnet, black roof and bonnet insert, slashed intakes, full aero.
+    b8v: {
+      c: 0xf2b400, cal: 0xf2c200, zF: 2.18, zR: -2.12, wf: 1.36, wr: -1.36, xs: .8, nose: { bow: .34, lean: .16 }, rear: { bow: .16, lean: -.12 },
+      hw: [[2.18, .9], [1.9, .955], [1.36, 1.0], [.8, .955], [.2, .925], [-.4, .94], [-.95, 1.0], [-1.36, 1.035], [-1.8, 1.0], [-2.12, .93]],
+      yS: [[2.18, .60], [1.9, .72], [1.36, .905], [.85, .865], [.3, .79], [-.35, .80], [-.95, .905], [-1.36, .965], [-1.8, .94], [-2.12, .90]],
+      yC: [[2.18, .55], [1.9, .635], [1.4, .725], [.9, .785], [.2, .8], [-1, .84], [-1.6, .87], [-2.12, .865]],
+      yb: [[2.18, .15], [1.7, .12], [-1.6, .12], [-2.12, .24]], tk: [[2.18, .01], [1.36, .0], [.7, .07], [0, .085], [-.6, .06], [-1.36, 0], [-2.12, .02]],
+      cab: { yr: [[1.0, .78], [.55, .96], [.1, 1.125], [-.3, 1.185], [-.7, 1.165], [-1.2, 1.05], [-1.75, .89]], wb: [[1.0, .74], [.3, .79], [-.4, .8], [-1.2, .68], [-1.75, .5]] },
+      roof: 'black', lamps: 'blade', grille: 'x', intake: 'slash', wing: { y: 1.17, span: 1.8 }, wheel: 'split', pipes: 'quad', splitter: .095, badge: 'B8', plate: 'VELOCITA',
+    },
+    // The brute: round lamps, oval grille, body-colour roof, chrome pipes, blower on the bonnet.
+    b8k: {
+      c: 0x0c0d0f, met: .35, rou: .42, cc: .35, cal: 0xb01818, zF: 2.14, zR: -2.12, wf: 1.36, wr: -1.36, xs: .76, nose: { bow: .30, lean: .02 }, rear: { bow: .2, lean: .06 },
+      hw: [[2.14, .86], [1.9, .945], [1.36, 1.02], [.8, .95], [.2, .91], [-.4, .93], [-.95, 1.02], [-1.36, 1.06], [-1.8, 1.0], [-2.12, .88]],
+      yS: [[2.14, .70], [1.9, .82], [1.4, .95], [.85, .91], [.3, .84], [-.35, .85], [-.95, .955], [-1.36, 1.0], [-1.8, .94], [-2.12, .84]],
+      yC: [[2.14, .66], [1.9, .745], [1.4, .83], [.9, .865], [.2, .86], [-1, .88], [-1.6, .88], [-2.12, .80]],
+      yb: [[2.14, .15], [1.7, .12], [-1.6, .12], [-2.12, .22]], tk: [[2.14, .0], [1.36, .0], [.7, .06], [0, .07], [-.6, .05], [-1.36, 0], [-2.12, .0]],
+      cab: { yr: [[.92, .85], [.5, 1.04], [.1, 1.2], [-.3, 1.255], [-.7, 1.23], [-1.25, 1.09], [-1.85, .87]], wb: [[.92, .70], [.3, .755], [-.4, .77], [-1.2, .66], [-1.85, .46]] },
+      roof: 'body', lamps: 'round', grille: 'oval', intake: 'gill', blower: true, duck: .07, wheel: 'multi', pipes: 'chrome', splitter: .06, badge: 'B8', plate: 'BLACK',
+    },
+    // The electric one: white and black, turbine-disc wheels, no wing, light bars.
+    b8z: {
+      c: 0xf1f2f2, met: .1, rou: .2, cal: 0x2a2c31, zF: 2.2, zR: -2.16, wf: 1.38, wr: -1.38, xs: .82, nose: { bow: .4, lean: .2 }, rear: { bow: .22, lean: -.16 },
+      hw: [[2.2, .88], [1.9, .945], [1.38, .985], [.8, .945], [.2, .92], [-.4, .93], [-.95, .985], [-1.38, 1.01], [-1.8, .98], [-2.16, .89]],
+      yS: [[2.2, .54], [1.9, .67], [1.38, .90], [.85, .84], [.3, .77], [-.35, .78], [-.95, .87], [-1.38, .925], [-1.8, .915], [-2.16, .885]],
+      yC: [[2.2, .50], [1.9, .6], [1.4, .70], [.9, .765], [.2, .79], [-1, .83], [-1.6, .86], [-2.16, .87]],
+      yb: [[2.2, .15], [1.7, .12], [-1.6, .12], [-2.16, .24]], tk: [[2.2, .0], [1.38, .0], [.7, .055], [0, .065], [-.6, .05], [-1.38, 0], [-2.16, .0]],
+      cab: { yr: [[1.12, .74], [.6, .955], [.15, 1.125], [-.3, 1.185], [-.75, 1.17], [-1.3, 1.055], [-2.0, .885]], wb: [[1.12, .74], [.3, .795], [-.4, .81], [-1.2, .72], [-2.0, .56]] },
+      roof: 'black', lamps: 'slim', grille: 'none', intake: 'band', wheel: 'disc', pipes: 'none', splitter: .05, badge: 'B8', plate: 'ZERO',
+    },
+    // Long-tail hypercar: teardrop cabin far forward, spine fin, bronze lower half.
+    veyronis: {
+      c: 0x5a1fd0, c2: 0xb98a3c, met: .7, rou: .2, cal: 0xe8c060, zF: 2.12, zR: -2.42, wf: 1.42, wr: -1.36, xs: .78, nose: { bow: .34, lean: .04 }, rear: { bow: .3, lean: -.3 },
+      hw: [[2.12, .84], [1.85, .95], [1.42, 1.0], [.8, .93], [.2, .90], [-.4, .95], [-.95, 1.03], [-1.36, 1.045], [-1.9, .95], [-2.42, .74]],
+      yS: [[2.12, .60], [1.85, .79], [1.42, .90], [.95, .80], [.3, .67], [-.35, .74], [-.95, .88], [-1.36, .925], [-1.9, .86], [-2.42, .76]],
+      yC: [[2.12, .47], [1.85, .53], [1.45, .6], [1.1, .68], [.2, .74], [-1, .80], [-1.6, .80], [-2.42, .73]],
+      yb: [[2.12, .13], [1.7, .1], [-1.6, .1], [-2.42, .3]], tk: [[2.12, .0], [1.42, .0], [.75, .08], [.1, .13], [-.5, .1], [-1.36, 0], [-2.42, .0]],
+      cab: { yr: [[1.42, .60], [.95, .84], [.5, 1.02], [.1, 1.105], [-.35, 1.10], [-1.1, .985], [-2.05, .78]], wb: [[1.42, .62], [.7, .74], [0, .76], [-1, .58], [-2.05, .24]], bow: .34 },
+      roof: 'body', lamps: 'bars', grille: 'slot', intake: 'scoop', two: true, fin: true, wheel: 'turbine', pipes: 'center', splitter: .07, badge: 'V', plate: 'VEYRONIS',
+    },
+    // Track weapon: short, open arches, roof scoop, swan-neck wing, dive planes.
+    auron: {
+      c: 0xe24a06, cal: 0xff6a00, zF: 2.1, zR: -1.95, wf: 1.36, wr: -1.3, xs: .84, nose: { bow: .24, lean: .1 }, rear: { bow: .05, lean: .1 },
+      hw: [[2.1, .86], [1.85, .94], [1.36, 1.0], [.85, .90], [.2, .86], [-.4, .92], [-.9, 1.02], [-1.3, 1.05], [-1.7, 1.03], [-1.95, 1.0]],
+      yS: [[2.1, .58], [1.85, .80], [1.4, .925], [1.0, .84], [.4, .68], [-.3, .74], [-.9, .92], [-1.3, .97], [-1.7, .92], [-1.95, .86]],
+      yC: [[2.1, .42], [1.85, .49], [1.45, .57], [1.1, .67], [.2, .75], [-1, .82], [-1.5, .80], [-1.95, .74]],
+      yb: [[2.1, .12], [1.7, .1], [-1.4, .1], [-1.95, .34]], tk: [[2.1, .0], [1.36, .0], [.75, .1], [.1, .15], [-.45, .1], [-1.3, 0], [-1.95, .0]],
+      cab: { yr: [[1.36, .60], [.9, .87], [.45, 1.07], [.05, 1.15], [-.4, 1.12], [-.9, .99], [-1.45, .81]], wb: [[1.36, .62], [.7, .70], [0, .72], [-.9, .60], [-1.45, .46]], bow: .3 },
+      roof: 'black', lamps: 'claw', grille: 'jaw', intake: 'scoop', scoop: true, dive: true, wing: { y: 1.24, span: 1.86, swan: true }, wheel: 'mono', pipes: 'center', splitter: .11, badge: 'A', plate: 'AURON',
+    },
+  };
+
+  // Zones shared by the family, tuned by the spec.
+  function zones(q) {
+    const f = q.wf, r = q.wr, z = { arch: [[f, .428], [r, .432]], polys: [], lines: [] }, S = 'ax>.55', P = z.polys, T = 'vP.y>.45&&ax<.8';
+    const yd = .8;
+    z.lines.push({ v: 'side', if: S, p: [[.72, .9], [.74, .55], [.66, .22], [-.36, .2]] }, { v: 'side', if: S, p: [[-.36, .2], [-.5, .45], [-.62, .62], [-.6, 1]] });      // door
+    z.lines.push({ v: 'side', if: S, p: [[f + .455, .3], [f + .53, .62], [f + .5, .75]] }, { v: 'side', if: S, p: [[r - .46, .3], [r - .55, .62], [r - .5, 1]] });      // bumpers
+    z.lines.push({ v: 'side', if: S, p: [[-.24, .655], [-.42, .665]] });                                                                                         // handle
+    if (q.cab.yr[0][0] < 1.2) z.lines.push({ v: 'top', if: 'vP.y>.45&&vP.z>.7', p: [[.70, .8], [.66, 1.4], [.5, 1.88], [0, 1.96]] });                                      // bonnet
+    else z.lines.push({ v: 'top', if: 'vP.y>.4&&vP.z>1.2', p: [[.5, 1.3], [.42, 1.75], [0, 1.82]] });
+    z.lines.push({ v: 'top', if: 'vP.y>.5&&vP.z<-1.', p: [[.5, q.zR + .75], [.62, q.zR + .22], [0, q.zR + .18]] });
+    if (q.id === 'b8v') P.push({ v: 'top', if: T + '&&vP.z>.7', p: [[-.01, 1.82], [.17, 1.84], [.44, 1.12], [.62, .7], [-.01, .7]] }, { v: 'top', if: T + '&&vP.z<-1.2', p: [[-.01, -1.2], [.6, -1.2], [.66, -2.3], [-.01, -2.3]] });
+    if (q.id === 'b8z') P.push({ v: 'top', if: T + '&&vP.z>.7', p: [[-.01, 1.72], [.36, 1.68], [.6, .95], [.6, .7], [-.01, .7]] });
+    if (q.intake === 'slash') P.push({ v: 'side', if: S, p: [[-.62, .80], [-.86, .845], [-.72, .60], [-.84, .36], [-.80, .22], [-.40, .2], [-.52, .44], [-.60, .58]] });
+    if (q.intake === 'band') P.push({ v: 'side', if: S, p: [[-.60, .86], [-.88, .9], [-.80, .60], [-.86, .2], [-.52, .2], [-.58, .5]] });
+    if (q.intake === 'gill') for (let i = 0; i < 3; i++) P.push({ v: 'side', if: S, p: [[.80 - i * .07, .70], [.775 - i * .07, .70], [.745 - i * .07, .52], [.77 - i * .07, .52]] });
+    if (q.intake === 'scoop') P.push({ v: 'side', if: S, p: [[-.28, .66], [-.80, .80], [-.84, .5], [-.78, .30], [-.5, .32]] });
+    // Sills.
+    P.push({ v: 'side', if: 'ax>.4', p: [[f - .4, .0], [f - .4, .19], [0, .175], [r + .42, .205], [r + .42, .0]] });
+    // Front fascia.
+    const F = 'vP.z>1.6';
+    if (q.grille === 'x') P.push({ v: 'front', if: F, p: [[-.01, .47], [.36, .455], [.52, .33], [.70, .50], [.80, .46], [.70, .27], [.92, .24], [.92, .05], [-.01, .05]] });
+    if (q.grille === 'oval') P.push({ v: 'front', if: F, p: [...Array(20)].map((_, i) => { const a = i / 20 * 2 * PI; return [.47 * Math.sign(Math.cos(a)) * Math.pow(Math.abs(Math.cos(a)), .8), .45 + .135 * Math.sin(a)]; }) }, { v: 'front', if: F, p: [[.56, .30], [.86, .34], [.86, .2], [.5, .19]] });
+    if (q.grille === 'none') P.push({ v: 'front', if: F, p: [[-.01, .37], [.40, .37], [.60, .24], [.95, .24], [.95, .05], [-.01, .05]] });
+    if (q.grille === 'slot') P.push({ v: 'front', if: F, p: [[-.01, .30], [.50, .33], [.80, .43], [.88, .20], [.6, .13], [-.01, .13]] });
+    if (q.grille === 'jaw') P.push({ v: 'front', if: F, p: [[-.01, .29], [.28, .29], [.36, .40], [.86, .46], [.92, .10], [-.01, .10]] });
+    // Tail panel and lower rear.
+    P.push({ v: 'front', if: 'vP.z<-1.7', p: q.id === 'b8k' ? [[-.01, .40], [.78, .40], [.9, .05], [-.01, .05]] : [[-.01, .74], [.78, .74], [.70, .56], [.95, .44], [.95, .05], [-.01, .05]] });
+    if (q.two) z.glsl = 'two=ax>.3?ed(vP.y-.40-.20*smoothstep(-.2,-1.6,vP.z)-.05*smoothstep(.6,1.8,vP.z)):0.;two=max(two,vP.y>.5?ed(ax-.05):0.);';
+    return z;
+  }
+  function cabZones(q) {
+    const c = q.cab, z0 = c.yr[0][0], z1 = c.yr[c.yr.length - 1][0], pk = c.yr[3][0], z = { cab: true, polys: [], lines: [] }, yr = curve1(c.yr), yC = curve1(q.yC), at = (u) => yr(u);
+    // Side glass: under the roof line, over the belt, between the pillars.
+    const top = [], bot = []; for (let k = 0; k <= 8; k++) { const u = z0 - .42 + (pk - .72 - (z0 - .42)) * k / 8; top.push([u, yC(u) + (at(u) - yC(u)) * (k < 1 ? .1 : k > 7 ? .5 : .80)]); bot.push([u, yC(u) + .035]); }
+    z.polys.push({ v: 'side', to: 'gls', if: 'ax>.36', p: [...top, ...bot.reverse()] });
+    // Windscreen and rear glass, seen from above.
+    z.polys.push({ v: 'top', to: 'gls', p: [[-.01, z0 + .1], [.7, z0 + .1], [.64, pk + .62], [.50, pk + .42], [-.01, pk + .46]] });
+    z.polys.push({ v: 'top', to: 'gls', p: [[-.01, pk - .55], [.46, pk - .55], [.36, z1 + .35], [-.01, z1 + .25]] });
+    z.lines.push({ v: 'side', if: 'ax>.36', p: [[pk - .28, .7], [pk - .24, 1.3]] });
+    if (q.two) z.glsl = 'two=ed(ax-.05);';
+    return z;
+  }
+
+  // ------------------------------------------------------------------ parts
+  const std = (o) => new X.MeshStandardMaterial(o);
+  const led = (c, i = 2.2) => std({ color: 0x111111, emissive: c, emissiveIntensity: i, roughness: .3 });
+  const shared = {};
+  const mats = () => Object.assign(shared, shared.carbon ? {} : {
+    carbon: std({ color: 0x0a0a0c, roughness: .38, metalness: .4 }), matte: std({ color: 0x070708, roughness: .9 }), chrome: std({ color: 0xb9bdc4, metalness: 1, roughness: .2 }), hot: led(0xff5a10, .5),
+    well: std({ color: 0x040405, roughness: 1, side: X.DoubleSide }), lens: new X.MeshPhysicalMaterial({ color: 0x20242a, roughness: .04, metalness: .2, clearcoat: 1 }), alu: std({ color: 0x585d66, metalness: .85, roughness: .42 }),
+  });
+
+  // Wheel designs: the scanned tyre and brake stay, the spokes are ours. Outer face at +x for the right side.
+  const WHEELS = {
+    split: (add, m) => { for (let i = 0; i < 10; i++) for (const o of [-.055, .055]) spoke(add, m, i / 10 * 2 * PI, o, .024, .035, .05); },
+    multi: (add, m) => { for (let i = 0; i < 22; i++) spoke(add, m, i / 22 * 2 * PI, 0, .014, .03, .045); },
+    disc: (add, m) => { const d = add(new X.CylinderGeometry(.268, .285, .02, 48).rotateZ(-PI / 2), m); d.position.x = .095; for (let i = 0; i < 6; i++) { const s = add(new X.BoxGeometry(.006, .13, .012), shared.alu); s.position.set(.107, Math.cos(i * PI / 3) * .17, Math.sin(i * PI / 3) * .17); s.rotation.x = i * PI / 3; } },
+    turbine: (add, m) => { for (let i = 0; i < 14; i++) spoke(add, m, i / 14 * 2 * PI, 0, .05, .014, .05, .5); },
+    mono: (add, m) => { for (let i = 0; i < 5; i++) { spoke(add, m, i / 5 * 2 * PI, 0, .05, .05, .06); for (const s of [-1, 1]) spoke(add, m, i / 5 * 2 * PI + s * .2, s * .05, .02, .035, .05); } },
+  };
+  function spoke(add, m, a, off, w, d, dish, tw = 0) {
+    const g = new X.BoxGeometry(d, .215, w, 1, 4, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i), u = (y + .1075) / .215; p.setX(i, p.getX(i) + dish * u * u); p.setZ(i, p.getZ(i) * (.75 + .5 * u) + off * (u - .2)); }
+    g.rotateY(tw); g.translate(.05, .155, 0); g.rotateX(a); g.computeVertexNormals(); add(g, m);
+  }
+  function wheelSet(kind, q) {
+    mats(); const rim = std({ name: 'Rim1', color: q.rim != null ? q.rim : 0x101113, metalness: .75, roughness: .32 }); rim.userData = { mine: true };
+    const cal = std({ name: 'Brake', color: q.cal, metalness: .3, roughness: .4 }); cal.userData = { mine: true };
+    return ORIG.w.map((w0) => {
+      const sx = Math.sign(w0.position.x), front = w0.position.z > 0, p = w0.clone(true); p.position.set(sx * (front ? q.xf : q.xr), WR, front ? q.wf : q.wr); p.rotation.set(0, 0, 0); p.userData = { w: 1 };
+      p.traverse((o) => { if (!o.isMesh) return; o.castShadow = true; if (kind && /^Rim/.test(o.material.name)) o.visible = false; else if (o.material.name === 'Brake') o.material = cal; else if (/^Rim/.test(o.material.name)) { o.material = o.material.clone(); o.material.userData = { mine: true }; } });
+      if (kind) {
+        const h = new X.Group(); h.scale.set(sx, 1.13, 1.13); const add = (g, m) => { const o = new X.Mesh(g, m); o.castShadow = true; h.add(o); return o; };
+        add(new X.TorusGeometry(.262, .013, 8, 44).rotateY(PI / 2), rim).position.x = .115; add(new X.CylinderGeometry(.27, .27, .2, 40, 1, true).rotateZ(PI / 2), shared.well).position.x = .01;
+        add(new X.CylinderGeometry(.2, .2, .012, 36).rotateZ(PI / 2), shared.alu).position.x = -.01;
+        add(new X.CylinderGeometry(.036, .05, .05, 20).rotateZ(-PI / 2), rim).position.x = .07; add(new X.CylinderGeometry(.02, .02, .06, 12).rotateZ(-PI / 2), shared.chrome).position.x = .075;
+        WHEELS[kind](add, rim); p.add(h); mergeParts(p);
+      }
+      return p;
+    });
+  }
+
+  function plateTex(big, small, dark) { const c = document.createElement('canvas'); c.width = 256; c.height = 112; const g = c.getContext('2d'); g.fillStyle = dark ? '#08090b' : '#0b0c0e'; g.fillRect(0, 0, 256, 112); g.fillStyle = '#e9edf2'; g.textAlign = 'center'; g.font = `900 ${big.length > 3 ? Math.min(64, 330 / big.length | 0) : 64}px Inter,system-ui,sans-serif`; g.fillText(big, 128, 66); g.font = '700 20px Inter,system-ui,sans-serif'; g.fillStyle = '#9aa3ad'; g.fillText(small.split('').join(' '), 128, 97); const t = new X.CanvasTexture(c); t.encoding = X.sRGBEncoding; t.anisotropy = 4; return t; }
+
+  // Bakes every plain part under `root` into one mesh per material.
+  function mergeParts(root, skip = () => false) {
+    root.updateMatrixWorld(true); const inv = root.matrixWorld.clone().invert(), by = new Map(), dead = [], v = new V3(), nm = new X.Matrix3();
+    root.traverse((o) => { if (!o.isMesh || !o.visible || skip(o)) return; const k = o.material.uuid + (o.userData.roof ? 'r' : ''); if (!by.has(k)) by.set(k, { mat: o.material, roof: !!o.userData.roof, sh: false, pos: [], nor: [], uv: ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap'].some((t) => o.material[t]) && o.geometry.attributes.uv ? [] : null, idx: [] }); const q = by.get(k), g = o.geometry, M = new X.Matrix4().multiplyMatrices(inv, o.matrixWorld), p = g.attributes.position, n = g.attributes.normal, u = g.attributes.uv, b = q.pos.length / 3, ua = u && (u.array || (u.data && u.data.array)), uk = u && u.normalized && ua ? 1 / ({ Uint16Array: 65535, Int16Array: 32767, Uint8Array: 255, Int8Array: 127 }[ua.constructor.name] || 1) : 1; nm.getNormalMatrix(M); q.sh = q.sh || o.castShadow;
+      for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(M); q.pos.push(v.x, v.y, v.z); v.fromBufferAttribute(n, i).applyMatrix3(nm).normalize(); q.nor.push(v.x, v.y, v.z); if (q.uv) q.uv.push(u ? u.getX(i) * uk : 0, u ? u.getY(i) * uk : 0); }
+      const flip = M.determinant() < 0, I = g.index, c = I ? I.count : p.count; for (let i = 0; i < c; i += 3) { const a = [0, 1, 2].map((k2) => b + (I ? I.getX(i + k2) : i + k2)); q.idx.push(a[0], a[flip ? 2 : 1], a[flip ? 1 : 2]); } dead.push(o); });
+    dead.forEach((o) => o.parent.remove(o));
+    for (const q of by.values()) { const g = new X.BufferGeometry(); g.setAttribute('position', new X.Float32BufferAttribute(q.pos, 3)); g.setAttribute('normal', new X.Float32BufferAttribute(q.nor, 3)); if (q.uv) g.setAttribute('uv', new X.Float32BufferAttribute(q.uv, 2)); g.setIndex(q.idx); const o = new X.Mesh(g, q.mat); o.castShadow = q.sh; o.userData.roof = q.roof; root.add(o); }
+    for (const c of root.children.slice()) if (!c.isMesh && !c.name && !c.userData.keep) { let any = false; c.traverse((o) => { if (o.isMesh) any = true; }); if (!any) root.remove(c); }
+    return root;
+  }
+  // Aero that the garage can swap, in a group named 'aero'. `top(x, z)` is the car's surface seen from above.
+  function addAero(root, top, q) {
+    mats(); const C = shared.carbon, add = (g, m, x = 0, y = 0, z = 0, p = root) => { const o = new X.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; }, box = (w, h, d) => new X.BoxGeometry(w, h, d);
+    const aero = new X.Group(); aero.name = 'aero'; root.add(aero);
+    const wing = (o) => {
+      const gr = new X.Group(), sh = new X.Shape(), wz = q.zR + .1; [[.2, 0], [.02, .022], [-.17, .006], [-.19, .035], [0, .062], [.2, .04]].forEach(([u, y], i) => i ? sh.lineTo(u, y) : sh.moveTo(u, y)); const g = new X.ExtrudeGeometry(sh, { depth: o.span, bevelEnabled: false }); g.translate(0, 0, -o.span / 2); g.rotateY(PI / 2); add(g.rotateX(.0), C, 0, o.y, wz, gr);
+      for (const s of [-1, 1]) { add(box(.014, .15, .4), C, s * o.span / 2, o.y + .01, wz, gr); const f = top(s * .42, q.zR + .34), a = new V3(s * .42, f.y - .04, f.z), b = new V3(s * .42, o.y + (o.swan ? .09 : .0), wz + (o.swan ? .12 : .06)), pts = o.swan ? [a, new V3(s * .42, o.y - .1, f.z + .06), new V3(s * .42, o.y + .1, wz + .24), new V3(s * .42, o.y + .05, wz + .06)] : [a, b]; const c = new X.CatmullRomCurve3(pts); add(new X.TubeGeometry(c, 20, .02, 8).scale(1, 1, 1), C, 0, 0, 0, gr); }
+      return gr;
+    };
+    const duck = (h) => { const gr = new X.Group(), pos = [], idx = [], n = 24; for (let i = 0; i <= n; i++) { const x = -.84 + 1.68 * i / n, a = top(x, q.zR + .24), b = top(x, q.zR + .06), k = 1 - Math.pow(Math.abs(x) / .84, 6); pos.push(a.x, a.y + .003, a.z, x, b.y + h * k + .004, q.zR - .05 + Math.abs(x) * .1, b.x, b.y - .03, b.z); if (i < n) for (const q0 of [0, 1]) { const u = i * 3 + q0; idx.push(u, u + 1, u + 3, u + 1, u + 4, u + 3); } } const g = new X.BufferGeometry(); g.setAttribute('position', new X.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); const o = add(g, C.clone(), 0, 0, 0, gr); o.material.side = X.DoubleSide; return gr; };
+    const AERO = { stock: () => q.wing ? wing(q.wing) : q.duck ? duck(q.duck) : q.id === 'b8z' ? duck(.03) : null, none: () => null, duck: () => duck(.1), wing: () => wing({ y: 1.2, span: 1.8 }), swan: () => wing({ y: 1.34, span: 1.96, swan: true }) };
+    root.userData.aero = (k) => { while (aero.children.length) aero.remove(aero.children[0]); const o = (AERO[k] || AERO.stock)(); if (o) aero.add(mergeParts(o)); }; root.userData.aero('stock');
+  }
+  const aeroOf = (root) => root.children.find((c) => c.name === 'aero');
+  const geoCache = {};
+  function build(id) {
+    const q = Object.assign({ id }, SPEC[id]); q.xf = .85; q.xr = .875; mats();
+    const U = { cp: { value: 0 }, liv: { value: 0 }, livC: { value: new X.Color(0x0b0b0d) }, tint: { value: 1 } };
+    const G = geoCache[id] || (geoCache[id] = { body: bodyGeo(q), cab: cabGeo(q) }), root = new X.Group(), C = shared.carbon;
+    const paint = zoneMat(q, zones(q), U), body = new X.Mesh(G.body, paint); body.castShadow = body.receiveShadow = true; root.add(body);
+    const cabM = zoneMat(q.roof === 'black' ? Object.assign({}, q, { name: 'Roof', c: 0x08090b, met: .2, rou: .16, cc: 1 }) : q, cabZones(q), U), cab = new X.Mesh(G.cab, cabM); cab.castShadow = true; root.add(cab);
+    const add = (g, m, x = 0, y = 0, z = 0, p = root) => { const o = new X.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; }, box = (w, h, d) => new X.BoxGeometry(w, h, d);
+    // Rays against the plain body, for placing parts on it.
+    const probe = new X.Mesh(G.body, new X.MeshBasicMaterial({ side: X.DoubleSide })), rc = new X.Raycaster();
+    const ray = (o, d) => { rc.set(o, d); const h = rc.intersectObject(probe); return h.length ? h[0] : null; };
+    const top = (x, z) => { const h = ray(new V3(x, 3, z), new V3(0, -1, 0)); return h ? h.point : new V3(x, .7, z); };
+    const side = (s, z, y) => { const h = ray(new V3(3 * s, y, z), new V3(-s, 0, 0)); return h ? h.point : new V3(s * .95, y, z); };
+    const face = (s, x, y) => { const h = ray(new V3(x, y, 4 * s), new V3(0, 0, -s)); return h ? h.point : new V3(x, y, s * 2); };
+    // A ribbon that follows the surface through points of a view.
+    const strip = (pts, w, mat, proj, lift = 0, n = 16) => {
+      const cv = new X.CatmullRomCurve3(pts.map((p) => new V3(p[0], p[1], 0)), false, 'catmullrom', .1), pos = [], idx = [], A = w > .05 ? 7 : 2;
+      for (let i = 0; i <= n; i++) { const t = i / n, p = cv.getPoint(t), d = cv.getTangent(t), k = w > .05 ? w * (1 - .75 * t * t) : w; for (let j = 0; j < A; j++) { const u = j / (A - 1) - .5, v = proj(p.x - d.y * k * u, p.y + d.x * k * u); pos.push(v.x, v.y, v.z); if (i < n && j < A - 1) { const o = i * A + j; idx.push(o, o + 1, o + A, o + 1, o + A + 1, o + A); } } }
+      const g = new X.BufferGeometry(); g.setAttribute('position', new X.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); mat.side = X.DoubleSide; const o = add(g, mat); o.castShadow = false; return o;
+    };
+    const onF = (l = .008) => (x, y) => { const p = face(1, x, y); p.z += l; return p; }, onR = (l = .008) => (x, y) => { const p = face(-1, x, y); p.z -= l; return p; }, onT = (l = .006) => (x, z) => { const p = top(x, z); p.y += l; p.z += l; return p; };
+
+    // Wheel wells and arch lips.
+    for (const [wz, R, hx] of [[q.wf, .428, q.xf], [q.wr, .432, q.xr]]) for (const s of [-1, 1]) {
+      const trim = (g) => { const a = g.attributes.position; for (let i = 0; i < a.count; i++) a.setY(i, clamp(a.getY(i), -.24, .45)); return g; }; const sh = add(trim(new X.CylinderGeometry(R + .008, R + .008, .24, 40, 1, true).rotateZ(PI / 2)), shared.well, s * (hx + .0), WR + .01, wz); sh.castShadow = false; add(trim(new X.CircleGeometry(R + .012, 36).rotateY(PI / 2)), shared.well, s * (hx - .12), WR + .01, wz).castShadow = false;
+      const pts = []; for (let k = 0; k <= 30; k++) { const a = -.28 + (PI + .56) * k / 30, zz = wz + Math.cos(a) * (R + .004), yy = WR + .01 + Math.sin(a) * (R + .004); if (yy < .15) continue; const p = side(s, zz, yy); p.x += s * .001; pts.push(p); }
+      add(new X.TubeGeometry(new X.CatmullRomCurve3(pts), 60, .011, 6), id === 'auron' || id === 'b8v' ? C : paint);
+    }
+    // Splitter, sills and diffuser.
+    { const sh = new X.Shape(), pl = []; for (let k = 0; k <= 16; k++) { const x = .95 * k / 16, p = face(1, Math.min(x, .84), .2); pl.push([x, p.z + q.splitter - .02 - (x > .84 ? (x - .84) * 1.6 : 0)]); } const all = pl.concat([[.95, 1.72], [-.95, 1.72]], pl.slice(1).reverse().map(([a, b]) => [-a, b])); all.forEach(([a, b], i) => i ? sh.lineTo(a, -b) : sh.moveTo(a, -b)); add(new X.ExtrudeGeometry(sh, { depth: .018, bevelEnabled: false }).rotateX(-PI / 2), C, 0, .1, 0); }
+    if (q.splitter > .09) for (const s of [-1, 1]) add(box(.012, .09, .22), C, s * .945, .15, 1.84);
+    for (const s of [-1, 1]) { const g = box(.07, .035, (q.wf - q.wr) - .92); add(g, C, s * .945, .12, (q.wf + q.wr) / 2); if (q.wing) { const f = add(box(.012, .1, .3), C, s * .985, .16, q.wr + .62); f.rotation.x = .2; } }
+    const rz = q.zR; const dy = q.yb[q.yb.length - 1][1]; add(box(1.5, .025, .5), C, 0, dy - .05, rz + .3).rotation.x = .24; for (let i = -3; i <= 3; i++) add(box(.012, .1, .36), C, i * .2, dy - .04, rz + .24);
+    // Lamps.
+    const W = led(0xeaf3ff, 2.6), A2 = led(0xeaf3ff, 1.2), tail = std({ name: 'Brakelight', color: 0x300000, emissive: 0xff1005, emissiveIntensity: 1, roughness: .3 }); tail.userData = { mine: true };
+    for (const s of [-1, 1]) {
+      const m = (a) => a.map(([x, y]) => [x * s, y]);
+      if (q.lamps === 'blade' || q.lamps === 'slim') { const sl = q.lamps === 'slim', y0 = sl ? 1.80 : 1.76; strip(m([[.42, y0 + .14], [.62, y0 + .03], [.83, y0 - .19]]), sl ? .085 : .11, shared.lens, onT(.006)); strip(m([[.45, y0 + .155], [.63, y0 + .05], [.82, y0 - .15]]), .014, W, onT(.012)); for (let i = 0; i < (sl ? 2 : 3); i++) strip(m([[.56 + i * .1, y0 + .06 - i * .07], [.54 + i * .1, y0 - .0 - i * .07]]), .02, W, onT(.013), 0, 3); }
+      if (q.lamps === 'round') { const p = top(s * .74, 1.74), a = new X.Group(); a.position.copy(p).add(new V3(0, -.05, .005)); a.rotation.set(-.55, s * .3, 0); a.quaternion.setFromUnitVectors(new V3(0, 0, 1), new V3(s * .28, .62, 1).normalize()); root.add(a); add(new X.CylinderGeometry(.128, .14, .1, 36).rotateX(PI / 2), shared.matte, 0, 0, 0, a); add(new X.TorusGeometry(.128, .011, 10, 40), shared.chrome, 0, 0, .052, a); add(new X.SphereGeometry(.12, 28, 14, 0, 2 * PI, 0, PI / 2).rotateX(PI / 2).scale(1, 1, .32), shared.lens, 0, 0, .04, a); add(new X.TorusGeometry(.095, .009, 8, 36), W, 0, 0, .075, a).castShadow = false; for (const k of [-1, 1]) add(new X.SphereGeometry(.028, 14, 10), A2, k * .036, 0, .062, a); }
+      if (q.lamps === 'bars') for (let i = 0; i < 3; i++) strip(m([[.50 - i * .02, 1.86 - i * .085], [.68, 1.77 - i * .085], [.83, 1.60 - i * .085]]), .026, i ? A2 : W, onT(.008));
+      if (q.lamps === 'claw') { strip(m([[.60, 1.93], [.70, 1.72], [.76, 1.42]]), .12, shared.lens, onT(.006)); strip(m([[.56, 1.95], [.66, 1.72], [.71, 1.40]]), .018, W, onT(.012)); strip(m([[.70, 1.88], [.77, 1.68]]), .018, W, onT(.012)); }
+    }
+    // Tail lamps.
+    if (id === 'b8k') for (const s of [-1, 1]) for (const k of [0, 1]) { const p = face(-1, s * (.46 + k * .22), .64), a = new X.Group(); a.position.copy(p); a.rotation.y = s * k * -.25; root.add(a); add(new X.TorusGeometry(.066, .014, 8, 30), tail, 0, 0, -.012, a); add(new X.CircleGeometry(.055, 24).rotateY(PI), shared.lens, 0, 0, -.01, a); add(new X.CircleGeometry(.024, 16).rotateY(PI), tail, 0, 0, -.014, a); }
+    else if (id === 'auron') for (const s of [-1, 1]) { strip([[s * .5, .70], [s * .78, .72], [s * .86, .56]], .03, tail, onR()); strip([[s * .56, .64], [s * .74, .655], [s * .79, .55]], .016, tail, onR()); }
+    else { strip([[-.80, .66], [-.45, .69], [0, .695], [.45, .69], [.80, .66]], id === 'b8z' ? .02 : .032, tail, onR(), 0, 40); if (id === 'b8v') for (const s of [-1, 1]) strip([[s * .80, .655], [s * .86, .55], [s * .76, .48]], .026, tail, onR()); if (id === 'veyronis') for (const s of [-1, 1]) strip([[s * .42, .62], [s * .66, .60]], .014, tail, onR()); }
+    // Grille work and badges.
+    if (q.grille === 'oval') { for (let i = -10; i <= 10; i++) { const x = i * .04, h = .125 * Math.sqrt(Math.max(0, 1 - Math.pow(Math.abs(x) / .47, 2.5))); const p = face(1, x, .45); add(box(.007, h * 2, .012), shared.alu, x, .45, p.z + .004); } const rg = []; for (let k = 0; k < 40; k++) { const a = k / 40 * 2 * PI, x = .475 * Math.sign(Math.cos(a)) * Math.pow(Math.abs(Math.cos(a)), .8), y = .45 + .14 * Math.sin(a), p = face(1, x, y); p.z += .004; rg.push(p); } add(new X.TubeGeometry(new X.CatmullRomCurve3(rg, true), 90, .010, 6, true), shared.chrome); }
+    if (q.grille === 'x') for (const s of [-1, 1]) { strip([[s * .12, .13], [s * .40, .40]], .02, C, onF(.02)); strip([[s * .30, .13], [s * .50, .31]], .02, C, onF(.02)); for (let i = 0; i < 4; i++) strip([[s * .05, .2 + i * .05], [s * (.30 + i * .03), .2 + i * .05]], .008, shared.alu, onF(.006)); }
+    if (q.grille === 'jaw' || q.grille === 'slot' || q.grille === 'none') for (let i = 0; i < 4; i++) strip([[-.7, .15 + i * .035], [0, .15 + i * .035], [.7, .15 + i * .035]], .007, shared.alu, onF(.006), 0, 24);
+    { const y = id === 'b8k' ? .45 : id === 'b8v' || id === 'b8z' ? .385 : .245, p = face(1, 0, y); const pm = std({ map: plateTex(q.badge, q.plate), roughness: .4, side: X.DoubleSide }); root.userData.plate = (t) => { pm.map = t ? plateTex(t, q.plate) : plateTex(q.badge, q.plate); pm.needsUpdate = true; }; add(new X.PlaneGeometry(.27, .118), pm, 0, y, p.z + .026); const y2 = id === 'b8k' ? .5 : .55, b = face(-1, 0, y2); add(new X.PlaneGeometry(.27, .118).rotateY(PI), pm, 0, y2, b.z - .02); }
+    // Mirrors.
+    for (const s of [-1, 1]) { const z = q.cab.yr[0][0] - .52, p = side(s, z, .72), m = new X.Group(); m.position.set(s * (Math.abs(p.x) + .02), .915, z); m.rotation.y = s * -.12; root.add(m); add(new X.SphereGeometry(.1, 20, 12).scale(1.0, .5, .62), q.roof === 'black' ? C : paint, 0, 0, 0, m); add(box(.13, .055, .004), shared.lens, 0, 0, -.058, m); const st = add(box(.17, .014, .05), C, -s * .1, -.05, .01, m); st.rotation.z = s * .35; }
+    // Pipes.
+    const pipe = (x, y, r, mat) => { const p = face(-1, x, y); add(new X.CylinderGeometry(r, r, .16, 24, 1, true).rotateX(PI / 2), Object.assign(mat, { side: X.DoubleSide }), x, y, p.z - .03); add(new X.CircleGeometry(r * .92, 20).rotateY(PI), shared.hot, x, y, p.z - .02); };
+    if (q.pipes === 'quad') for (const x of [-.62, -.48, .48, .62]) pipe(x, .36, .055, shared.alu);
+    if (q.pipes === 'chrome') for (const x of [-.58, -.44, .44, .58]) pipe(x, .3, .058, shared.chrome);
+    if (q.pipes === 'center') for (const x of [-.09, .09]) pipe(x, id === 'veyronis' ? .43 : .44, .075, shared.alu);
+    addAero(root, top, q);
+    // Signature parts.
+    if (q.fin) { const sh = new X.Shape(), z0 = -.55, yr = curve1(q.cab.yr); sh.moveTo(-z0, yr(z0) - .02); sh.lineTo(1.5, yr(-1.5) + .09); sh.lineTo(-q.zR - .12, .95); sh.lineTo(-q.zR + .0, .92); sh.lineTo(-q.zR - .06, .72); sh.lineTo(1.4, .74); add(new X.ExtrudeGeometry(sh, { depth: .016, bevelEnabled: true, bevelSize: .004, bevelThickness: .004, bevelSegments: 1 }).rotateY(PI / 2).translate(-.008, 0, 0), C); }
+    if (q.scoop) { const yr = curve1(q.cab.yr), g = new X.CylinderGeometry(.11, .04, .7, 20, 1, true).scale(1, 1, .5).rotateX(PI / 2 - .16); const o = add(g, C, 0, yr(-.15) - .035, -.2); o.userData.roof = true; o.material = C.clone(); o.material.side = X.DoubleSide; add(new X.CircleGeometry(.105, 20).scale(1, .5, 1), shared.matte, 0, yr(-.15) + .018, .11); }
+    if (q.dive) for (const s of [-1, 1]) for (const k of [0, 1]) { const p = side(s, 1.88 - k * .02, .32 + k * .13), o = add(box(.15, .008, .26), C, p.x + s * .03, p.y, p.z); o.rotation.set(-.3, s * .3, s * -.12); }
+    if (q.blower) { const y = top(0, 1.12).y, gr = new X.Group(); gr.position.set(0, y, 1.1); root.add(gr); add(box(.34, .1, .46), shared.alu, 0, .03, 0, gr); for (let i = 0; i < 7; i++) add(box(.36, .012, .012), C, 0, .085, -.18 + i * .06, gr); add(box(.26, .09, .24), C, 0, .12, .03, gr); for (const x of [-.07, .07]) add(new X.CylinderGeometry(.05, .05, .02, 18).rotateX(PI / 2), shared.hot, x, .13, .155, gr); add(box(.3, .02, .28), shared.chrome, 0, .175, .03, gr);  gr.traverse((o) => { o.userData.roof = true; }); }
+
+    q.rim = q.rim || 0x0d0e10; const w = wheelSet(q.wheel, q), st = ORIG.s.clone(true); st.position.set(.3, .66, .3); st.userData = {};
+    mergeParts(root, (o) => o === body || o === cab || o.parent === aeroOf(root) || (o.parent && o.parent.parent === aeroOf(root)));
+    root.userData.U = U; root.userData.spec = q;
+    return { m: root, w, g: [cab], b: [tail], s: st, e: new V3(.3, .96, -.02) };
+  }
+
+  const ids = Object.keys(SPEC); window.CARLAB = { build, SPEC, WHEELS, wheelSet, plateTex, mergeParts, addAero, LIVERY, geoCache, bodyGeo: (id) => geoCache[id] || (build(id), geoCache[id]) };
+  for (const id of ids) { const mk = () => { (window.CONCB || {})[id] = 0; return build(id); }; if (id === 'veyronis') buildVey = mk; else if (id === 'auron') buildAuron = mk; else B8[id] = mk; }
+  // Rivals: NEONDAY, FRACTAL, KADA, ORBIT, VOLT drive the car whose skill they use in the arena.
+  const RIVALS = ['b8k', 'auron', 'b8v', 'veyronis', 'b8z'];
+  function skinBot(b, id) {
+    if (b.skin === id || !ORIG) return; b.skin = id; let P;
+    if (id === 'concept' || !SPEC[id]) { P = { m: ORIG.m.clone(true), w: ORIG.w.map((w) => { const c = w.clone(true); c.rotation.set(0, 0, 0); return c; }) }; P.m.rotation.set(0, 0, 0); if (window.LOOKS) LOOKS.ownPaint(P); } else P = build(id);
+    b.P = P;
+    for (const o of b.g.children.slice()) if (!o.userData.keep) b.g.remove(o);
+    b.g.add(P.m); b.ws = []; for (const w of P.w) { b.g.add(w); b.ws.push(w); } b.g.traverse((o) => { if (o.isMesh) o.castShadow = false; }); slim(b.g);
+  }
+  CARLAB.skinBot = skinBot; CARLAB.RIVALS = RIVALS;
+  window.reskinBots = () => { (ALL && ALL.length ? ALL : bots).forEach((b, n) => { b.skin = null; skinBot(b, RIVALS[n % 5]); const nm = (names[n] || '').slice(0, 8); if (nm && b.P.m.userData.plate) b.P.m.userData.plate(nm); }); };
+})();

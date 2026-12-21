@@ -1,0 +1,111 @@
+// Controls: rebindable keys, gamepad support, steering sensitivity and touch steering styles, saved
+// on this device. Driving keys go straight to the game's key state (K); the one-shot actions
+// (view, gears, fire, skill, call) are replayed as the keys the game already listens for.
+// Exposes window.CONTROLS {steer(), rate(), open(), label(action), cfg}.
+(() => {
+  if (typeof K === 'undefined') return;
+  const ACT = {
+    up: ['Accelerate', ['KeyW', 'ArrowUp']], down: ['Brake / reverse', ['KeyS', 'ArrowDown']], left: ['Steer left', ['KeyA', 'ArrowLeft']], right: ['Steer right', ['KeyD', 'ArrowRight']],
+    drift: ['Handbrake', ['Space', '']], nitro: ['Nitro', ['ShiftLeft', 'ShiftRight']], view: ['Change view', ['KeyC', '']], gearUp: ['Gear up (manual)', ['KeyE', '']], gearDown: ['Gear down (manual)', ['KeyQ', '']],
+    call: ['Call your rival', ['KeyP', '']], fire: ['Arena: fire weapon', ['KeyF', '']], skill: ['Arena: special skill', ['KeyE', '']], pause: ['Pause', ['Escape', '']],
+  };
+  const HOLD = ['up', 'down', 'left', 'right', 'drift', 'nitro'], KEYOF = { view: 'c', gearUp: 'e', gearDown: 'q', call: 'p', fire: 'f', skill: 'e' };
+  const OLD = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight', 'KeyC', 'KeyE', 'KeyQ', 'KeyP', 'KeyF']);
+  const PADBTN = { nitro: 0, drift: 1, fire: 2, skill: 3, gearDown: 4, gearUp: 5, view: 8, pause: 9, call: 12 }; // standard layout: A B X Y LB RB View Menu, d-pad up
+  const def = () => ({ keys: Object.fromEntries(Object.entries(ACT).map(([k, v]) => [k, v[1].slice()])), sens: 100, smooth: 100, dead: 12, touch: 'buttons', size: 100, auto: false, tilt: 25, rumble: true });
+  let C = def(); try { const s = JSON.parse(load('apex-controls') || '{}'), d = def(); for (const k in d) if (k !== 'keys' && typeof s[k] === typeof d[k]) C[k] = s[k]; for (const a in ACT) if (s.keys && Array.isArray(s.keys[a])) C.keys[a] = [0, 1].map((i) => String(s.keys[a][i] || '')); } catch (e) {}
+  const store = () => { try { save('apex-controls', JSON.stringify(C)); } catch (e) {} };
+  const typing = (t) => t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName);
+  const actionsOf = (code) => Object.keys(ACT).filter((a) => C.keys[a].includes(code));
+  const send = (a) => { if (a === 'pause') { if (run) pause(); return; } dispatchEvent(new KeyboardEvent('keydown', { key: KEYOF[a] })); };
+
+  // ---- keyboard
+  let capture = null; const down = new Set();
+  addEventListener('keydown', (e) => {
+    if (!e.isTrusted) return;
+    if (capture) { e.preventDefault(); e.stopImmediatePropagation(); const f = capture; capture = null; f(e.code); return; }
+    if (typing(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
+    const acts = actionsOf(e.code); if (!acts.length && !OLD.has(e.code)) return;
+    if (acts.length === 1 && acts[0] === 'pause' && !run) return;
+    e.stopImmediatePropagation(); if (acts.length && (run || !/^(BUTTON|A)$/.test(e.target.tagName || ''))) e.preventDefault();
+    down.add(e.code); const sent = new Set(); for (const a of acts) { if (HOLD.includes(a)) K[a] = true; else if (!e.repeat && !sent.has(KEYOF[a] || a)) { sent.add(KEYOF[a] || a); send(a); } }
+  }, true);
+  addEventListener('keyup', (e) => { if (!e.isTrusted) return; down.delete(e.code); for (const a of actionsOf(e.code)) if (HOLD.includes(a) && !C.keys[a].some((c) => down.has(c))) K[a] = false; }, true);
+  addEventListener('blur', () => { down.clear(); analog = null; });
+
+  // ---- steering value, -1 (right) to 1 (left) as the game expects
+  let analog = null;
+  const steerNow = () => (analog != null ? analog : (K.left ? 1 : 0) - (K.right ? 1 : 0)) * Math.min(1.5, C.sens / 100);
+  const rate = () => C.smooth / 100;
+
+  // ---- gamepad
+  const held = {}; let padOn = false, padName = '';
+  function pad() {
+    let p = null; try { p = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find((q) => q && q.connected && q.axes.length >= 2); } catch (e) {}
+    if (!p) { if (padOn) { padOn = false; analog = null; for (const k in held) { if (held[k] && HOLD.includes(k)) K[k] = false; held[k] = false; } } return; }
+    if (!padOn) { padOn = true; padName = p.id; if (typeof toastPad === 'function') toastPad(); }
+    const b = (i) => p.buttons[i] ? (p.buttons[i].pressed ? Math.max(p.buttons[i].value, .5) : p.buttons[i].value) : 0;
+    const set = (a, on) => { if (!!held[a] === on) return; held[a] = on; if (HOLD.includes(a)) K[a] = on; else if (on) send(a); };
+    set('up', b(7) > .15); set('down', b(6) > .15); set('left', b(14) > .5); set('right', b(15) > .5);
+    for (const a in PADBTN) set(a, b(PADBTN[a]) > .4);
+    const x0 = p.axes[0], d = C.dead / 100; if (Math.abs(x0) > d) { const u = (Math.abs(x0) - d) / (1 - d); analog = -Math.sign(x0) * Math.pow(Math.min(1, u), 1.4); held.stick = true; } else if (held.stick) { held.stick = false; analog = null; }
+  }
+
+  // ---- touch: buttons, a sliding pad, or tilting the phone
+  const cl = $('cl'), cr = $('cr'), slide = document.createElement('div'); slide.id = 'slide'; slide.innerHTML = '<i></i>'; $('stage').appendChild(slide);
+  const css = document.createElement('style'); css.textContent = `#slide{position:absolute;left:calc(14px + var(--l));bottom:calc(16px + var(--b));width:220px;height:88px;border-radius:44px;background:#0b122088;border:2px solid #fff4;display:none;touch-action:none;z-index:5}
+#slide i{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px;border-radius:50%;background:#e8761fcc;border:2px solid #fff8}
+#ctl{position:absolute;inset:0;z-index:60;display:none;overflow:auto;background:#050810e8;color:#eef2f7;font:13px/1.4 Inter,system-ui,sans-serif;text-align:left}
+#ctl .w{max-width:760px;margin:0 auto;padding:calc(18px + var(--t)) 18px calc(24px + var(--b))}#ctl h2{margin:0;font-size:26px;font-style:italic;font-weight:900}#ctl h3{margin:20px 0 6px;font-size:12px;letter-spacing:2px;opacity:.65}
+#ctl .r{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #fff1}#ctl .r span{flex:1}#ctl button{min-width:96px;padding:8px 10px;border-radius:8px;border:1px solid #fff3;background:#121b2c;color:#fff;font:600 12px Inter,system-ui,sans-serif;margin:0;cursor:pointer}
+#ctl button.on{background:#e8761f;border-color:#e8761f}#ctl input[type=range]{width:180px;accent-color:#e8761f}#ctl .v{flex:0 0 52px!important;text-align:right}#ctl .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:0 26px}#ctl .top{display:flex;justify-content:space-between;align-items:center;gap:10px}`; document.head.appendChild(css);
+  const knob = slide.firstChild; const mv = (e) => { const r = slide.getBoundingClientRect(), rot = $('stage').classList.contains('rot'), u = rot ? (e.clientY - r.top) / r.height : (e.clientX - r.left) / r.width, k = Math.max(-1, Math.min(1, (u - .5) * 2.5)); analog = -k; knob.style.left = 50 + k * 36 + '%'; };
+  slide.onpointerdown = (e) => { slide.setPointerCapture(e.pointerId); mv(e); }; slide.onpointermove = (e) => { if (slide.hasPointerCapture(e.pointerId)) mv(e); }; slide.onpointerup = slide.onpointercancel = () => { analog = null; knob.style.left = '50%'; };
+  addEventListener('deviceorientation', (e) => {
+    if (C.touch !== 'tilt' || !run || e.beta == null) return;
+    // How far the phone is turned like a steering wheel, whichever way it is held.
+    const a = (screen.orientation && screen.orientation.angle) || 0, rot = $('stage').classList.contains('rot'), t = a === 90 ? e.beta : a === 270 || a === -90 ? -e.beta : rot ? e.beta : e.gamma, k = Math.max(-1, Math.min(1, t / C.tilt)); analog = Math.abs(k) < .06 ? null : -k;
+  });
+  function layout() {
+    const s = C.size / 100; cr.style.transform = cl.style.transform = s === 1 ? '' : `scale(${s})`; cl.style.transformOrigin = 'left bottom'; cr.style.transformOrigin = 'right bottom'; slide.style.transform = `scale(${s})`; slide.style.transformOrigin = 'left bottom';
+    cl.style.display = C.touch === 'buttons' ? '' : 'none'; slide.style.display = touch && C.touch === 'slide' && !garage ? 'block' : 'none';
+  }
+  let autoOn = false;
+  function frame() {
+    pad();
+    if (touch && C.auto) { const want = run && !K.down; if (want !== autoOn) { autoOn = want; K.up = want; } }
+    if (touch) slide.style.visibility = garage ? 'hidden' : '';
+    requestAnimationFrame(frame);
+  }
+
+  // ---- the Controls page
+  const nice = (c) => !c ? '—' : ({ Space: 'Space', ShiftLeft: 'Left Shift', ShiftRight: 'Right Shift', ControlLeft: 'Left Ctrl', ControlRight: 'Right Ctrl', AltLeft: 'Left Alt', AltRight: 'Right Alt', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Escape: 'Esc' }[c] || c.replace(/^Key|^Digit/, '').replace(/^Numpad/, 'Num '));
+  const label = (a) => C.keys[a].filter(Boolean).map(nice).join(' / ') || 'not set';
+  const pg = document.createElement('div'); pg.id = 'ctl'; $('stage').appendChild(pg);
+  function draw(msg) {
+    const top0 = pg.scrollTop, sl = (k, n, a, b, step, u) => `<div class="r"><span>${n}</span><input type="range" data-s="${k}" min="${a}" max="${b}" step="${step}" value="${C[k]}" aria-label="${n}"><span class="v">${C[k]}${u}</span></div>`;
+    pg.innerHTML = `<div class="w"><div class="top"><h2>CONTROLS</h2><div><button data-reset>Reset</button> <button class="on" data-x>Done</button></div></div><div style="min-height:20px;color:#ffd27a;margin-top:6px">${msg || 'Click a key to change it. Each action can have two.'}</div>
+<h3>STEERING</h3>${sl('sens', 'Steering strength', 50, 150, 5, '%')}${sl('smooth', 'Steering speed (lower is smoother)', 40, 200, 10, '%')}${sl('dead', 'Gamepad stick dead zone', 0, 40, 1, '%')}
+<h3>KEYS</h3><div class="g">${Object.entries(ACT).map(([a, v]) => `<div class="r"><span>${v[0]}</span>${[0, 1].map((i) => `<button data-a="${a}" data-i="${i}">${nice(C.keys[a][i])}</button>`).join('')}</div>`).join('')}</div>
+<h3>TOUCH</h3><div class="r"><span>Steer with</span>${[['buttons', 'Buttons'], ['slide', 'Slide pad'], ['tilt', 'Tilt phone']].map(([k, n]) => `<button data-t="${k}" class="${C.touch === k ? 'on' : ''}">${n}</button>`).join('')}</div>${sl('size', 'Button size', 70, 150, 5, '%')}${sl('tilt', 'Tilt for full lock', 10, 45, 1, '°')}<div class="r"><span>Auto accelerate</span><button data-auto class="${C.auto ? 'on' : ''}">${C.auto ? 'On' : 'Off'}</button></div>
+<h3>GAMEPAD</h3><p style="margin:0;opacity:.8">${padOn ? 'Connected: ' + padName.replace(/[<>&]/g, '').slice(0, 60) : 'Plug one in and press a button.'}<br>Left stick steer · right trigger gas · left trigger brake · A nitro · B handbrake · X fire · Y skill · LB / RB gears · d-pad up call · View camera · Menu pause</p></div>`;
+    pg.scrollTop = top0;
+    pg.querySelectorAll('[data-a]').forEach((b) => { b.onclick = () => { const a = b.dataset.a, i = +b.dataset.i; b.textContent = 'Press a key'; b.classList.add('on'); capture = (code) => { const m = bind(a, i, code); draw(m); }; }; });
+    pg.querySelectorAll('[data-s]').forEach((r) => { r.oninput = () => { C[r.dataset.s] = +r.value; r.nextElementSibling.textContent = r.value + (r.dataset.s === 'tilt' ? '°' : '%'); layout(); store(); }; });
+    pg.querySelectorAll('[data-t]').forEach((b) => { b.onclick = async () => { C.touch = b.dataset.t; analog = null; let m = ''; if (C.touch === 'tilt') try { if (window.DeviceOrientationEvent && DeviceOrientationEvent.requestPermission && await DeviceOrientationEvent.requestPermission() !== 'granted') { C.touch = 'buttons'; m = 'The phone did not allow motion sensors.'; } } catch (e) { C.touch = 'buttons'; m = 'Motion sensors are not available here.'; } store(); layout(); draw(m); }; });
+    pg.querySelector('[data-auto]').onclick = () => { C.auto = !C.auto; if (!C.auto && autoOn) { autoOn = false; K.up = false; } store(); draw(); };
+    pg.querySelector('[data-reset]').onclick = () => { C = def(); window.CONTROLS.cfg = C; store(); layout(); draw('Controls are back to standard.'); };
+    pg.querySelector('[data-x]').onclick = () => { capture = null; pg.style.display = 'none'; };
+  }
+  // Escape cancels, Backspace clears; a key already used for something else that matters at the same time moves here.
+  const ARENA = ['fire', 'skill'], RACE = ['gearUp', 'gearDown', 'call'];
+  function bind(a, i, code) {
+    if (code === 'Escape' && a !== 'pause') return ''; if (code === 'Backspace') { if (HOLD.slice(0, 4).includes(a) && !C.keys[a][1 - i]) return 'Driving needs at least one key.'; C.keys[a][i] = ''; store(); return ''; }
+    let msg = ''; for (const b in ACT) { if ((ARENA.includes(a) && RACE.includes(b)) || (RACE.includes(a) && ARENA.includes(b))) continue; C.keys[b].forEach((c, j) => { if (c === code && !(b === a && j === i)) { C.keys[b][j] = ''; if (b !== a) msg = `${nice(code)} was "${ACT[b][0]}". That now has: ${label(b)}.`; } }); }
+    C.keys[a][i] = code; store(); return msg;
+  }
+  const open = () => { draw(); pg.style.display = 'block'; };
+  try { btn('Controls', $('m'), open); } catch (e) {}
+  window.CONTROLS = { steer: steerNow, rate, open, label, bind, cfg: C, get pad() { return padOn; } };
+  layout(); requestAnimationFrame(frame);
+})();

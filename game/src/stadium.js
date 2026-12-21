@@ -49,6 +49,15 @@
   const gearOf = () => { const q = (g('cfg', {}) || {}).gear || {}, o = {}; for (const k in GEAR) o[k] = lvl(q[k]); return o; };
   // Every new life starts with the rack's weapon and a fresh emergency shield.
   const armUp = (f) => { const r = f.gear ? f.gear.rack : 0; f.autoSh = !!(f.gear && f.gear.shield); if (r && !f.w) { f.w = r === 1 ? 'gun' : 'missile'; f.ammo = r === 1 ? 1 : r; } };
+  // Rivals gear up as well: about as much as you have (in a private match, the same everywhere: one of each kind by slot),
+  // spent the way each car likes to fight.
+  const TASTE = { b8k: ['armour', 'ram', 'shield', 'rack'], auron: ['ram', 'ram', 'armour', 'rack'], b8v: ['rack', 'armour', 'shield', 'ram'], veyronis: ['rack', 'shield', 'armour', 'ram'], b8z: ['shield', 'rack', 'armour', 'ram'], concept: ['armour', 'rack', 'ram', 'shield'] };
+  function rivalGear(f) {
+    const o = { shield: 0, armour: 0, ram: 0, rack: 0 }, t = TASTE[f.car] || TASTE.concept, own = gearOf(), mine = own.shield + own.armour + own.ram + own.rack;
+    let pts = AR.net ? 2 : Math.max(0, Math.min(12, mine + (f.i % 3) - 1)); for (let k = 0; pts > 0 && k < 40; k++) { const q = t[k % 4]; if (o[q] < 3) { o[q]++; pts--; } } return o;
+  }
+  // Put the gear on the car as real parts.
+  const wear = (f) => { if (window.GEARKIT) window.GEARKIT.fit(f.g, f.car, f.gear); };
   const lvl = (n) => clamp(n | 0, 0, 3), chg = (f) => 1 + .15 * (f.slv || 0);
   // Two teammates' skills within COMBO_MS of each other set off a combined strike, named for the pair.
   const COMBO_MS = 4000, REVIVE_T = 2, REVIVE_R = 6.5;
@@ -218,7 +227,7 @@
     // The same grid slot for each car in every game: humans in room order, then the AI by slot.
     const slot = (f, k) => { if (!AR.net || !AR.net.members) return k; const key = f.me ? AR.net.myKey : (f.b.net || ''); const h = AR.net.members.indexOf(key); return h >= 0 ? h : k; };
     F.forEach((f, k) => { const s = spawnAt(slot(f, k)); Object.assign(f, { x: s.x, z: s.z, h: s.h, v: 0, kx: 0, kz: 0, hp: 100, alive: true, rt: 0, inv: 2, w: null, ammo: 0, gunT: 0, gunCd: 0, sk: .25, titan: 0, inferno: 0, shield: 0, emp: 0, slow: 0, stun: 0, ko: 0, deaths: 0, dmg: 0, revs: 0, revT: 0, skAt: 0, slv: f.me ? lvl((g('UP', {}) || {}).skill) : 0, last: null, padCd: 0, lift: 0, ai: f.ai ? { re: 0, goal: null, tgt: null, fd: .3 + Math.random() * .4, top: 29 + Math.random() * 4, ski: 0 } : null }); });
-    F.forEach((f) => { f.gear = f.me ? gearOf() : null; armUp(f); });
+    F.forEach((f) => { f.gear = f.me ? gearOf() : f.net ? (f.b.look || {}).gear || null : rivalGear(f); if (!f.net) armUp(f); wear(f); });
     F.forEach((f) => { f.key = f.me ? (AR.net ? AR.net.myKey : 'me') : (f.b.net || 'ai' + (f.i - 1)); });
     // Team battle: the humans, topped up to three with AI allies (the same AI in every game), against the rest.
     if (AR.team) {
@@ -611,7 +620,7 @@
     const capV = me.inferno > 0 ? 55 : me.titan > 0 ? 26 : me.slow > 0 ? 20 : boost ? 48 : 40;
     if (me.inferno > 0 && v < capV) v += 30 * dt;
     if (v > capV) v -= (v - capV) * Math.min(1, 3 * dt);
-    steer += (((K.left ? 1 : 0) - (K.right ? 1 : 0)) - steer) * Math.min(1, dt * 8);
+    { const c = window.CONTROLS, w = c ? c.steer() : (K.left ? 1 : 0) - (K.right ? 1 : 0); steer += (w - steer) * Math.min(1, dt * 8 * (c ? c.rate() : 1)); }
     const sp = Math.abs(v), drift = K.drift && v > 10, latMax = 1.9 * tyreGrip() * (9.81 + DF() * v * v / CAR.mass);
     const capY = (drift ? latMax * 1.5 : latMax) / Math.max(sp, 1), want = steer * Math.min(sp / 5, 1) * (drift ? 2.3 : 1.9), yaw = clamp(want, -capY, capY);
     h += yaw * Math.sign(v) * dt;
@@ -723,6 +732,7 @@
     if (AR.net) netSend();
   }
   function shields() {
+    { const k = car.children.find((c) => c.name === 'gearkit'); if (k) k.visible = !g('inside', false); }
     for (const f of AR.F) {
       if (!f.sh) { f.sh = new X.Mesh(AR.shieldG, AR.shieldM); f.sh.userData.arShield = true; f.sh.position.y = 1; f.g.add(f.sh); }
       f.sh.visible = f.shield > 0 || (!f.me && f.inv > 0 && f.alive && (performance.now() / 120 | 0) % 2 === 0);
@@ -777,7 +787,7 @@ body.arena-on #coCard{top:calc(290px + var(--t,0px))!important}
 #arintro .grid div{background:#0b1220;border:1px solid #fff2;border-radius:10px;padding:10px;font-size:12px;line-height:1.4}
 #arintro .grid b{display:block;font-size:14px;margin-bottom:3px}
 #arintro .grid .mine{outline:2px solid #e8761f}
-#arintro{z-index:47}#arintro .p{margin:auto}
+#arintro.gear{justify-content:flex-end;background:linear-gradient(90deg,#05081000 30%,#050810f2 58%)}#arintro.gear .p{width:min(560px,56vw);margin:auto 0 auto auto}#arintro{z-index:47}#arintro .p{margin:auto}
 #arintro .gears{margin:14px 0 8px}#arintro .gr{display:flex;align-items:center;gap:12px;background:#0b1220;border:1px solid #fff2;border-radius:10px;padding:9px 12px;margin:7px 0;font-size:12.5px;line-height:1.45}
 #arintro .gr b{display:block;font-size:14px}#arintro .pips i{display:inline-block;width:16px;height:5px;border-radius:2px;margin-left:4px;vertical-align:middle}
 #arintro .foot{position:sticky;bottom:0;padding:6px 0 8px;background:linear-gradient(#05081000,#050810 30%)}
@@ -788,7 +798,7 @@ body.arena-on #coCard{top:calc(290px + var(--t,0px))!important}
   hudEl.innerHTML = `<div class="hurt"></div><canvas width="300" height="300"></canvas><div class="top"><div class="lbl">STADIUM BATTLE</div><div class="clock">3:00</div></div><div class="board"></div><div class="feed"></div>
 <div class="ban"><b></b><small></small></div><div class="tags"></div>
 <div class="me-box"><div style="display:flex;justify-content:space-between;font-size:11px;font-weight:700;margin-bottom:3px"><span class="nm">YOU</span><span class="hpn">100</span></div><div class="hp"><i style="width:100%"></i></div>
-<div class="slot"><div class="card wpn"><span style="opacity:.7">WEAPON <kbd>F</kbd></span><b>-</b></div><div class="card skl"><span style="opacity:.7">SKILL <kbd>E</kbd></span><b class="sn">-</b><div class="fill"></div></div></div></div>
+<div class="slot"><div class="card wpn"><span style="opacity:.7">WEAPON <kbd data-kf>F</kbd></span><b>-</b></div><div class="card skl"><span style="opacity:.7">SKILL <kbd>E</kbd></span><b class="sn">-</b><div class="fill"></div></div></div></div>
 <div class="tb"><button data-a="fire">FIRE</button><button data-a="skill">SKILL</button></div>`;
   const resEl = document.createElement('div'); resEl.id = 'arres';
   const introEl = document.createElement('div'); introEl.id = 'arintro';
@@ -809,7 +819,7 @@ body.arena-on #coCard{top:calc(290px + var(--t,0px))!important}
     $h('.hp i').style.width = Math.max(0, me.hp) + '%'; $h('.hpn').textContent = me.alive ? Math.ceil(me.hp) + ' HP' : 'WRECKED ' + Math.max(0, me.rt).toFixed(1);
     const wc = $h('.wpn'), w = me.w ? WP[me.w] : null; wc.querySelector('b').textContent = me.emp > 0 ? 'JAMMED' : w ? w.n + (me.w === 'gun' && me.gunT > 0 ? ' ' + me.gunT.toFixed(1) + 's' : me.ammo > 1 ? ' x' + me.ammo : '') : 'none: grab a crate'; wc.style.color = w ? w.col : '#fff';
     const sk = SK[me.car] || SK.concept, sc = $h('.skl'); sc.querySelector('.sn').textContent = sk.n; sc.style.color = sk.col; sc.querySelector('.fill').style.width = (me.sk * 100) + '%'; sc.classList.toggle('ready', me.sk >= 1 && me.emp <= 0);
-    const cm = AR.team && me.alive && me.sk >= 1 && me.emp <= 0 ? comboMate(me) : null; sc.querySelector('span').innerHTML = cm ? '<b style="color:#4dff88;font-size:11px;animation:arp .4s infinite alternate">COMBO NOW <kbd>E</kbd></b>' : 'SKILL <kbd>E</kbd>'; if (cm) sc.querySelector('.sn').textContent = comboName(me.car, cm.car);
+    const cm = AR.team && me.alive && me.sk >= 1 && me.emp <= 0 ? comboMate(me) : null; sc.querySelector('span').innerHTML = cm ? `<b style="color:#4dff88;font-size:11px;animation:arp .4s infinite alternate">COMBO NOW <kbd>${window.CONTROLS ? window.CONTROLS.label('skill') : 'E'}</kbd></b>` : `SKILL <kbd>${window.CONTROLS ? window.CONTROLS.label('skill') : 'E'}</kbd>`; if (cm) sc.querySelector('.sn').textContent = comboName(me.car, cm.car);
     if ((hudN++ % 6) === 0) {
       $h('.board').innerHTML = AR.team
         ? `<div class="score"><b style="color:#4dd8ff">YOUR TEAM</b><b><span style="color:#4dd8ff">${teamKO('H')}</span> – <span style="color:#ff6a4a">${teamKO('R')}</span></b><b style="color:#ff6a4a">RIVALS</b></div><div style="opacity:.6;font-size:10px;letter-spacing:2px"><span>DRIVER</span><span>KO · WRECKED</span></div>` + ['H', 'R'].map((sd) => standings().filter((f) => f.side === sd).map((f) => `<div class="${f.me ? 'me' : ''}"><span><i style="display:inline-block;width:7px;height:7px;border-radius:2px;margin-right:6px;background:${sd === 'H' ? '#4dd8ff' : '#ff6a4a'}"></i>${f.name}${f.ally ? ' <small style="opacity:.55">AI</small>' : ''}</span><span><b>${f.ko}</b> · ${f.deaths}</span></div>`).join('')).join('<div style="height:4px"></div>')
@@ -874,7 +884,7 @@ body.arena-on #coCard{top:calc(290px + var(--t,0px))!important}
     mount(); const mine = g('curCar', 'concept'), CNn = g('CN', {});
     introEl.innerHTML = `<div class="p"><div style="letter-spacing:4px;font-size:12px;opacity:.6">EVENT</div><h2>STADIUM BATTLE</h2>
 <p style="opacity:.85;line-height:1.5">Six cars in a floodlit arena. Three minutes. Most knockouts wins. Grab the <b style="color:#ff8a2a">mystery crates</b> for weapons, use the pillars for cover, hit the <b style="color:#28f0ff">boost pads</b> to ram. Every car has its own special skill that charges as you fight.</p>
-<p style="font-size:13px;opacity:.85"><kbd>W A S D</kbd> drive · <kbd>Shift</kbd> nitro · <kbd>Space</kbd> handbrake · <kbd>F</kbd> fire weapon · <kbd>E</kbd> special skill</p>
+<p style="font-size:13px;opacity:.85">${window.CONTROLS ? [['up', 'gas'], ['down', 'brake'], ['left', 'left'], ['right', 'right'], ['nitro', 'nitro'], ['drift', 'handbrake'], ['fire', 'fire weapon'], ['skill', 'special skill']].map(([a, n]) => `<kbd>${window.CONTROLS.label(a)}</kbd> ${n}`).join(' · ') : ''}</p>
 <div class="grid">${Object.entries(SK).map(([k, s]) => `<div class="${k === mine ? 'mine' : ''}"><b style="color:${s.col}">${s.n}</b><span style="opacity:.6">${CNn[k] || k}${k === mine ? ` · your car · level ${lvl((g('UP', {}) || {}).skill)}/3` : ''}</span><br>${s.d}</div>`).join('')}</div>
 <button style="background:#e8761f;color:#fff" data-go>Free for all</button><button style="background:#1f8fd8;color:#fff" data-team>Team battle 3 v 3</button><button style="background:#fff2;color:#fff" data-x>Back</button>
 <p style="font-size:11px;opacity:.55">In a team battle, stop next to a wrecked teammate for two seconds to revive them, and use your skill within four seconds of a teammate's for a combo. Upgrade your car's skill in the Workshop, change car in the garage to change it. Play with friends: Private match, mode Battle or Team battle.</p></div>`;
@@ -890,18 +900,31 @@ body.arena-on #coCard{top:calc(290px + var(--t,0px))!important}
     const draw = () => {
       const own = gearOf(), UPs = g('UP', {}), money = g('credits', 0), sl = lvl(UPs.skill);
       const row = (k, n, col, d, now, next, l, cost) => `<div class="gr"><div style="flex:1"><b style="color:${col}">${n} <span class="pips">${[1, 2, 3].map((q) => `<i style="background:${q <= l ? col : '#fff2'}"></i>`).join('')}</span></b><span style="opacity:.65">${d}</span><br>${now}${next ? ` <span style="color:#4dff88">→ ${next}</span>` : ''}</div><button data-buy="${k}" ${l >= 3 || money < cost ? 'disabled' : ''}>${l >= 3 ? 'MAX' : cost.toLocaleString('en-US')}</button></div>`;
-      const top0 = introEl.scrollTop; introEl.innerHTML = `<div class="p" style="width:min(720px,94vw);box-sizing:border-box"><div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px"><div><div style="letter-spacing:4px;font-size:12px;opacity:.6">${opts.lobby ? 'PRIVATE BATTLE' : opts.team ? 'TEAM BATTLE' : 'STADIUM BATTLE'}</div><h2>GEAR UP</h2><div style="opacity:.75;font-size:13px;margin-top:4px">${(g('CN', {}) || {})[id] || id} · gear stays on this car for every battle</div></div><div style="text-align:right"><div style="font-size:11px;letter-spacing:2px;opacity:.6">CREDITS</div><b style="font-size:26px;color:#ffd23a">${money.toLocaleString('en-US')}</b></div></div>
+      const top0 = introEl.scrollTop; introEl.innerHTML = `<div class="p" style="box-sizing:border-box"><div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px"><div><div style="letter-spacing:4px;font-size:12px;opacity:.6">${opts.lobby ? 'PRIVATE BATTLE' : opts.team ? 'TEAM BATTLE' : 'STADIUM BATTLE'}</div><h2>GEAR UP</h2><div style="opacity:.75;font-size:13px;margin-top:4px">${(g('CN', {}) || {})[id] || id} · gear stays on this car for every battle</div></div><div style="text-align:right"><div style="font-size:11px;letter-spacing:2px;opacity:.6">CREDITS</div><b style="font-size:26px;color:#ffd23a">${money.toLocaleString('en-US')}</b></div></div>
 <div class="gears">${Object.entries(GEAR).map(([k, q]) => row(k, q.n, q.col, q.d, q.fx(own[k]), own[k] < 3 ? q.fx(own[k] + 1) : '', own[k], GCOST[own[k]])).join('')}${row('skill', 'SKILL: ' + S0.n, S0.col, `Stronger, and charges 15% faster per level.`, (SKUP[id] || SKUP.concept)(sl), sl < 3 ? (SKUP[id] || SKUP.concept)(sl + 1) : '', sl, SCOST[sl])}</div>
 <div class="foot"><div style="min-height:18px;font-size:13px;color:#4dff88">${msg}</div>
 <button style="background:#e8761f;color:#fff" data-in>${opts.lobby ? 'Done' : 'Enter the arena'}</button>${opts.lobby ? '' : '<button style="background:#fff2;color:#fff" data-x>Back</button>'}</div></div>`;
       introEl.scrollTop = top0;
-      introEl.querySelectorAll('[data-buy]').forEach((b) => { b.onclick = () => { if (buyGear(b.dataset.buy)) { msg = `${b.dataset.buy === 'skill' ? S0.n : GEAR[b.dataset.buy].n} upgraded`; sfxBuy(); } draw(); }; });
-      introEl.querySelector('[data-in]').onclick = () => { introEl.style.display = 'none'; if (!opts.lobby) enter({ team: opts.team }); };
-      const bx = introEl.querySelector('[data-x]'); if (bx) bx.onclick = () => { if (again) introEl.style.display = 'none'; else intro(); };
+      introEl.querySelectorAll('[data-buy]').forEach((b) => { b.onclick = () => { if (buyGear(b.dataset.buy)) { msg = `${b.dataset.buy === 'skill' ? S0.n : GEAR[b.dataset.buy].n} ${b.dataset.buy === 'skill' ? 'upgraded' : 'mounted'}`; mountGear(b.dataset.buy); } draw(); }; });
+      introEl.querySelector('[data-in]').onclick = () => { introEl.style.display = 'none'; gearView(false); if (!opts.lobby) enter({ team: opts.team }); };
+      const bx = introEl.querySelector('[data-x]'); if (bx) bx.onclick = () => { gearView(false); if (again) introEl.style.display = 'none'; else intro(); };
     };
-    draw(); introEl.style.display = 'flex';
+    draw(); introEl.style.display = 'flex'; gearView(true);
   }
-  const sfxBuy = () => { try { snd.thud(.3); } catch (e) {} };
+  // The new part flies on and locks, with the mounting sound for its kind.
+  function mountGear(k) {
+    const GK = window.GEARKIT, id = g('curCar', 'concept'); if (!GK) { try { snd.thud(.3); } catch (e) {} return; }
+    if (k === 'skill') { GK.sound('skill', lvl(UP.skill), 1); return; }
+    GK.fit(car, id, gearOf()); const n = GK.mount(car, k); GK.sound(k, gearOf()[k], n);
+  }
+  // While the screen is open the car stands beside the panel, wearing its gear.
+  let shift0 = false;
+  function gearView(on) {
+    if (on === shift0) return; shift0 = on; const GU0 = g('GU'), pm = document.getElementById('pm');
+    introEl.classList.toggle('gear', on); if (GU0) GU0.style.visibility = on ? 'hidden' : ''; if (pm) pm.style.visibility = on ? 'hidden' : '';
+    if (on) { const W = R.domElement.clientWidth, H = R.domElement.clientHeight; cam.setViewOffset(W, H, W * .21, H * .02, W, H); if (window.GEARKIT) window.GEARKIT.fit(car, g('curCar', 'concept'), gearOf()); }
+    else { cam.clearViewOffset(); if (window.GEARKIT && !AR.on) window.GEARKIT.remove(car); }
+  }
   function buyGear(k) {
     const sk = k === 'skill', l = sk ? lvl(UP.skill) : gearOf()[k]; if (l == null || l >= 3) return false;
     const cost = (sk ? SCOST : GCOST)[l]; if (credits < cost) return false;
@@ -931,6 +954,7 @@ body.arena-on #coCard{top:calc(290px + var(--t,0px))!important}
     $('m').style.display = 'none'; hudEl.style.display = 'block'; resEl.style.display = 'none';
     for (const e of [g('hud'), g('map2'), g('board2')]) if (e && e.style) e.style.visibility = 'hidden';
     S.fog.near = 120; S.fog.far = 900;
+    { const c = window.CONTROLS, f = hudEl.querySelector('[data-kf]'); if (c && f) f.textContent = c.label('fire'); }
     hudEl.querySelector('.tb').style.display = g('touch', false) ? 'flex' : 'none';
     document.body.classList.add('arena-on');
     run = true; banner(AR.team ? 'TEAM BATTLE' : 'GET READY', AR.team ? '#4dd8ff' : '#fff', AR.team ? `${AR.F.filter((f) => f.side === 'H').length} v ${AR.F.filter((f) => f.side === 'R').length} · no friendly fire` : (SK[me.car] || SK.concept).n + ' charges as you fight');
@@ -938,6 +962,7 @@ body.arena-on #coCard{top:calc(290px + var(--t,0px))!important}
   }
   function leave(quiet) {
     if (!AR.on) return; AR.on = false; G0.visible = false; document.body.classList.remove('arena-on'); clearTimeout(callTimer); callTimer = 0; hudEl.style.display = 'none'; resEl.style.display = 'none';
+    if (window.GEARKIT) for (const f of AR.F) window.GEARKIT.remove(f.g);
     for (const f of AR.F) { for (const w of (f.me ? g('wheels', []) : (f.b && f.b.ws) || [])) w.visible = true; if (f.kit) { f.g.remove(f.kit); f.kit = null; } liftModel(f, 0); if (f.sh) { f.g.remove(f.sh); f.sh = null; } if (f.b) f.b.g.rotation.set(0, 0, 0); }
     for (const p of AR.proj) G0.remove(p.m); for (const m of AR.mines) G0.remove(m.m); for (const s of AR.swords) G0.remove(s.s); for (const w of AR.wells) G0.remove(w.grp); for (const e of AR.fx) e.end(); for (const r of rings) G0.remove(r.m);
     AR.proj = []; AR.mines = []; AR.swords = []; AR.wells = []; AR.fx = []; rings.length = 0; for (const c of AR.combos) G0.remove(c.grp); AR.combos = [];
@@ -1097,5 +1122,5 @@ ${AR.net ? '' : '<button style="background:#e8761f;color:#fff" data-again>Battle
   try { const b = btn('Stadium Battle', $('m'), () => intro()); b.style.background = 'linear-gradient(90deg,#ff5a1c,#e8761f)'; b.style.color = '#fff'; b.style.fontWeight = '800'; } catch (e) {}
   if (/[?&]arena\b/.test(location.search)) { const t = setInterval(() => { if (!$('go').disabled) { clearInterval(t); intro(); } }, 300); }
 
-  Object.assign(AR, { enter, leave, intro, fire, skill, damage, knockout, respawn, take, finish, gearUp, buyGear, comboName, SK, WP, CRATES, PIL, center: { x: AX, z: AZ }, standings });
+  Object.assign(AR, { enter, leave, intro, fire, skill, damage, knockout, respawn, take, finish, gearUp, buyGear, mountGear, rivalGear, regear: (b) => { const f = AR.F.find((q) => q.b === b); if (f) { f.gear = (b.look || {}).gear || null; f.car = (b.look || {}).car || f.car; wear(f); } }, comboName, SK, WP, CRATES, PIL, center: { x: AX, z: AZ }, standings });
 })();

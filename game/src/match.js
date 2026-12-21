@@ -81,7 +81,7 @@
         draw(); break;
       case 'start': begin(m); break;
       case 's': onState(m); break;
-      case 'e': if (window.arena && window.arena.onNet) window.arena.onNet(m.d); break;
+      case 'e': if (m.d && m.d.k === 'look') { gotLook(m.id, m.d); break; } if (window.arena && window.arena.onNet) window.arena.onNet(m.d); break;
       case 'fin': M.fins.set(m.id, { time: m.time, place: m.place }); if (!(M.battle && M.room && M.room.mode === 'teambattle')) checkOutcome(); break;
       case 'result': M.result = m.result; if (!M.battle) checkOutcome(true); break;
       case 'left': { if (M.battle && window.arena) window.arena.onNet({ k: 'gone', key: m.id }); const n = M.net.get(m.id); if (n && n.b) { n.gone = true; n.b.g.visible = false; n.b.p = -1e9; } if (M.active) toast(`${(n && n.name) || 'Your friend'} left the match.`); break; }
@@ -181,18 +181,26 @@
     const n = room.mode === 'team' || isBattle(room.mode) ? ALL.length : Math.min(ALL.length, others.length);
     try { duel = false; } catch (e) {}
     bots.splice(0, bots.length, ...ALL.slice(0, n));
-    ALL.forEach((b) => { b.g.visible = bots.includes(b); delete b.net; delete b.hostAI; delete b.car; });
+    ALL.forEach((b) => { b.g.visible = bots.includes(b); delete b.net; delete b.hostAI; delete b.car; delete b.look; });
     for (let i = 0; i < names.length; i++) names[i] = M.saved.names[i];
     others.forEach((p, k) => {
       const b = ALL[k]; b.net = p.id; b.car = p.car; names[k] = p.name;
-      M.net.set(p.id, { b, name: p.name, st: null, grid: members.indexOf(p) });
+      M.net.set(p.id, { b, name: p.name, st: null, grid: members.indexOf(p) }); if (window.CARLAB) window.CARLAB.skinBot(b, p.car || 'concept');
     });
+    shareLook();
     // In team mode the host drives the rivals and the others follow its stream.
     const hostIsMe = room.host === M.id;
     if (room.mode === 'team') for (let k = others.length; k < ALL.length; k++) { if (!hostIsMe) ALL[k].hostAI = true; M.ai.push(ALL[k]); }
     try { tags.forEach((e, i) => { if (i >= bots.length) e.style.display = 'none'; }); } catch (e) {}
   }
 
+  // Each player's car look (paint, wheels, livery, gear) goes to the others when a match starts.
+  let lookT = [];
+  function shareLook() { lookT.forEach(clearTimeout); lookT = [0, 1500, 5000].map((t) => setTimeout(() => { if (M.room && window.LOOKS) send({ t: 'e', d: Object.assign({ k: 'look' }, window.LOOKS.look()) }); }, t)); }
+  function gotLook(id, d) {
+    const n = M.net.get(id); if (!n || !window.LOOKS) return; const L = window.LOOKS.clean(d), key = JSON.stringify(L); if (n.look === key) return; n.look = key;
+    n.b.look = L; window.LOOKS.dress(n.b, L.car || n.b.car || 'concept', L); if (window.arena && window.arena.on) window.arena.regear(n.b);
+  }
   // Grid: the humans line up behind the rivals, two by two.
   const gridSlot = (j) => ({ p: -10 - 3 * j, off: j % 2 ? 3.5 : -3.5 });
   function placeMe() {
@@ -341,7 +349,7 @@
     M.active = false; bar.style.display = 'none';
     const names = g('names');
     for (let i = 0; i < names.length; i++) names[i] = M.saved.names[i];
-    ALL.forEach((b) => { delete b.net; delete b.hostAI; delete b.car; delete b.st; });
+    const had = ALL.some((b) => b.net); ALL.forEach((b) => { delete b.net; delete b.hostAI; delete b.car; delete b.st; delete b.look; }); lookT.forEach(clearTimeout); if (had && window.CARLAB) setTimeout(() => { if (!M.battle && !M.active) window.reskinBots(); }, 0);
     try { setMode(M.saved.duel); } catch (e) {}
     M.saved = null; M.net.clear();
   }
