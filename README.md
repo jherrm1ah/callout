@@ -40,12 +40,11 @@ The server keeps call state in memory, so run it as one long-lived process (your
 ## Layout
 
 - `game/src/index.html`: Apex Run game source. Asset slots are `@ASSET_n@` placeholders.
-- `game/src/additions.js`: B8 cars, 3D cockpit, nitro flames, maps. **Not merged in yet.** The header comment lists the merge steps.
 - `game/assets/`: the binary assets (HDR sky, textures, car GLB, engine/SFX WAVs, car thumbnails). `manifest.json` maps each placeholder to its file.
 - `game/src/callout.js`: the in-game side of rival calls (phone card, trigger, effects, on-screen phone).
 - `shared/rivals.js`: the five rivals, their voices, claims and tells, answer parsing and outcomes. Used by both the server and the game.
 - `server/`: zero-dependency Node server. Serves the game, places calls through the Twilio REST API, answers Twilio's webhooks with TwiML and checks their signatures.
-- `tools/`: offline track generator and track layout specs (Alpine, Tokyo, Mesa). Needs `three` from npm.
+- `tools/`: offline track generator and track layout specs. The generated tracks are baked into the maps in the game source. Needs `three` from npm.
 
 ## Build
 
