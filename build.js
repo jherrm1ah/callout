@@ -8,6 +8,10 @@ for(const [key,file] of Object.entries(man)){
   if(!html.includes(key))throw new Error('placeholder missing: '+key);
   html=html.split(key).join(b64);
 }
+// Rival phone calls: shared rival logic + game client, inlined after the main game script.
+const js=f=>{const c=fs.readFileSync(path.join(__dirname,f),'utf8');if(/<\/script/i.test(c))throw new Error(f+' contains </script');return '<script>\n'+c+'\n</script>'};
+if(!html.includes('<!--@CALLOUT@-->'))throw new Error('placeholder missing: <!--@CALLOUT@-->');
+html=html.replace('<!--@CALLOUT@-->',()=>js('shared/rivals.js')+'\n'+js('game/src/callout.js'));
 fs.mkdirSync(path.join(__dirname,'dist'),{recursive:true});
 fs.writeFileSync(path.join(__dirname,'dist/index.html'),html);
 console.log('dist/index.html',(html.length/1e6).toFixed(2)+' MB');

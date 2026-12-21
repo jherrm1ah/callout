@@ -1,0 +1,149 @@
+/* Callout rivals: who calls you, what they claim, and what happens when you answer.
+   Shared by the server (Twilio calls) and the game (in-browser phone fallback).
+   Works as a CommonJS module and as a plain browser script (window.CALLOUT_RIVALS). */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.CALLOUT_RIVALS = api;
+})(typeof self !== 'undefined' ? self : this, function () {
+  // Each rival has a "tell": a habit that shows up when they bluff.
+  // Players are never told the tells; they learn them race by race.
+  // Keys match the bot names in the game (names[] in game/src/index.html).
+  const RIVALS = {
+    NEONDAY: {
+      spoken: 'Neon Day', voice: 'Polly.Joanna-Neural', tell: 'says "honestly"',
+      honest: {
+        ahead: ["I've got a full bar of nitro and a clear road. You're not catching me.",
+                "I'm pulling away on the next straight. Watch my tail lights."],
+        behind: ["I'm right on your bumper with a full tank of boost. Next straight, I'm through.",
+                 "I saved my nitro all lap for you. Check your mirrors."]
+      },
+      bluff: {
+        ahead: ["Honestly? I've got so much nitro left I could lap you twice.",
+                "I'm not even trying up here. Honestly, it's embarrassing for you."],
+        behind: ["Honestly, I've got boost to spare. I'm passing you on the next straight.",
+                 "I've been holding back all race. Honestly, you're already done."]
+      }
+    },
+    FRACTAL: {
+      spoken: 'Fractal', voice: 'Polly.Brian-Neural', tell: 'quotes over-precise numbers',
+      honest: {
+        ahead: ["My tyres are fresh and my tank is full. You won't close the gap.",
+                "I have the pace to hold you off. Don't waste your nitro."],
+        behind: ["I'm faster than you through the next corner. I'm coming through.",
+                 "I've got boost and a better line. Move over."]
+      },
+      bluff: {
+        ahead: ["My telemetry says I'm exactly 4.27 seconds a lap faster. Mathematically, you've lost.",
+                "Ninety-seven point three percent nitro remaining. You cannot win this."],
+        behind: ["I'm 0.83 seconds faster per sector. I'll pass you in precisely 11 seconds.",
+                 "Boost at 99.1 percent. My model gives you a 2.4 percent chance. Pull over."]
+      }
+    },
+    KADA: {
+      spoken: 'Kada', voice: 'Polly.Olivia-Neural', tell: 'laughs before the claim',
+      honest: {
+        ahead: ["You want this place? You'll have to earn it. I've got plenty left.",
+                "I'm saving my boost for the last straight. Good luck."],
+        behind: ["I'm faster than you and you know it. Next straight.",
+                 "Full nitro, clean air coming. I'm taking your spot."]
+      },
+      bluff: {
+        ahead: ["Ha! Ha ha. I've got a full tank. You'll never touch me.",
+                "Ha ha! I'm cruising up here. Cruising!"],
+        behind: ["Ha! I'm about to blow right past you. Full boost. Ha ha.",
+                 "Ha ha ha. You hear that? That's a full tank of nitro behind you."]
+      }
+    },
+    ORBIT: {
+      spoken: 'Orbit', voice: 'Polly.Stephen-Neural', tell: 'repeats themselves',
+      honest: {
+        ahead: ["I'm out of reach. My boost is full.",
+                "Keep trying. I've got the pace and the nitro."],
+        behind: ["I'm coming for you on the straight. Full boost.",
+                 "You left the door open. I'm taking it."]
+      },
+      bluff: {
+        ahead: ["Full tank. Full tank. You're not catching me. Not catching me.",
+                "I'm gone. Gone. Out of sight. Out of sight."],
+        behind: ["I'm passing you. Passing you. Next straight. Next straight.",
+                 "Nitro's full. Totally full. You're done. Done."]
+      }
+    },
+    VOLT: {
+      spoken: 'Volt', voice: 'Polly.Matthew-Neural', tell: 'blames their engineer',
+      honest: {
+        ahead: ["I'm full on nitro and I'm not giving you this position.",
+                "I'm saving boost for when you try something. Try it."],
+        behind: ["I'm faster. I've got boost. You're getting passed.",
+                 "I'm right behind you with a full tank. Next straight."]
+      },
+      bluff: {
+        ahead: ["My engineer says I've got double your boost left. So, yeah. Give up.",
+                "My engineer just told me you're out of nitro. I've got loads."],
+        behind: ["My engineer says I'm two seconds a lap faster. I'm through in a moment.",
+                 "My engineer says full boost. Next straight, you're mine."]
+      }
+    }
+  };
+
+  const OUTCOMES = {
+    // you called the bluff and they were bluffing
+    busted:  { title: 'BUSTED', text: 'You called it. Full nitro, and they lose pace.',
+               reply: "What? Fine. You got me. Enjoy it while it lasts.",
+               rivalDelta: -14, seconds: 9, nitro: 'full', credits: 500 },
+    // you called the bluff but they were telling the truth
+    burned:  { title: 'WRONG CALL', text: 'They surge, and your nitro is gone.',
+               reply: "Bluffing? Watch this.",
+               rivalDelta: 10, seconds: 9, nitro: 'empty', credits: 0 },
+    // you accepted and they were telling the truth: a fair fight
+    duel:    { title: 'DUEL', text: 'You took them on. Both of you get full boost.',
+               reply: "Then let's go. Hit your nitro.",
+               rivalDelta: 8, seconds: 8, nitro: 'full', credits: 0 },
+    // you accepted a bluff
+    fooled:  { title: 'FOOLED', text: 'You bought it, and they pull away.',
+               reply: "Ha! You believed that? Too easy.",
+               rivalDelta: 5, seconds: 6, nitro: null, credits: 0 },
+    // no answer, declined, or nothing understood
+    missed:  { title: 'MISSED CALL', text: 'No answer. They take it as fear and push harder.',
+               reply: "Too scared to talk? Thought so.",
+               rivalDelta: 6, seconds: 6, nitro: null, credits: 0 }
+  };
+
+  const PROMPT = "So what is it? Say bluff to call my bluff, or bring it to take me on. Or press 1 for bluff, 2 for bring it.";
+  const SPEECH_HINTS = "bluff, you're bluffing, liar, bring it, you're on, let's go";
+
+  const pick = (a, rnd) => a[Math.floor(rnd() * a.length) % a.length];
+
+  /** Make a callout: which rival, whether they bluff, and the line they say. */
+  function makeCallout(rivalName, context, rnd = Math.random) {
+    const name = RIVALS[rivalName] ? rivalName : pick(Object.keys(RIVALS), rnd);
+    const r = RIVALS[name];
+    const ctx = context === 'ahead' ? 'ahead' : 'behind';
+    const bluff = rnd() < 0.5;
+    const line = pick((bluff ? r.bluff : r.honest)[ctx], rnd);
+    return { rival: name, spoken: r.spoken, voice: r.voice, context: ctx, bluff, line,
+             intro: `It's ${r.spoken}.` };
+  }
+
+  /** Turn what the player said or pressed into 'bluff', 'accept' or 'none'. */
+  function parseChoice(speech, digits) {
+    const d = String(digits || '').trim();
+    if (d === '1') return 'bluff';
+    if (d === '2') return 'accept';
+    const s = String(speech || '').toLowerCase();
+    if (/\b(bluff\w*|liar|lying|lie|cap|prove it|no way|nonsense|rubbish)\b/.test(s)) return 'bluff';
+    if (/\b(bring|you'?re on|let'?s go|accept\w*|deal|ok(ay)?|yes|yeah|game on|come on|do it)\b/.test(s)) return 'accept';
+    return 'none';
+  }
+
+  function resolve(bluff, choice) {
+    let key;
+    if (choice === 'bluff') key = bluff ? 'busted' : 'burned';
+    else if (choice === 'accept') key = bluff ? 'fooled' : 'duel';
+    else key = 'missed';
+    return Object.assign({ key }, OUTCOMES[key]);
+  }
+
+  return { RIVALS, OUTCOMES, PROMPT, SPEECH_HINTS, makeCallout, parseChoice, resolve };
+});
