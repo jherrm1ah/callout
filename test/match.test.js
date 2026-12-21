@@ -103,6 +103,21 @@ test('battle mode relays arena events and settles on places', async () => {
   a.close(); b.close(); app.server.close();
 });
 
+test('team battle is a room mode that relays like battle', async () => {
+  const { app, url } = await boot();
+  const a = client(url), b = client(url);
+  await Promise.all([a.open(), b.open()]);
+  a.send({ t: 'hello', name: 'Jay', car: 'concept' }); const ha = await a.next('hello');
+  b.send({ t: 'hello', name: 'Sam', car: 'b8k' }); await b.next('hello');
+  a.send({ t: 'create', mode: 'teambattle' });
+  const made = await a.next('room'); assert.equal(made.room.mode, 'teambattle');
+  b.send({ t: 'join', code: made.room.code }); await b.next('room');
+  a.send({ t: 'start' }); await Promise.all([a.next('start'), b.next('start')]);
+  a.send({ t: 'e', d: { k: 'ko', f: 'ai4', by: ha.id } });
+  assert.deepEqual((await b.next('e')).d, { k: 'ko', f: 'ai4', by: ha.id });
+  a.close(); b.close(); app.server.close();
+});
+
 test('bad codes, full rooms and a player dropping out', async () => {
   const { app, url } = await boot();
   const cs = [0, 1, 2, 3, 4].map(() => client(url));

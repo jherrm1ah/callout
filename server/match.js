@@ -6,7 +6,7 @@
 //
 // Messages, JSON, client to server:
 //   hello {name, car}            who you are (first message)
-//   create {mode, map}           new room; mode 'versus', 'team' or 'battle' (Stadium Battle)
+//   create {mode, map}           new room; mode 'versus', 'team', 'battle' (Stadium Battle) or 'teambattle' (Stadium Battle, humans and AI allies against the rivals)
 //   join {code}                  join a room
 //   set {mode?, map?}            host changes the room
 //   start {}                     host starts a race (two or more players)
@@ -23,7 +23,7 @@ const { WebSocketServer } = require('ws');
 const crypto = require('crypto');
 
 const CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I/L
-const MODES = ['versus', 'team', 'battle'];
+const MODES = ['versus', 'team', 'battle', 'teambattle'];
 
 function cleanName(s) {
   const n = String(s || '').toUpperCase().replace(/[^A-Z0-9 _-]/g, '').trim().slice(0, 12);
