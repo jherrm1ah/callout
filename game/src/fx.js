@@ -40,7 +40,7 @@
   const bright = mat(`uniform sampler2D t;uniform vec2 px;uniform float th;varying vec2 vUv;
     void main(){vec3 c=(texture2D(t,vUv+px*vec2(-1.,-1.)).rgb+texture2D(t,vUv+px*vec2(1.,-1.)).rgb+
       texture2D(t,vUv+px*vec2(-1.,1.)).rgb+texture2D(t,vUv+px*vec2(1.,1.)).rgb)*.25;
-      float l=max(c.r,max(c.g,c.b));gl_FragColor=vec4(c*smoothstep(th,th+.3,l),1.);}`,
+      float l=max(c.r,max(c.g,c.b));gl_FragColor=vec4(c*smoothstep(th,th+.4,l),1.);}`,
     { t: { value: null }, px: { value: new X.Vector2() }, th: { value: .8 } });
   // separable Gaussian, 5 taps with linear sampling
   const blur = mat(`uniform sampler2D t;uniform vec2 d;varying vec2 vUv;
@@ -70,12 +70,14 @@
       ctr: { value: new X.Vector2(.5, .55) } });
 
   // Looks per time of day. th: bloom threshold, bs: bloom strength, lift: shadow tint, gain: highlight tint.
+  // Bloom thresholds sit near 1.0: lit surfaces (even snow) stay below it, while light sources
+  // drawn without tone mapping (lamps, screens, trails, fireworks) go above it and glow.
   const LOOK = [
-    { th: .88, bs: .3, sat: 1.1, con: 1.1, vig: .3, lift: [0, .006, .016], gain: [1.02, 1, .97] },     // day: crisp, a little warm
-    { th: .74, bs: .6, sat: 1.16, con: 1.14, vig: .4, lift: [0, .02, .045], gain: [1.1, .99, .88] },   // dusk: golden highlights, teal shadows
-    { th: .55, bs: 1.1, sat: 1.0, con: 1.14, vig: .45, lift: [0, .01, .04], gain: [.95, 1, 1.1] }      // night: cool, lights glow
+    { th: .97, bs: .3, sat: 1.1, con: 1.1, vig: .3, lift: [0, .006, .016], gain: [1.02, 1, .97] },     // day: crisp, a little warm
+    { th: .93, bs: .5, sat: 1.16, con: 1.14, vig: .4, lift: [0, .02, .045], gain: [1.1, .99, .88] },   // dusk: golden highlights, teal shadows
+    { th: .82, bs: .9, sat: 1.0, con: 1.14, vig: .45, lift: [0, .01, .04], gain: [.95, 1, 1.1] }       // night: cool, lights glow
   ];
-  const GARAGE = { th: .7, bs: .45, sat: 1.02, con: 1.1, vig: .4, lift: [0, 0, .01], gain: [1, 1, 1] };
+  const GARAGE = { th: .95, bs: .45, sat: 1.02, con: 1.1, vig: .4, lift: [0, 0, .01], gain: [1, 1, 1] };
 
   // ---- frame ------------------------------------------------------------------------------
   let slowFor = 0, lastT = performance.now(), blurAmt = 0;
