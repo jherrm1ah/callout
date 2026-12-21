@@ -11,7 +11,7 @@ for(const [key,file] of Object.entries(man)){
 // Inlined after the main game script: rival calls (shared logic + client), post-processing, Race Entry.
 const js=f=>{const c=fs.readFileSync(path.join(__dirname,f),'utf8');if(/<\/script/i.test(c))throw new Error(f+' contains </script');return '<script>\n'+c+'\n</script>'};
 if(!html.includes('<!--@CALLOUT@-->'))throw new Error('placeholder missing: <!--@CALLOUT@-->');
-html=html.replace('<!--@CALLOUT@-->',()=>['shared/rivals.js','game/src/callout.js','game/src/fx.js','game/src/entry.js','game/src/circuit.js'].map(js).join('\n'));
+html=html.replace('<!--@CALLOUT@-->',()=>['shared/rivals.js','game/src/callout.js','game/src/fx.js','game/src/entry.js','game/src/circuit.js','game/src/real.js'].map(js).join('\n'));
 fs.mkdirSync(path.join(__dirname,'dist'),{recursive:true});
 fs.writeFileSync(path.join(__dirname,'dist/index.html'),html);
 console.log('dist/index.html',(html.length/1e6).toFixed(2)+' MB');
