@@ -29,6 +29,11 @@ Your reads against each rival (right / total) show in the **Rival calls** panel 
 
 Without Twilio keys, or when the page is opened without the server, the call happens on an on-screen phone with speech synthesis, and you answer with 1 / 2 or the buttons. Choose the mode from **Rival calls** in the menu.
 
+## Look and feel
+
+- **Race Entry**: Quick Play and the Map button open event cards for the five tracks, each with the real track outline, laps, field size, length and your best finishing time.
+- **Effects** (Graphics: High, WebGL2): 4x anti-aliasing, bloom, a colour grade per time of day (crisp day, golden dusk, cool night with glowing lights), motion blur from 110 km/h, vignette and film grain. Toggle with **Effects** in the menu. If the frame rate drops below about 22 fps while racing, it switches itself off. `?fx=1` or `?fx=0` in the URL forces it.
+
 ## Consent and privacy
 
 - With `TWILIO_VERIFY_SERVICE_SID` set, a number is only ever called after its owner confirms a text code (Twilio Verify). The game then holds a signed token; the server never takes a phone number from the page.
@@ -88,6 +93,7 @@ game (browser) ──https──▶ server ──REST──▶ Twilio Voice ─�
 - `game/src/index.html`: Apex Run game source. Asset slots are `@ASSET_n@` placeholders.
 - `game/assets/`: the binary assets (HDR sky, textures, car GLB, engine/SFX WAVs, car thumbnails). `manifest.json` maps each placeholder to its file.
 - `game/src/callout.js`: the in-game side of rival calls (phone card, trigger, effects, on-screen phone).
+- `game/src/fx.js`: post-processing. `game/src/entry.js`: the Race Entry screen and best times.
 - `shared/rivals.js`: the five rivals, their voices, claims and tells, answer parsing and outcomes. Used by both the server and the game.
 - `server/`: the Node server (see Architecture). Dependencies: `ws`, `redis`, `@anthropic-ai/sdk`.
 - `tools/`: offline track generator and track layout specs. The generated tracks are baked into the maps in the game source. Needs `three` from npm.

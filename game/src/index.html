@@ -841,7 +841,7 @@ for(let k=0;k<40;k++){const i=wrap(idx+5+k),o=-1.6;for(let j=0;j<2;j++){const w=
 const sp=Math.abs(v),gr=G;$('vh').innerHTML=`<div style="font-size:54px">${v<-.5?'R':gr+1}</div><div style="font-size:34px">${Math.round(sp*3.6)}</div><small>km/h</small>`}
 fpsN++;fpsT+=dt;if(fpsT>2){const f=fpsN/fpsT;fpsN=fpsT=0;if(run){if(f<45&&res>.65)res-=.25;else if(f>57&&res<cap)res+=.25;R.setPixelRatio(res)}fpsEl.textContent=Math.round(f)+' fps'}
 for(const b of bots)b.g.visible=b.g.position.distanceToSquared(car.position)<90000;
-rainTick(dt);R.render(S,cam);if(window.mirrorOverlay)mirrorOverlay();requestAnimationFrame(loop)}
+rainTick(dt);if(!(window.fxRender&&fxRender()))R.render(S,cam);if(window.mirrorOverlay)mirrorOverlay();requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
 </script>
 <!--@CALLOUT@-->
