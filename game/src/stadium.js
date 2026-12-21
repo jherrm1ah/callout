@@ -32,13 +32,39 @@
     b8k: { n: 'GRAVITY WELL', d: 'A black hole that drags rivals in and crushes them.', col: '#b04dff' },
     b8z: { n: 'EMP OVERLOAD', d: 'A pulse that shorts every rival nearby: no weapons, no skills, no speed.', col: '#38f2c8' },
   };
+  // What the Workshop's Skill upgrade adds to each car's skill, per level (0 to 3); every level also charges 15% faster.
+  const SKUP = {
+    concept: (l) => `Titan Form lasts ${8 + l} s`, veyronis: (l) => `${7 + l} swords fall`, auron: (l) => `Inferno Ram lasts ${(4.5 + .7 * l).toFixed(1)} s`,
+    b8v: (l) => `lightning hits for ${22 + 3 * l}`, b8k: (l) => `the black hole lasts ${(4.6 + .6 * l).toFixed(1)} s`, b8z: (l) => `the pulse reaches ${26 + 2 * l} m and jams for ${(5 + .6 * l).toFixed(1)} s`,
+  };
+  window.skillUp = { name: () => (SK[g('curCar', 'concept')] || SK.concept).n, note: (l) => `${(SK[g('curCar', 'concept')] || SK.concept).n} level ${l}: ${(SKUP[g('curCar', 'concept')] || SKUP.concept)(l)}, charges ${15 * l}% faster in Stadium Battle` };
+  // Arena gear: bought with credits on the Gear up screen, kept per car (in its saved config), three levels each.
+  const GEAR = {
+    shield: { n: 'SHIELD DEFENCE', col: '#5fb8ff', d: 'A shield that switches on by itself when you drop below 35 health, once per life.', fx: (l) => l ? `${1 + l} s emergency shield` : 'No shield' },
+    armour: { n: 'ARMOUR PLATING', col: '#c8d2e0', d: 'Steel plates. Every hit hurts less.', fx: (l) => l ? `${8 * l}% less damage taken` : 'Stock body' },
+    ram: { n: 'RAM BARS', col: '#ff5a1c', d: 'A reinforced nose for driving into people.', fx: (l) => l ? `${15 * l}% more ram damage` : 'Stock bumper' },
+    rack: { n: 'WEAPON RACK', col: '#ffd23a', d: 'Start every life with a weapon already loaded.', fx: (l) => ['Start unarmed', 'Start with a machine gun', 'Start with 2 missiles', 'Start with 3 missiles'][l] },
+  };
+  const GCOST = [1000, 2000, 3500], SCOST = [1500, 3000, 5000];
+  const gearOf = () => { const q = (g('cfg', {}) || {}).gear || {}, o = {}; for (const k in GEAR) o[k] = lvl(q[k]); return o; };
+  // Every new life starts with the rack's weapon and a fresh emergency shield.
+  const armUp = (f) => { const r = f.gear ? f.gear.rack : 0; f.autoSh = !!(f.gear && f.gear.shield); if (r && !f.w) { f.w = r === 1 ? 'gun' : 'missile'; f.ammo = r === 1 ? 1 : r; } };
+  const lvl = (n) => clamp(n | 0, 0, 3), chg = (f) => 1 + .15 * (f.slv || 0);
+  // Two teammates' skills within COMBO_MS of each other set off a combined strike, named for the pair.
+  const COMBO_MS = 4000, REVIVE_T = 2, REVIVE_R = 6.5;
+  const COMBO = {
+    'concept+veyronis': 'KNIGHT TITAN', 'auron+concept': 'MOLTEN COLOSSUS', 'b8v+concept': 'STORM TITAN', 'b8k+concept': 'DARK COLOSSUS', 'b8z+concept': 'OVERCLOCK',
+    'auron+veyronis': 'FLAMING BLADES', 'b8v+veyronis': 'THUNDER BLADES', 'b8k+veyronis': 'BLADE VORTEX', 'b8z+veyronis': 'STATIC EDGE',
+    'auron+b8v': 'FIRESTORM', 'auron+b8k': 'SUPERNOVA', 'auron+b8z': 'BURNOUT', 'b8k+b8v': 'DARK STORM', 'b8v+b8z': 'BLACKOUT', 'b8k+b8z': 'DEAD STAR',
+  };
+  const comboName = (a, b) => a === b ? 'DOUBLE ' + (SK[a] || SK.concept).n : COMBO[[a, b].sort().join('+')] || 'TEAM STRIKE';
   const WP = {
     missile: { n: 'MISSILES', a: 2, col: '#ff5d3a' }, gun: { n: 'MACHINE GUN', a: 1, col: '#ffd23a' }, mines: { n: 'MINES', a: 3, col: '#ff3a6a' },
     shield: { n: 'SHIELD', a: 1, col: '#5fb8ff' }, shock: { n: 'SHOCKWAVE', a: 1, col: '#9dffb0' },
   };
   const RIVAL = { NEONDAY: 'b8k', FRACTAL: 'auron', KADA: 'b8v', ORBIT: 'veyronis', VOLT: 'b8z' };
 
-  const AR = { on: false, built: false, t: MATCH, count: 0, over: false, F: [], proj: [], mines: [], fx: [], swords: [], wells: [], feed: [], keep: null, net: null };
+  const AR = { on: false, built: false, t: MATCH, count: 0, over: false, F: [], proj: [], mines: [], fx: [], swords: [], wells: [], combos: [], feed: [], keep: null, net: null };
   window.arena = AR;
 
   // ------------------------------------------------------------------ textures and helpers
@@ -191,7 +217,8 @@
     const F = [me]; ALL.forEach((b, k) => F.push({ i: k + 1, me: false, name: (nm[k] || b.name || 'RIVAL ' + (k + 1)), car: carOf(b), g: b.g, b, ai: !b.net, net: !!b.net }));
     // The same grid slot for each car in every game: humans in room order, then the AI by slot.
     const slot = (f, k) => { if (!AR.net || !AR.net.members) return k; const key = f.me ? AR.net.myKey : (f.b.net || ''); const h = AR.net.members.indexOf(key); return h >= 0 ? h : k; };
-    F.forEach((f, k) => { const s = spawnAt(slot(f, k)); Object.assign(f, { x: s.x, z: s.z, h: s.h, v: 0, kx: 0, kz: 0, hp: 100, alive: true, rt: 0, inv: 2, w: null, ammo: 0, gunT: 0, gunCd: 0, sk: .25, titan: 0, inferno: 0, shield: 0, emp: 0, slow: 0, stun: 0, ko: 0, deaths: 0, dmg: 0, last: null, padCd: 0, lift: 0, ai: f.ai ? { re: 0, goal: null, tgt: null, fd: .3 + Math.random() * .4, top: 29 + Math.random() * 4, ski: 0 } : null }); });
+    F.forEach((f, k) => { const s = spawnAt(slot(f, k)); Object.assign(f, { x: s.x, z: s.z, h: s.h, v: 0, kx: 0, kz: 0, hp: 100, alive: true, rt: 0, inv: 2, w: null, ammo: 0, gunT: 0, gunCd: 0, sk: .25, titan: 0, inferno: 0, shield: 0, emp: 0, slow: 0, stun: 0, ko: 0, deaths: 0, dmg: 0, revs: 0, revT: 0, skAt: 0, slv: f.me ? lvl((g('UP', {}) || {}).skill) : 0, last: null, padCd: 0, lift: 0, ai: f.ai ? { re: 0, goal: null, tgt: null, fd: .3 + Math.random() * .4, top: 29 + Math.random() * 4, ski: 0 } : null }); });
+    F.forEach((f) => { f.gear = f.me ? gearOf() : null; armUp(f); });
     F.forEach((f) => { f.key = f.me ? (AR.net ? AR.net.myKey : 'me') : (f.b.net || 'ai' + (f.i - 1)); });
     // Team battle: the humans, topped up to three with AI allies (the same AI in every game), against the rest.
     if (AR.team) {
@@ -216,19 +243,23 @@
     // A hit counts on the attacker's game only (the victim's game for the walls), which tells the victim's game.
     if (AR.net && !remote) {
       if (by ? !owns(by) : !owns(f)) return 0;
-      if (!owns(f)) { if (f.shield > 0 || f.inv > 0) return 0; AR.net.send({ k: 'dmg', to: f.i, by: by ? by.i : -1, a: +amt.toFixed(1), w: why || '' }); if (by) { by.dmg += amt * (f.titan > 0 ? .4 : 1); by.sk = Math.min(1, by.sk + amt / 130); } return amt; }
+      if (!owns(f)) { if (f.shield > 0 || f.inv > 0) return 0; AR.net.send({ k: 'dmg', to: f.i, by: by ? by.i : -1, a: +amt.toFixed(1), w: why || '' }); if (by) { by.dmg += amt * (f.titan > 0 ? .4 : 1); by.sk = Math.min(1, by.sk + amt / 130 * chg(by)); } return amt; }
     }
     if (f.shield > 0) { f.shield = Math.max(0, f.shield - amt / 25); puff(f.x, 1.2, f.z, 4, .25, 'glow'); sfx('hit', f.x, f.z, .6); return 0; }
     if (f.titan > 0) amt *= .4;
+    if (f.gear) amt *= 1 - .08 * f.gear.armour;
     // In a private match each game only applies damage to the cars it drives.
-    f.hp -= amt; f.sk = Math.min(1, f.sk + amt / 220);
-    if (by && by !== f) { f.last = { by, t: performance.now(), why }; if (!remote || !AR.net) { by.dmg += amt; by.sk = Math.min(1, by.sk + amt / 130); } }
+    f.hp -= amt; f.sk = Math.min(1, f.sk + amt / 220 * chg(f));
+    if (by && by !== f) { f.last = { by, t: performance.now(), why }; if (!remote || !AR.net) { by.dmg += amt; by.sk = Math.min(1, by.sk + amt / 130 * chg(by)); } }
     if (f.me) { shake = Math.max(g('shake', 0), Math.min(.5, amt / 40)); flashHud(); }
     if (f.hp <= 0) knockout(f);
+    else if (f.autoSh && f.hp < 35) { f.autoSh = false; f.shield = Math.max(f.shield, 1 + f.gear.shield); sfx('emp', f.x, f.z, .6); if (f.me) banner('SHIELD UP', '#5fb8ff', 'Shield defence'); }
     return amt;
   }
+  // In a team battle a wreck stays put for longer, so a teammate can get to it.
+  const wreckT = () => AR.team ? 8 : 3.5;
   function knockout(f, remoteBy) {
-    f.hp = 0; f.alive = false; f.rt = 3.5; f.deaths++; f.titan = 0; f.inferno = 0; f.shield = 0; f.w = null;
+    f.hp = 0; f.alive = false; f.rt = wreckT(); f.revT = 0; f.deaths++; f.titan = 0; f.inferno = 0; f.shield = 0; f.w = null;
     const recent = f.last && performance.now() - f.last.t < 6000 ? f.last.by : null, by = remoteBy !== undefined ? remoteBy : recent;
     if (by && by !== f) by.ko++;
     // A duel from a phone call: knocking out your caller within 20 seconds counts double.
@@ -236,7 +267,7 @@
     explode(f.x, f.z, 1.6, 'big'); g('cheer', 0); try { cheer = 1; } catch (e) {}
     const how = f.last && f.last.why ? f.last.why : 'a wreck';
     feed(by && by !== f ? `${by.name} wrecked ${f.name}` : `${f.name} wrecked`, by && by.me ? '#ffd23a' : f.me || (AR.team && f.side === 'H') ? '#ff5d5d' : AR.team && by && by.side === 'H' ? '#4dd8ff' : '#fff');
-    if (f.me) { banner('WRECKED', '#ff4a3a', 'Back in 3'); say(by && by !== f ? 'ar_dead_by' : 'ar_dead', 3, { a: by ? by.name : '' }); if (by && by.ai) phoneLater(by, 'wrecked', 2.2); }
+    if (f.me) { banner('WRECKED', '#ff4a3a', AR.team ? 'A teammate can revive you' : 'Back in 3'); say(by && by !== f ? 'ar_dead_by' : AR.team ? 'ar_dead_team' : 'ar_dead', 3, { a: by ? by.name : '' }); if (by && by.ai) phoneLater(by, 'wrecked', 2.2); }
     else if (by && by.me && f.ai && Math.random() < .45) phoneLater(f, 'revenge', 4.5);
     else if (by && by.me) { banner('KNOCKOUT', '#ffd23a', f.name); say('ar_ko_me', 3, { a: f.name, w: how }); }
     else if (by) say('ar_ko', 1, { a: by.name, b: f.name });
@@ -245,8 +276,30 @@
   function respawn(f) {
     // Spawn where the rivals are not.
     let best = 0, bd = -1; for (let k = 0; k < 6; k++) { const s = spawnAt(k); const d = Math.min(...enemies(f).map((o) => Math.hypot(o.x - s.x, o.z - s.z)), 999); if (d > bd) { bd = d; best = k; } }
-    const s = spawnAt(best); Object.assign(f, { x: s.x, z: s.z, h: s.h, v: 0, kx: 0, kz: 0, hp: 100, alive: true, inv: 2.2, last: null, emp: 0, slow: 0, stun: 0 });
+    const s = spawnAt(best); Object.assign(f, { x: s.x, z: s.z, h: s.h, v: 0, kx: 0, kz: 0, hp: 100, alive: true, inv: 2.2, last: null, emp: 0, slow: 0, stun: 0, revT: 0 }); armUp(f);
     if (f.me) { x = f.x; z = f.z; h = va = f.h; v = 0; window._cy = f.h; banner('', ''); }
+  }
+
+  // Team battle: stop next to a wrecked teammate for two seconds and they are back where they fell, on half health.
+  const reviver = (f) => { let best = null, bd = REVIVE_R; for (const o of AR.F) { if (!o.alive || !mate(o, f) || o.stun > 0 || Math.abs(o.v) > 6) continue; const d = Math.hypot(o.x - f.x, o.z - f.z); if (d < bd) { bd = d; best = o; } } return best; };
+  function reviveTick(dt) {
+    if (!AR.team || AR.over || AR.count > 0) return;
+    for (const f of AR.F) {
+      if (f.alive || f.gone) continue;
+      const by = f.revBy = reviver(f);
+      f.revT = by ? Math.min(REVIVE_T, f.revT + dt) : Math.max(0, f.revT - dt * 2);
+      if (Math.random() < dt * 9) puff(f.x + Math.random() - .5, 1.2, f.z + Math.random() - .5, 2.5, 1, 'smoke');
+      if (by && f.revT >= REVIVE_T && owns(f)) { if (AR.net) AR.net.send({ k: 'rev', f: f.i, by: by.i }); revive(f, by); }
+    }
+  }
+  function revive(f, by) {
+    Object.assign(f, { alive: true, hp: 50, inv: 1.5, revT: 0, revBy: null, v: 0, kx: 0, kz: 0, last: null, emp: 0, slow: 0, stun: 0, koSeen: false });
+    armUp(f); if (f.st) { f.st.alive = true; f.st.hp = 50; }
+    if (by) by.revs++;
+    ring(f.x, f.z, 7, 0x4dff88, .5); puff(f.x, 1.2, f.z, 8, .5, 'glow'); sfx('servo', f.x, f.z, 1);
+    feed(`${by ? by.name : 'A teammate'} revived ${f.name}`, '#4dff88');
+    if (f.me) { v = 0; banner('REVIVED', '#4dff88', by ? `by ${by.name}` : ''); }
+    else if (by && by.me) { banner('TEAMMATE REVIVED', '#4dff88', f.name); say('ar_rev_me', 2, { a: f.name }); }
   }
 
   // ------------------------------------------------------------------ weapons
@@ -320,19 +373,64 @@
   // ------------------------------------------------------------------ special skills
   function skill(f, remote) {
     if (!f.alive || f.sk < 1 || f.emp > 0 || AR.count > 0 || AR.over) return;
-    f.sk = 0; const S0 = SK[f.car] || SK.concept;
-    if (AR.net && !remote && owns(f)) AR.net.send({ k: 'skill', f: f.i, t: (pickTarget(f, 80) || {}).i });
+    f.sk = 0; f.skAt = performance.now(); if (remote) f.slv = lvl(remote.lv); const S0 = SK[f.car] || SK.concept;
+    if (AR.net && !remote && owns(f)) AR.net.send({ k: 'skill', f: f.i, lv: f.slv, t: (pickTarget(f, 80) || {}).i });
     if (f.me) banner(S0.n, S0.col, S0.d); else say('ar_skill', 1, { a: f.name, s: S0.n.toLowerCase() });
     if (f.me) say('ar_skill_me', 2, { s: S0.n.toLowerCase() });
     feed(`${f.name}: ${S0.n}`, S0.col);
     const tg = remote && remote.t != null ? AR.F[remote.t] : pickTarget(f, 80);
     switch (f.car) {
       case 'veyronis': blades(f, tg); break;
-      case 'auron': f.inferno = 4.5; sfx('fire', f.x, f.z, 1.2); break;
+      case 'auron': f.inferno = 4.5 + .7 * f.slv; sfx('fire', f.x, f.z, 1.2); break;
       case 'b8v': thunder(f); break;
       case 'b8k': well(f); break;
       case 'b8z': emp(f); break;
       default: titan(f);
+    }
+    if (AR.team && isHost()) tryCombo(f);
+  }
+  // Combos. The host sees every skill, so it alone decides on a combo and tells the other games;
+  // the damage counts on the game of whoever fired second.
+  const comboMate = (f) => { const now = performance.now(); return AR.F.filter((o) => mate(o, f) && o.skAt && now - o.skAt < COMBO_MS).sort((a, b) => b.skAt - a.skAt)[0]; };
+  function tryCombo(f) {
+    const p = comboMate(f); if (!p) return;
+    const tg = pickTarget(f, 80) || pickTarget(p, 80), cx = tg ? tg.x : f.x + Math.sin(f.h) * 25, cz = tg ? tg.z : f.z + Math.cos(f.h) * 25;
+    if (AR.net) AR.net.send({ k: 'combo', f: f.i, by: p.i, x: +cx.toFixed(1), z: +cz.toFixed(1) });
+    combo(f, p, cx, cz);
+  }
+  function combo(f, p, cx, cz) {
+    f.skAt = p.skAt = 0;
+    const n = comboName(f.car, p.car), cols = [f, p].map((o) => new X.Color((SK[o.car] || SK.concept).col)), grp = new X.Group(); grp.position.set(cx, .15, cz);
+    cols.forEach((c, k) => { const m = new X.Mesh(new X.TorusGeometry(14 - k * 3, .22, 8, 64), new X.MeshBasicMaterial({ color: c, transparent: true, opacity: .9, blending: X.AdditiveBlending, depthWrite: false, toneMapped: false })); m.rotation.x = PI / 2; grp.add(m); });
+    const beam = new X.Mesh(new X.CylinderGeometry(1, 3.5, 60, 20, 1, true), new X.MeshBasicMaterial({ color: cols[0].clone().lerp(cols[1], .5), transparent: true, opacity: 0, side: X.DoubleSide, blending: X.AdditiveBlending, depthWrite: false, toneMapped: false })); beam.position.y = 30; grp.add(beam);
+    G0.add(grp); AR.combos.push({ f, x: cx, z: cz, grp, beam, cars: [f.car, p.car], n, t: 0, hit: false, dot: 0 });
+    sfx('whoosh', cx, cz, 1.3); feed(`${p.name} + ${f.name}: ${n}`, f.side === 'H' ? '#4dff88' : '#ff6a4a');
+    if (f.me || p.me) { banner(n, '#4dff88', `Combo with ${(f.me ? p : f).name}`); say('ar_combo_me', 3, { a: (f.me ? p : f).name, n: n.toLowerCase() }); }
+    else say('ar_combo', 2, { a: p.name, b: f.name, n: n.toLowerCase() });
+  }
+  // A telegraphed blast; each skill in the pair adds its own effect, and a double adds it twice.
+  function combosTick(dt) {
+    for (let i = AR.combos.length - 1; i >= 0; i--) {
+      const c = AR.combos[i], has = (k) => c.cars.filter((q) => q === k).length, burn = has('auron'); c.t += dt;
+      const near = (r) => enemies(c.f).map((o) => [o, Math.hypot(o.x - c.x, o.z - c.z)]).filter((a) => a[1] < r);
+      if (!c.hit) {
+        c.grp.children[0].scale.setScalar(1 + .06 * Math.sin(c.t * 24)); c.beam.material.opacity = Math.min(.5, c.t * .5);
+        if (has('b8k')) for (const [o, d] of near(24)) { const pull = 50 * has('b8k') * dt; o.kx += (c.x - o.x) / (d || 1) * pull; o.kz += (c.z - o.z) / (d || 1) * pull; }
+        if (c.t < .9) continue;
+        c.hit = true; explode(c.x, c.z, 2, 'big'); ring(c.x, c.z, 16, 0xffffff, .5); try { cheer = 1; } catch (e) {}
+        if (has('b8v')) { sfx('thunder', c.x, c.z, 1.2); for (let k = 0; k < 4; k++) bolt(c.x + (Math.random() - .5) * 14, c.z + (Math.random() - .5) * 14); }
+        if (has('veyronis')) { sfx('clang', c.x, c.z, 1.3); for (let k = 0; k < 10; k++) { const a = k / 10 * 2 * PI, m = swordMesh(); m.position.set(c.x + Math.sin(a) * 8, 1.2, c.z + Math.cos(a) * 8); m.rotation.set(PI, a, 0); if (m.trail) m.trail.visible = false; G0.add(m); AR.swords.push({ s: m, o: c.f, x: m.position.x, z: m.position.z, y: .2, d: 0, stuck: 0, hit: true }); } }
+        for (const [o, d] of near(14)) {
+          const kn = has('concept') * 16 + 10; damage(o, (26 + 10 * has('veyronis') + 5 * has('concept')) * (1 - d / 28), c.f, c.n);
+          if (!has('b8k')) knock(o, (o.x - c.x) / (d || 1) * kn, (o.z - c.z) / (d || 1) * kn);
+          if (has('b8v')) o.stun = Math.max(o.stun, 1.1 * has('b8v')); if (has('b8z')) { o.emp = Math.max(o.emp, 3 * has('b8z')); o.slow = Math.max(o.slow, 2); o.gunT = 0; }
+        }
+      }
+      c.beam.material.opacity = Math.max(0, .9 - (c.t - .9) * 2); c.grp.children[1].visible = false;
+      if (burn && c.t < 3.6) {
+        if (Math.random() < dt * 30) puff(c.x + (Math.random() - .5) * 16, .8, c.z + (Math.random() - .5) * 16, 4, .5);
+        c.dot += dt; if (c.dot >= .5) { c.dot -= .5; for (const [o] of near(10)) damage(o, 4 * burn, c.f, c.n); }
+      } else if (c.t > 1.5) { G0.remove(c.grp); AR.combos.splice(i, 1); }
     }
   }
   function pickTarget(f, range) { let best = null, bs = 1e9; for (const o of enemies(f)) { const d = Math.hypot(o.x - f.x, o.z - f.z); if (d > range) continue; const s = d - (100 - o.hp) * .3 - o.ko * 4 + Math.abs(ang(Math.atan2(o.x - f.x, o.z - f.z) - f.h)) * 6; if (s < bs) { bs = s; best = o; } } return best; }
@@ -361,7 +459,7 @@
     const visor = new X.Mesh(new X.BoxGeometry(1.1, .1, .1), lit); visor.position.set(0, 1.25, 1.1); k.add(visor);
     return k;
   }
-  function titan(f) { f.titan = 8; f.cannon = 1; sfx('servo', f.x, f.z, 1.2); if (!f.kit) { f.kit = mechKit(); f.g.add(f.kit); } f.kit.visible = true; setTimeout(() => { if (f.titan > 0) stomp(f); }, 650); }
+  function titan(f) { f.titan = 8 + f.slv; f.cannon = 1; sfx('servo', f.x, f.z, 1.2); if (!f.kit) { f.kit = mechKit(); f.g.add(f.kit); } f.kit.visible = true; setTimeout(() => { if (f.titan > 0) stomp(f); }, 650); }
   function stomp(f) { sfx('stomp', f.x, f.z, 1.3); ring(f.x, f.z, 12, 0xff9a2e, .4); for (const o of enemies(f)) { const dx = o.x - f.x, dz = o.z - f.z, d = Math.hypot(dx, dz); if (d < 12) { damage(o, 16 * (1 - d / 18), f, 'the Titan stomp'); knock(o, dx / (d || 1) * 18, dz / (d || 1) * 18); } } puff(f.x, .5, f.z, 9, .6, 'smoke'); }
   function liftModel(f, hgt) {
     for (const c of f.g.children) { if (c === f.kit || c.userData.arShield) continue; if (c.userData.by == null) c.userData.by = c.position.y; c.position.y = c.userData.by + hgt; }
@@ -391,8 +489,8 @@
   function blades(f, tg) {
     const cx = tg ? tg.x + Math.sin(tg.h) * tg.v * .9 : f.x + Math.sin(f.h) * 25, cz = tg ? tg.z + Math.cos(tg.h) * tg.v * .9 : f.z + Math.cos(f.h) * 25;
     sfx('whoosh', cx, cz, 1.2);
-    for (let k = 0; k < 7; k++) {
-      const a = k / 6 * 2 * PI, r = k === 0 ? 0 : 4.2, s = swordMesh(); s.position.set(cx + Math.sin(a) * r, 48, cz + Math.cos(a) * r); s.rotation.set(PI, a, (Math.random() - .5) * .2); s.visible = false; G0.add(s);
+    const nS = 7 + f.slv; for (let k = 0; k < nS; k++) {
+      const a = k / (nS - 1) * 2 * PI, r = k === 0 ? 0 : 4.2, s = swordMesh(); s.position.set(cx + Math.sin(a) * r, 48, cz + Math.cos(a) * r); s.rotation.set(PI, a, (Math.random() - .5) * .2); s.visible = false; G0.add(s);
       AR.swords.push({ s, o: f, x: s.position.x, z: s.position.z, y: 48, d: k === 0 ? .55 : .1 + k * .12, stuck: 0, hit: false });
     }
   }
@@ -422,7 +520,7 @@
   }
   function thunder(f) {
     const ts = enemies(f).map((o) => [o, Math.hypot(o.x - f.x, o.z - f.z)]).filter((a) => a[1] < 65).sort((a, b) => a[1] - b[1]).slice(0, 3);
-    ts.forEach(([o], k) => setTimeout(() => { if (!o.alive) return; bolt(o.x, o.z); sfx('thunder', o.x, o.z, 1.2); damage(o, 22, f, 'lightning'); o.stun = 1.1; puff(o.x, 1, o.z, 6, .4, 'glow'); }, 180 + k * 260));
+    ts.forEach(([o], k) => setTimeout(() => { if (!o.alive) return; bolt(o.x, o.z); sfx('thunder', o.x, o.z, 1.2); damage(o, 22 + 3 * f.slv, f, 'lightning'); o.stun = 1.1; puff(o.x, 1, o.z, 6, .4, 'glow'); }, 180 + k * 260));
     if (!ts.length) { bolt(f.x + Math.sin(f.h) * 20, f.z + Math.cos(f.h) * 20); sfx('thunder', f.x, f.z); }
   }
   // Gravity well.
@@ -433,22 +531,24 @@
     const rg = new X.Mesh(new X.TorusGeometry(2.6, .35, 10, 48), new X.MeshBasicMaterial({ color: 0xb04dff, transparent: true, opacity: .8, blending: X.AdditiveBlending, toneMapped: false, depthWrite: false })); rg.rotation.x = PI / 2.3; grp.add(rg);
     const halo = new X.Sprite(new X.SpriteMaterial({ map: AR.glowT, color: 0x9a3cff, blending: X.AdditiveBlending, depthWrite: false })); halo.scale.setScalar(12); grp.add(halo);
     G0.add(grp); sfx('well', tx, tz, 1);
-    AR.wells.push({ grp, rg, o: f, x: f.x, z: f.z, tx, tz, t: 0, d: 4.6 });
+    AR.wells.push({ grp, rg, o: f, x: f.x, z: f.z, tx, tz, t: 0, d: 4.6 + .6 * f.slv, dot: 0 });
   }
   function wellsTick(dt) {
     for (let i = AR.wells.length - 1; i >= 0; i--) {
       const w = AR.wells[i]; w.t += dt; const u = Math.min(1, w.t / .5);
       w.x += (w.tx - w.x) * u * .25; w.z += (w.tz - w.z) * u * .25; w.grp.position.set(w.x, 1.6 + Math.sin(w.t * 6) * .2, w.z); w.rg.rotation.z += dt * 6; w.grp.scale.setScalar(w.t > w.d - .4 ? Math.max(.01, (w.d - w.t) / .4) : Math.min(1, w.t * 3));
+      // Damage lands four times a second, so in a private match it is a few messages and not one a frame.
+      w.dot += dt; const bite = w.dot >= .25; if (bite) w.dot -= .25;
       if (w.t > .5) for (const o of enemies(w.o)) {
         const dx = w.x - o.x, dz = w.z - o.z, d = Math.hypot(dx, dz); if (d > 24) continue;
         const pull = 16 * (1 - d / 26) * dt; o.kx += dx / (d || 1) * pull * 3; o.kz += dz / (d || 1) * pull * 3;
-        if (d < 6) damage(o, 11 * dt, w.o, 'the black hole');
+        if (d < 6 && bite) damage(o, 2.75, w.o, 'the black hole');
       }
       if (w.t >= w.d) { G0.remove(w.grp); AR.wells.splice(i, 1); explode(w.x, w.z, .7); }
     }
   }
   // EMP.
-  function emp(f) { sfx('emp', f.x, f.z, 1.2); ring(f.x, f.z, 26, 0x38f2c8, .6); puff(f.x, 1.5, f.z, 14, .4, 'glow'); for (const o of enemies(f)) { const d = Math.hypot(o.x - f.x, o.z - f.z); if (d < 26) { damage(o, 12, f, 'the EMP'); o.emp = 5; o.slow = 2.2; o.gunT = 0; } } }
+  function emp(f) { const R1 = 26 + 2 * f.slv; sfx('emp', f.x, f.z, 1.2); ring(f.x, f.z, R1, 0x38f2c8, .6); puff(f.x, 1.5, f.z, 14, .4, 'glow'); for (const o of enemies(f)) { const d = Math.hypot(o.x - f.x, o.z - f.z); if (d < R1) { damage(o, 12, f, 'the EMP'); o.emp = 5 + .6 * f.slv; o.slow = 2.2; o.gunT = 0; } } }
 
   // ------------------------------------------------------------------ AI
   function aiTick(f, dt) {
@@ -462,7 +562,15 @@
       if ((!f.w || f.hp < 45) && crate && crate[1] < (f.w ? 25 : 60) && !(t.hunt > performance.now() && f.sk >= 1)) t.goal = { x: crate[0].x, z: crate[0].z, c: 1 };
       else if (t.tgt) { const o = t.tgt, lead = f.w === 'mines' ? -1 : Math.min(1, Math.hypot(o.x - f.x, o.z - f.z) / 40); t.goal = { x: o.x + Math.sin(o.h) * o.v * lead * .8, z: o.z + Math.cos(o.h) * o.v * lead * .8 }; }
       else t.goal = { x: AX, z: AZ };
+      // Go and pick up a wrecked teammate if there is time, and nobody else on the team is closer.
+      t.rev = null;
+      if (AR.team && f.hp > 25) for (const o of AR.F) {
+        if (o.alive || o.gone || !mate(o, f)) continue; const d = Math.hypot(o.x - f.x, o.z - f.z);
+        if (d > 45 || (o.rt < d / 18 + 1 && d > REVIVE_R) || AR.F.some((q) => q !== f && q.alive && mate(q, f) && Math.hypot(q.x - o.x, q.z - o.z) < (q.ai ? d : REVIVE_R))) continue;
+        t.rev = o; t.goal = { x: o.x, z: o.z }; break;
+      }
     }
+    if (t.rev && t.rev.alive) { t.rev = null; t.re = 0; }
     let want = Math.atan2(t.goal.x - f.x, t.goal.z - f.z);
     // Stay off the wall and out of the pillars.
     const rc = Math.hypot(f.x - AX, f.z - AZ); if (rc > RW - 13) { const toC = Math.atan2(AX - f.x, AZ - f.z); want = toC + clamp(ang(want - toC), -.9, .9); }
@@ -471,6 +579,7 @@
     if (f.stun > 0) return;
     f.h += clamp(dh, -rate * dt, rate * dt);
     let top = t.top * (Math.abs(dh) > 1.3 ? .45 : 1) * (f.slow > 0 ? .5 : 1) * (f.titan > 0 ? .7 : 1); if (f.inferno > 0) top = 44;
+    if (t.rev) top = Math.min(top, Math.sqrt(36 * Math.max(0, Math.hypot(t.rev.x - f.x, t.rev.z - f.z) - 3.5)));   // brake to a stop beside the wreck
     f.v += clamp(top - f.v, -22 * dt, 13 * dt);
     // Weapons and skill.
     if (t.fd > 0 || f.emp > 0) return;
@@ -484,7 +593,11 @@
     if (f.sk >= 1) {
       const n12 = enemies(f).filter((o) => Math.hypot(o.x - f.x, o.z - f.z) < 22).length;
       const go = { concept: n12 >= 1, veyronis: tg && d < 70, auron: tg && d < 40 && a < .3, b8v: enemies(f).some((o) => Math.hypot(o.x - f.x, o.z - f.z) < 55), b8k: tg && d < 30 && a < .4, b8z: n12 >= 2 || (n12 >= 1 && f.hp < 50) }[f.car];
-      if (go) { skill(f); act = true; }
+      // AI allies wait up to eight seconds for a human teammate whose skill is nearly ready, then follow it up for the combo.
+      const human = f.ally ? AR.F.filter((o) => (o.me || o.net) && o.alive && !o.gone) : [], cue = human.some((o) => o.skAt && performance.now() - o.skAt < COMBO_MS - 500);
+      t.hold = human.some((o) => o.sk > .7) ? (t.hold || performance.now()) : 0;
+      const wait = !cue && t.hold && performance.now() - t.hold < 8000;
+      if (cue ? !!pickTarget(f, 70) : go && !wait) { skill(f); t.hold = 0; act = true; }
     }
     if (act) t.fd = .5 + Math.random() * .8;
   }
@@ -532,7 +645,7 @@
       if (close < 5) continue;
       const now = performance.now(); if (a.ramT && now - a.ramT < 350 && a.ramW === b) continue; a.ramT = now; a.ramW = b;
       // Whoever drives into whom deals the damage; inferno triples it.
-      const toB = Math.max(0, va_ - 4) * .8 * (a.inferno > 0 ? 2 : 1), toA = Math.max(0, vb_ - 4) * .8 * (b.inferno > 0 ? 2 : 1);
+      const toB = Math.max(0, va_ - 4) * .8 * (a.inferno > 0 ? 2 : 1) * (1 + .15 * (a.gear ? a.gear.ram : 0)), toA = Math.max(0, vb_ - 4) * .8 * (b.inferno > 0 ? 2 : 1) * (1 + .15 * (b.gear ? b.gear.ram : 0));
       damage(b, toB, a, a.inferno > 0 ? 'an inferno ram' : 'a ram'); damage(a, toA, b, b.inferno > 0 ? 'an inferno ram' : 'a ram');
       knock(b, nx * (6 + toB * .5), nz * (6 + toB * .5)); knock(a, -nx * (6 + toA * .5), -nz * (6 + toA * .5));
       a.v *= .6; b.v *= .6; sfx('crash', (a.x + b.x) / 2, (a.z + b.z) / 2, Math.min(1, close / 25));
@@ -581,8 +694,8 @@
     // Everyone else.
     for (const f of AR.F) {
       f.inv = Math.max(0, f.inv - dt); f.shield = Math.max(0, f.shield - dt); f.emp = Math.max(0, f.emp - dt); f.slow = Math.max(0, f.slow - dt); f.stun = Math.max(0, f.stun - dt); f.inferno = Math.max(0, f.inferno - dt);
-      if (!f.alive) { f.rt -= dt; f.v *= Math.exp(-3 * dt); if (f.rt <= 0 && !AR.over && owns(f)) respawn(f); }
-      else if (AR.count <= 0 && !AR.over) f.sk = Math.min(1, f.sk + dt / 30);
+      if (!f.alive) { f.rt -= dt; f.v *= Math.exp(-3 * dt); if (f.rt <= 0 && !(f.revT > 0) && !AR.over && owns(f)) respawn(f); }
+      else if (AR.count <= 0 && !AR.over) f.sk = Math.min(1, f.sk + dt / 30 * chg(f));
       if (!f.me) {
         if (!owns(f)) netFollow(f, dt);
         else if (f.ai && f.alive && AR.count <= 0 && !AR.over) aiTick(f, dt);
@@ -594,15 +707,15 @@
       titanTick(f, dt);
     }
     for (const f of AR.F) if (f.alive) collide(f, dt);
-    carCarTick();
-    padsTick(dt); cratesTick(dt); weaponsTick(dt); swordsTick(dt); wellsTick(dt);
+    carCarTick(); reviveTick(dt);
+    padsTick(dt); cratesTick(dt); weaponsTick(dt); swordsTick(dt); wellsTick(dt); combosTick(dt);
     for (let i = AR.fx.length - 1; i >= 0; i--) { const e = AR.fx[i]; e.t += dt; e.upd(Math.min(1, e.t / e.d)); if (e.t >= e.d) { e.end(); AR.fx.splice(i, 1); } }
     fxTick(dt);
     // Write the player back and pose the rest.
     x = me.x; z = me.z; prog = 0; idx = 0; count = 0;
     for (const f of AR.F) {
       if (f.me) continue; const b = f.b; b.v = f.v; b.p = -1000 - f.i * 100;
-      const dead = !f.alive && f.rt < 2.6;
+      const dead = !f.alive && (f.gone || (!AR.team && f.rt < 2.6));
       b.g.position.set(f.x, dead ? -60 : (!f.alive ? .4 : .02), f.z); b.g.rotation.set(0, f.h, !f.alive ? .5 : 0, 'YXZ');
       for (const w of b.ws || []) w.rotation.x += f.v * dt / .36;
     }
@@ -649,6 +762,7 @@ body.arena-on #coCard{top:calc(290px + var(--t,0px))!important}
 #arh .tag{position:absolute;transform:translate(-50%,-100%);font-size:11px;font-weight:700;text-align:center;text-shadow:0 1px 3px #000;white-space:nowrap}
 #arh .tag i{display:block;width:54px;height:5px;margin:2px auto 0;background:#0009;border-radius:3px;overflow:hidden}
 #arh .tag i u{display:block;height:100%;background:#ff4a3a}
+#arh .tag.rv{color:#4dff88;font-size:13px}#arh .tag.rv i{width:96px;height:7px}
 #arres{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:radial-gradient(#0b1220cc,#050810f2);z-index:30;font-family:Inter,system-ui,sans-serif;color:#fff}
 #arres .p{min-width:min(560px,92vw);text-align:center}
 #arres h2{font:900 46px/1.05 Inter,system-ui,sans-serif;font-style:italic;margin:0 0 6px}
@@ -663,13 +777,18 @@ body.arena-on #coCard{top:calc(290px + var(--t,0px))!important}
 #arintro .grid div{background:#0b1220;border:1px solid #fff2;border-radius:10px;padding:10px;font-size:12px;line-height:1.4}
 #arintro .grid b{display:block;font-size:14px;margin-bottom:3px}
 #arintro .grid .mine{outline:2px solid #e8761f}
+#arintro{z-index:47}#arintro .p{margin:auto}
+#arintro .gears{margin:14px 0 8px}#arintro .gr{display:flex;align-items:center;gap:12px;background:#0b1220;border:1px solid #fff2;border-radius:10px;padding:9px 12px;margin:7px 0;font-size:12.5px;line-height:1.45}
+#arintro .gr b{display:block;font-size:14px}#arintro .pips i{display:inline-block;width:16px;height:5px;border-radius:2px;margin-left:4px;vertical-align:middle}
+#arintro .foot{position:sticky;bottom:0;padding:6px 0 8px;background:linear-gradient(#05081000,#050810 30%)}
+#arintro .gr button{margin:0;min-width:84px;background:#ffd23a;color:#111}#arintro .gr button:disabled{background:#fff2;color:#fff8;cursor:default}
 #arintro kbd{background:#fff2;border-radius:4px;padding:1px 6px;font-weight:700}`;
   document.head.appendChild(css);
   const hudEl = document.createElement('div'); hudEl.id = 'arh';
   hudEl.innerHTML = `<div class="hurt"></div><canvas width="300" height="300"></canvas><div class="top"><div class="lbl">STADIUM BATTLE</div><div class="clock">3:00</div></div><div class="board"></div><div class="feed"></div>
 <div class="ban"><b></b><small></small></div><div class="tags"></div>
 <div class="me-box"><div style="display:flex;justify-content:space-between;font-size:11px;font-weight:700;margin-bottom:3px"><span class="nm">YOU</span><span class="hpn">100</span></div><div class="hp"><i style="width:100%"></i></div>
-<div class="slot"><div class="card wpn"><span style="opacity:.7">WEAPON <kbd>F</kbd></span><b>-</b></div><div class="card skl"><span style="opacity:.7">SKILL <kbd>E</kbd></span><b>-</b><div class="fill"></div></div></div></div>
+<div class="slot"><div class="card wpn"><span style="opacity:.7">WEAPON <kbd>F</kbd></span><b>-</b></div><div class="card skl"><span style="opacity:.7">SKILL <kbd>E</kbd></span><b class="sn">-</b><div class="fill"></div></div></div></div>
 <div class="tb"><button data-a="fire">FIRE</button><button data-a="skill">SKILL</button></div>`;
   const resEl = document.createElement('div'); resEl.id = 'arres';
   const introEl = document.createElement('div'); introEl.id = 'arintro';
@@ -689,7 +808,8 @@ body.arena-on #coCard{top:calc(290px + var(--t,0px))!important}
     $h('.clock').textContent = AR.count > 0 ? '0:00'.replace('0:00', fmt(AR.t)) : fmt(AR.t); $h('.clock').style.color = AR.t < 30 && AR.count <= 0 ? '#ff5a3a' : '#fff';
     $h('.hp i').style.width = Math.max(0, me.hp) + '%'; $h('.hpn').textContent = me.alive ? Math.ceil(me.hp) + ' HP' : 'WRECKED ' + Math.max(0, me.rt).toFixed(1);
     const wc = $h('.wpn'), w = me.w ? WP[me.w] : null; wc.querySelector('b').textContent = me.emp > 0 ? 'JAMMED' : w ? w.n + (me.w === 'gun' && me.gunT > 0 ? ' ' + me.gunT.toFixed(1) + 's' : me.ammo > 1 ? ' x' + me.ammo : '') : 'none: grab a crate'; wc.style.color = w ? w.col : '#fff';
-    const sk = SK[me.car] || SK.concept, sc = $h('.skl'); sc.querySelector('b').textContent = sk.n; sc.style.color = sk.col; sc.querySelector('.fill').style.width = (me.sk * 100) + '%'; sc.classList.toggle('ready', me.sk >= 1 && me.emp <= 0);
+    const sk = SK[me.car] || SK.concept, sc = $h('.skl'); sc.querySelector('.sn').textContent = sk.n; sc.style.color = sk.col; sc.querySelector('.fill').style.width = (me.sk * 100) + '%'; sc.classList.toggle('ready', me.sk >= 1 && me.emp <= 0);
+    const cm = AR.team && me.alive && me.sk >= 1 && me.emp <= 0 ? comboMate(me) : null; sc.querySelector('span').innerHTML = cm ? '<b style="color:#4dff88;font-size:11px;animation:arp .4s infinite alternate">COMBO NOW <kbd>E</kbd></b>' : 'SKILL <kbd>E</kbd>'; if (cm) sc.querySelector('.sn').textContent = comboName(me.car, cm.car);
     if ((hudN++ % 6) === 0) {
       $h('.board').innerHTML = AR.team
         ? `<div class="score"><b style="color:#4dd8ff">YOUR TEAM</b><b><span style="color:#4dd8ff">${teamKO('H')}</span> – <span style="color:#ff6a4a">${teamKO('R')}</span></b><b style="color:#ff6a4a">RIVALS</b></div><div style="opacity:.6;font-size:10px;letter-spacing:2px"><span>DRIVER</span><span>KO · WRECKED</span></div>` + ['H', 'R'].map((sd) => standings().filter((f) => f.side === sd).map((f) => `<div class="${f.me ? 'me' : ''}"><span><i style="display:inline-block;width:7px;height:7px;border-radius:2px;margin-right:6px;background:${sd === 'H' ? '#4dd8ff' : '#ff6a4a'}"></i>${f.name}${f.ally ? ' <small style="opacity:.55">AI</small>' : ''}</span><span><b>${f.ko}</b> · ${f.deaths}</span></div>`).join('')).join('<div style="height:4px"></div>')
@@ -700,7 +820,10 @@ body.arena-on #coCard{top:calc(290px + var(--t,0px))!important}
     // Health tags over the rivals.
     const W = innerWidth, H = innerHeight, v3 = new X.Vector3(); let html = '';
     for (const f of AR.F) { if (f.me || !f.alive) continue; v3.set(f.x, 2.6 + f.lift, f.z).project(cam); if (v3.z > 1 || Math.abs(v3.x) > 1.1) continue; const d = Math.hypot(f.x - me.x, f.z - me.z); const al = mate(f, me); html += `<div class="tag" style="left:${(v3.x + 1) / 2 * W}px;top:${(1 - v3.y) / 2 * H}px;opacity:${d > 60 ? .6 : 1}${al ? ';color:#4dd8ff' : AR.team ? ';color:#ffb39f' : ''}">${al ? '◆ ' : ''}${f.name}${f.titan > 0 ? ' · TITAN' : ''}<i><u style="width:${f.hp}%;background:${f.hp > 50 ? '#4dff88' : f.hp > 25 ? '#ffcf3a' : '#ff4a3a'}"></u></i></div>`; }
+    // Wrecked teammates: where they are, and how far along the revive is.
+    if (AR.team && me.alive) for (const f of AR.F) { if (f.alive || f.gone || !mate(f, me)) continue; v3.set(f.x, 2.4, f.z).project(cam); if (v3.z > 1 || Math.abs(v3.x) > 1.1) continue; const on = f.revBy === me; html += `<div class="tag rv" style="left:${(v3.x + 1) / 2 * W}px;top:${(1 - v3.y) / 2 * H}px">${on ? 'REVIVING' : f.revT > 0 ? 'BEING REVIVED' : 'STOP HERE TO REVIVE'} ${f.name}<i><u style="width:${f.revT / REVIVE_T * 100}%;background:#4dff88"></u></i></div>`; }
     $h('.tags').innerHTML = html;
+    if (!me.alive && me.revBy) $h('.hpn').textContent = `${me.revBy.name} IS REVIVING YOU`;
     radar();
     try { for (const t of g('tags', [])) t.style.display = 'none'; } catch (e) {}
   }
@@ -710,7 +833,7 @@ body.arena-on #coCard{top:calc(290px + var(--t,0px))!important}
     c.fillStyle = '#9a9b9e'; for (const p of PIL) { const [a, b] = m(p.x, p.z); c.beginPath(); c.arc(a, b, p.r * S0, 0, 7); c.fill(); }
     for (const p of PADS) { const [a, b] = m(p.x, p.z); c.fillStyle = '#28f0ff'; c.fillRect(a - 4, b - 4, 8, 8); }
     for (const k of CRATES) if (k.on) { const [a, b] = m(k.x, k.z); c.fillStyle = '#ff8a2a'; c.fillRect(a - 6, b - 6, 12, 12); }
-    for (const f of AR.F) { if (!f.alive) continue; const [a, b] = m(f.x, f.z); c.save(); c.translate(a, b); c.rotate(-f.h + PI); c.fillStyle = f.me ? '#ffd23a' : mate(f, AR.F[0]) ? '#4dd8ff' : '#ff4a3a'; c.beginPath(); c.moveTo(0, 12); c.lineTo(8, -8); c.lineTo(-8, -8); c.fill(); c.restore(); }
+    for (const f of AR.F) { if (!f.alive) { if (!f.gone && mate(f, AR.F[0])) { const [a, b] = m(f.x, f.z); c.fillStyle = '#4dff88'; c.fillRect(a - 3, b - 10, 6, 20); c.fillRect(a - 10, b - 3, 20, 6); } continue; } const [a, b] = m(f.x, f.z); c.save(); c.translate(a, b); c.rotate(-f.h + PI); c.fillStyle = f.me ? '#ffd23a' : mate(f, AR.F[0]) ? '#4dd8ff' : '#ff4a3a'; c.beginPath(); c.moveTo(0, 12); c.lineTo(8, -8); c.lineTo(-8, -8); c.fill(); c.restore(); }
   }
   function jumbotron() {
     const c = AR.scr.getContext('2d'); c.fillStyle = '#05070c'; c.fillRect(0, 0, 512, 288);
@@ -731,6 +854,10 @@ body.arena-on #coCard{top:calc(290px + var(--t,0px))!important}
     ar_ko_me: ['You wreck {a}! Knockout!', 'Down goes {a}! What a hit!', 'Knockout! {a} is out of the fight.'],
     ar_ko: ['{a} takes out {b}!', '{b} is wrecked by {a}!'],
     ar_dead: ['You are wrecked! Back in three.', 'You are out! Hang on, you will be back.'],
+    ar_dead_team: ['You are wrecked! A teammate can bring you back.'],
+    ar_rev_me: ['You bring {a} back into the fight!', '{a} is back, thanks to you!'],
+    ar_combo_me: ['{n}! You and {a} combine!', 'What a combo with {a}: {n}!'],
+    ar_combo: ['{a} and {b} combine: {n}!'],
     ar_dead_by: ['{a} wrecks you! Get your revenge.', 'You are wrecked by {a}!'],
     ar_skill: ['{a} unleashes {s}!', 'Watch out, {a} uses {s}!'],
     ar_skill_me: ['You unleash {s}!', '{s}! The crowd is on its feet!'],
@@ -748,16 +875,42 @@ body.arena-on #coCard{top:calc(290px + var(--t,0px))!important}
     introEl.innerHTML = `<div class="p"><div style="letter-spacing:4px;font-size:12px;opacity:.6">EVENT</div><h2>STADIUM BATTLE</h2>
 <p style="opacity:.85;line-height:1.5">Six cars in a floodlit arena. Three minutes. Most knockouts wins. Grab the <b style="color:#ff8a2a">mystery crates</b> for weapons, use the pillars for cover, hit the <b style="color:#28f0ff">boost pads</b> to ram. Every car has its own special skill that charges as you fight.</p>
 <p style="font-size:13px;opacity:.85"><kbd>W A S D</kbd> drive · <kbd>Shift</kbd> nitro · <kbd>Space</kbd> handbrake · <kbd>F</kbd> fire weapon · <kbd>E</kbd> special skill</p>
-<div class="grid">${Object.entries(SK).map(([k, s]) => `<div class="${k === mine ? 'mine' : ''}"><b style="color:${s.col}">${s.n}</b><span style="opacity:.6">${CNn[k] || k}${k === mine ? ' · your car' : ''}</span><br>${s.d}</div>`).join('')}</div>
+<div class="grid">${Object.entries(SK).map(([k, s]) => `<div class="${k === mine ? 'mine' : ''}"><b style="color:${s.col}">${s.n}</b><span style="opacity:.6">${CNn[k] || k}${k === mine ? ` · your car · level ${lvl((g('UP', {}) || {}).skill)}/3` : ''}</span><br>${s.d}</div>`).join('')}</div>
 <button style="background:#e8761f;color:#fff" data-go>Free for all</button><button style="background:#1f8fd8;color:#fff" data-team>Team battle 3 v 3</button><button style="background:#fff2;color:#fff" data-x>Back</button>
-<p style="font-size:11px;opacity:.55">Change car in the garage to change your skill. Play with friends: Private match, mode Battle or Team battle.</p></div>`;
+<p style="font-size:11px;opacity:.55">In a team battle, stop next to a wrecked teammate for two seconds to revive them, and use your skill within four seconds of a teammate's for a combo. Upgrade your car's skill in the Workshop, change car in the garage to change it. Play with friends: Private match, mode Battle or Team battle.</p></div>`;
     introEl.style.display = 'flex';
-    introEl.querySelector('[data-go]').onclick = () => { introEl.style.display = 'none'; enter(); };
-    introEl.querySelector('[data-team]').onclick = () => { introEl.style.display = 'none'; enter({ team: true }); };
+    introEl.querySelector('[data-go]').onclick = () => { gearUp({ team: false }); };
+    introEl.querySelector('[data-team]').onclick = () => { gearUp({ team: true }); };
     introEl.querySelector('[data-x]').onclick = () => { introEl.style.display = 'none'; };
   }
+  // Gear up: spend credits on the car before it goes in. Opens before every solo battle, after a result
+  // (Battle again), and from the lobby of a private battle (opts.lobby: buy, then back to the lobby).
+  function gearUp(opts = {}, again) {
+    mount(); const id = g('curCar', 'concept'), S0 = SK[id] || SK.concept; let msg = '';
+    const draw = () => {
+      const own = gearOf(), UPs = g('UP', {}), money = g('credits', 0), sl = lvl(UPs.skill);
+      const row = (k, n, col, d, now, next, l, cost) => `<div class="gr"><div style="flex:1"><b style="color:${col}">${n} <span class="pips">${[1, 2, 3].map((q) => `<i style="background:${q <= l ? col : '#fff2'}"></i>`).join('')}</span></b><span style="opacity:.65">${d}</span><br>${now}${next ? ` <span style="color:#4dff88">→ ${next}</span>` : ''}</div><button data-buy="${k}" ${l >= 3 || money < cost ? 'disabled' : ''}>${l >= 3 ? 'MAX' : cost.toLocaleString('en-US')}</button></div>`;
+      const top0 = introEl.scrollTop; introEl.innerHTML = `<div class="p" style="width:min(720px,94vw);box-sizing:border-box"><div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px"><div><div style="letter-spacing:4px;font-size:12px;opacity:.6">${opts.lobby ? 'PRIVATE BATTLE' : opts.team ? 'TEAM BATTLE' : 'STADIUM BATTLE'}</div><h2>GEAR UP</h2><div style="opacity:.75;font-size:13px;margin-top:4px">${(g('CN', {}) || {})[id] || id} · gear stays on this car for every battle</div></div><div style="text-align:right"><div style="font-size:11px;letter-spacing:2px;opacity:.6">CREDITS</div><b style="font-size:26px;color:#ffd23a">${money.toLocaleString('en-US')}</b></div></div>
+<div class="gears">${Object.entries(GEAR).map(([k, q]) => row(k, q.n, q.col, q.d, q.fx(own[k]), own[k] < 3 ? q.fx(own[k] + 1) : '', own[k], GCOST[own[k]])).join('')}${row('skill', 'SKILL: ' + S0.n, S0.col, `Stronger, and charges 15% faster per level.`, (SKUP[id] || SKUP.concept)(sl), sl < 3 ? (SKUP[id] || SKUP.concept)(sl + 1) : '', sl, SCOST[sl])}</div>
+<div class="foot"><div style="min-height:18px;font-size:13px;color:#4dff88">${msg}</div>
+<button style="background:#e8761f;color:#fff" data-in>${opts.lobby ? 'Done' : 'Enter the arena'}</button>${opts.lobby ? '' : '<button style="background:#fff2;color:#fff" data-x>Back</button>'}</div></div>`;
+      introEl.scrollTop = top0;
+      introEl.querySelectorAll('[data-buy]').forEach((b) => { b.onclick = () => { if (buyGear(b.dataset.buy)) { msg = `${b.dataset.buy === 'skill' ? S0.n : GEAR[b.dataset.buy].n} upgraded`; sfxBuy(); } draw(); }; });
+      introEl.querySelector('[data-in]').onclick = () => { introEl.style.display = 'none'; if (!opts.lobby) enter({ team: opts.team }); };
+      const bx = introEl.querySelector('[data-x]'); if (bx) bx.onclick = () => { if (again) introEl.style.display = 'none'; else intro(); };
+    };
+    draw(); introEl.style.display = 'flex';
+  }
+  const sfxBuy = () => { try { snd.thud(.3); } catch (e) {} };
+  function buyGear(k) {
+    const sk = k === 'skill', l = sk ? lvl(UP.skill) : gearOf()[k]; if (l == null || l >= 3) return false;
+    const cost = (sk ? SCOST : GCOST)[l]; if (credits < cost) return false;
+    credits -= cost; if (sk) UP.skill = l + 1; else cfg.gear = Object.assign(gearOf(), { [k]: l + 1 });
+    store(); if (garage) { try { show(); } catch (e) {} try { gDraw(); } catch (e) {} }
+    return true;
+  }
   function enter(opts = {}) {
-    build(); mount();
+    build(); mount(); introEl.style.display = 'none';
     if (AR.on) leave(true);
     try { audio(); } catch (e) {}
     const ring = []; const RR = 50; for (let k = 0; k <= N; k++) { const a = k / N * 2 * PI; ring.push(new X.Vector3(AX + Math.sin(a) * RR, 0, AZ + Math.cos(a) * RR)); }
@@ -787,7 +940,7 @@ body.arena-on #coCard{top:calc(290px + var(--t,0px))!important}
     if (!AR.on) return; AR.on = false; G0.visible = false; document.body.classList.remove('arena-on'); clearTimeout(callTimer); callTimer = 0; hudEl.style.display = 'none'; resEl.style.display = 'none';
     for (const f of AR.F) { for (const w of (f.me ? g('wheels', []) : (f.b && f.b.ws) || [])) w.visible = true; if (f.kit) { f.g.remove(f.kit); f.kit = null; } liftModel(f, 0); if (f.sh) { f.g.remove(f.sh); f.sh = null; } if (f.b) f.b.g.rotation.set(0, 0, 0); }
     for (const p of AR.proj) G0.remove(p.m); for (const m of AR.mines) G0.remove(m.m); for (const s of AR.swords) G0.remove(s.s); for (const w of AR.wells) G0.remove(w.grp); for (const e of AR.fx) e.end(); for (const r of rings) G0.remove(r.m);
-    AR.proj = []; AR.mines = []; AR.swords = []; AR.wells = []; AR.fx = []; rings.length = 0;
+    AR.proj = []; AR.mines = []; AR.swords = []; AR.wells = []; AR.fx = []; rings.length = 0; for (const c of AR.combos) G0.remove(c.grp); AR.combos = [];
     const k = AR.keep; if (k) { P.length = 0; D.length = 0; P.push(...k.P); D.push(...k.D); len = k.len; tm = k.tm; assist = k.assist; Object.assign(window.MM, k.MM); S.fog.near = k.fogNear; S.fog.far = k.fogFar; }
     for (const e of [g('hud'), g('map2'), g('board2')]) if (e && e.style) e.style.visibility = '';
     try { track = null; } catch (e) {}
@@ -809,7 +962,7 @@ body.arena-on #coCard{top:calc(290px + var(--t,0px))!important}
 <table><tr><th>#</th><th>DRIVER</th><th>SKILL</th><th>KO</th><th>WRECKED</th><th>DAMAGE</th></tr>${st.map((f, i) => `<tr class="${f.me ? 'me' : ''}"><td>${i + 1}</td><td><b>${f.name}</b></td><td style="color:${(SK[f.car] || SK.concept).col}">${(SK[f.car] || SK.concept).n}</td><td><b>${f.ko}</b></td><td>${f.deaths}</td><td>${Math.round(f.dmg)}</td></tr>`).join('')}</table>
 ${AR.net ? '' : '<button style="background:#e8761f;color:#fff" data-again>Battle again</button>'}<button style="background:#fff2;color:#fff" data-out>Back to garage</button></div>`;
       resEl.style.display = 'flex';
-      const a = resEl.querySelector('[data-again]'); if (a) a.onclick = () => enter({ team: AR.team });
+      const a = resEl.querySelector('[data-again]'); if (a) a.onclick = () => gearUp({ team: false }, true);
       resEl.querySelector('[data-out]').onclick = () => leave();
       if (AR.net && AR.net.result) AR.net.result(st, place);
     }, 2600);
@@ -819,20 +972,20 @@ ${AR.net ? '' : '<button style="background:#e8761f;color:#fff" data-again>Battle
     const st = standings(), me = AR.F[0], h = teamKO('H'), r = teamKO('R');
     // More team knockouts wins; level on knockouts, fewer wrecks wins; level on both, a draw.
     const res = h !== r ? (h > r ? 1 : -1) : teamDeaths('H') !== teamDeaths('R') ? (teamDeaths('H') < teamDeaths('R') ? 1 : -1) : 0;
-    const won = (res > 0 ? 2500 : res === 0 ? 1400 : 700) + me.ko * 150;
+    const won = (res > 0 ? 2500 : res === 0 ? 1400 : 700) + me.ko * 150 + me.revs * 100;
     try { credits += won; localStorage.setItem('apex-credits', credits); } catch (e) {}
     say(res > 0 ? 'ar_team_win' : 'ar_team_lose', 4);
     try { cheer = 1; } catch (e) {}
-    const row = (f) => `<tr class="${f.me ? 'me' : ''}"><td><i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${f.side === 'H' ? '#4dd8ff' : '#ff6a4a'}"></i></td><td><b>${f.name}</b>${f.ally ? ' <small style="opacity:.55">AI</small>' : ''}</td><td style="color:${(SK[f.car] || SK.concept).col}">${(SK[f.car] || SK.concept).n}</td><td><b>${f.ko}</b></td><td>${f.deaths}</td><td>${Math.round(f.dmg)}</td></tr>`;
+    const row = (f) => `<tr class="${f.me ? 'me' : ''}"><td><i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${f.side === 'H' ? '#4dd8ff' : '#ff6a4a'}"></i></td><td><b>${f.name}</b>${f.ally ? ' <small style="opacity:.55">AI</small>' : ''}</td><td style="color:${(SK[f.car] || SK.concept).col}">${(SK[f.car] || SK.concept).n}</td><td><b>${f.ko}</b></td><td>${f.deaths}</td><td>${f.revs}</td><td>${Math.round(f.dmg)}</td></tr>`;
     const mvp = st.filter((f) => f.side === 'H')[0];
     setTimeout(() => {
       resEl.innerHTML = `<div class="p"><div style="letter-spacing:4px;font-size:12px;opacity:.6">TEAM BATTLE · RESULT</div><h2 style="color:${res > 0 ? '#4dd8ff' : res < 0 ? '#ff6a4a' : '#fff'}">${res > 0 ? 'TEAM VICTORY' : res < 0 ? 'RIVALS WIN' : 'DRAW'}</h2>
 <div style="font:900 30px Inter,system-ui,sans-serif;margin:4px 0"><span style="color:#4dd8ff">${h}</span> <span style="opacity:.5">–</span> <span style="color:#ff6a4a">${r}</span></div>
 <div style="opacity:.8">${h === r ? `Level on knockouts: ${teamDeaths('H')} wrecks to ${teamDeaths('R')}. ` : ''}Team MVP: ${mvp ? (mvp.me ? 'you' : mvp.name) : '-'} · +${won} credits</div>
-<table><tr><th></th><th>DRIVER</th><th>SKILL</th><th>KO</th><th>WRECKED</th><th>DAMAGE</th></tr>${st.filter((f) => f.side === 'H').map(row).join('')}<tr><td colspan="6" style="height:6px"></td></tr>${st.filter((f) => f.side === 'R').map(row).join('')}</table>
+<table><tr><th></th><th>DRIVER</th><th>SKILL</th><th>KO</th><th>WRECKED</th><th>REVIVES</th><th>DAMAGE</th></tr>${st.filter((f) => f.side === 'H').map(row).join('')}<tr><td colspan="7" style="height:6px"></td></tr>${st.filter((f) => f.side === 'R').map(row).join('')}</table>
 ${AR.net ? '' : '<button style="background:#e8761f;color:#fff" data-again>Battle again</button>'}<button style="background:#fff2;color:#fff" data-out>Back to garage</button></div>`;
       resEl.style.display = 'flex';
-      const a = resEl.querySelector('[data-again]'); if (a) a.onclick = () => enter({ team: true });
+      const a = resEl.querySelector('[data-again]'); if (a) a.onclick = () => gearUp({ team: true }, true);
       resEl.querySelector('[data-out]').onclick = () => leave();
       if (AR.net && AR.net.result) AR.net.result(st, res > 0 ? 1 : 2, { team: true, res, h, r });
     }, 2600);
@@ -890,9 +1043,11 @@ ${AR.net ? '' : '<button style="background:#e8761f;color:#fff" data-again>Battle
     const f = byKey(d.f), tg = d.t != null ? byKey(d.t) : null;
     switch (d.k) {
       case 'fire': if (f && !owns(f)) { if (f.w !== d.w) { f.w = d.w; f.ammo = (WP[d.w] || {}).a || 1; } f.ammo = Math.max(1, f.ammo); fire(f, { t: tg ? tg.i : null }); } break;
-      case 'skill': if (f && !owns(f)) { f.sk = 1; skill(f, { t: tg ? tg.i : null }); } break;
+      case 'skill': if (f && !owns(f)) { f.sk = 1; skill(f, { t: tg ? tg.i : null, lv: d.lv }); } break;
       case 'dmg': { const v0 = byKey(d.to), by = byKey(d.by); if (v0 && owns(v0)) damage(v0, +d.a || 0, by, d.w, true); break; }
-      case 'ko': if (f && !owns(f)) { if (f.alive) { f.last = null; knockout(f, d.by ? byKey(d.by) : null); } else { const by = d.by ? byKey(d.by) : null; if (by && by !== f) by.ko++; f.deaths++; } f.koSeen = true; } break;
+      case 'rev': if (f && !owns(f)) revive(f, byKey(d.by)); break;
+      case 'combo': { const p = byKey(d.by); if (AR.team && f && p && !isHost() && isFinite(d.x) && isFinite(d.z)) combo(f, p, +d.x, +d.z); break; }
+      case 'ko': if (f && !owns(f)) { if (f.st) f.st.alive = false; if (f.alive) { f.last = null; knockout(f, d.by ? byKey(d.by) : null); } else { const by = d.by ? byKey(d.by) : null; if (by && by !== f) by.ko++; f.deaths++; } f.koSeen = true; } break;
       case 'take': { const c = CRATES[d.c]; if (c) { c.on = false; c.t = 7; } if (f && !owns(f) && d.w !== 'repair') { f.w = d.w; f.ammo = (WP[d.w] || {}).a || 1; } break; }
       case 'crate': { const c = CRATES[d.c]; if (c && !isHost()) c.on = !!d.on; break; }
       case 'gone': { const f2 = byKey(d.key); if (f2) { f2.gone = true; f2.alive = false; f2.rt = 1e9; f2.hp = 0; } break; }
@@ -907,8 +1062,8 @@ ${AR.net ? '' : '<button style="background:#e8761f;color:#fff" data-again>Battle
     if (st.fl & 1) { if (f.titan <= 0) { f.titan = .3; if (!f.kit) { f.kit = mechKit(); f.g.add(f.kit); } } else f.titan = Math.max(f.titan, .3); }
     if (st.fl & 2) f.inferno = Math.max(f.inferno, .3);
     if (st.fl & 4) f.shield = Math.max(f.shield, .3);
-    if (st.alive && !f.alive) { f.alive = true; f.inv = 2; f.koSeen = false; f.x = tx; f.z = tz; }
-    else if (!st.alive && f.alive && !f.koSeen) { f.alive = false; f.rt = 3.5; explode(f.x, f.z, 1.2, 'big'); }
+    if (st.alive && !f.alive) { f.alive = true; f.inv = 2; f.revT = 0; f.koSeen = false; f.x = tx; f.z = tz; }
+    else if (!st.alive && f.alive && !f.koSeen) { f.alive = false; f.rt = wreckT(); f.revT = 0; explode(f.x, f.z, 1.2, 'big'); }
     if (f.alive) f.hp = st.hp;
   }
   AR.onNet = onNet;
@@ -942,5 +1097,5 @@ ${AR.net ? '' : '<button style="background:#e8761f;color:#fff" data-again>Battle
   try { const b = btn('Stadium Battle', $('m'), () => intro()); b.style.background = 'linear-gradient(90deg,#ff5a1c,#e8761f)'; b.style.color = '#fff'; b.style.fontWeight = '800'; } catch (e) {}
   if (/[?&]arena\b/.test(location.search)) { const t = setInterval(() => { if (!$('go').disabled) { clearInterval(t); intro(); } }, 300); }
 
-  Object.assign(AR, { enter, leave, intro, fire, skill, damage, knockout, respawn, take, finish, SK, WP, CRATES, PIL, center: { x: AX, z: AZ }, standings });
+  Object.assign(AR, { enter, leave, intro, fire, skill, damage, knockout, respawn, take, finish, gearUp, buyGear, comboName, SK, WP, CRATES, PIL, center: { x: AX, z: AZ }, standings });
 })();

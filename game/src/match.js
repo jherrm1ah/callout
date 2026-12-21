@@ -142,7 +142,7 @@
         E('div', { class: 'card' }, [
           E('b', { text: 'RACE' }),
           E('div', { style: 'margin:8px 0' }, [host ? seg(r.mode, [['versus', 'Versus'], ['team', 'Team'], ['battle', 'Battle'], ['teambattle', 'Team battle']], (v) => send({ t: 'set', mode: v })) : E('span', { text: modeName(r.mode) })]),
-          isBattle(r.mode) ? E('p', { text: 'Apex Arena, floodlit, three minutes. Change car in the garage to change your skill.' }) : E('div', { class: 'row', style: 'align-items:center;gap:8px;margin:10px 0' }, [
+          isBattle(r.mode) ? E('div', {}, [E('p', { text: 'Apex Arena, floodlit, three minutes. Change car in the garage to change your skill.' }), E('button', { class: 'ghost', text: 'Gear up your car', on: { click: () => window.arena.gearUp({ lobby: true }) } })]) : E('div', { class: 'row', style: 'align-items:center;gap:8px;margin:10px 0' }, [
             host ? E('button', { class: 'ghost', text: '‹', on: { click: () => send({ t: 'set', map: (r.map + nMaps - 1) % nMaps }) } }) : null,
             E('span', { text: mapName(r.map), style: 'font-weight:700;min-width:140px;text-align:center' }),
             host ? E('button', { class: 'ghost', text: '›', on: { click: () => send({ t: 'set', map: (r.map + 1) % nMaps }) } }) : null,
