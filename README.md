@@ -3,10 +3,11 @@ In racing it's a challenge, in the game your rival literally calls you, and you 
 
 ## How a callout works
 
-1. About 18 seconds into a race (or when you press **P**), the rival closest to you rings your phone through Twilio Voice.
-2. They make a claim in their own voice (Amazon Polly voices through Twilio `<Say>`), for example "I've saved my nitro, I'm passing you on the next straight".
-3. You answer by voice with `<Gather input="speech dtmf">`: say **"bluff"** to call their bluff or **"bring it"** to take them on (or press 1 / 2).
-4. The result lands in the race straight away:
+1. About 18 seconds into a race (or when you press **P**), the rival closest to you rings your real phone through Twilio Voice.
+2. They make a claim, for example "I've saved my nitro, I'm passing you on the next straight". Half the time they are bluffing.
+3. **Live rival (default when an Anthropic key is set):** the call runs on Twilio **ConversationRelay**, and the rival is played by Claude. You can talk back, ask questions, trash-talk. The rival knows the live race (positions, the gap in metres, lap, your speed and nitro, sent from the game every second) and stays in character, with a tell it lets slip when it is lying. The call ends when you commit: say **"bluff"** or **"bring it"**, or press 1 / 2.
+4. **Scripted rival (no Anthropic key):** one line in a Polly voice through `<Say>`, then `<Gather input="speech dtmf">` for your answer.
+5. The result lands in the race straight away:
 
 | You say | They were | Result |
 |---|---|---|
@@ -20,22 +21,55 @@ Each rival has a tell when bluffing (a word they use, a habit of speech). The ga
 
 Without Twilio keys, or when the page is opened without the server, the call happens on an on-screen phone with speech synthesis, and you answer with 1 / 2 or the buttons. Choose the mode from **Rival calls** in the menu.
 
-## Run it
+## Consent and privacy
+
+- With `TWILIO_VERIFY_SERVICE_SID` set, a number is only ever called after its owner confirms a text code (Twilio Verify). The game then holds a signed token; the server never takes a phone number from the page.
+- **Forget my number** in the Rival calls panel revokes every token for that number and removes its consent record. Nothing else about the player is stored; call records expire after 15 minutes.
+- Limits per number (cooldown, calls per day), per IP and for the whole server stop the game from being used to spam phones.
+
+## Run it locally
 
 ```
+npm install
 npm start                 # builds dist/index.html and serves it on http://localhost:3000
 ```
 
 For real phone calls:
 
 1. `cp .env.example .env` and fill in your Twilio Account SID, Auth Token and a Twilio voice number. On a trial account, the number you call must be verified in the Twilio console.
-2. Expose the server over https so Twilio can reach its webhooks, for example `ngrok http 3000` or `cloudflared tunnel --url http://localhost:3000`, and set `PUBLIC_URL` to that address.
-3. Set `ALLOWED_NUMBERS` to your own number(s). Without it, anyone who can open the game can make your Twilio account call any number.
-4. `npm start`, open the game through the public URL, choose **Rival calls → Call my phone** and enter your number.
+2. Create a Verify service in the Twilio console and set `TWILIO_VERIFY_SERVICE_SID`.
+3. For the live rival, set `ANTHROPIC_API_KEY` (or sign in locally with `ant auth login`). ConversationRelay may ask you to accept Twilio's AI features addendum in the console before it works on your account.
+4. Expose the server over https so Twilio can reach its webhooks and websocket, for example `ngrok http 3000` or `cloudflared tunnel --url http://localhost:3000`, and set `PUBLIC_URL` to that address.
+5. `npm start`, open the game through the public URL, choose **Rival calls**, enter your number, confirm the code, and race.
 
-The server keeps call state in memory, so run it as one long-lived process (your laptop with a tunnel, Render, Railway, Fly). Serverless hosts such as Vercel would need a shared store first.
+`npm test` runs the server against a mock Twilio API and a mock Claude stream: verification, call placement, signed webhooks, a full live call over the relay websocket, every outcome and the abuse limits. If `redis-server` is installed it also runs two server instances against one Redis.
 
-`npm test` runs the server against a mock Twilio API: call placement, signed webhooks, each outcome, and the abuse limits.
+## Deploy
+
+The repo ships a `Dockerfile` (Node 22, non-root, health check on `/healthz`). Any host that runs a container with websockets works: Render, Fly.io, Railway, Google Cloud Run, AWS App Runner / ECS.
+
+1. Build and run the image with the variables from `.env.example`. Set `SESSION_SECRET` to the same long random value on every instance.
+2. Point `PUBLIC_URL` at the service's https address.
+3. Set `REDIS_URL` (Upstash, Redis Cloud, ElastiCache, Memorystore...). With Redis, call state, rate limits and revocations are shared, so you can run as many instances as you like behind a load balancer: a Twilio webhook or the relay websocket can land on any instance. Without Redis, run a single instance.
+4. The server shuts down gracefully on SIGTERM, letting calls in progress finish for up to 10 seconds.
+
+Serverless function hosts (Vercel functions, Lambda) don't fit: the live rival needs a long-lived websocket for each call.
+
+## Architecture
+
+```
+game (browser) ──https──▶ server ──REST──▶ Twilio Voice ──call──▶ player's phone
+     │  race telemetry       ▲  ▲                                    │
+     └──────────────────────┘  └──── webhooks + ConversationRelay ws ◀┘
+                                     │
+                                     └──stream──▶ Claude (the rival's words and the final decision)
+                       shared state: Redis (or memory for one instance)
+```
+
+- `server/app.js`: HTTP routes. Serves the game; `/api/verify/*`, `/api/forget`, `/api/callout` (start a call), `/api/callout/:id` (poll), `/api/callout/:id/race` (telemetry); `/twilio/*` webhooks, every one checked against `X-Twilio-Signature`.
+- `server/relay.js`: the ConversationRelay websocket. Streams the rival's reply token by token as the player speaks, handles barge-in, keypad and time limits, and closes the call with the outcome.
+- `server/rival.js`: the rival's brain. Persona and tell, the live race as a system message on each turn, and one strict tool, `player_committed`, that Claude calls once the player has made their call.
+- `server/store.js`: in-memory or Redis store with atomic updates. `server/callouts.js`: call records. `server/auth.js`: signed player tokens and relay links. `server/twilio.js`: TwiML, signatures, REST and Verify.
 
 ## Layout
 
@@ -43,7 +77,7 @@ The server keeps call state in memory, so run it as one long-lived process (your
 - `game/assets/`: the binary assets (HDR sky, textures, car GLB, engine/SFX WAVs, car thumbnails). `manifest.json` maps each placeholder to its file.
 - `game/src/callout.js`: the in-game side of rival calls (phone card, trigger, effects, on-screen phone).
 - `shared/rivals.js`: the five rivals, their voices, claims and tells, answer parsing and outcomes. Used by both the server and the game.
-- `server/`: zero-dependency Node server. Serves the game, places calls through the Twilio REST API, answers Twilio's webhooks with TwiML and checks their signatures.
+- `server/`: the Node server (see Architecture). Dependencies: `ws`, `redis`, `@anthropic-ai/sdk`.
 - `tools/`: offline track generator and track layout specs. The generated tracks are baked into the maps in the game source. Needs `three` from npm.
 
 ## Build

@@ -1,0 +1,58 @@
+// All configuration comes from the environment (or a .env file in the project root).
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+function loadDotEnv(file) {
+  if (!fs.existsSync(file)) return;
+  for (const line of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
+    const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/);
+    if (m && process.env[m[1]] === undefined) process.env[m[1]] = m[2].replace(/^(['"])(.*)\1$/, '$2');
+  }
+}
+const num = (v, dflt) => { const n = Number(v); return v === undefined || v === '' || !Number.isFinite(n) ? dflt : n; };
+const list = v => String(v || '').split(',').map(s => s.trim()).filter(Boolean);
+
+function load(env = process.env) {
+  if (env === process.env) loadDotEnv(path.join(__dirname, '..', '.env'));
+  const twilio = !!(env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN && env.TWILIO_FROM_NUMBER);
+  const live = twilio && env.CALL_ENGINE !== 'scripted' && !!(env.ANTHROPIC_API_KEY || env.ANTHROPIC_AUTH_TOKEN || env.CALL_ENGINE === 'live');
+  const secret = env.SESSION_SECRET || (() => {
+    const s = crypto.randomBytes(32).toString('hex');
+    if (twilio) console.warn('[config] SESSION_SECRET is not set: using a random one, so tokens break on restart and differ between instances.');
+    return s;
+  })();
+  return {
+    port: num(env.PORT, 3000),
+    publicUrl: (env.PUBLIC_URL || '').replace(/\/+$/, ''),
+    secret,
+    twilio: {
+      enabled: twilio,
+      accountSid: env.TWILIO_ACCOUNT_SID, authToken: env.TWILIO_AUTH_TOKEN, from: env.TWILIO_FROM_NUMBER,
+      apiBase: (env.TWILIO_API_BASE || 'https://api.twilio.com').replace(/\/+$/, ''),
+      verifySid: env.TWILIO_VERIFY_SERVICE_SID || '',
+      verifyBase: (env.TWILIO_VERIFY_BASE || 'https://verify.twilio.com').replace(/\/+$/, '')
+    },
+    // 'live': the rival is a Claude-driven voice agent over Twilio ConversationRelay.
+    // 'scripted': one claim, one answer, through <Say> and <Gather>.
+    engine: live ? 'live' : 'scripted',
+    rival: {
+      model: env.RIVAL_MODEL || 'claude-opus-5-5',
+      effort: env.RIVAL_EFFORT || 'low',
+      ttsProvider: env.RELAY_TTS_PROVIDER || 'ElevenLabs',
+      voices: env.RIVAL_VOICES ? JSON.parse(env.RIVAL_VOICES) : null,
+      maxSeconds: num(env.RIVAL_MAX_SECONDS, 60)
+    },
+    redisUrl: env.REDIS_URL || '',
+    allowed: list(env.ALLOWED_NUMBERS),
+    // Players must prove they own a number (SMS code via Twilio Verify) before the game may call it.
+    requireVerify: env.REQUIRE_VERIFY ? env.REQUIRE_VERIFY !== '0' : !!env.TWILIO_VERIFY_SERVICE_SID,
+    cooldownMs: num(env.COOLDOWN_SECONDS, 30) * 1000,
+    maxPerHour: num(env.MAX_CALLS_PER_HOUR, 200),
+    maxPerPhonePerDay: num(env.MAX_CALLS_PER_PHONE_PER_DAY, 40),
+    maxVerifyPerHour: num(env.MAX_VERIFY_PER_HOUR, 5),
+    page: path.join(__dirname, '..', 'dist', 'index.html')
+  };
+}
+
+module.exports = { load };

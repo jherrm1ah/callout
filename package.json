@@ -8,5 +8,10 @@
   },
   "engines": {
     "node": ">=18"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
+    "redis": "^6.4.0",
+    "ws": "^8.23.4"
   }
 }

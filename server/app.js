@@ -1,0 +1,203 @@
+// HTTP routes: the game page, player verification, callouts, and Twilio's webhooks.
+const http = require('http');
+const fs = require('fs');
+const T = require('./twilio');
+const auth = require('./auth');
+const { Callouts } = require('./callouts');
+const { attachRelay } = require('./relay');
+const { voiceFor } = require('./rival');
+const R = require('../shared/rivals');
+
+const E164 = /^\+[1-9]\d{7,14}$/;
+const cleanPhone = p => String(p || '').replace(/[\s().-]/g, '');
+
+function createApp({ cfg, store, makeClient, log = console }) {
+  const callouts = new Callouts(store);
+  const tw = Object.assign({}, cfg.twilio);
+  const mode = cfg.twilio.enabled ? 'twilio' : 'browser';
+
+  // ---- helpers ---------------------------------------------------------------
+  const send = (res, code, body, type = 'application/json') => {
+    res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store' });
+    res.end(type === 'application/json' ? JSON.stringify(body) : body);
+  };
+  const xml = (res, body) => send(res, 200, body, 'text/xml');
+  const readBody = (req, limit = 16 * 1024) => new Promise((ok, fail) => {
+    let s = '';
+    req.on('data', d => { s += d; if (s.length > limit) { fail(Object.assign(new Error('body too large'), { status: 413 })); req.destroy(); } });
+    req.on('end', () => ok(s)); req.on('error', fail);
+  });
+  const json = async req => { try { return JSON.parse(await readBody(req) || '{}'); } catch (e) { throw Object.assign(new Error('bad json'), { status: e.status || 400 }); } };
+  const baseUrl = req => {
+    if (cfg.publicUrl) return cfg.publicUrl;
+    const proto = (req.headers['x-forwarded-proto'] || 'http').split(',')[0].trim();
+    return `${proto}://${req.headers['x-forwarded-host'] || req.headers.host}`;
+  };
+  const ip = req => (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress || '?';
+  const limit = async (k, max, sec) => (await store.incr('rl:' + k, sec)) <= max;
+
+  async function player(req) {
+    const m = /^Bearer (.+)$/.exec(req.headers.authorization || '');
+    const p = m && auth.readPlayer(cfg.secret, m[1]);
+    if (!p) return null;
+    const revoked = await store.get('revoked:' + p.phone);
+    return revoked && revoked >= p.iat ? null : p;
+  }
+
+  // ---- player verification (Twilio Verify) ---------------------------------------
+  async function verifyStart(req, res) {
+    if (!cfg.twilio.verifySid) return send(res, 409, { error: 'Phone verification is not configured on this server' });
+    const phone = cleanPhone((await json(req)).phone);
+    if (!E164.test(phone)) return send(res, 400, { error: 'Phone must be in +15551234567 format' });
+    if (cfg.allowed.length && !cfg.allowed.includes(phone)) return send(res, 403, { error: 'This number is not on the allowed list' });
+    if (!await limit('vs:' + phone, cfg.maxVerifyPerHour, 3600) || !await limit('vsip:' + ip(req), cfg.maxVerifyPerHour * 4, 3600))
+      return send(res, 429, { error: 'Too many codes requested. Try again later.' });
+    await T.startVerification(tw, phone);
+    send(res, 200, { sent: true });
+  }
+  async function verifyCheck(req, res) {
+    if (!cfg.twilio.verifySid) return send(res, 409, { error: 'Phone verification is not configured on this server' });
+    const body = await json(req), phone = cleanPhone(body.phone), code = String(body.code || '').trim();
+    if (!E164.test(phone) || !/^\d{4,10}$/.test(code)) return send(res, 400, { error: 'Enter the code from the text message' });
+    if (!await limit('vc:' + phone, 10, 3600)) return send(res, 429, { error: 'Too many attempts. Try again later.' });
+    if (!await T.checkVerification(tw, phone, code)) return send(res, 401, { error: 'That code is wrong or has expired' });
+    // Record consent: this number asked to receive game calls.
+    await store.set('consent:' + phone, { at: Date.now(), ip: ip(req) }, 400 * 24 * 3600);
+    await store.del('revoked:' + phone);
+    send(res, 200, { token: auth.issuePlayer(cfg.secret, phone), phone });
+  }
+  async function forget(req, res) {
+    const p = await player(req);
+    if (!p) return send(res, 401, { error: 'Not signed in' });
+    await store.set('revoked:' + p.phone, Date.now(), 100 * 24 * 3600);
+    await store.del('consent:' + p.phone);
+    send(res, 200, { forgotten: true });
+  }
+
+  // ---- callouts ----------------------------------------------------------------
+  async function startCallout(req, res) {
+    const body = await json(req);
+    if (mode !== 'twilio') return send(res, 409, { error: 'Twilio is not configured on this server', mode });
+    let phone;
+    if (cfg.requireVerify) {
+      const p = await player(req);
+      if (!p) return send(res, 401, { error: 'Verify your phone number first' });
+      phone = p.phone;
+    } else {
+      phone = cleanPhone(body.phone);
+      if (!E164.test(phone)) return send(res, 400, { error: 'Phone must be in +15551234567 format' });
+    }
+    if (cfg.allowed.length && !cfg.allowed.includes(phone)) return send(res, 403, { error: 'This number is not on the allowed list' });
+    if (!await limit('cd:' + phone, 1, Math.max(1, cfg.cooldownMs / 1000)) && cfg.cooldownMs > 0)
+      return send(res, 429, { error: 'Your rival just called. Wait a moment.' });
+    if (!await limit('day:' + phone, cfg.maxPerPhonePerDay, 86400)) return send(res, 429, { error: 'Daily call limit reached for this number' });
+    if (!await limit('hour', cfg.maxPerHour, 3600)) return send(res, 429, { error: 'The server is at its hourly call limit' });
+
+    const c = await callouts.create({ phone, rival: body.rival, context: body.context, engine: cfg.engine });
+    const base = baseUrl(req);
+    try {
+      const call = await T.createCall(tw, { to: phone, url: `${base}/twilio/voice?id=${c.id}`, statusCallback: `${base}/twilio/status?id=${c.id}` });
+      await callouts.update(c.id, x => { x.callSid = call.sid; });
+    } catch (e) {
+      log.error('[callout] call failed:', e.message);
+      await callouts.finish(c.id, 'none', '', 'failed');
+      await callouts.update(c.id, x => { x.error = e.message; });
+    }
+    const v = Callouts.publicView(await callouts.get(c.id));
+    send(res, 200, Object.assign(v, { gameKey: c.gameKey }));
+  }
+
+  // Live race telemetry from the game, so the rival can talk about the actual race.
+  async function race(req, res, id) {
+    const body = await json(req);
+    const c = await callouts.get(id);
+    if (!c || body.key !== c.gameKey) return send(res, 404, { error: 'not found' });
+    const n = (v, lo, hi) => { const x = Number(v); return Number.isFinite(x) ? Math.max(lo, Math.min(hi, x)) : undefined; };
+    const r = body.race || {};
+    await callouts.setRace(id, { place: n(r.place, 1, 20), rivalPlace: n(r.rivalPlace, 1, 20), gap: n(r.gap, -9999, 9999),
+      lap: n(r.lap, 1, 99), laps: n(r.laps, 1, 99), speed: n(r.speed, 0, 600), nitro: n(r.nitro, 0, 1), at: Date.now() });
+    send(res, 204, '', 'text/plain');
+  }
+
+  // ---- Twilio webhooks ------------------------------------------------------------
+  function gather(c, attempt, prompt) {
+    return ['Gather', { input: 'speech dtmf', numDigits: 1, timeout: 5, speechTimeout: 'auto', language: 'en-US',
+      hints: R.SPEECH_HINTS, actionOnEmptyResult: 'true', method: 'POST',
+      action: `/twilio/answer?id=${c.id}&try=${attempt}` }, ['Say', { voice: c.voice }, prompt]];
+  }
+
+  async function twilioHook(req, res, url) {
+    const params = Object.fromEntries(new URLSearchParams(await readBody(req)));
+    if (!T.validSignature(tw.authToken, baseUrl(req) + req.url, params, req.headers['x-twilio-signature'])) {
+      log.warn('[twilio] rejected webhook with bad signature:', url.pathname);
+      return send(res, 403, { error: 'bad signature' });
+    }
+    const id = url.searchParams.get('id');
+    const c = await callouts.get(id);
+    if (!c) return xml(res, T.twiml(['Say', {}, 'This race is over.'], ['Hangup']));
+
+    if (url.pathname === '/twilio/voice') {
+      if (c.engine === 'live') {
+        const ws = baseUrl(req).replace(/^http/, 'ws') + `/relay?id=${c.id}&k=${auth.relayKey(cfg.secret, c.id)}`;
+        return xml(res, T.twiml(['Connect', { action: `/twilio/relay-done?id=${c.id}` },
+          ['ConversationRelay', { url: ws, welcomeGreeting: `${c.intro} ${c.line}`, welcomeGreetingInterruptible: 'speech',
+            language: 'en-US', ttsProvider: cfg.rival.ttsProvider, voice: voiceFor(cfg.rival, c.rival),
+            interruptible: 'speech', dtmfDetection: 'true', hints: R.SPEECH_HINTS }]]));
+      }
+      await callouts.setStatus(id, 'talking', { answeredAt: Date.now() });
+      return xml(res, T.twiml(['Say', { voice: c.voice }, `${c.intro} ${c.line}`], gather(c, 1, R.PROMPT)));
+    }
+    if (url.pathname === '/twilio/answer') {
+      const attempt = Number(url.searchParams.get('try')) || 1;
+      const choice = R.parseChoice(params.SpeechResult, params.Digits);
+      if (choice === 'none' && attempt < 2 && !Callouts.isDone(c))
+        return xml(res, T.twiml(gather(c, 2, "Didn't catch that. Bluff, or bring it?")));
+      const done = await callouts.finish(id, choice, params.SpeechResult || params.Digits);
+      return xml(res, T.twiml(['Say', { voice: c.voice }, (done || c).outcome.reply], ['Hangup']));
+    }
+    if (url.pathname === '/twilio/relay-done') return xml(res, T.twiml(['Hangup']));
+    if (url.pathname === '/twilio/status') {
+      const s = params.CallStatus;
+      if (s === 'ringing') await callouts.update(id, x => { if (x.status === 'dialing') x.status = 'ringing'; });
+      else if (['busy', 'no-answer', 'canceled', 'completed'].includes(s)) await callouts.finish(id, 'none');
+      else if (s === 'failed') await callouts.finish(id, 'none', '', 'failed');
+      return send(res, 204, '', 'text/plain');
+    }
+    send(res, 404, { error: 'not found' });
+  }
+
+  // ---- router ---------------------------------------------------------------------------
+  const server = http.createServer(async (req, res) => {
+    const url = new URL(req.url, 'http://x');
+    const p = url.pathname, m = req.method;
+    try {
+      if (m === 'GET' && (p === '/' || p === '/index.html')) {
+        if (!fs.existsSync(cfg.page)) return send(res, 500, 'Run "npm run build" first.', 'text/plain');
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+        return fs.createReadStream(cfg.page).pipe(res);
+      }
+      if (m === 'GET' && p === '/healthz') return send(res, 200, { ok: true });
+      if (m === 'GET' && p === '/api/config') return send(res, 200, { mode, engine: cfg.engine, verify: cfg.requireVerify });
+      if (m === 'POST' && p === '/api/verify/start') return await verifyStart(req, res);
+      if (m === 'POST' && p === '/api/verify/check') return await verifyCheck(req, res);
+      if (m === 'POST' && p === '/api/forget') return await forget(req, res);
+      if (m === 'POST' && p === '/api/callout') return await startCallout(req, res);
+      let r;
+      if (m === 'POST' && (r = p.match(/^\/api\/callout\/([\w-]+)\/race$/))) return await race(req, res, r[1]);
+      if (m === 'GET' && (r = p.match(/^\/api\/callout\/([\w-]+)$/))) {
+        const c = await callouts.get(r[1]);
+        return c ? send(res, 200, Callouts.publicView(c)) : send(res, 404, { error: 'not found' });
+      }
+      if (m === 'POST' && p.startsWith('/twilio/')) return await twilioHook(req, res, url);
+      send(res, 404, { error: 'not found' });
+    } catch (e) {
+      if (e.status && e.status < 500) return send(res, e.status, { error: e.message });
+      log.error('[server]', e);
+      if (!res.headersSent) send(res, e.status === 429 ? 429 : 502, { error: e.status ? e.message : 'server error' });
+    }
+  });
+  attachRelay(server, { cfg, callouts, makeClient, log });
+  return { server, callouts, store, cfg };
+}
+
+module.exports = { createApp };

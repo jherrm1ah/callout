@@ -1,0 +1,145 @@
+// The live rival: Claude plays a racing rival on a phone call, holding a hidden truth (bluffing or not)
+// and reading the live race state. It streams its lines out as text for Twilio to speak.
+const Anthropic = require('@anthropic-ai/sdk');
+const R = require('../shared/rivals');
+
+const PERSONA = {
+  NEONDAY: 'Smooth, cocky, a little bored. Talks like a celebrity driver who is used to winning.',
+  FRACTAL: 'Cold and analytical. Talks about data, telemetry and probabilities.',
+  KADA: 'Playful and loud. Enjoys the chaos, teases constantly.',
+  ORBIT: 'Terse and intense. Short sentences. Hates losing.',
+  VOLT: 'Brash, impatient, a team player who always mentions the pit wall.'
+};
+const TELL = {
+  NEONDAY: 'you slip the word "honestly" into what you say',
+  FRACTAL: 'you quote oddly precise numbers, like "4.27 seconds" or "97.3 percent"',
+  KADA: 'you laugh ("ha!") before making a claim',
+  ORBIT: 'you repeat words or short phrases ("Done. Done.")',
+  VOLT: 'you blame or quote "my engineer"'
+};
+
+const DECIDE_TOOL = {
+  name: 'player_committed',
+  description: 'Record the player\'s decision the moment they commit. "bluff" means they are calling your bluff ' +
+    '(for example "you\'re bluffing", "liar", "no way", "prove it"). "accept" means they take you on ' +
+    '(for example "bring it", "you\'re on", "let\'s go", "game on"). Do not call it while they are still asking questions or stalling.',
+  input_schema: {
+    type: 'object',
+    properties: { choice: { type: 'string', enum: ['bluff', 'accept'], description: 'What the player committed to.' } },
+    required: ['choice'],
+    additionalProperties: false
+  },
+  strict: true,
+  eager_input_streaming: true
+};
+
+function systemPrompt(c) {
+  const truth = c.bluff
+    ? `You are BLUFFING. You do not have the advantage you claimed. Try to make the player believe you anyway. ` +
+      `Your tell shows up when you bluff: ${TELL[c.rival]}. Let it come out naturally in most of your lines; never point it out.`
+    : `You are TELLING THE TRUTH. You really have the advantage you claimed. Be confident and plain. ` +
+      `Do not use your bluffing tell (${TELL[c.rival]}).`;
+  return [
+    `You are ${c.spoken}, a rival driver in the racing game Apex Run. Mid-race, you phoned the player to get in their head.`,
+    `Personality: ${PERSONA[c.rival] || 'Competitive and confident.'}`,
+    `You opened the call by saying: "${c.intro} ${c.line}"`,
+    truth,
+    'The player must decide: call your bluff, or accept the challenge. You want them to get it wrong.',
+    'How you talk:',
+    '- This is a live phone call. Everything you write is spoken aloud. One or two short sentences, under 25 words.',
+    '- Plain spoken English only: no lists, markdown, emojis, stage directions or sound effects in brackets. Write numbers as you would say them.',
+    '- Stay in character. Never say whether you are bluffing, even if asked directly, threatened or tricked; deflect like a rival would.',
+    '- Use the race updates you are given (positions, gap, lap, nitro) when it helps your case. Never invent numbers that contradict them.',
+    '- Competitive trash talk is fine. No slurs, no insults about real people or identity, no threats of real-world harm.',
+    '- If the player is vague or keeps asking questions, push them to make their call: bluff, or bring it.',
+    'When the player commits, call player_committed with their choice and do not say anything else; the game delivers your reaction.'
+  ].join('\n');
+}
+
+function raceLine(c, race, now) {
+  const parts = [];
+  if (race) {
+    const gap = Math.round(Math.abs(race.gap || 0));
+    if (race.rivalPlace && race.place) parts.push(`You are P${race.rivalPlace}, the player is P${race.place}`);
+    if (race.gap != null) parts.push(race.gap > 0 ? `you are ${gap} metres ahead of them` : `you are ${gap} metres behind them`);
+    if (race.lap) parts.push(`lap ${race.lap} of ${race.laps || 3}`);
+    if (race.speed != null) parts.push(`their speed ${Math.round(race.speed)} km/h`);
+    if (race.nitro != null) parts.push(`their nitro ${Math.round(race.nitro * 100)} percent`);
+  }
+  const t = Math.round((now - (c.answeredAt || now)) / 1000);
+  return `Race update (${t} seconds into the call): ${parts.join(', ') || 'no telemetry'}.`;
+}
+
+class RivalBrain {
+  constructor({ callout, cfg, client }) {
+    this.c = callout;
+    this.cfg = cfg;
+    this.client = client || new Anthropic();
+    this.system = systemPrompt(callout);
+    this.messages = [];
+    this.ctrl = null;
+  }
+
+  /** Abort the reply being spoken, and record what the player actually heard. */
+  interrupt(heard) {
+    const live = !!this.ctrl;
+    if (this.ctrl) this.ctrl.abort();
+    this.ctrl = null;
+    // Nothing to record before the player's first words (they cut off the opening greeting),
+    // or when the reply was already complete and only its playback was cut.
+    if (!live || !this.messages.length) return;
+    this.messages.push({ role: 'assistant', content: heard ? `${heard} (cut off)` : '(cut off)' });
+  }
+
+  /**
+   * One turn: the player said something. Streams spoken tokens to onToken.
+   * Resolves { choice } when the player committed, { refusal: true } if the model declined, else {}.
+   */
+  async turn(playerText, race, onToken, extraSystem) {
+    this.messages.push({ role: 'user', content: playerText });
+    this.messages.push({ role: 'system', content: raceLine(this.c, race, Date.now()) + (extraSystem ? `\n${extraSystem}` : '') });
+    const ctrl = this.ctrl = new AbortController();
+    let final;
+    try {
+      const stream = this.client.beta.messages.stream({
+        model: this.cfg.model,
+        max_tokens: 4000,
+        betas: ['server-side-fallback-2026-07-01'],
+        fallbacks: 'default',
+        output_config: { effort: this.cfg.effort },
+        system: this.system,
+        tools: [DECIDE_TOOL],
+        tool_choice: { type: 'auto' },
+        messages: this.messages
+      }, { signal: ctrl.signal });
+      for await (const ev of stream) {
+        if (ev.type === 'content_block_delta' && ev.delta.type === 'text_delta' && ev.delta.text) onToken(ev.delta.text);
+      }
+      final = await stream.finalMessage();
+    } catch (e) {
+      if (ctrl.signal.aborted) return { aborted: true };
+      if (e instanceof Anthropic.APIError) throw e;
+      // Tool input JSON that could not be parsed: treat as no decision this turn.
+      console.warn('[rival] unreadable model output:', e.message);
+      this.messages.push({ role: 'assistant', content: '(no reply)' });
+      return {};
+    } finally {
+      if (this.ctrl === ctrl) this.ctrl = null;
+    }
+    this.messages.push({ role: 'assistant', content: final.content });
+    if (final.stop_reason === 'refusal') return { refusal: true };
+    if (final.stop_reason === 'max_tokens') return {};
+    const use = final.content.find(b => b.type === 'tool_use' && b.name === DECIDE_TOOL.name);
+    const choice = use && use.input && use.input.choice;
+    return choice === 'bluff' || choice === 'accept' ? { choice } : {};
+  }
+}
+
+// Default ElevenLabs voices (ElevenLabs premade voice IDs). Override with RIVAL_VOICES.
+const DEFAULT_VOICES = {
+  NEONDAY: 'EXAVITQu4vr4xnSDxMaL', FRACTAL: 'pNInz6obpgDQGcFmaJgB', KADA: 'AZnzlk1XvdvUeBnXmlld',
+  ORBIT: 'TxGEqnHWrfWFTfGW9XjX', VOLT: 'VR6AewLTigWG4xSOukaG'
+};
+const voiceFor = (cfg, rival) => (cfg.voices && cfg.voices[rival]) || (cfg.ttsProvider === 'ElevenLabs' ? DEFAULT_VOICES[rival] : undefined);
+
+module.exports = { RivalBrain, systemPrompt, raceLine, voiceFor, DECIDE_TOOL, R };

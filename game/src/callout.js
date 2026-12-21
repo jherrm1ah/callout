@@ -2,7 +2,8 @@
    Runs after the main game script and uses its globals: bots, names, prog, time, run, done, count,
    nitro, credits, sign, VS, A, $.
    Phone modes:
-     phone   - the server rings your real phone through Twilio (needs the Callout server with Twilio keys)
+     phone   - the server rings your real phone through Twilio (needs the Callout server with Twilio keys;
+               with Verify on, the number is confirmed by text code first and calls carry a signed token)
      browser - an on-screen phone with speech synthesis; answer with keys 1 / 2 or the buttons
      off     - no calls */
 (function () {
@@ -16,6 +17,8 @@
     server: null,                 // 'twilio' | 'browser' | null (no server)
     mode: store.get('callout-mode') || 'browser',
     phone: store.get('callout-phone') || '',
+    token: store.get('callout-token') || '',   // signed player token from phone verification
+    verify: false, engine: 'scripted',
     fired: false, active: null, fx: null, lastTime: 0, hideAt: 0
   };
 
@@ -51,7 +54,12 @@
     #coSet .row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
     #coSet .row button{flex:1;padding:10px;border-radius:8px}
     #coSet button.on{background:#e8761f;border-color:#e8761f}
-    #coSet .err{color:#ff8a7a;font-size:12px;min-height:16px;margin-top:6px}`;
+    #coSet .err{color:#ff8a7a;font-size:12px;min-height:16px;margin-top:6px}
+    #coSet .ok{color:#7be39a;font-size:12px;margin-top:6px}
+    #coSet .small{font-size:11px;opacity:.65;margin-top:8px;line-height:1.4}
+    #coCard .tr{margin-top:8px;max-height:120px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:3px}
+    #coCard .tr div{font-size:12px;line-height:1.3}
+    #coCard .tr .me{color:#9fd0ff;text-align:right}`;
 
   const card = el('div', null, stage); card.id = 'coCard';
   const menuBtn = el('button', null, $('m'));
@@ -62,11 +70,55 @@
     or <b>"bring it"</b> to take them on. Read them right and you get full nitro while they lose pace.
     Read them wrong and they surge past.</p>
     <input id="coPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+15551234567">
+    <div id="coVer" style="display:none">
+      <div class="row"><button id="coSend">Text me a code</button></div>
+      <div id="coCodeRow" style="display:none"><div class="row" style="flex-wrap:nowrap">
+        <input id="coCode" inputmode="numeric" autocomplete="one-time-code" placeholder="6-digit code" style="flex:2">
+        <button id="coCheck" style="flex:1">Verify</button></div></div>
+    </div>
+    <div class="ok" id="coOk"></div>
     <div class="err" id="coErr"></div>
     <div class="row"><button data-m="phone">Call my phone</button><button data-m="browser">On-screen phone</button><button data-m="off">Off</button></div>
-    <div class="row"><button id="coClose">Done</button></div></div>`;
-  const phoneIn = panel.querySelector('#coPhone'), errEl = panel.querySelector('#coErr');
-  for (const ev of ['keydown', 'keyup']) phoneIn.addEventListener(ev, e => e.stopPropagation());
+    <div class="row"><button id="coClose">Done</button></div>
+    <div class="small" id="coLegal">We only call a number after it confirms a text code. Message and call rates may apply.
+      <a href="#" id="coForget" style="color:#9fd0ff;display:none">Forget my number</a></div></div>`;
+  const q = s => panel.querySelector(s);
+  const phoneIn = q('#coPhone'), errEl = q('#coErr'), okEl = q('#coOk'), codeIn = q('#coCode');
+  for (const inp of [phoneIn, codeIn]) for (const ev of ['keydown', 'keyup']) inp.addEventListener(ev, e => e.stopPropagation());
+  const api = async (path, body, auth) => {
+    const h = { 'Content-Type': 'application/json' };
+    if (auth && S.token) h.Authorization = 'Bearer ' + S.token;
+    const res = await fetch(path, { method: 'POST', headers: h, body: JSON.stringify(body || {}) });
+    const j = res.status === 204 ? {} : await res.json().catch(() => ({}));
+    if (!res.ok) { const e = new Error(j.error || 'Request failed (' + res.status + ')'); e.status = res.status; throw e; }
+    return j;
+  };
+  const verified = () => !S.verify || (S.token && S.phone);
+  function setToken(token, phone) {
+    S.token = token || ''; store.set('callout-token', S.token);
+    if (phone) { S.phone = phone; store.set('callout-phone', phone); }
+    label();
+  }
+  q('#coSend').onclick = async () => {
+    if (!savePhone()) return;
+    okEl.textContent = ''; errEl.textContent = '';
+    try { await api('api/verify/start', { phone: S.phone }); q('#coCodeRow').style.display = ''; okEl.textContent = 'Code sent. Check your texts.'; codeIn.focus(); }
+    catch (e) { errEl.textContent = e.message; }
+  };
+  q('#coCheck').onclick = async () => {
+    errEl.textContent = '';
+    try {
+      const j = await api('api/verify/check', { phone: S.phone, code: codeIn.value.trim() });
+      setToken(j.token, j.phone); codeIn.value = ''; q('#coCodeRow').style.display = 'none';
+      okEl.textContent = 'Verified. Your rivals can call you now.'; setMode('phone');
+    } catch (e) { errEl.textContent = e.message; }
+  };
+  q('#coForget').onclick = async e => {
+    e.preventDefault();
+    try { await api('api/forget', {}, true); } catch (err) {}
+    setToken(''); S.phone = ''; store.set('callout-phone', ''); phoneIn.value = '';
+    okEl.textContent = 'Your number was removed. No more calls.'; setMode('browser');
+  };
   panel.querySelectorAll('[data-m]').forEach(b => b.onclick = () => setMode(b.dataset.m));
   panel.querySelector('#coClose').onclick = () => { if (S.mode !== 'phone' || savePhone()) panel.style.display = 'none'; };
 
@@ -82,6 +134,7 @@
       m = 'browser';
     } else errEl.textContent = '';
     if (m === 'phone' && !savePhone()) return;
+    if (m === 'phone' && S.verify && !verified()) { errEl.textContent = 'Confirm your number with a text code first.'; refresh(); return; }
     S.mode = m; store.set('callout-mode', m); label();
   }
   function label() {
@@ -89,11 +142,19 @@
     menuBtn.textContent = 'Rival calls: ' + (eff === 'phone' ? '•••• ' + S.phone.slice(-4)
       : eff === 'browser' ? 'On-screen phone' : 'Off');
     panel.querySelectorAll('[data-m]').forEach(b => b.classList.toggle('on', b.dataset.m === S.mode));
+    refresh();
+  }
+  function refresh() {
+    const needCode = S.server === 'twilio' && S.verify && !verified();
+    q('#coVer').style.display = needCode ? '' : 'none';
+    q('#coForget').style.display = S.verify && S.token ? '' : 'none';
+    q('#coLegal').style.display = S.server === 'twilio' ? '' : 'none';
   }
   function openSetup() { phoneIn.value = S.phone; panel.style.display = 'flex'; label(); }
-  const effectiveMode = () => S.mode === 'phone' && (S.server !== 'twilio' || !S.phone) ? 'browser' : S.mode;
+  const effectiveMode = () => S.mode === 'phone' && (S.server !== 'twilio' || !S.phone || !verified()) ? 'browser' : S.mode;
 
-  fetch('api/config').then(r => r.ok ? r.json() : null).then(j => { S.server = j && j.mode; label(); })
+  fetch('api/config').then(r => r.ok ? r.json() : null)
+    .then(j => { S.server = j && j.mode; S.verify = !!(j && j.verify); S.engine = (j && j.engine) || 'scripted'; label(); })
     .catch(() => { S.server = null; label(); });
   label();
 
@@ -129,26 +190,44 @@
     showCard('ring', who(c, 'Calling your phone…'));
     let v;
     try {
-      const res = await fetch('api/callout', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone: S.phone, rival: c.rival, context: c.context }) });
-      v = await res.json();
-      if (!res.ok) throw new Error(v.error || 'call failed');
+      v = await api('api/callout', { phone: S.phone, rival: c.rival, context: c.context }, true);
+      if (v.status === 'failed') throw new Error(v.error || 'the call did not go through');
     } catch (e) {
+      if (e.status === 401) { setToken(''); }   // token expired or revoked: verify again from the menu
       showCard('', who(c, `Couldn't ring your phone: ${e.message}. Taking the call on screen.`));
       setTimeout(() => S.active === c && browserCall(c), 1800);
       return;
     }
-    c.id = v.id;
+    c.id = v.id; c.key = v.gameKey;
+    const telemetry = () => {                      // the live rival talks about the real race
+      if (S.active !== c) return;
+      api('api/callout/' + c.id + '/race', { key: c.key, race: raceState(c) }).catch(() => {});
+      setTimeout(telemetry, 1000);
+    };
+    telemetry();
     const poll = async () => {
       if (S.active !== c) return;
-      try { v = await (await fetch('api/callout/' + c.id)).json(); } catch (e) {}
+      try { const r = await fetch('api/callout/' + c.id); if (r.ok) v = await r.json(); } catch (e) {}
       if (v.status === 'resolved' || v.status === 'missed' || v.status === 'failed') return land(c, v.outcome, v);
       if (performance.now() - c.t0 > 75000) return land(c, RV.resolve(false, 'none'), {});
       if (v.status === 'ringing') showCard('ring', who(c, 'Your phone is ringing. Pick up!'));
-      else if (v.status === 'talking') showCard('', who(c, 'On the line. Say "bluff" or "bring it".') + `<div class="ln">“${esc(v.line)}”</div>`);
+      else if (v.status === 'talking') showCard('', who(c, 'On the line. Say "bluff" or "bring it", or press 1 / 2.') + transcript(v));
       setTimeout(poll, 800);
     };
     poll();
+  }
+
+  function transcript(v) {
+    const lines = (v.transcript && v.transcript.length ? v.transcript : [{ who: 'rival', text: v.line }]).slice(-5);
+    return `<div class="tr">${lines.map(l => `<div class="${l.who === 'player' ? 'me' : ''}">${l.who === 'player' ? 'You: ' : ''}${esc(l.text)}</div>`).join('')}</div>`;
+  }
+  function raceState(c) {
+    const b = bots[c.botIndex], L = typeof len !== 'undefined' && typeof N !== 'undefined' ? len / N : 1;
+    const rk = p => 1 + bots.filter(o => o.p > p).length + (prog > p ? 1 : 0);
+    return { place: 1 + bots.filter(o => o.p > prog).length, rivalPlace: b ? rk(b.p) : undefined,
+      gap: b ? Math.round((b.p - prog) * L) : undefined, lap: Math.max(1, Math.floor(prog / N) + 1),
+      laps: typeof LAPS !== 'undefined' ? LAPS : 3, speed: typeof v !== 'undefined' ? Math.round(Math.abs(v) * 3.6) : undefined,
+      nitro: typeof nitro !== 'undefined' ? nitro : undefined };
   }
 
   // On-screen phone: ring, speak the claim, then wait for 1 / 2.

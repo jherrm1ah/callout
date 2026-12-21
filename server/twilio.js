@@ -27,20 +27,42 @@ function validSignature(authToken, url, params, header) {
   return want.length === got.length && crypto.timingSafeEqual(want, got);
 }
 
+async function twilioPost(cfg, url, form) {
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { Authorization: 'Basic ' + Buffer.from(`${cfg.accountSid}:${cfg.authToken}`).toString('base64'),
+               'Content-Type': 'application/x-www-form-urlencoded' },
+    body: form
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) { const e = new Error(`Twilio ${res.status}: ${json.message || 'request failed'}`); e.status = res.status; e.code = json.code; throw e; }
+  return json;
+}
+
 /** Place an outbound call. Returns the Call resource JSON. */
 async function createCall(cfg, { to, url, statusCallback, timeout = 20 }) {
   const body = new URLSearchParams({ To: to, From: cfg.from, Url: url, Method: 'POST', Timeout: String(timeout),
     StatusCallback: statusCallback, StatusCallbackMethod: 'POST' });
   for (const ev of ['initiated', 'ringing', 'answered', 'completed']) body.append('StatusCallbackEvent', ev);
-  const res = await fetch(`${cfg.apiBase}/2010-04-01/Accounts/${cfg.accountSid}/Calls.json`, {
-    method: 'POST',
-    headers: { Authorization: 'Basic ' + Buffer.from(`${cfg.accountSid}:${cfg.authToken}`).toString('base64'),
-               'Content-Type': 'application/x-www-form-urlencoded' },
-    body
-  });
-  const json = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(`Twilio ${res.status}: ${json.message || 'call failed'}`);
-  return json;
+  return twilioPost(cfg, `${cfg.apiBase}/2010-04-01/Accounts/${cfg.accountSid}/Calls.json`, body);
 }
 
-module.exports = { twiml, signature, validSignature, createCall };
+/** Twilio Verify: text a one-time code to the number. */
+function startVerification(cfg, to) {
+  return twilioPost(cfg, `${cfg.verifyBase}/v2/Services/${cfg.verifySid}/Verifications`,
+    new URLSearchParams({ To: to, Channel: 'sms' }));
+}
+
+/** Twilio Verify: check the code. Resolves true when approved. A wrong or expired code resolves false. */
+async function checkVerification(cfg, to, code) {
+  try {
+    const r = await twilioPost(cfg, `${cfg.verifyBase}/v2/Services/${cfg.verifySid}/VerificationCheck`,
+      new URLSearchParams({ To: to, Code: code }));
+    return r.status === 'approved';
+  } catch (e) {
+    if (e.status === 404) return false; // no pending verification (expired, used, or too many attempts)
+    throw e;
+  }
+}
+
+module.exports = { twiml, signature, validSignature, createCall, startVerification, checkVerification };

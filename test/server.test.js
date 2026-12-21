@@ -1,123 +1,298 @@
-// End-to-end tests of the Callout server against a mock Twilio REST API. Run: npm test
+// End-to-end tests of the Callout server against mock Twilio and Claude APIs. Run: npm test
 const test = require('node:test');
 const assert = require('node:assert');
 const http = require('http');
+const WebSocket = require('ws');
+const Anthropic = require('@anthropic-ai/sdk');
 const { signature } = require('../server/twilio');
+const config = require('../server/config');
+const { MemoryStore } = require('../server/store');
+const { createApp } = require('../server/app');
+const auth = require('../server/auth');
 const R = require('../shared/rivals');
 
-const placed = [];
-const mock = http.createServer((req, res) => {
+// ---- mock Twilio (REST + Verify) ----------------------------------------------------
+const twilio = { calls: [], verifications: [] };
+const mockTwilio = http.createServer((req, res) => {
   let b = ''; req.on('data', d => b += d); req.on('end', () => {
-    const p = new URLSearchParams(b);
-    placed.push({ url: req.url, auth: req.headers.authorization, to: p.get('To'), from: p.get('From'), voiceUrl: p.get('Url'),
-      events: p.getAll('StatusCallbackEvent') });
-    if (p.get('To') === '+15550000666') { res.writeHead(400); return res.end('{"message":"unverified number"}'); }
-    res.writeHead(201, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ sid: 'CA' + placed.length }));
+    const p = new URLSearchParams(b), out = (code, o) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); };
+    if (req.url.endsWith('/Calls.json')) {
+      twilio.calls.push({ url: req.url, auth: req.headers.authorization, to: p.get('To'), from: p.get('From'), voiceUrl: p.get('Url'), events: p.getAll('StatusCallbackEvent') });
+      return p.get('To') === '+15550000666' ? out(400, { message: 'unverified number' }) : out(201, { sid: 'CA' + twilio.calls.length });
+    }
+    if (req.url.endsWith('/Verifications')) { twilio.verifications.push(p.get('To')); return out(201, { status: 'pending' }); }
+    if (req.url.endsWith('/VerificationCheck')) return p.get('Code') === '123456' ? out(200, { status: 'approved' }) : out(200, { status: 'pending' });
+    out(404, {});
   });
 });
 
-let base, srv;
-test.before(async () => {
-  await new Promise(r => mock.listen(0, r));
-  Object.assign(process.env, { TWILIO_ACCOUNT_SID: 'ACtest', TWILIO_AUTH_TOKEN: 'secret', TWILIO_FROM_NUMBER: '+15550001111',
-    TWILIO_API_BASE: `http://127.0.0.1:${mock.address().port}`, COOLDOWN_SECONDS: '0',
-    ALLOWED_NUMBERS: '+15551230001,+15551230002,+15551230003,+15551230004,+15550000666' });
-  srv = require('../server/server');
-  await new Promise(r => srv.server.listen(0, r));
-  base = `http://127.0.0.1:${srv.server.address().port}`;
+// ---- mock Claude Messages API (streams SSE) --------------------------------------------
+const claude = { requests: [], replies: [] };
+const mockClaude = http.createServer((req, res) => {
+  let b = ''; req.on('data', d => b += d); req.on('end', () => {
+    claude.requests.push({ url: req.url, headers: req.headers, body: JSON.parse(b) });
+    const r = claude.replies.shift() || { text: 'Well?' };
+    res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+    const ev = (type, data) => res.write(`event: ${type}\ndata: ${JSON.stringify(Object.assign({ type }, data))}\n\n`);
+    ev('message_start', { message: { id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-opus-5-5', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 1 } } });
+    let i = 0;
+    if (r.text) {
+      ev('content_block_start', { index: i, content_block: { type: 'text', text: '' } });
+      for (const w of r.text.match(/\S+\s*/g)) ev('content_block_delta', { index: i, delta: { type: 'text_delta', text: w } });
+      ev('content_block_stop', { index: i++ });
+    }
+    if (r.choice) {
+      ev('content_block_start', { index: i, content_block: { type: 'tool_use', id: 'toolu_1', name: 'player_committed', input: {} } });
+      ev('content_block_delta', { index: i, delta: { type: 'input_json_delta', partial_json: JSON.stringify({ choice: r.choice }) } });
+      ev('content_block_stop', { index: i++ });
+    }
+    ev('message_delta', { delta: { stop_reason: r.refusal ? 'refusal' : r.choice ? 'tool_use' : 'end_turn', stop_sequence: null }, usage: { output_tokens: 5 } });
+    ev('message_stop', {});
+    res.end();
+  });
 });
-test.after(() => { srv.server.close(); mock.close(); });
 
-const post = (path, body) => fetch(base + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+let base, app;
+const listen = s => new Promise(r => s.listen(0, '127.0.0.1', () => r(`http://127.0.0.1:${s.address().port}`)));
+
+test.before(async () => {
+  const twBase = await listen(mockTwilio), clBase = await listen(mockClaude);
+  const cfg = config.load({ TWILIO_ACCOUNT_SID: 'ACtest', TWILIO_AUTH_TOKEN: 'secret', TWILIO_FROM_NUMBER: '+15550001111',
+    TWILIO_API_BASE: twBase, TWILIO_VERIFY_BASE: twBase, TWILIO_VERIFY_SERVICE_SID: 'VAtest', SESSION_SECRET: 's3cret',
+    CALL_ENGINE: 'live', COOLDOWN_SECONDS: '0', RIVAL_MAX_SECONDS: '30' });
+  app = createApp({ cfg, store: new MemoryStore(), makeClient: () => new Anthropic({ apiKey: 'test', baseURL: clBase, maxRetries: 0 }),
+    log: { info() {}, warn() {}, error() {} } });
+  base = await listen(app.server);
+});
+test.after(() => { app.server.closeAllConnections(); app.server.close(); app.store.close(); mockTwilio.close(); mockClaude.close(); });
+
+const post = (path, body, token) => fetch(base + path, { method: 'POST',
+  headers: Object.assign({ 'Content-Type': 'application/json' }, token ? { Authorization: 'Bearer ' + token } : {}), body: JSON.stringify(body) });
 async function hook(path, params, { sign = true } = {}) {
   const headers = { 'Content-Type': 'application/x-www-form-urlencoded' };
   if (sign) headers['X-Twilio-Signature'] = signature('secret', base + path, params);
   return fetch(base + path, { method: 'POST', headers, body: new URLSearchParams(params) });
 }
 const view = async id => (await fetch(base + '/api/callout/' + id)).json();
+async function signIn(phone) {
+  assert.strictEqual((await post('/api/verify/start', { phone })).status, 200);
+  const r = await post('/api/verify/check', { phone, code: '123456' });
+  assert.strictEqual(r.status, 200);
+  return (await r.json()).token;
+}
 
-test('config reports twilio mode', async () => {
-  assert.deepStrictEqual(await (await fetch(base + '/api/config')).json(), { mode: 'twilio' });
+/** Play Twilio's side of a ConversationRelay session. */
+function relay(id, key) {
+  const url = base.replace('http', 'ws') + `/relay?id=${id}&k=${key || auth.relayKey('s3cret', id)}`;
+  const ws = new WebSocket(url), got = [];
+  const waitFor = pred => new Promise((ok, fail) => {
+    const t = setTimeout(() => fail(new Error('timeout; got ' + JSON.stringify(got))), 5000);
+    const check = () => { const m = got.find(pred); if (m) { clearTimeout(t); ok(m); } else setTimeout(check, 10); };
+    check();
+  });
+  ws.on('message', d => got.push(JSON.parse(d)));
+  const opened = new Promise((ok, fail) => { ws.on('open', ok); ws.on('error', fail); ws.on('unexpected-response', (q, r) => fail(new Error('HTTP ' + r.statusCode))); });
+  return { ws, got, waitFor, opened, send: m => ws.send(JSON.stringify(m)),
+    spoken: () => got.filter(m => m.type === 'text').map(m => m.token).join('') };
+}
+
+test('config reports mode, engine and verification', async () => {
+  assert.deepStrictEqual(await (await fetch(base + '/api/config')).json(), { mode: 'twilio', engine: 'live', verify: true });
+  assert.deepStrictEqual(await (await fetch(base + '/healthz')).json(), { ok: true });
 });
 
-test('full call: claim, call the bluff, outcome reaches the game', async () => {
-  const r = await post('/api/callout', { phone: '+15551230001', rival: 'KADA', context: 'behind' });
-  const v = await r.json();
+test('a callout needs a verified number; the number comes from the token, not the request', async () => {
+  assert.strictEqual((await post('/api/callout', { phone: '+15551230001' })).status, 401);
+  assert.strictEqual((await post('/api/verify/check', { phone: '+15551230001', code: '000000' })).status, 401);
+  const token = await signIn('+15551230001');
+  const r = await post('/api/callout', { phone: '+19998887777', rival: 'KADA' }, token);
   assert.strictEqual(r.status, 200);
-  assert.strictEqual(v.status, 'dialing');
-  assert.strictEqual(v.bluff, undefined, 'the game must not learn the answer early');
-  const call = placed.at(-1);
-  assert.strictEqual(call.url, '/2010-04-01/Accounts/ACtest/Calls.json');
-  assert.strictEqual(call.auth, 'Basic ' + Buffer.from('ACtest:secret').toString('base64'));
-  assert.deepStrictEqual([call.to, call.from], ['+15551230001', '+15550001111']);
-  assert.deepStrictEqual(call.events, ['initiated', 'ringing', 'answered', 'completed']);
+  assert.strictEqual(twilio.calls.at(-1).to, '+15551230001');
+});
 
-  await hook(`/twilio/status?id=${v.id}`, { CallStatus: 'ringing' });
-  assert.strictEqual((await view(v.id)).status, 'ringing');
+test('forgetting a number revokes its token', async () => {
+  const token = await signIn('+15551230009');
+  assert.strictEqual((await post('/api/forget', {}, token)).status, 200);
+  assert.strictEqual((await post('/api/callout', {}, token)).status, 401);
+  const again = await signIn('+15551230009');
+  assert.strictEqual((await post('/api/callout', {}, again)).status, 200);
+});
+
+test('live call: ConversationRelay TwiML, a conversation with the rival, then the decision', async () => {
+  const token = await signIn('+15551230002');
+  const v = await (await post('/api/callout', { rival: 'FRACTAL', context: 'behind' }, token)).json();
+  assert.strictEqual(v.engine, 'live');
+  assert.ok(v.gameKey);
+  const rec = await app.callouts.get(v.id);
 
   const tw = await (await hook(`/twilio/voice?id=${v.id}`, { CallStatus: 'in-progress' })).text();
-  const rec = srv.calls.get(v.id);
-  assert.match(tw, /<Say voice="Polly\.Olivia-Neural">It&apos;s Kada\./);
-  assert.match(tw, /<Gather input="speech dtmf"/);
-  assert.ok(tw.includes(`action="/twilio/answer?id=${v.id}&amp;try=1"`));
-  assert.strictEqual((await view(v.id)).line, rec.line);
+  assert.match(tw, /<Connect action="\/twilio\/relay-done\?id=/);
+  assert.match(tw, /<ConversationRelay url="ws:\/\/127\.0\.0\.1:\d+\/relay\?id=[\w-]+&amp;k=[\w-]+"/);
+  assert.match(tw, /ttsProvider="ElevenLabs" voice="pNInz6obpgDQGcFmaJgB"/);
+  assert.ok(tw.includes(`welcomeGreeting="It&apos;s Fractal. ${rec.line.replace(/'/g, '&apos;')}"`));
 
-  const out = await (await hook(`/twilio/answer?id=${v.id}&try=1`, { SpeechResult: "You're bluffing!" })).text();
+  // the game reports the race while the call is on
+  assert.strictEqual((await post(`/api/callout/${v.id}/race`, { key: 'nope', race: {} })).status, 404);
+  assert.strictEqual((await post(`/api/callout/${v.id}/race`, { key: v.gameKey,
+    race: { place: 4, rivalPlace: 3, gap: 38.4, lap: 2, laps: 3, speed: 212, nitro: .4 } })).status, 204);
+
+  const s = relay(v.id); await s.opened;
+  s.send({ type: 'setup', callSid: 'CA9', sessionId: 'VX1', customParameters: {} });
+  await new Promise(r => setTimeout(r, 50));
+  assert.strictEqual((await view(v.id)).status, 'talking');
+
+  claude.replies.push({ text: "My model gives you a 2.4 percent chance. Pull over." });
+  s.send({ type: 'prompt', voicePrompt: 'What makes you so sure?', lang: 'en-US', last: true });
+  await s.waitFor(m => m.type === 'text' && m.last === true);
+  assert.strictEqual(s.spoken(), 'My model gives you a 2.4 percent chance. Pull over.');
+
+  const req = claude.requests.at(-1);
+  assert.strictEqual(req.body.model, 'claude-opus-5-5');
+  assert.strictEqual(req.body.stream, true);
+  assert.strictEqual(req.body.fallbacks, 'default');
+  assert.match(req.headers['anthropic-beta'], /server-side-fallback-2026-07-01/);
+  assert.deepStrictEqual(req.body.output_config, { effort: 'low' });
+  assert.strictEqual(req.body.tools[0].name, 'player_committed');
+  assert.match(req.body.system, rec.bluff ? /You are BLUFFING/ : /You are TELLING THE TRUTH/);
+  const msgs = req.body.messages;
+  assert.deepStrictEqual(msgs[0], { role: 'user', content: 'What makes you so sure?' });
+  assert.strictEqual(msgs[1].role, 'system');
+  assert.match(msgs[1].content, /You are P3, the player is P4, you are 38 metres ahead of them, lap 2 of 3, their speed 212 km\/h, their nitro 40 percent/);
+
+  // the player commits in a longer sentence: the model records it with the tool
+  claude.replies.push({ choice: 'bluff' });
+  s.send({ type: 'prompt', voicePrompt: "I think you're making all of that up, buddy", lang: 'en-US', last: true });
+  const end = await s.waitFor(m => m.type === 'end');
+  assert.deepStrictEqual(JSON.parse(end.handoffData), { id: v.id, choice: 'bluff' });
   const expected = rec.bluff ? 'busted' : 'burned';
-  assert.ok(out.includes(R.OUTCOMES[expected].reply.replace(/'/g, '&apos;')));
-  assert.match(out, /<Hangup\/>/);
+  assert.ok(s.spoken().endsWith(R.OUTCOMES[expected].reply));
+  // the second request carries the first turn back, including the assistant content
+  const second = claude.requests.at(-1).body.messages;
+  assert.deepStrictEqual(second.map(m => m.role), ['user', 'system', 'assistant', 'user', 'system']);
+
   const done = await view(v.id);
-  assert.strictEqual(done.status, 'resolved');
-  assert.strictEqual(done.outcome.key, expected);
-  assert.strictEqual(done.bluff, rec.bluff);
-  assert.strictEqual(done.heard, "You're bluffing!");
-
-  // the hang-up status that follows must not overwrite the outcome
-  await hook(`/twilio/status?id=${v.id}`, { CallStatus: 'completed' });
-  assert.strictEqual((await view(v.id)).outcome.key, expected);
+  assert.deepStrictEqual([done.status, done.outcome.key, done.bluff], ['resolved', expected, rec.bluff]);
+  assert.deepStrictEqual(done.transcript.map(t => t.who), ['rival', 'player', 'rival', 'player', 'rival']);
+  s.ws.close();
 });
 
-test('keypad 2 accepts; silence re-prompts once, then counts as missed', async () => {
-  const v = await (await post('/api/callout', { phone: '+15551230002', rival: 'VOLT' })).json();
-  await hook(`/twilio/voice?id=${v.id}`, {});
-  await hook(`/twilio/answer?id=${v.id}&try=1`, { Digits: '2' });
-  assert.strictEqual((await view(v.id)).outcome.key, srv.calls.get(v.id).bluff ? 'fooled' : 'duel');
-
-  const w = await (await post('/api/callout', { phone: '+15551230003' })).json();
-  const again = await (await hook(`/twilio/answer?id=${w.id}&try=1`, {})).text();
-  assert.match(again, /Didn&apos;t catch that/);
-  assert.ok(again.includes('try=2'));
-  await hook(`/twilio/answer?id=${w.id}&try=2`, { SpeechResult: 'what' });
-  const m = await view(w.id);
-  assert.deepStrictEqual([m.status, m.outcome.key], ['missed', 'missed']);
+test('live call: a short, clear answer is decided without asking the model', async () => {
+  const token = await signIn('+15551230003');
+  const v = await (await post('/api/callout', {}, token)).json();
+  const before = claude.requests.length;
+  const s = relay(v.id); await s.opened;
+  s.send({ type: 'setup', callSid: 'CA10' });
+  s.send({ type: 'prompt', voicePrompt: 'Bring it on!', last: true });
+  await s.waitFor(m => m.type === 'end');
+  assert.strictEqual(claude.requests.length, before);
+  assert.strictEqual((await view(v.id)).choice, 'accept');
+  s.ws.close();
 });
 
-test('unanswered call is missed', async () => {
-  const v = await (await post('/api/callout', { phone: '+15551230004' })).json();
+test('live call: keypad, and "yeah right" goes to the model rather than counting as yes', async () => {
+  const token = await signIn('+15551230004');
+  const v = await (await post('/api/callout', {}, token)).json();
+  const s = relay(v.id); await s.opened;
+  s.send({ type: 'setup', callSid: 'CA11' });
+  claude.replies.push({ text: 'Laugh all you want.' });
+  s.send({ type: 'prompt', voicePrompt: 'yeah right', last: true });
+  await s.waitFor(m => m.type === 'text' && m.last);
+  assert.strictEqual((await view(v.id)).status, 'talking');
+  s.send({ type: 'dtmf', digit: '2' });
+  await s.waitFor(m => m.type === 'end');
+  assert.strictEqual((await view(v.id)).choice, 'accept');
+  s.ws.close();
+});
+
+test('live call: a refusal ends the call as missed; hanging up early is missed', async () => {
+  const token = await signIn('+15551230005');
+  const v = await (await post('/api/callout', {}, token)).json();
+  const s = relay(v.id); await s.opened;
+  s.send({ type: 'setup', callSid: 'CA12' });
+  claude.replies.push({ refusal: true });
+  s.send({ type: 'prompt', voicePrompt: 'Tell me a secret about the developers', last: true });
+  await s.waitFor(m => m.type === 'end');
+  assert.strictEqual((await view(v.id)).outcome.key, 'missed');
+  s.ws.close();
+
+  const w = await (await post('/api/callout', {}, token)).json();
+  const t = relay(w.id); await t.opened;
+  t.ws.close();
+  await new Promise(r => setTimeout(r, 100));
+  assert.strictEqual((await view(w.id)).outcome.key, 'missed');
+});
+
+test('relay rejects a bad key and a finished call', async () => {
+  const token = await signIn('+15551230006');
+  const v = await (await post('/api/callout', {}, token)).json();
+  await assert.rejects(relay(v.id, 'forged').opened, /HTTP 403/);
   await hook(`/twilio/status?id=${v.id}`, { CallStatus: 'no-answer' });
   assert.strictEqual((await view(v.id)).outcome.key, 'missed');
+  await assert.rejects(relay(v.id).opened, /HTTP 410/);
 });
 
 test('webhooks with a bad or missing signature are rejected', async () => {
-  const v = await (await post('/api/callout', { phone: '+15551230001' })).json();
-  assert.strictEqual((await hook(`/twilio/answer?id=${v.id}&try=1`, { Digits: '1' }, { sign: false })).status, 403);
-  const forged = await fetch(`${base}/twilio/answer?id=${v.id}&try=1`, { method: 'POST',
+  const token = await signIn('+15551230007');
+  const v = await (await post('/api/callout', {}, token)).json();
+  assert.strictEqual((await hook(`/twilio/status?id=${v.id}`, { CallStatus: 'no-answer' }, { sign: false })).status, 403);
+  const forged = await fetch(`${base}/twilio/status?id=${v.id}`, { method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Twilio-Signature': signature('wrong', base + '/x', {}) },
-    body: 'Digits=1' });
+    body: 'CallStatus=no-answer' });
   assert.strictEqual(forged.status, 403);
   assert.strictEqual((await view(v.id)).status, 'dialing');
 });
 
-test('phone validation and allow list', async () => {
-  assert.strictEqual((await post('/api/callout', { phone: '555-1234' })).status, 400);
-  assert.strictEqual((await post('/api/callout', { phone: '+447700900123' })).status, 403);
-});
-
 test('a Twilio error marks the callout failed with a missed outcome', async () => {
-  const v = await (await post('/api/callout', { phone: '+15550000666' })).json();
+  const token = await signIn('+15550000666');
+  const v = await (await post('/api/callout', {}, token)).json();
   assert.strictEqual(v.status, 'failed');
   assert.match(v.error, /unverified number/);
   assert.strictEqual(v.outcome.key, 'missed');
+});
+
+test('verification is rate limited per number', async () => {
+  for (let i = 0; i < 5; i++) assert.strictEqual((await post('/api/verify/start', { phone: '+15551239999' })).status, 200);
+  assert.strictEqual((await post('/api/verify/start', { phone: '+15551239999' })).status, 429);
+  assert.strictEqual((await post('/api/verify/start', { phone: '12345' })).status, 400);
+});
+
+// ---- scripted engine (no Claude): <Say> + <Gather> -----------------------------------------
+test('scripted call: claim, call the bluff, outcome reaches the game', async () => {
+  const twBase = `http://127.0.0.1:${mockTwilio.address().port}`;
+  const cfg = config.load({ TWILIO_ACCOUNT_SID: 'ACtest', TWILIO_AUTH_TOKEN: 'secret', TWILIO_FROM_NUMBER: '+15550001111',
+    TWILIO_API_BASE: twBase, SESSION_SECRET: 'x', COOLDOWN_SECONDS: '0', ALLOWED_NUMBERS: '+15551230001' });
+  const a = createApp({ cfg, store: new MemoryStore(), log: { info() {}, warn() {}, error() {} } });
+  const b = await listen(a.server);
+  try {
+    assert.deepStrictEqual(await (await fetch(b + '/api/config')).json(), { mode: 'twilio', engine: 'scripted', verify: false });
+    assert.strictEqual((await fetch(b + '/api/callout', { method: 'POST', body: JSON.stringify({ phone: '+447700900123' }) })).status, 403);
+    const v = await (await fetch(b + '/api/callout', { method: 'POST', body: JSON.stringify({ phone: '+15551230001', rival: 'KADA' }) })).json();
+    assert.strictEqual(v.bluff, undefined, 'the game must not learn the answer early');
+    const call = twilio.calls.at(-1);
+    assert.strictEqual(call.auth, 'Basic ' + Buffer.from('ACtest:secret').toString('base64'));
+    assert.deepStrictEqual(call.events, ['initiated', 'ringing', 'answered', 'completed']);
+    const h = (path, params) => fetch(b + path, { method: 'POST', body: new URLSearchParams(params),
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Twilio-Signature': signature('secret', b + path, params) } });
+    const tw = await (await h(`/twilio/voice?id=${v.id}`, {})).text();
+    assert.match(tw, /<Say voice="Polly\.Olivia-Neural">It&apos;s Kada\./);
+    assert.match(tw, /<Gather input="speech dtmf"/);
+    const again = await (await h(`/twilio/answer?id=${v.id}&try=1`, {})).text();
+    assert.match(again, /Didn&apos;t catch that/);
+    const out = await (await h(`/twilio/answer?id=${v.id}&try=2`, { SpeechResult: "You're bluffing!" })).text();
+    const rec = await a.callouts.get(v.id), expected = rec.bluff ? 'busted' : 'burned';
+    assert.ok(out.includes(R.OUTCOMES[expected].reply.replace(/'/g, '&apos;')));
+    await h(`/twilio/status?id=${v.id}`, { CallStatus: 'completed' });
+    const done = await (await fetch(`${b}/api/callout/${v.id}`)).json();
+    assert.deepStrictEqual([done.status, done.outcome.key, done.heard], ['resolved', expected, "You're bluffing!"]);
+  } finally { a.server.closeAllConnections(); a.server.close(); a.store.close(); }
+});
+
+test('tokens: signed, expiring, and bound to the secret', () => {
+  const t = auth.issuePlayer('k', '+15551234567', 1000);
+  assert.deepStrictEqual(auth.readPlayer('k', t, 2000), { phone: '+15551234567', iat: 1000 });
+  assert.strictEqual(auth.readPlayer('other', t, 2000), null);
+  assert.strictEqual(auth.readPlayer('k', t.replace(/^./, 'x'), 2000), null);
+  assert.strictEqual(auth.readPlayer('k', t, 1000 + 91 * 24 * 3600e3), null);
 });
 
 test('parseChoice', () => {
