@@ -219,10 +219,13 @@
     f.hp = 0; f.alive = false; f.rt = 3.5; f.deaths++; f.titan = 0; f.inferno = 0; f.shield = 0; f.w = null;
     const recent = f.last && performance.now() - f.last.t < 6000 ? f.last.by : null, by = remoteBy !== undefined ? remoteBy : recent;
     if (by && by !== f) by.ko++;
+    // A duel from a phone call: knocking out your caller within 20 seconds counts double.
+    if (!AR.net && by && by !== f && (by.me || f.me) && by.duel > performance.now() && f.duel > performance.now()) { by.ko++; by.duel = f.duel = 0; feed(`${by.name} wins the duel: double knockout`, '#3aa0ff'); if (by.me) banner('DUEL WON', '#3aa0ff', 'Knockout counts double'); }
     explode(f.x, f.z, 1.6, 'big'); g('cheer', 0); try { cheer = 1; } catch (e) {}
     const how = f.last && f.last.why ? f.last.why : 'a wreck';
     feed(by && by !== f ? `${by.name} wrecked ${f.name}` : `${f.name} wrecked`, by && by.me ? '#ffd23a' : f.me ? '#ff5d5d' : '#fff');
-    if (f.me) { banner('WRECKED', '#ff4a3a', 'Back in 3'); say(by && by !== f ? 'ar_dead_by' : 'ar_dead', 3, { a: by ? by.name : '' }); }
+    if (f.me) { banner('WRECKED', '#ff4a3a', 'Back in 3'); say(by && by !== f ? 'ar_dead_by' : 'ar_dead', 3, { a: by ? by.name : '' }); if (by && by.ai) phoneLater(by, 'wrecked', 2.2); }
+    else if (by && by.me && f.ai && Math.random() < .45) phoneLater(f, 'revenge', 4.5);
     else if (by && by.me) { banner('KNOCKOUT', '#ffd23a', f.name); say('ar_ko_me', 3, { a: f.name, w: how }); }
     else if (by) say('ar_ko', 1, { a: by.name, b: f.name });
     if (AR.net && owns(f)) AR.net.send({ k: 'ko', f: f.i, by: by ? by.i : -1 });
@@ -443,7 +446,8 @@
       const crate = CRATES.filter((c) => c.on).map((c) => [c, Math.hypot(c.x - f.x, c.z - f.z)]).sort((a, b) => a[1] - b[1])[0];
       t.tgt = pickTarget(f, 200);
       if (f.last && f.last.by.alive && performance.now() - f.last.t < 3000 && Math.random() < .6) t.tgt = f.last.by;   // turn on whoever hit you
-      if ((!f.w || f.hp < 45) && crate && crate[1] < (f.w ? 25 : 60)) t.goal = { x: crate[0].x, z: crate[0].z, c: 1 };
+      if (t.hunt > performance.now() && AR.F[0].alive) t.tgt = AR.F[0];   // after a phone call, it's personal
+      if ((!f.w || f.hp < 45) && crate && crate[1] < (f.w ? 25 : 60) && !(t.hunt > performance.now() && f.sk >= 1)) t.goal = { x: crate[0].x, z: crate[0].z, c: 1 };
       else if (t.tgt) { const o = t.tgt, lead = f.w === 'mines' ? -1 : Math.min(1, Math.hypot(o.x - f.x, o.z - f.z) / 40); t.goal = { x: o.x + Math.sin(o.h) * o.v * lead * .8, z: o.z + Math.cos(o.h) * o.v * lead * .8 }; }
       else t.goal = { x: AX, z: AZ };
     }
@@ -611,7 +615,8 @@
 #arh .board{position:absolute;top:calc(8px + var(--t,0px));right:calc(10px + var(--r,0px));background:#0b1220cc;border:1px solid #fff2;border-radius:10px;padding:6px 8px;min-width:190px;font-size:12px}
 #arh .board div{display:flex;justify-content:space-between;gap:10px;padding:2px 4px;border-radius:5px}
 #arh .board .me{background:#e8761f55}
-#arh .feed{position:absolute;top:calc(200px + var(--t,0px));right:calc(10px + var(--r,0px));text-align:right;font-size:12px;font-weight:700;text-shadow:0 1px 4px #000}
+body.arena-on #coCard{top:calc(290px + var(--t,0px))!important}
+#arh .feed{position:absolute;top:calc(196px + var(--t,0px));right:calc(10px + var(--r,0px));text-align:right;font-size:12px;font-weight:700;text-shadow:0 1px 4px #000}
 #arh .me-box{position:absolute;left:calc(14px + var(--l,0px));bottom:calc(16px + var(--b,0px));width:300px}
 #arh .hp{height:14px;background:#0008;border-radius:7px;overflow:hidden;border:1px solid #fff3}
 #arh .hp i{display:block;height:100%;background:linear-gradient(90deg,#ff3a3a,#ffcf3a 50%,#4dff88);transition:width .15s}
@@ -746,6 +751,7 @@
     if (AR.net) { const raw = AR.net.raw; AR.net.send = (d) => raw(out(d)); }
     for (const c of CRATES) { c.on = true; c.t = 0; }
     makeFighters();
+    calls = 0; callT = -1e9; clearTimeout(callTimer); callTimer = 0;
     const me = AR.F[0]; x = me.x; z = me.z; h = va = me.h; v = 0; G = 0; nitro = 1; idx = 0; prog = 0; done = false; count = 0; first = true; window._cy = me.h; time = 0;
     try { track = null; } catch (e) {}
     garage = false; try { ui(); } catch (e) {}
@@ -753,10 +759,11 @@
     for (const e of [g('hud'), g('map2'), g('board2')]) if (e && e.style) e.style.visibility = 'hidden';
     S.fog.near = 120; S.fog.far = 900;
     hudEl.querySelector('.tb').style.display = g('touch', false) ? 'flex' : 'none';
+    document.body.classList.add('arena-on');
     run = true; banner('GET READY', '#fff', (SK[me.car] || SK.concept).n + ' charges as you fight');
   }
   function leave(quiet) {
-    if (!AR.on) return; AR.on = false; G0.visible = false; hudEl.style.display = 'none'; resEl.style.display = 'none';
+    if (!AR.on) return; AR.on = false; G0.visible = false; document.body.classList.remove('arena-on'); clearTimeout(callTimer); callTimer = 0; hudEl.style.display = 'none'; resEl.style.display = 'none';
     for (const f of AR.F) { for (const w of (f.me ? g('wheels', []) : (f.b && f.b.ws) || [])) w.visible = true; if (f.kit) { f.g.remove(f.kit); f.kit = null; } liftModel(f, 0); if (f.sh) { f.g.remove(f.sh); f.sh = null; } if (f.b) f.b.g.rotation.set(0, 0, 0); }
     for (const p of AR.proj) G0.remove(p.m); for (const m of AR.mines) G0.remove(m.m); for (const s of AR.swords) G0.remove(s.s); for (const w of AR.wells) G0.remove(w.grp); for (const e of AR.fx) e.end(); for (const r of rings) G0.remove(r.m);
     AR.proj = []; AR.mines = []; AR.swords = []; AR.wells = []; AR.fx = []; rings.length = 0;
@@ -784,6 +791,38 @@ ${AR.net ? '' : '<button style="background:#e8761f;color:#fff" data-again>Battle
       resEl.querySelector('[data-out]').onclick = () => leave();
       if (AR.net && AR.net.result) AR.net.result(st, place);
     }, 2600);
+  }
+
+  // ------------------------------------------------------------------ rival phone calls
+  // A rival who wrecks you rings to rub it in; one you wreck may ring back for revenge. Each call
+  // carries a claim (my skill is charged, I'm coming for you): call the bluff with 1, or bring it with 2.
+  // With a verified number and Twilio on the server, it rings your real phone.
+  const CALL_GAP = 30, CALL_MAX = 3;
+  let callT = -1e9, calls = 0, callTimer = 0;
+  function phoneLater(r, context, delay) {
+    const co = window.callout; if (!co || !co.arenaCall || calls >= CALL_MAX || AR.over) return;
+    const now = performance.now(); if (now - callT < CALL_GAP * 1000 || callTimer) return;
+    if (!(r.name in RIVAL)) return;
+    callT = now; calls++;
+    callTimer = setTimeout(() => { callTimer = 0; if (!AR.on || AR.over) return; if (!placeCall(r, context)) { calls--; callT = -1e9; } }, delay * 1000);
+  }
+  function placeCall(r, context) {
+    const me = AR.F[0];
+    return window.callout.arenaCall(r.name, context, {
+      state: () => { const st = standings(); return { place: st.indexOf(me) + 1, rivalPlace: st.indexOf(r) + 1, ko: me.ko, rivalKo: r.ko, hp: Math.max(0, me.hp), gap: Math.round(Math.hypot(r.x - me.x, r.z - me.z)), speed: Math.round(Math.abs(v) * 3.6) }; },
+      outcome: (o) => callOutcome(r, o),
+    });
+  }
+  function callOutcome(r, o) {
+    const me = AR.F[0], hunt = (sec) => { if (r.ai) { r.ai.hunt = performance.now() + sec * 1000; r.ai.re = 0; } };
+    switch (o.key) {
+      case 'busted': me.sk = 1; r.sk = 0; r.slow = 3.5; feed(`You busted ${r.name}'s bluff`, '#52d273'); break;
+      case 'burned': r.sk = 1; hunt(15); feed(`${r.name} is hunting you`, '#ff5a4a'); break;
+      case 'duel': me.sk = 1; r.sk = 1; hunt(20); r.duel = me.duel = performance.now() + 20000; feed(`DUEL: you vs ${r.name}`, '#3aa0ff'); break;
+      case 'fooled': r.sk = Math.min(1, r.sk + .5); hunt(8); feed(`${r.name} fooled you`, '#ffb02e'); break;
+      default: hunt(10); feed(`${r.name} is coming for you`, '#9aa4b2');
+    }
+    banner(o.title, { busted: '#52d273', burned: '#ff5a4a', duel: '#3aa0ff', fooled: '#ffb02e' }[o.key] || '#9aa4b2', ({ busted: 'Full skill charge for you', burned: `${r.name} hunts you down`, duel: `Settle it: you vs ${r.name}`, fooled: `${r.name} charges up` })[o.key] || `${r.name} is coming for you`);
   }
 
   // ------------------------------------------------------------------ private match

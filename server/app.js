@@ -151,7 +151,8 @@ function createApp({ cfg, store, makeClient, log = console, metrics = new Metric
     const n = (v, lo, hi) => { const x = Number(v); return Number.isFinite(x) ? Math.max(lo, Math.min(hi, x)) : undefined; };
     const r = body.race || {};
     await callouts.setRace(id, { place: n(r.place, 1, 20), rivalPlace: n(r.rivalPlace, 1, 20), gap: n(r.gap, -9999, 9999),
-      lap: n(r.lap, 1, 99), laps: n(r.laps, 1, 99), speed: n(r.speed, 0, 600), nitro: n(r.nitro, 0, 1), at: Date.now() });
+      lap: n(r.lap, 1, 99), laps: n(r.laps, 1, 99), speed: n(r.speed, 0, 600), nitro: n(r.nitro, 0, 1),
+      hp: n(r.hp, 0, 100), ko: n(r.ko, 0, 99), rivalKo: n(r.rivalKo, 0, 99), at: Date.now() });
     send(res, 204, '', 'text/plain');
   }
 

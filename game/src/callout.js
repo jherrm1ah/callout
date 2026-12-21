@@ -220,6 +220,17 @@
     if (mode === 'phone') phoneCall(c); else browserCall(c);
   }
 
+  // Stadium Battle: a rival rings right after a wreck. hooks.state() gives live battle telemetry,
+  // hooks.outcome(o) applies the result to the fight.
+  function arenaCall(rival, context, hooks) {
+    if (S.active) return false;
+    const mode = effectiveMode();
+    if (mode === 'off') return false;
+    const c = S.active = { rival, context, arena: true, hooks: hooks || {}, status: 'dialing', t0: performance.now(), round: 1 };
+    if (mode === 'phone') phoneCall(c); else browserCall(c);
+    return true;
+  }
+
   // Real phone via the server and Twilio.
   async function phoneCall(c) {
     showCard('ring', who(c, 'Calling your phone…'));
@@ -257,6 +268,7 @@
     return `<div class="tr">${lines.map(l => `<div class="${l.who === 'player' ? 'me' : ''}">${l.who === 'player' ? 'You: ' : ''}${esc(l.text)}</div>`).join('')}</div>`;
   }
   function raceState(c) {
+    if (c.arena) return (c.hooks.state && c.hooks.state()) || {};
     const b = bots[c.botIndex], L = typeof len !== 'undefined' && typeof N !== 'undefined' ? len / N : 1;
     const rk = p => 1 + bots.filter(o => o.p > p).length + (prog > p ? 1 : 0);
     return { place: 1 + bots.filter(o => o.p > prog).length, rivalPlace: b ? rk(b.p) : undefined,
@@ -292,20 +304,22 @@
     const c = S.active;
     if (e.key === '1' && c) answer(c, 'bluff');
     else if (e.key === '2' && c) answer(c, 'accept');
-    else if ((e.key === 'p' || e.key === 'P') && !e.repeat && run && !done && !S.active) fire(S.fired ? 2 : 1);
+    else if ((e.key === 'p' || e.key === 'P') && !e.repeat && run && !done && !S.active && !(window.arena && window.arena.on)) fire(S.fired ? 2 : 1);
   });
 
   // ---- outcome ---------------------------------------------------------------------
   function land(c, o, v) {
     if (S.active !== c) return;
     S.active = null;
-    const b = bots[c.botIndex];
+    if (c.arena) o = Object.assign({}, o, { text: (RV.ARENA_TEXT && RV.ARENA_TEXT[o.key]) || o.text, nitro: null });
+    const b = c.arena ? null : bots[c.botIndex];
     if (b) {
       if (S.fx) endFx();
       b.top0 = b.top; b.top = Math.max(20, b.top + o.rivalDelta);
       S.fx = { b, until: time + o.seconds };
     }
-    if (c.round !== 2 || !S.first) S.first = { rival: c.rival, key: o.key, at: time };
+    if (!c.arena && (c.round !== 2 || !S.first)) S.first = { rival: c.rival, key: o.key, at: time };
+    if (c.arena && c.hooks.outcome) try { c.hooks.outcome(o, v); } catch (e) {}
     if (o.key !== 'missed' || (v && v.bluff != null)) {
       S.hist = S.hist.concat([{ rival: c.rival, choice: v && v.choice || 'none', outcome: o.key, at: Date.now() }]).slice(-60);
       store.set('callout-hist', JSON.stringify(S.hist));
@@ -316,7 +330,7 @@
     const rec = recordFor()[c.rival];
     if (o.nitro === 'full') nitro = 1; else if (o.nitro === 'empty') nitro = 0;
     if (o.credits) { credits += o.credits; store.set('apex-credits', credits); }
-    sign(o.title);
+    if (!c.arena) sign(o.title);
     const truth = v && v.bluff != null ? (v.bluff ? 'They were bluffing.' : 'They were telling the truth.') : '';
     const heard = v && v.heard ? `You said “${esc(v.heard)}”. ` : '';
     showCard('', `<div class="who"><span class="ico">📞</span><b>${esc(c.rival)}</b></div>
@@ -359,7 +373,9 @@
       endFx(); S.fired = S.fired2 = false; S.first = null; S.active = null; card.style.display = 'none';
     }
     S.lastTime = time;
-    if (run && !done && count <= 0 && !S.fired && time >= TRIGGER_AT) fire(1);
+    const inArena = window.arena && window.arena.on;
+    if (inArena) { /* the arena places its own calls */ }
+    else if (run && !done && count <= 0 && !S.fired && time >= TRIGGER_AT) fire(1);
     // Second call: final lap, once the first has settled and enough time has passed.
     else if (run && !done && S.first && !S.fired2 && !S.active && typeof N !== 'undefined' &&
              Math.floor(prog / N) + 1 >= LAPS && time - S.first.at >= SECOND_GAP) fire(2);
@@ -369,10 +385,11 @@
       speak(RV.OUTCOMES.missed.reply, c.rival);
     }
     if (S.fx && (time >= S.fx.until || done)) endFx();
-    if (done && S.active) { S.active = null; card.style.display = 'none'; }
+    if (done && S.active && !inArena) { S.active = null; card.style.display = 'none'; }
+    if (S.active && S.active.arena && !inArena) { S.active = null; card.style.display = 'none'; }
     if (S.hideAt && performance.now() > S.hideAt) { card.style.display = 'none'; S.hideAt = 0; }
     requestAnimationFrame(tick);
   }
   requestAnimationFrame(tick);
-  window.callout = { fire, state: S };
+  window.callout = { fire, arenaCall, state: S, mode: effectiveMode };
 })();

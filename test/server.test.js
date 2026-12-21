@@ -363,6 +363,30 @@ test('rivals adapt their bluff rate to how the player answers', () => {
   assert.ok(n > 480 && n < 720, 'bluffs about 30% of the time: ' + n);
 });
 
+test('arena trash talk: every rival has wrecked and revenge lines, bluffs keep the tell', () => {
+  const tells = { NEONDAY: /honestly/i, FRACTAL: /\d|point/i, KADA: /^ha/i, ORBIT: /\b([\w ]{3,}?)[.!] \1\b/i, VOLT: /engineer/i };
+  for (const name of Object.keys(R.RIVALS)) for (const ctx of R.ARENA_CONTEXTS) {
+    const lies = R.ARENA[name].bluff[ctx], truths = R.ARENA[name].honest[ctx];
+    assert.ok(lies.length && truths.length, name + ' ' + ctx);
+    for (const l of lies) assert.match(l, tells[name], `${name} bluff keeps the tell: ${l}`);
+    for (const l of truths) assert.doesNotMatch(l, name === 'ORBIT' ? /^$/ : tells[name], `${name} honest line has no tell: ${l}`);
+  }
+  const c = R.makeCallout('VOLT', 'wrecked', () => 0, 0.5);
+  assert.strictEqual(c.arena, true); assert.strictEqual(c.context, 'wrecked'); assert.strictEqual(c.bluff, true);
+  assert.match(c.line, /engineer/); assert.match(c.intro, /wreck/);
+  assert.strictEqual(R.makeCallout('VOLT', 'ahead', () => .99).arena, false);
+  for (const k of Object.keys(R.OUTCOMES)) assert.ok(R.ARENA_TEXT[k], 'arena text for ' + k);
+});
+
+test('an arena callout rings the phone with an arena line', async () => {
+  const token = await signIn('+15551230031');
+  const v = await (await post('/api/callout', { rival: 'KADA', context: 'revenge' }, token)).json();
+  assert.ok(v.id);
+  const all = [...Object.values(R.ARENA.KADA.honest.revenge), ...Object.values(R.ARENA.KADA.bluff.revenge)];
+  const xml = await (await hook(`/twilio/voice?id=${v.id}`, { CallStatus: 'in-progress' })).text();
+  assert.ok(all.some((l) => xml.includes(l.replace(/'/g, '&apos;')) || xml.includes(l)), 'speaks an arena line: ' + xml.slice(0, 300));
+});
+
 test('calls carry a time limit and voicemail detection; voicemail is hung up on', async () => {
   const token = await signIn('+15551230021');
   const v = await (await post('/api/callout', {}, token)).json();

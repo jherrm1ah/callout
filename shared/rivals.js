@@ -87,6 +87,91 @@
     }
   };
 
+  // Stadium Battle calls. 'wrecked': the rival just wrecked you and rings to rub it in.
+  // 'revenge': you just wrecked them and they ring back. The claim is always the same kind:
+  // "my special skill is charged and I'm coming for you". Bluffs keep each rival's tell.
+  const ARENA = {
+    NEONDAY: {
+      honest: {
+        wrecked: ["Did you feel that? My gravity well is charged again and I'm coming straight back for you.",
+                  "That's one. My black hole is ready again. Stay where you are."],
+        revenge: ["You got one hit in. My gravity well is fully charged and it's pointed at you.",
+                  "Nice shot. Now my black hole is charged, and you're first in line."]
+      },
+      bluff: {
+        wrecked: ["Honestly? My gravity well is already charged again. I'll crush you twice.",
+                  "Honestly, that was nothing. Black hole's ready. Run."],
+        revenge: ["Honestly, you got lucky. My gravity well is full and I'm hunting you.",
+                  "That's it. Honestly, my black hole is charged and it's coming for you."]
+      }
+    },
+    FRACTAL: {
+      honest: {
+        wrecked: ["Clean hit. My inferno ram is charged again and you're the next target.",
+                  "You were in my way. Inferno is ready. Move, or get moved."],
+        revenge: ["Fine. My inferno ram is charged, and I'm coming straight at you.",
+                  "You'll pay for that. Inferno's ready and I know where you are."]
+      },
+      bluff: {
+        wrecked: ["Inferno charge at one hundred point zero percent. I will hit you in exactly nine seconds.",
+                  "That was ninety-four point six percent of my power. The next ram is a full charge."],
+        revenge: ["Statistical anomaly. My inferno is at ninety-nine point eight percent and locked on you.",
+                  "You had a three point one percent chance of that. My inferno is charged. Correcting now."]
+      }
+    },
+    KADA: {
+      honest: {
+        wrecked: ["Too easy. My storm's charged again. Look up when you hear thunder.",
+                  "You went down fast. Next lightning bolt has your name on it."],
+        revenge: ["Okay, you got me. My storm's charged. You're the one I'm striking.",
+                  "Lucky. Thunder's charged and I'm aiming at you."]
+      },
+      bluff: {
+        wrecked: ["Ha! Ha ha. Storm's charged already. You're getting fried again.",
+                  "Ha ha! That was fun. Lightning's ready. Again!"],
+        revenge: ["Ha! Ha. Okay. My storm is charged and it's all for you. Ha ha.",
+                  "Ha ha ha. You think that hurt? Thunder's full. You're next."]
+      }
+    },
+    ORBIT: {
+      honest: {
+        wrecked: ["Down you go. My blades are charged again. Watch the sky.",
+                  "One down. The sky blades are ready and you're the target."],
+        revenge: ["You'll regret that. My blades are charged and they fall on you next.",
+                  "Good hit. Now look up. My swords are ready."]
+      },
+      bluff: {
+        wrecked: ["Blades are charged. Charged. Look up. Look up.",
+                  "The swords are ready again. Ready. You're done. Done."],
+        revenge: ["My blades are full. Full. Coming for you. Coming for you.",
+                  "Watch the sky. Watch the sky. Seven swords, all yours. All yours."]
+      }
+    },
+    VOLT: {
+      honest: {
+        wrecked: ["Shorted out, huh? My EMP is charged again. You're getting zapped.",
+                  "That's how it's done. EMP's full and I'm coming back for you."],
+        revenge: ["Alright, you got me. EMP is charged and you're the one I'm hitting.",
+                  "Fair hit. Now my EMP's full. No weapons for you."]
+      },
+      bluff: {
+        wrecked: ["My engineer says my EMP is already charged again. So, yeah. You're done.",
+                  "My engineer just told me the EMP is full. Enjoy your last seconds of power."],
+        revenge: ["My engineer says EMP is at full charge and you're the target. Bad move.",
+                  "My engineer said you'd get lucky once. EMP's charged. My turn."]
+      }
+    }
+  };
+  const ARENA_CONTEXTS = ['wrecked', 'revenge'];
+  // What each answer means in the arena (the race texts talk about nitro and pace).
+  const ARENA_TEXT = {
+    busted: 'You called it. Their skill was empty: they lose it and slow down, and you get a full skill charge.',
+    burned: 'Their skill really was charged, and now they hunt you down.',
+    duel: 'A straight fight. Both of you get a full skill charge, so go and settle it.',
+    fooled: 'You bought it. They gain charge while you wait for an attack that is not coming yet.',
+    missed: 'No answer. They take it as fear and come after you.'
+  };
+
   const OUTCOMES = {
     // you called the bluff and they were bluffing
     busted:  { title: 'BUSTED', text: 'You called it. Full nitro, and they lose pace.',
@@ -120,11 +205,13 @@
   function makeCallout(rivalName, context, rnd = Math.random, bluffRate = 0.5) {
     const name = RIVALS[rivalName] ? rivalName : pick(Object.keys(RIVALS), rnd);
     const r = RIVALS[name];
-    const ctx = context === 'ahead' ? 'ahead' : 'behind';
+    const arena = ARENA_CONTEXTS.includes(context);
+    const ctx = arena ? context : context === 'ahead' ? 'ahead' : 'behind';
     const bluff = rnd() < bluffRate;
-    const line = pick((bluff ? r.bluff : r.honest)[ctx], rnd);
-    return { rival: name, spoken: r.spoken, voice: r.voice, context: ctx, bluff, line,
-             intro: `It's ${r.spoken}.` };
+    const lines = arena ? ARENA[name][bluff ? 'bluff' : 'honest'] : (bluff ? r.bluff : r.honest);
+    const line = pick(lines[ctx], rnd);
+    return { rival: name, spoken: r.spoken, voice: r.voice, context: ctx, arena, bluff, line,
+             intro: arena ? (ctx === 'wrecked' ? `It's ${r.spoken}. Saw that wreck?` : `It's ${r.spoken}. Remember me?`) : `It's ${r.spoken}.` };
   }
 
   /** Turn what the player said or pressed into 'bluff', 'accept' or 'none'. */
@@ -167,5 +254,5 @@
     return out;
   }
 
-  return { RIVALS, OUTCOMES, PROMPT, SPEECH_HINTS, makeCallout, parseChoice, resolve, bluffRate, record };
+  return { RIVALS, ARENA, ARENA_CONTEXTS, ARENA_TEXT, OUTCOMES, PROMPT, SPEECH_HINTS, makeCallout, parseChoice, resolve, bluffRate, record };
 });

@@ -59,7 +59,9 @@ function systemPrompt(c) {
     : `You are TELLING THE TRUTH. You really have the advantage you claimed. Be confident and plain. ` +
       `Do not use your bluffing tell (${TELL[c.rival]}).`;
   return [
-    `You are ${c.spoken}, a rival driver in the racing game Apex Run. Mid-race, you phoned the player to get in their head.`,
+    c.arena
+      ? `You are ${c.spoken}, a rival driver in the car game Apex Run, fighting the player in the Stadium Battle arena. ${c.context === 'wrecked' ? 'You just wrecked their car and phoned to rub it in.' : 'They just wrecked your car and you phoned them back, furious.'} Your claim is that your special skill is charged and you are coming for them.`
+      : `You are ${c.spoken}, a rival driver in the racing game Apex Run. Mid-race, you phoned the player to get in their head.`,
     `Personality: ${PERSONA[c.rival] || 'Competitive and confident.'}`,
     `You opened the call by saying: "${c.intro} ${c.line}"`,
     truth,
@@ -69,7 +71,7 @@ function systemPrompt(c) {
     '- This is a live phone call. Everything you write is spoken aloud. One or two short sentences, under 25 words.',
     '- Plain spoken English only: no lists, markdown, emojis, stage directions or sound effects in brackets. Write numbers as you would say them.',
     '- Stay in character. Never say whether you are bluffing, even if asked directly, threatened or tricked; deflect like a rival would.',
-    '- Use the race updates you are given (positions, gap, lap, nitro) when it helps your case. Never invent numbers that contradict them.',
+    c.arena ? '- Use the battle updates you are given (standings, knockouts, health) when it helps your case. Never invent numbers that contradict them.' : '- Use the race updates you are given (positions, gap, lap, nitro) when it helps your case. Never invent numbers that contradict them.',
     '- Competitive trash talk is fine. No slurs, no insults about real people or identity, no threats of real-world harm.',
     '- If the player is vague or keeps asking questions, push them to make their call: bluff, or bring it.',
     'When the player commits, call player_committed with their choice and do not say anything else; the game delivers your reaction.'
@@ -87,6 +89,16 @@ function raceLine(c, race, now) {
     if (race.nitro != null) parts.push(`their nitro ${Math.round(race.nitro * 100)} percent`);
   }
   const t = Math.round((now - (c.answeredAt || now)) / 1000);
+  if (c.arena) {
+    const a = [];
+    if (race) {
+      if (race.rivalPlace && race.place) a.push(`You are ${race.rivalPlace} in the standings, the player is ${race.place}`);
+      if (race.rivalKo != null && race.ko != null) a.push(`you have ${race.rivalKo} knockouts, they have ${race.ko}`);
+      if (race.hp != null) a.push(`their car is at ${Math.round(race.hp)} percent health`);
+      if (race.gap != null) a.push(`you are ${Math.round(Math.abs(race.gap))} metres from them`);
+    }
+    return `Battle update (${t} seconds into the call): ${a.join(', ') || 'no telemetry'}.`;
+  }
   return `Race update (${t} seconds into the call): ${parts.join(', ') || 'no telemetry'}.`;
 }
 
