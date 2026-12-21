@@ -123,6 +123,7 @@
   }
 
   function tick() {
+    if (window.arena && window.arena.on) return;
     const now = performance.now();
     if (now - lastTick < 200) return; const dt = (now - lastTick) / 1000; lastTick = now;
     const VS = g('VS', {}), V = g('V', null);

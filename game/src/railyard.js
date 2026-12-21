@@ -165,7 +165,7 @@
   MAPS.push(DEF);
 
   // ------------------------------------------------------------------ the shortcut, while driving
-  const active = () => window.MAPTH === DEF && SC.built && SC.curve === g('curve');
+  const active = () => window.MAPTH === DEF && SC.built && SC.curve === g('curve') && !(window.arena && window.arena.on);
   function swapIn() {
     if (SC.swapped) return; const { a, b, P2, D2 } = SC;
     for (let i = a; i <= b; i++) { SC.keepP[i - a] = P[i]; SC.keepD[i - a] = D[i]; P[i] = P2[i - a]; D[i] = D2[i - a]; }
