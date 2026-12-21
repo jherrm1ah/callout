@@ -19,6 +19,8 @@
     steel: std(0x8d9299, .32, .9), dark: std(0x17191d, .45, .6), red: std(0x8f0f14, .28, .35), rubber: std(0x0b0b0c, .85, 0), wood: std(0x6b4a2c, .55, 0), rim: std(0xb4b8be, .25, .9), yellow: std(0xc79a10, .4, .3), grey: std(0x3d4148, .5, .4),
     lamp: basic({ color: 0xffffff, toneMapped: false }), cool: basic({ color: 0xcfe4ff, toneMapped: false }), amber: basic({ color: 0xff8a2a, toneMapped: false }), blue: basic({ color: 0x39c8ff, toneMapped: false })
   };
+  const HEX = Array.from({ length: 7 }, (_, i) => MAT['hex' + i] = basic({ color: 0xffffff, toneMapped: false })), dim = []; // dim: [material, own colour, group]
+  const lamp = (m, group) => { dim.push([m, m.color.clone(), group || 'room']); return m; };
   const bins = {}, V = new X.Vector3(), N3 = new X.Matrix3();
   function put(k, g, x, y, z, ry, rz) {
     const m = new X.Matrix4().makeRotationFromEuler(new X.Euler(0, ry || 0, rz || 0, 'YXZ')).setPosition(x, Y + y, z), q = g.index ? g.toNonIndexed() : g, b = bins[k] = bins[k] || { p: [], n: [] }, P = q.attributes.position, N = q.attributes.normal; N3.getNormalMatrix(m);
@@ -42,7 +44,7 @@
 
   function build() {
     for (const o of [...room.children]) room.remove(o);
-    hexes((x, z, s, ry) => { box('lamp', s * .93, .035, .05, x, H - .32, z, ry); box('dark', s, .05, .08, x, H - .28, z, ry); });
+    hexes((x, z, s, ry) => { box('hex' + Math.max(0, Math.min(6, Math.round(x / 1.47) + 3)), s * .93, .035, .05, x, H - .32, z, ry); box('dark', s, .05, .08, x, H - .28, z, ry); });
     for (const x of [-9.4, 9.4]) for (const z of [-6, 0, 6]) { box('cool', .09, .04, 3.6, x, H - .5, z); box('dark', .16, .07, 3.8, x, H - .45, z); }
     for (let z = -9; z <= 9; z += 3) { box('dark', W * 2, .26, .12, 0, H - .13, z); } for (const x of [-7.2, 7.2]) { box('grey', .5, .34, D * 2, x, H - .2, 0); } tube('steel', .05, .3, 0, H, 0);
 
@@ -51,9 +53,9 @@
       const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, '#2a2c31'); q.addColorStop(.6, '#1d1f23'); q.addColorStop(1, '#121316'); g.fillStyle = q; g.fillRect(0, 0, w, h); speck(g, w, h, 9000, .10);
       for (let x = 0; x <= w; x += 204.8) { g.fillStyle = '#08090b'; g.fillRect(x - 2, 0, 4, h); g.fillStyle = '#ffffff10'; g.fillRect(x + 2, 0, 1.5, h); } g.fillStyle = '#08090b'; g.fillRect(0, 232, w, 4);
       for (let x = 102; x < w; x += 204.8) pool(g, x, 0, 120, 330, '255,240,215', .30); pool(g, w / 2, 130, 620, 200, '255,120,40', .30);
-    }); panel(basic({ map: back }), W * 2, H, 0, H / 2, -D);
+    }); panel(lamp(basic({ map: back })), W * 2, H, 0, H / 2, -D);
     const sign = canvas(1024, 220, (g, w, h) => { g.font = 'italic 900 150px "Arial Black",Arial,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; for (const [b, c, l] of [[46, '#ff5a10', 6], [18, '#ff7a22', 6], [0, '#fff0dc', 5]]) { g.shadowBlur = b; g.shadowColor = '#ff6a14'; g.strokeStyle = c; g.lineWidth = l; g.strokeText('APEX RUN', w / 2, h / 2, w - 90); } });
-    panel(basic({ map: sign, transparent: true, blending: X.AdditiveBlending, depthWrite: false, toneMapped: false }), 7.4, 1.6, 0, 3.55, -D + .08);
+    panel(lamp(basic({ map: sign, transparent: true, blending: X.AdditiveBlending, depthWrite: false, toneMapped: false }), 'sign'), 7.4, 1.6, 0, 3.55, -D + .08);
     for (const x of [-4.6, 4.6]) { box('amber', .05, 2.4, .05, x, 3.55, -D + .06); box('dark', .14, 2.6, .05, x, 3.55, -D + .03); }
     // tool chests and a wooden bench
     for (let i = 0; i < 6; i++) { const x = -4.4 + i * 1.76; box(i % 5 ? 'dark' : 'red', 1.7, .86, .7, x, .52, -D + .45); for (let k = 0; k < 4; k++) { box('grey', 1.6, .17, .02, x, .20 + k * .205, -D + .81); box('steel', 1.2, .022, .03, x, .265 + k * .205, -D + .835); } }
@@ -77,31 +79,31 @@
       g.fillStyle = '#0005'; for (let x = 0; x <= w; x += 256) g.fillRect(x - 1, 0, 3, h); g.fillRect(0, 250, w, 3); for (let x = 32; x < w; x += 64) for (const y of [40, 210, 300, 470]) if (((x - 32) / 64) % 4 === 0 || ((x - 32) / 64) % 4 === 3) { g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill(); }
       for (let x = 170; x < w; x += 340) pool(g, x, 20, 190, 380, '255,238,210', .26); if (f) f(g, w, h);
     });
-    panel(basic({ map: conc((g, w, h) => { g.font = 'italic 900 250px "Arial Black",Arial,sans-serif'; g.fillStyle = '#e8761f'; g.globalAlpha = .85; g.fillText('01', 1560, 300); g.globalAlpha = 1; }) }), D * 2, H, -W, H / 2, 0, PI / 2);
+    panel(lamp(basic({ map: conc((g, w, h) => { g.font = 'italic 900 250px "Arial Black",Arial,sans-serif'; g.fillStyle = '#e8761f'; g.globalAlpha = .85; g.fillText('01', 1560, 300); g.globalAlpha = 1; }) })), D * 2, H, -W, H / 2, 0, PI / 2);
     for (const y of [.75, 1.6, 2.45]) { for (const q of [-.18, .18]) box('steel', .05, .05, 7.2, -W + .42 + q, y - .33, -3.4); for (let i = 0; i < 9; i++) if (rnd() > .1) wheelAt(-W + .42, y, -6.6 + i * .8, PI / 2); } for (const z of [-7, -3.4, .2]) for (const q of [.12, .74]) box('dark', .06, 2.9, .06, -W + q, 1.45, z); blobs.push([-W + .5, -3.4, 1.0, 4.1, .8]);
     for (const [x, z, n] of [[-W + .9, 2.2, 4], [-W + .95, 3.1, 3]]) { for (let i = 0; i < n; i++) put('rubber', new X.TorusGeometry(.25, .11, 10, 28).rotateX(PI / 2), x, .11 + i * .21, z); blobs.push([x, z, .65, .65, .9]); }
     tube('red', .28, .9, -W + .8, .48, 4.6, 24); tube('steel', .285, .04, -W + .8, .78, 4.6, 24); blobs.push([-W + .8, 4.6, .5, .5, .8]);
 
     // ---- right (+x): shutters and the two-post lift
-    panel(basic({ map: conc((g, w, h) => {
+    panel(lamp(basic({ map: conc((g, w, h) => {
       const k = w / (D * 2); for (const [x0, n] of [[1.2, '02'], [13.4, '03']]) { const a = x0 * k, b = 5.6 * k, t = h * .20; const s = g.createLinearGradient(0, t, 0, h); s.addColorStop(0, '#3c4046'); s.addColorStop(1, '#1d1f23'); g.fillStyle = s; g.fillRect(a, t, b, h - t); for (let y = t; y < h; y += 13) { g.fillStyle = '#0007'; g.fillRect(a, y, b, 3); g.fillStyle = '#ffffff12'; g.fillRect(a, y + 4, b, 2); } g.strokeStyle = '#0b0c0e'; g.lineWidth = 12; g.strokeRect(a, t, b, h); g.fillStyle = '#e8761f'; g.font = 'italic 900 150px "Arial Black",Arial,sans-serif'; g.textAlign = 'center'; g.globalAlpha = .8; g.fillText(n, a + b / 2, h * .66); g.globalAlpha = 1; pool(g, a + b / 2, t, b * .55, 200, '255,236,205', .22); }
       g.fillStyle = '#d6d2c8'; g.font = 'italic 800 34px Arial,sans-serif'; g.textAlign = 'center'; g.globalAlpha = .75; g.fillText('VIRT TECHNOLOGIES', w / 2, 60); g.globalAlpha = 1;
-    }) }), D * 2, H, W, H / 2, 0, -PI / 2);
+    }) })), D * 2, H, W, H / 2, 0, -PI / 2);
     for (const z of [-7.0, -3.6]) { box('red', .34, 3.7, .30, 8.6, 1.85, z); box('dark', .7, .05, .6, 8.6, .03, z); box('yellow', .36, .16, .32, 8.6, .5, z); for (const q of [-1, 1]) box('dark', 1.35, .09, .12, 8.6 + q * .6, 1.60, z + (z < -5 ? .55 : -.55), (z < -5 ? -1 : 1) * q * .7); blobs.push([8.6, z, .7, .6, .8]); } box('red', .3, .22, 3.7, 8.6, 3.75, -5.3);
     box('red', .75, .8, .5, W - .6, .55, .2, 0); for (let k = 0; k < 4; k++) box('steel', .02, .02, .4, W - .985, .28 + k * .19, .2); blobs.push([W - .6, .2, .75, .6, .8]); box('yellow', .5, .1, .5, W - 1.7, .2, 1.4, .5); tube('steel', .03, 1.0, W - 1.7, .6, 1.4, 10);
     for (let i = 0; i < 3; i++) box(['dark', 'grey', 'red'][i], .6, .45, .8, W - .6, .23 + i * .46, 8.4, i * .1); blobs.push([W - .6, 8.4, .7, .8, .8]);
-    { const o = new X.Mesh(new X.PlaneGeometry(W * 2, D * 2).rotateX(PI / 2), basic({ color: 0x0b0c0e })); o.position.y = Y + H; room.add(o); }
+    { const o = new X.Mesh(new X.PlaneGeometry(W * 2, D * 2).rotateX(PI / 2), lamp(basic({ color: 0x0b0c0e }))); o.position.y = Y + H; room.add(o); }
 
     // ---- turntable edge
-    { const r = new X.Mesh(new X.RingGeometry(3.30, 3.335, 128).rotateX(-PI / 2), basic({ color: 0xaeb8c4 })); r.position.y = Y + .004; r.name = 'ring'; room.add(r); }
+    { const r = new X.Mesh(new X.RingGeometry(3.30, 3.335, 128).rotateX(-PI / 2), lamp(basic({ color: 0xaeb8c4 }), 'ring')); r.position.y = Y + .004; r.name = 'ring'; room.add(r); }
     for (const k in bins) { const g = new X.BufferGeometry(); g.setAttribute('position', new X.Float32BufferAttribute(bins[k].p, 3)); g.setAttribute('normal', new X.Float32BufferAttribute(bins[k].n, 3)); room.add(new X.Mesh(g, MAT[k])); delete bins[k]; }
     for (const [x, z, rot, up] of PARK) blobs.push(up ? [x, z, 1.7, 2.6, .5] : [x, z, 1.25, 2.55, .97, rot]);
-    floor();
+    lamp(MAT.cool, 'strip'); lamp(MAT.amber, 'sign'); floor();
   }
   const PARK = [[-7.6, -6.6, .75, 0], [8.6, -5.3, 0, 1.68], [-7.4, 6.6, 2.35, 0]];
 
   // ---- floor: polished concrete, painted light and shadow, mirror ---------------------------
-  let fl = null, mir = null; const mcam = new X.PerspectiveCamera(), U = { mr: { value: null }, mm: { value: new X.Matrix4() }, on: { value: 0 } };
+  let fl = null, mir = null, under = null, beamsM = null; const mcam = new X.PerspectiveCamera(), U = { mr: { value: null }, mm: { value: new X.Matrix4() }, on: { value: 0 } };
   function floor() {
     const map = canvas(2048, 1792, (g, w, h) => {
       const k = w / (W * 2), px = (x) => (x + W) * k, pz = (z) => (z + D) * k; g.fillStyle = '#34363a'; g.fillRect(0, 0, w, h);
@@ -111,11 +113,9 @@
       g.fillStyle = '#26282c'; g.beginPath(); g.arc(px(0), pz(0), 3.3 * k, 0, 7); g.fill(); g.save(); g.clip(); for (let r = .2; r < 3.3; r += .035) { g.strokeStyle = `rgba(${rnd() < .5 ? '0,0,0' : '255,255,255'},${.05 * rnd()})`; g.lineWidth = 1.5; g.beginPath(); g.arc(px(0), pz(0), r * k, 0, 7); g.stroke(); } g.restore();
       pool(g, px(0), pz(0), 7.5 * k, 6.5 * k, '235,242,255', .34); for (const x of [-9.4, 9.4]) pool(g, px(x), pz(0), 2.6 * k, 8.5 * k, '205,225,255', .18); pool(g, px(0), pz(-D), 6 * k, 3 * k, '255,120,40', .20); pool(g, px(0), pz(D), 11 * k, 2.4 * k, '90,130,210', .16);
       for (const [x, z, a, b, s, r] of blobs) { g.save(); g.translate(px(x), pz(z)); g.rotate(-(r || 0)); pool(g, 0, 0, a * 1.5 * k, b * 1.35 * k, '0,0,0', s); g.restore(); }
-      // under your car: a wide soft shadow and four dark tyre contacts
-      pool(g, px(0), pz(0), 1.75 * k, 3.1 * k, '0,0,0', 1); g.save(); g.filter = 'blur(12px)'; g.fillStyle = 'rgba(0,0,0,.86)'; g.fillRect(px(-.86), pz(-2.1), 1.72 * k, 4.2 * k); g.restore(); for (const x of [-.84, .84]) for (const z of [-1.4, 1.38]) pool(g, px(x), pz(z), .30 * k, .34 * k, '0,0,0', 1);
       const e = 60; for (const [x, y, a, b] of [[0, 0, w, 0], [0, h, w, 0], [0, 0, 0, h], [w, 0, 0, h]]) { const c = b ? g.createLinearGradient(x, 0, x ? w - e : e, 0) : g.createLinearGradient(0, y, 0, y ? h - e : e); c.addColorStop(0, 'rgba(0,0,0,.6)'); c.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = c; g.fillRect(0, 0, w, h); }
     });
-    const m = basic({ map });
+    const m = lamp(basic({ map }));
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, U);
       s.vertexShader = 'uniform mat4 mm;varying vec4 mp;varying vec3 wp;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nwp=(modelMatrix*vec4(transformed,1.)).xyz;mp=mm*vec4(wp,1.);');
@@ -125,6 +125,10 @@
         r+=(texture2D(mr,q+b).rgb+texture2D(mr,q-b).rgb+texture2D(mr,q+vec2(b.x,-b.y)).rgb+texture2D(mr,q+vec2(-b.x,b.y)).rgb)*.13;r+=(texture2D(mr,q+vec2(0.,b.y*2.2)).rgb+texture2D(mr,q-vec2(0.,b.y*2.2)).rgb)*.10;
         r=pow(clamp(r,0.,1.),vec3(2.2));diffuseColor.rgb+=r*(.50+.75*f)*(.75+min(grain*3.,.5));}`);
     };
+    const sh = canvas(512, 896, (g, w, h) => { const k = w / 4, cx = w / 2, cy = h / 2; pool(g, cx, cy, 1.75 * k, 3.1 * k, '0,0,0', 1); g.save(); g.filter = 'blur(10px)'; g.fillStyle = 'rgba(0,0,0,.86)'; g.fillRect(cx - .86 * k, cy - 2.1 * k, 1.72 * k, 4.2 * k); g.restore(); for (const x of [-.84, .84]) for (const z of [-1.4, 1.38]) pool(g, cx + x * k, cy + z * k, .3 * k, .34 * k, '0,0,0', 1); });
+    under = new X.Mesh(new X.PlaneGeometry(4, 7).rotateX(-PI / 2), basic({ map: sh, transparent: true, depthWrite: false })); under.position.y = Y + .006; under.renderOrder = 1; room.add(under);
+    const hl = canvas(256, 384, (g, w, h) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'lighter'; for (const x of [.36, .64]) { pool(g, w * x, h * .60, w * .26, h * .40, '255,244,220', .75); pool(g, w * x, h * .80, w * .13, h * .20, '255,250,236', .8); } });
+    beamsM = new X.Mesh(new X.PlaneGeometry(4.2, 6.4).rotateX(-PI / 2).rotateY(PI), basic({ map: hl, transparent: true, blending: X.AdditiveBlending, depthWrite: false, toneMapped: false })); beamsM.position.y = Y + .008; beamsM.renderOrder = 2; beamsM.visible = false; room.add(beamsM);
     fl = new X.Mesh(new X.PlaneGeometry(W * 2, D * 2).rotateX(-PI / 2), m); fl.position.y = Y; room.add(fl);
   }
   const P0 = new X.Vector3(), L0 = new X.Vector3(), BIAS = new X.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1);
@@ -151,11 +155,49 @@
     const p = new X.PMREMGenerator(R), t = p.fromScene(s, 0, .05, 60).texture; p.dispose(); s.traverse((o) => { if (o.isMesh) o.geometry.dispose(); }); return envT = t;
   }
   // real.js dims every material's reflections at dusk and night; indoors the light never changes.
-  const shine = (on) => { const f = on ? 1 : tm === 2 ? .16 : tm === 1 ? .7 : 1; for (const o of [car, room]) o.traverse((q) => { if (q.isMesh) for (const m of Array.isArray(q.material) ? q.material : [q.material]) if (m.isMeshStandardMaterial) { if (m.userData.envBase == null) m.userData.envBase = m.envMapIntensity; m.envMapIntensity = m.userData.envBase * f; } }); };
+  const shine = (on) => { const f = on ? Math.max(.03, lit) : tm === 2 ? .16 : tm === 1 ? .7 : 1; for (const o of [car, room]) o.traverse((q) => { if (q.isMesh) for (const m of Array.isArray(q.material) ? q.material : [q.material]) if (m.isMeshStandardMaterial) { if (m.userData.envBase == null) m.userData.envBase = m.envMapIntensity; m.envMapIntensity = m.userData.envBase * f; } }); };
+  // ---- the entrance show --------------------------------------------------------------------
+  // First time you pick a car: lights out, headlights, the engine cranks and fires, the car rolls in while the ceiling
+  // comes on row by row, then a rev. After that the same car gets a short light sweep. Tap the room to skip.
+  let lit = 1, show = null; const seen = new Set(), API = { playing: false, fire: false, revs: 0 }, Z0 = -4.4, STOP = 2.7, END = 3.7;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; let want = load('apex-show') !== '0';
+  const ease = (a, b, t) => { const q = Math.max(0, Math.min(1, (t - a) / (b - a))); return q * q * (3 - 2 * q); };
+  const flick = (t) => t < 0 ? 0 : t < .05 ? .9 : t < .11 ? .12 : t < .16 ? .7 : t < .20 ? .3 : 1; // a tube striking
+  const snap = (level, f, len) => { try { if (!A || A.state !== 'running' || !snd) return; const t = A.currentTime, o = A.createBufferSource(), n = Math.ceil(A.sampleRate * len), b = A.createBuffer(1, n, A.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 6); const q = A.createBiquadFilter(), g = A.createGain(); q.type = 'bandpass'; q.frequency.value = f; q.Q.value = 1.4; g.gain.value = level; o.buffer = b; o.connect(q); q.connect(g); g.connect(snd.out); o.start(t); } catch (e) {} };
+  function crank() { // starter motor: a whirr that labours on each compression, then the first bang
+    try { if (!A || A.state !== 'running' || !snd) return; const t = A.currentTime, o = A.createOscillator(), g = A.createGain(), q = A.createBiquadFilter(); o.type = 'sawtooth'; q.type = 'lowpass'; q.frequency.value = 900; g.gain.setValueAtTime(0, t); for (let i = 0; i < 6; i++) { const a = t + i * .09; o.frequency.setValueAtTime(165, a); o.frequency.linearRampToValueAtTime(115, a + .085); g.gain.linearRampToValueAtTime(.16, a + .03); g.gain.linearRampToValueAtTime(.05, a + .085); } g.gain.linearRampToValueAtTime(0, t + .58); o.connect(q); q.connect(g); g.connect(snd.out); o.start(t); o.stop(t + .6); } catch (e) {}
+  }
+  function start(id, tap) {
+    if (!want || calm || !built) return; const full = !seen.has(id); seen.add(id); if (tap) try { audio(); } catch (e) {}
+    show = { t: 0, full, id, done: {} }; API.playing = full; API.fire = false; API.revs = 0; idle = 0;
+    if (full && !view2 && (lscr !== 'garage' || gtab === 'Paint')) { aim = null; spin = .62; }
+  }
+  function stop() { show = null; lit = 1; API.playing = API.fire = false; API.revs = 0; GU.style.opacity = ''; if (beamsM) beamsM.visible = false; if (under) under.position.z = 0; paintLights(() => 1); }
+  function paintLights(f) { HEX.forEach((m, i) => m.color.setScalar(f('hex', i))); for (const [m, c, g] of dim) m.color.copy(c).multiplyScalar(f(g)); }
+  function once(k, at, fn) { if (show.t >= at && !show.done[k]) { show.done[k] = 1; fn(); } }
+  function play(dt) {
+    if (!show) return; if (lscr !== 'home' && lscr !== 'garage' || view2 === 4) return stop();
+    show.t += dt; const t = show.t, full = show.full; if (t > (full ? END : 1.1)) return stop();
+    const at = (i) => full ? 1.15 + i * .2 : .08 + i * .09, hex = (i) => flick(t - at(i)), base = full ? .035 : .30, sum = [0, 1, 2, 3, 4, 5, 6].reduce((a, i) => a + hex(i), 0) / 7; lit = base + (1 - base) * sum;
+    const sign = full ? flick((t - 2.35) * .55) : 1, strip = full ? flick(t - 1.75) : lit, ring = full ? ease(STOP - .1, STOP + .25, t) : 1;
+    paintLights((g, i) => g === 'hex' ? .02 + .98 * hex(i) : g === 'sign' ? .03 + .97 * sign : g === 'strip' ? .02 + .98 * strip : g === 'ring' ? .03 + .97 * ring : lit);
+    for (let i = 0; i < 7; i++) once('h' + i, at(i), () => snap(full ? .5 : .18, 1500 + i * 130, .09));
+    if (!full) return;
+    GU.style.transition = 'opacity .35s'; GU.style.opacity = t < STOP - .3 ? .3 : 1;
+    once('off', .01, () => snap(.7, 240, .25)); once('head', .35, () => snap(.45, 2400, .06)); once('crank', .45, () => { if (show.id !== 'b8z') crank(); }); once('sign', 2.35, () => snap(.3, 3200, .12));
+    API.fire = t > .95; API.revs = t < .95 ? 0 : t < 1.6 ? .5 * Math.sin((t - .95) / .65 * PI) : t < STOP + .15 ? .12 * (1 - ease(STOP - .5, STOP, t)) : .85 * Math.pow(Math.sin(Math.min(1, (t - STOP - .15) / .8) * PI), .8);
+    const go = ease(1.2, STOP, t), z = Z0 * (1 - go), dz = z - (show.z == null ? Z0 : show.z); show.z = z; car.position.z = z; under.position.z = z; for (const w of wheels) w.rotation.x += dz / .36;
+    if (bodyM) { const a = t - STOP; bodyM.rotation.x = a < 0 ? -.008 * Math.sin(go * PI) : .016 * Math.exp(-5 * a) * Math.cos(a * 11); if (API.revs > .3) bodyM.rotation.z = .0035 * Math.sin(t * 60) * API.revs; }
+    const q = window.CARLAB && CARLAB.SPEC[show.id], zf = q ? q.zF : 2.2, on = t < .35 ? 0 : t < .40 ? .8 : t < .45 ? .2 : 1; beamsM.visible = true; beamsM.position.z = z + zf + 3.0; beamsM.material.color.setScalar(on * (1 - .9 * lit) * (1 - ease(STOP, END, t)));
+  }
+  const swap0 = swapCar; swapCar = function (id) { const was = curCar, o = swap0.apply(this, arguments); if (garage && curCar !== was && (lscr === 'home' || lscr === 'garage')) start(curCar, true); return o; };
+  R.domElement.addEventListener('pointerdown', () => { if (show && show.full && show.t > .3) stop(); });
+  { const lab = () => 'Car entrance: ' + (want ? 'On' : 'Off'), b = btn(lab(), $('m'), () => { want = !want; save('apex-show', want ? '1' : '0'); b.textContent = lab(); if (!want && show) stop(); }); }
   const keep = new Set([room, car, sky]); let back = null;
   S.onBeforeRender = function () {
+    if (show && !garage) stop(); // left for a race halfway through
     if (!garage || !built || back) return; const hid = []; for (const o of S.children) if (o.visible && !o.isLight && !keep.has(o) && !o.userData.garage && !(o.children.length === 1 && o.children[0].isLight)) { let lit = false; o.traverse((q) => { if (q.isLight) lit = true; }); if (!lit) { o.visible = false; hid.push(o); } }
-    back = { hid, e: S.environment, s: sun.intensity, c: sun.color.getHex(), h: hemi.intensity, b: beam.intensity, sky: sky.visible }; S.environment = env(); shine(true); sun.intensity = .8; sun.color.set(0xf4f7ff); hemi.intensity = .32; beam.intensity = 0; sky.visible = false;
+    back = { hid, e: S.environment, s: sun.intensity, c: sun.color.getHex(), h: hemi.intensity, b: beam.intensity, sky: sky.visible }; S.environment = env(); shine(true); sun.intensity = .8 * lit; sun.color.set(0xf4f7ff); hemi.intensity = .32 * lit; beam.intensity = 0; sky.visible = false;
   };
   S.onAfterRender = function () { if (!back) return; for (const o of back.hid) o.visible = true; S.environment = back.e; shine(false); sun.intensity = back.s; sun.color.setHex(back.c); hemi.intensity = back.h; beam.intensity = back.b; sky.visible = back.sky; back = null; };
 
@@ -173,9 +215,9 @@
   let cars = null;
   const gc = garageCam;
   garageCam = function (dt) {
-    if (!built) { build(); built = true; for (const o of S.children) if (o === car.parent) keep.add(o); }
+    const first = !built; if (first) { build(); built = true; for (const o of S.children) if (o === car.parent) keep.add(o); }
     if (!cars) { peers = []; const src = (ALL.length ? ALL : bots).filter((b) => b.g); cars = PARK.map(([x, z, r, up], i) => { const b = src[[0, 2, 3][i] % src.length]; if (!b) return null; const c = b.g.clone(true); c.visible = true; c.position.set(x, Y + up, z); c.rotation.set(0, r, 0); room.add(c); return c; }); }
-    const s0 = spin; gc(dt);
+    if (show && !garage) stop(); if (first && (lscr === 'home' || lscr === 'garage')) start(curCar); const s0 = spin; gc(dt); play(dt);
     if (lscr === 'drivers' || view2 === 4) { shot = ''; mirror(); return; }
     const name = lscr === 'garage' ? gtab : 'home', q = SHOT[name] || SHOT.home, k = shot ? 1 - Math.exp(-dt * 5) : 1;
     if (name !== shot) { if (shot && q.a != null) aim = q.a; else if (!shot && q.a != null) spin = q.a; zoom = 1; shot = name; if (view2 && q.a != null) aim = null; }
@@ -183,11 +225,12 @@
     if (aim != null) { let d = (aim - s0) % (2 * PI); if (d > PI) d -= 2 * PI; if (d < -PI) d += 2 * PI; spin = s0 + d * k; if (Math.abs(d) < .004) aim = null; }
     if (name === 'Wheels' || name === 'Body') idle = Math.min(idle, 1); // hold still while you choose
     const st = view2 ? SHOT.Paint : q, small = lscr === 'garage' && Math.min(innerWidth, innerHeight) < 430 ? 1.3 : 1, tx = { r: Math.min(8.8, st.r * small) * zoom, y: st.y * (.55 + .45 * zoom), x: st.t[0], h: st.t[1], z: st.t[2], fov: st.fov, dx: lscr === 'garage' || lscr === 'home' ? st.dx * zoom * (small > 1 ? .55 : 1) : 0, dy: st.dy * zoom };
+    if (show && show.full && !view2) { const o = 1 - ease(.9, STOP + .5, show.t); tx.r *= 1 - .10 * o; tx.y *= 1 - .45 * o; tx.z += show.z * .45 || 0; idle = 0; if (show.t < .2) for (const i in tx) cur[i] = tx[i]; }
     for (const i in tx) cur[i] = cur[i] == null ? tx[i] : cur[i] + (tx[i] - cur[i]) * k;
     const a = view2 ? [0, 0, PI / 2, PI][view2] : spin, side = Math.sin(a) < 0 && name === 'Wheels' ? -1 : 1; TT.set(cur.x * side, Y + cur.h, cur.z); PP.set(TT.x + Math.sin(a) * cur.r, Y + cur.y, TT.z + Math.cos(a) * cur.r);
     // Slide the picture so the car sits in the free space beside the panels.
     RT.set(Math.cos(a), 0, -Math.sin(a)).multiplyScalar(cur.dx * Math.min(1.2, cam.aspect / 1.78)); UPV.set(0, cur.dy, 0); PP.add(RT); TT.add(RT); TT.add(UPV); PP.x = Math.max(-W + .4, Math.min(W - .4, PP.x)); PP.z = Math.max(-D + .4, Math.min(D - .4, PP.z));
     cam.position.copy(PP); cam.lookAt(TT); cam.fov = cur.fov; cam.near = .05; cam.updateProjectionMatrix(); sky.position.copy(cam.position); mirror();
   };
-  window.GARAGE = { SHOT, env, room };
+  window.GARAGE = Object.assign(API, { SHOT, env, room, start, stop, seen }); Object.defineProperty(API, 'show', { get: () => show });
 })();

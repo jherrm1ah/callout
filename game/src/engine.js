@@ -116,7 +116,7 @@
       if (!first) {
         const name = (g('CN', {})[id]) || id;
         say(sameCar ? `<b>${name}</b><br><small>${stageLine(p, UP)} · sound upgraded</small>` : `<b>${name}</b><br><small>${p.label} · ${stageLine(p, UP)}</small>`);
-        if (garage) blip = 1;
+        if (garage && !(window.GARAGE && GARAGE.playing)) blip = 1;
       }
     }
 
@@ -124,9 +124,9 @@
     let rpm, thr;
     if (garage) {
       blip = Math.max(0, blip - 1 / 60 * 1.4);
-      const on = g('engineOn', false);
-      rpm = Math.max(on ? g('rev', 0) : 0, blip > 0 ? Math.sin(Math.min(1, blip) * Math.PI) * .75 : 0);
-      thr = g('revHeld', false) || blip > .5;
+      const gs = window.GARAGE || {}, on = g('engineOn', false) || gs.fire; // the entrance show runs the engine itself
+      rpm = Math.max(gs.revs || 0, on ? g('rev', 0) : 0, blip > 0 ? Math.sin(Math.min(1, blip) * Math.PI) * .75 : 0);
+      thr = g('revHeld', false) || blip > .5 || gs.revs > .3;
       set(V.master.gain, on || blip > 0 ? .55 + e * .2 : 0, .08);
     } else {
       rpm = Math.max(0, Math.min(1, (g('RPM', 1000) - 1000) / 7000));
