@@ -219,7 +219,7 @@
 
   function onState(m) {
     const n = M.net.get(m.id);
-    if (n && m.d) n.st = { p: +m.d.p || 0, o: +m.d.o || 0, v: +m.d.v || 0, t: performance.now() };
+    if (n && m.d) n.st = { p: +m.d.p || 0, o: +m.d.o || 0, v: +m.d.v || 0, k: m.d.k ? 1 : 0, t: performance.now() };
     if (m.ai && M.room && M.room.mode === 'team' && M.room.host === m.id) {
       const now = performance.now();
       M.ai.forEach((b, k) => { const a = m.ai[k]; if (a) b.st = { p: +a[0] || 0, o: +a[1] || 0, v: +a[2] || 0, t: now }; });
@@ -233,7 +233,7 @@
     const tp = st.p + st.v * age / step;
     if (Math.abs(tp - b.p) > 25) b.p = tp; else b.p += (tp - b.p) * Math.min(1, dt * 10);
     b.off += (st.o - b.off) * Math.min(1, dt * 8); b.v = st.v;
-    pose(b.g, L0 + b.p, b.off);
+    if (st.k && window.trackAlt) window.trackAlt.pose(b.g, L0 + b.p, b.off); else pose(b.g, L0 + b.p, b.off);
     for (const w of b.ws || []) w.rotation.x += b.v * dt / .36;
     // Same contact push the rivals use.
     const dx = x - b.g.position.x, dz = z - b.g.position.z, d = Math.hypot(dx, dz);
@@ -256,8 +256,12 @@
     if (!M.active || M.starting) return;
     if (now - M.sendT > 66) {
       M.sendT = now;
-      const i = g('idx', 0), off = (g('x', 0) - P[i].x) * D[i].z - (g('z', 0) - P[i].z) * D[i].x;
+      // On the Railyard shortcut, the lateral offset is measured from the shortcut's own line.
+      const alt = window.trackAlt && window.trackAlt.onShort, i = g('idx', 0);
+      const C = alt ? window.trackAlt.state.P2[i - window.trackAlt.state.a] : P[i], Dd = alt ? window.trackAlt.state.D2[i - window.trackAlt.state.a] : D[i];
+      const off = C && Dd ? (g('x', 0) - C.x) * Dd.z - (g('z', 0) - C.z) * Dd.x : 0;
       const msg = { t: 's', d: { p: +g('prog', 0).toFixed(3), o: +off.toFixed(2), v: +g('v', 0).toFixed(2), l: g('lapN', 1) } };
+      if (alt) msg.d.k = 1;
       if (M.room && M.room.mode === 'team' && M.room.host === M.id) msg.ai = M.ai.map((b) => [+b.p.toFixed(3), +b.off.toFixed(2), +b.v.toFixed(2)]);
       send(msg);
       hud();

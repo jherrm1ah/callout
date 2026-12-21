@@ -73,7 +73,7 @@
 
   function placeFloodlights() {
     const L = curve.getLength(), n = Math.min(MAXF, Math.max(6, Math.round(L / 125)));
-    const road = curve.getSpacedPoints(600);
+    const road = curve.getSpacedPoints(600).concat(window.trackAlt ? window.trackAlt.samplesFor(curve) : []);
     const m = new X.Matrix4(), q = new X.Quaternion(), e = new X.Euler(), one = new X.Vector3(1, 1, 1), pos = new X.Vector3();
     let c = 0;
     for (let k = 0; k < n; k++) {
