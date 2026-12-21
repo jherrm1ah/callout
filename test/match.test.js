@@ -80,6 +80,29 @@ test('create a match, join with the code, race and get a result', async () => {
   a.close(); b.close(); app.server.close();
 });
 
+test('battle mode relays arena events and settles on places', async () => {
+  const { app, url } = await boot();
+  const a = client(url), b = client(url);
+  await Promise.all([a.open(), b.open()]);
+  a.send({ t: 'hello', name: 'Jay', car: 'concept' }); const ha = await a.next('hello');
+  b.send({ t: 'hello', name: 'Sam', car: 'veyronis' }); const hb = await b.next('hello');
+  a.send({ t: 'create', mode: 'battle' });
+  const made = await a.next('room'); assert.equal(made.room.mode, 'battle');
+  b.send({ t: 'join', code: made.room.code }); await b.next('room');
+  b.send({ t: 'e', d: { k: 'fire' } });          // nothing relays before the start
+  a.send({ t: 'start' }); await Promise.all([a.next('start'), b.next('start')]);
+  a.send({ t: 'e', d: { k: 'skill', f: ha.id, t: hb.id } });
+  const ev = await b.next('e');
+  assert.equal(ev.id, ha.id); assert.deepEqual(ev.d, { k: 'skill', f: ha.id, t: hb.id });
+  b.send({ t: 'e', d: 'not an object' });
+  b.send({ t: 'e', d: { k: 'dmg', to: ha.id, a: 12 } });
+  assert.equal((await a.next('e')).d.k, 'dmg', 'bad events are dropped, good ones arrive');
+  a.send({ t: 'fin', time: 1, place: 1 }); b.send({ t: 'fin', time: 3, place: 3 });
+  const res = await a.next('result');
+  assert.equal(res.result.mode, 'battle'); assert.deepEqual(res.result.order.map((x) => x.id), [ha.id, hb.id]);
+  a.close(); b.close(); app.server.close();
+});
+
 test('bad codes, full rooms and a player dropping out', async () => {
   const { app, url } = await boot();
   const cs = [0, 1, 2, 3, 4].map(() => client(url));

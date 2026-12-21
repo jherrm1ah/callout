@@ -189,18 +189,28 @@
   function makeFighters() {
     const nm = g('names', []), me = { i: 0, me: true, name: 'YOU', car: g('curCar', 'concept'), g: g('car'), b: null };
     const F = [me]; ALL.forEach((b, k) => F.push({ i: k + 1, me: false, name: (nm[k] || b.name || 'RIVAL ' + (k + 1)), car: carOf(b), g: b.g, b, ai: !b.net, net: !!b.net }));
-    F.forEach((f, k) => { const s = spawnAt(k); Object.assign(f, { x: s.x, z: s.z, h: s.h, v: 0, kx: 0, kz: 0, hp: 100, alive: true, rt: 0, inv: 2, w: null, ammo: 0, gunT: 0, gunCd: 0, sk: .25, titan: 0, inferno: 0, shield: 0, emp: 0, slow: 0, stun: 0, ko: 0, deaths: 0, dmg: 0, last: null, padCd: 0, lift: 0, ai: f.ai ? { re: 0, goal: null, tgt: null, fd: .3 + Math.random() * .4, top: 29 + Math.random() * 4, ski: 0 } : null }); });
+    // The same grid slot for each car in every game: humans in room order, then the AI by slot.
+    const slot = (f, k) => { if (!AR.net || !AR.net.members) return k; const key = f.me ? AR.net.myKey : (f.b.net || ''); const h = AR.net.members.indexOf(key); return h >= 0 ? h : k; };
+    F.forEach((f, k) => { const s = spawnAt(slot(f, k)); Object.assign(f, { x: s.x, z: s.z, h: s.h, v: 0, kx: 0, kz: 0, hp: 100, alive: true, rt: 0, inv: 2, w: null, ammo: 0, gunT: 0, gunCd: 0, sk: .25, titan: 0, inferno: 0, shield: 0, emp: 0, slow: 0, stun: 0, ko: 0, deaths: 0, dmg: 0, last: null, padCd: 0, lift: 0, ai: f.ai ? { re: 0, goal: null, tgt: null, fd: .3 + Math.random() * .4, top: 29 + Math.random() * 4, ski: 0 } : null }); });
+    F.forEach((f) => { f.key = f.me ? (AR.net ? AR.net.myKey : 'me') : (f.b.net || 'ai' + (f.i - 1)); });
     AR.F = F;
   }
   const enemies = (f) => AR.F.filter((o) => o !== f && o.alive);
-  function damage(f, amt, by, why) {
+  // In a private match each game drives its own car and the host drives the AI cars.
+  const owns = (f) => !AR.net || f.me || (!!f.ai && AR.net.isHost());
+  const isHost = () => !AR.net || AR.net.isHost();
+  function damage(f, amt, by, why, remote) {
     if (!f.alive || f.inv > 0 || amt <= 0 || AR.over) return 0;
+    // A hit counts on the attacker's game only (the victim's game for the walls), which tells the victim's game.
+    if (AR.net && !remote) {
+      if (by ? !owns(by) : !owns(f)) return 0;
+      if (!owns(f)) { if (f.shield > 0 || f.inv > 0) return 0; AR.net.send({ k: 'dmg', to: f.i, by: by ? by.i : -1, a: +amt.toFixed(1), w: why || '' }); if (by) { by.dmg += amt * (f.titan > 0 ? .4 : 1); by.sk = Math.min(1, by.sk + amt / 130); } return amt; }
+    }
     if (f.shield > 0) { f.shield = Math.max(0, f.shield - amt / 25); puff(f.x, 1.2, f.z, 4, .25, 'glow'); sfx('hit', f.x, f.z, .6); return 0; }
     if (f.titan > 0) amt *= .4;
     // In a private match each game only applies damage to the cars it drives.
-    if (AR.net && !AR.net.owns(f)) { if (by && by.me) AR.net.send({ k: 'dmg', to: f.i, a: +amt.toFixed(1), w: why }); return amt; }
     f.hp -= amt; f.sk = Math.min(1, f.sk + amt / 220);
-    if (by && by !== f) { f.last = { by, t: performance.now(), why }; by.dmg += amt; by.sk = Math.min(1, by.sk + amt / 130); }
+    if (by && by !== f) { f.last = { by, t: performance.now(), why }; if (!remote || !AR.net) { by.dmg += amt; by.sk = Math.min(1, by.sk + amt / 130); } }
     if (f.me) { shake = Math.max(g('shake', 0), Math.min(.5, amt / 40)); flashHud(); }
     if (f.hp <= 0) knockout(f);
     return amt;
@@ -215,7 +225,7 @@
     if (f.me) { banner('WRECKED', '#ff4a3a', 'Back in 3'); say(by && by !== f ? 'ar_dead_by' : 'ar_dead', 3, { a: by ? by.name : '' }); }
     else if (by && by.me) { banner('KNOCKOUT', '#ffd23a', f.name); say('ar_ko_me', 3, { a: f.name, w: how }); }
     else if (by) say('ar_ko', 1, { a: by.name, b: f.name });
-    if (AR.net && AR.net.owns(f)) AR.net.send({ k: 'ko', f: f.i, by: by ? by.i : -1 });
+    if (AR.net && owns(f)) AR.net.send({ k: 'ko', f: f.i, by: by ? by.i : -1 });
   }
   function respawn(f) {
     // Spawn where the rivals are not.
@@ -234,10 +244,9 @@
   function fire(f, remote) {
     if (!f.alive || !f.w || f.emp > 0 || AR.count > 0 || AR.over) return;
     const w = f.w;
-    if (AR.net && !remote && f.me) AR.net.send({ k: 'fire', f: f.i, w, h: +f.h.toFixed(3), t: (nearestAhead(f, 70, .9) || {}).i });
+    if (AR.net && !remote && owns(f)) AR.net.send({ k: 'fire', f: f.i, w, t: (nearestAhead(f, 70, .9) || {}).i });
     if (w === 'missile') {
       const tg = remote && remote.t != null ? AR.F[remote.t] : nearestAhead(f, 70, .9);
-      for (const s of [-1, 1]) { if (f.ammo <= 0) break; }
       const m = new X.Mesh(AR.missileG, AR.missileM); G0.add(m);
       AR.proj.push({ m, o: f, x: f.x + Math.sin(f.h) * 2.5, z: f.z + Math.cos(f.h) * 2.5, h: f.h, sp: 52, tg, life: 3 });
       sfx('launch', f.x, f.z); f.ammo--;
@@ -297,7 +306,7 @@
   function skill(f, remote) {
     if (!f.alive || f.sk < 1 || f.emp > 0 || AR.count > 0 || AR.over) return;
     f.sk = 0; const S0 = SK[f.car] || SK.concept;
-    if (AR.net && !remote && AR.net.owns(f)) AR.net.send({ k: 'skill', f: f.i, t: (pickTarget(f, 80) || {}).i });
+    if (AR.net && !remote && owns(f)) AR.net.send({ k: 'skill', f: f.i, t: (pickTarget(f, 80) || {}).i });
     if (f.me) banner(S0.n, S0.col, S0.d); else say('ar_skill', 1, { a: f.name, s: S0.n.toLowerCase() });
     if (f.me) say('ar_skill_me', 2, { s: S0.n.toLowerCase() });
     feed(`${f.name}: ${S0.n}`, S0.col);
@@ -517,11 +526,11 @@
   function cratesTick(dt) {
     const t = performance.now() / 1000;
     for (const c of CRATES) {
-      if (!c.on) { c.t -= dt; c.mesh.visible = false; if (c.t <= 0 && !(AR.net && !AR.net.host)) { c.on = true; if (AR.net) AR.net.send({ k: 'crate', c: CRATES.indexOf(c), on: 1 }); } continue; }
+      if (!c.on) { c.t -= dt; c.mesh.visible = false; if (c.t <= 0 && isHost()) { c.on = true; if (AR.net) AR.net.send({ k: 'crate', c: CRATES.indexOf(c), on: 1 }); } continue; }
       c.mesh.visible = true; c.mesh.rotation.y = t * 1.6; c.mesh.position.y = 1.3 + Math.sin(t * 2.4 + c.x) * .25;
       for (const f of AR.F) {
         if (!f.alive || Math.hypot(f.x - c.x, f.z - c.z) > 2.6) continue;
-        if (AR.net && !AR.net.owns(f)) continue;
+        if (!owns(f)) continue;
         take(f, c, null); break;
       }
     }
@@ -529,7 +538,7 @@
   function take(f, c, w) {
     c.on = false; c.t = 7;
     if (!w) { const r = Math.random(), lowHp = f.hp < 50; w = lowHp && r < .25 ? 'repair' : r < .3 ? 'missile' : r < .52 ? 'gun' : r < .7 ? 'mines' : r < .84 ? 'shield' : r < .95 ? 'shock' : 'repair'; }
-    if (AR.net && AR.net.owns(f)) AR.net.send({ k: 'take', f: f.i, c: CRATES.indexOf(c), w });
+    if (AR.net && owns(f)) AR.net.send({ k: 'take', f: f.i, c: CRATES.indexOf(c), w });
     sfx('pickup', c.x, c.z, f.me ? 1 : .5);
     if (w === 'repair') { f.hp = Math.min(100, f.hp + 45); if (f.me) banner('REPAIR', '#6dff8a', '+45'); puff(f.x, 1.2, f.z, 5, .5, 'glow'); return; }
     f.w = w; f.ammo = WP[w].a; f.gunT = 0; if (f.me) banner(WP[w].n, WP[w].col, w === 'shield' || w === 'shock' ? 'Press F to use' : 'Press F to fire');
@@ -556,13 +565,13 @@
     // Everyone else.
     for (const f of AR.F) {
       f.inv = Math.max(0, f.inv - dt); f.shield = Math.max(0, f.shield - dt); f.emp = Math.max(0, f.emp - dt); f.slow = Math.max(0, f.slow - dt); f.stun = Math.max(0, f.stun - dt); f.inferno = Math.max(0, f.inferno - dt);
-      if (!f.alive) { f.rt -= dt; f.v *= Math.exp(-3 * dt); if (f.rt <= 0 && !AR.over && (!AR.net || AR.net.owns(f))) respawn(f); }
+      if (!f.alive) { f.rt -= dt; f.v *= Math.exp(-3 * dt); if (f.rt <= 0 && !AR.over && owns(f)) respawn(f); }
       else if (AR.count <= 0 && !AR.over) f.sk = Math.min(1, f.sk + dt / 30);
       if (!f.me) {
-        if (f.ai && f.alive && AR.count <= 0 && !AR.over && (!AR.net || AR.net.owns(f))) aiTick(f, dt);
-        else if (f.net || (AR.net && !AR.net.owns(f))) AR.net && AR.net.follow(f, dt);
+        if (!owns(f)) netFollow(f, dt);
+        else if (f.ai && f.alive && AR.count <= 0 && !AR.over) aiTick(f, dt);
         else f.v *= Math.exp(-2 * dt);
-        if (!AR.net || AR.net.owns(f)) { f.x += Math.sin(f.h) * f.v * dt + f.kx * dt; f.z += Math.cos(f.h) * f.v * dt + f.kz * dt; }
+        if (owns(f)) { f.x += Math.sin(f.h) * f.v * dt + f.kx * dt; f.z += Math.cos(f.h) * f.v * dt + f.kz * dt; }
       }
       f.kx *= Math.exp(-3.2 * dt); f.kz *= Math.exp(-3.2 * dt);
       if (f.inferno > 0 && Math.random() < .8) puff(f.x - Math.sin(f.h) * 2, .9 + Math.random() * .6, f.z - Math.cos(f.h) * 2, 2.5 + Math.random() * 1.5, .35);
@@ -582,6 +591,7 @@
       for (const w of b.ws || []) w.rotation.x += f.v * dt / .36;
     }
     shields();
+    if (AR.net) netSend();
   }
   function shields() {
     for (const f of AR.F) {
@@ -733,9 +743,9 @@
     tm = 2; try { setTime(); } catch (e) {}
     G0.visible = true; AR.on = true; AR.over = false; AR.t = opts.t || MATCH; AR.count = opts.count != null ? opts.count : 3.5; AR.feed = [];
     AR.net = opts.net || null;
+    if (AR.net) { const raw = AR.net.raw; AR.net.send = (d) => raw(out(d)); }
     for (const c of CRATES) { c.on = true; c.t = 0; }
     makeFighters();
-    if (AR.net) AR.net.setup(AR.F);
     const me = AR.F[0]; x = me.x; z = me.z; h = va = me.h; v = 0; G = 0; nitro = 1; idx = 0; prog = 0; done = false; count = 0; first = true; window._cy = me.h; time = 0;
     try { track = null; } catch (e) {}
     garage = false; try { ui(); } catch (e) {}
@@ -775,6 +785,49 @@ ${AR.net ? '' : '<button style="background:#e8761f;color:#fff" data-again>Battle
       if (AR.net && AR.net.result) AR.net.result(st, place);
     }, 2600);
   }
+
+  // ------------------------------------------------------------------ private match
+  let sendT = 0;
+  const byKey = (k) => AR.F.find((f) => f.key === k);
+  function netSend() {
+    const now = performance.now(); if (now - sendT < 66) return; sendT = now;
+    const a = AR.F.filter((f) => owns(f) && !f.gone).map((f) => [f.key, +f.x.toFixed(2), +f.z.toFixed(2), +f.h.toFixed(3), +f.v.toFixed(2), Math.max(0, Math.round(f.hp)), f.alive ? 1 : 0, Math.round(f.dmg), (f.titan > 0 ? 1 : 0) | (f.inferno > 0 ? 2 : 0) | (f.shield > 0 ? 4 : 0), f.w || '', +f.sk.toFixed(2)]);
+    AR.net.raw({ k: 'st', a, t: +AR.t.toFixed(2) });
+  }
+  // Everything that names a fighter travels as its key, since slots differ between games.
+  const KEYS = ['f', 'to', 'by', 't'];
+  const out = (d) => { const o = Object.assign({}, d); for (const k of KEYS) if (typeof o[k] === 'number') o[k] = o[k] >= 0 && AR.F[o[k]] ? AR.F[o[k]].key : null; return o; };
+  function onNet(d) {
+    if (!AR.on || !d) return;
+    if (d.k === 'st') {
+      for (const r of d.a || []) { const f = byKey(r[0]); if (!f || owns(f)) continue; f.st = { x: r[1], z: r[2], h: r[3], v: r[4], hp: r[5], alive: !!r[6], dmg: r[7], fl: r[8], w: r[9] || null, sk: r[10], t: performance.now() }; }
+      return;
+    }
+    const f = byKey(d.f), tg = d.t != null ? byKey(d.t) : null;
+    switch (d.k) {
+      case 'fire': if (f && !owns(f)) { if (f.w !== d.w) { f.w = d.w; f.ammo = (WP[d.w] || {}).a || 1; } f.ammo = Math.max(1, f.ammo); fire(f, { t: tg ? tg.i : null }); } break;
+      case 'skill': if (f && !owns(f)) { f.sk = 1; skill(f, { t: tg ? tg.i : null }); } break;
+      case 'dmg': { const v0 = byKey(d.to), by = byKey(d.by); if (v0 && owns(v0)) damage(v0, +d.a || 0, by, d.w, true); break; }
+      case 'ko': if (f && !owns(f)) { if (f.alive) { f.last = null; knockout(f, d.by ? byKey(d.by) : null); } else { const by = d.by ? byKey(d.by) : null; if (by && by !== f) by.ko++; f.deaths++; } f.koSeen = true; } break;
+      case 'take': { const c = CRATES[d.c]; if (c) { c.on = false; c.t = 7; } if (f && !owns(f) && d.w !== 'repair') { f.w = d.w; f.ammo = (WP[d.w] || {}).a || 1; } break; }
+      case 'crate': { const c = CRATES[d.c]; if (c && !isHost()) c.on = !!d.on; break; }
+      case 'gone': { const f2 = byKey(d.key); if (f2) { f2.gone = true; f2.alive = false; f2.rt = 1e9; f2.hp = 0; } break; }
+    }
+  }
+  function netFollow(f, dt) {
+    const st = f.st; if (!st || f.gone) return;
+    const age = Math.min(.35, (performance.now() - st.t) / 1000), tx = st.x + Math.sin(st.h) * st.v * age, tz = st.z + Math.cos(st.h) * st.v * age;
+    if (Math.hypot(tx - f.x, tz - f.z) > 12) { f.x = tx; f.z = tz; } else { const k = Math.min(1, dt * 10); f.x += (tx - f.x) * k; f.z += (tz - f.z) * k; }
+    f.h += ang(st.h - f.h) * Math.min(1, dt * 10); f.v = st.v; f.dmg = st.dmg; f.sk = st.sk;
+    if (st.w !== f.w && !(f.gunT > 0)) { f.w = st.w; if (f.w && f.ammo <= 0) f.ammo = 1; }
+    if (st.fl & 1) { if (f.titan <= 0) { f.titan = .3; if (!f.kit) { f.kit = mechKit(); f.g.add(f.kit); } } else f.titan = Math.max(f.titan, .3); }
+    if (st.fl & 2) f.inferno = Math.max(f.inferno, .3);
+    if (st.fl & 4) f.shield = Math.max(f.shield, .3);
+    if (st.alive && !f.alive) { f.alive = true; f.inv = 2; f.koSeen = false; f.x = tx; f.z = tz; }
+    else if (!st.alive && f.alive && !f.koSeen) { f.alive = false; f.rt = 3.5; explode(f.x, f.z, 1.2, 'big'); }
+    if (f.alive) f.hp = st.hp;
+  }
+  AR.onNet = onNet;
 
   // ------------------------------------------------------------------ hooks
   const origStep = step;

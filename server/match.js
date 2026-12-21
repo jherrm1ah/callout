@@ -6,15 +6,16 @@
 //
 // Messages, JSON, client to server:
 //   hello {name, car}            who you are (first message)
-//   create {mode, map}           new room; mode 'versus' or 'team'
+//   create {mode, map}           new room; mode 'versus', 'team' or 'battle' (Stadium Battle)
 //   join {code}                  join a room
 //   set {mode?, map?}            host changes the room
 //   start {}                     host starts a race (two or more players)
 //   s {d, ai?}                   your car state, relayed to the others
 //   fin {time, place}            you crossed the line, and your place in the field
+//   e {d}                        a Stadium Battle event or car state, relayed to the others
 //   ping {c}                     clock sync
 //   leave {}
-// Server to client: room, start, s {id, d, ai?}, fin {id, time}, result, left {id}, pong {c, s}, error {error}
+// Server to client: room, start, s {id, d, ai?}, e {id, d}, fin {id, time}, result, left {id}, pong {c, s}, error {error}
 //
 // Rooms live in this process. To run several instances, route /race by code
 // to one instance (sticky routing) or move the relay onto Redis pub/sub.
@@ -22,7 +23,7 @@ const { WebSocketServer } = require('ws');
 const crypto = require('crypto');
 
 const CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I/L
-const MODES = ['versus', 'team'];
+const MODES = ['versus', 'team', 'battle'];
 
 function cleanName(s) {
   const n = String(s || '').toUpperCase().replace(/[^A-Z0-9 _-]/g, '').trim().slice(0, 12);
@@ -161,6 +162,7 @@ function attachMatches(server, { log = console, metrics, rooms = new Rooms(), ma
             break;
           }
           case 's': if (p.room && p.room.race) toRoom(p.room, { t: 's', id: p.id, d: m.d, ai: p.room.host === p.id ? m.ai : undefined }, p); break;
+          case 'e': if (p.room && p.room.race && !p.room.race.over && m.d && typeof m.d === 'object') toRoom(p.room, { t: 'e', id: p.id, d: m.d }, p); break;
           case 'fin': { const room = p.room; if (!room) break; toRoom(room, { t: 'fin', id: p.id, time: Number(m.time) || 0, place: Math.max(0, Math.min(99, m.place | 0)) }, p); const r = rooms.finish(p, m.time); if (r) { room.race.sent = true; toRoom(room, { t: 'result', result: r }); } break; }
           case 'ping': send({ t: 'pong', c: m.c, s: Date.now() }); break;
           case 'leave': { const room = rooms.leave(p); if (room) { toRoom(room, { t: 'left', id: p.id }); roomMsg(room); } send({ t: 'room', room: null }); break; }

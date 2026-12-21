@@ -52,6 +52,7 @@
   const mapName = (i) => (typeof MAPS !== 'undefined' && MAPS[i] && MAPS[i].n) || 'Coastline';
   const myName = () => store.get('apex-name') || 'DRIVER';
   const currentMap = () => +(store.get('apex-map') || 0);
+  const MODE = { versus: 'VERSUS', team: 'TEAM', battle: 'BATTLE' }, modeName = (m) => MODE[m] || 'VERSUS';
 
   // ---------------------------------------------------------------- connection
   function connect() {
@@ -79,9 +80,10 @@
         draw(); break;
       case 'start': begin(m); break;
       case 's': onState(m); break;
+      case 'e': if (window.arena && window.arena.onNet) window.arena.onNet(m.d); break;
       case 'fin': M.fins.set(m.id, { time: m.time, place: m.place }); checkOutcome(); break;
-      case 'result': M.result = m.result; checkOutcome(true); break;
-      case 'left': { const n = M.net.get(m.id); if (n && n.b) { n.gone = true; n.b.g.visible = false; n.b.p = -1e9; } if (M.active) toast(`${(n && n.name) || 'Your friend'} left the match.`); break; }
+      case 'result': M.result = m.result; if (!M.battle) checkOutcome(true); break;
+      case 'left': { if (M.battle && window.arena) window.arena.onNet({ k: 'gone', key: m.id }); const n = M.net.get(m.id); if (n && n.b) { n.gone = true; n.b.g.visible = false; n.b.p = -1e9; } if (M.active) toast(`${(n && n.name) || 'Your friend'} left the match.`); break; }
     }
   }
 
@@ -108,6 +110,7 @@
         E('div', { class: 'row' }, [
           E('div', { class: 'card' }, [E('b', { text: 'VERSUS' }), E('p', { text: 'You against your friend. First across the line takes it.' }), E('button', { text: 'Create versus match', on: { click: mk('versus') } })]),
           E('div', { class: 'card' }, [E('b', { text: 'TEAM' }), E('p', { text: 'You and your friend against the rivals. If either of you wins, you both win. If a rival wins, you both lose.' }), E('button', { text: 'Create team match', on: { click: mk('team') } })]),
+          E('div', { class: 'card' }, [E('b', { text: 'BATTLE', style: 'color:#ff7a3a' }), E('p', { text: 'Stadium Battle with your friends: weapons, special skills, three minutes, most knockouts wins. Rivals fill the arena to six cars.' }), E('button', { text: 'Create battle', on: { click: mk('battle') } })]),
         ]),
         E('div', { class: 'card', style: 'margin-top:14px' }, [E('b', { text: 'HAVE A CODE?' }), E('div', { class: 'row', style: 'align-items:center' }, [code, E('button', { text: 'Join match', on: { click: join } })])]),
         err,
@@ -125,8 +128,8 @@
     const players = r.players.map((p) => E('div', { class: 'pl', html: `<b>${esc(p.name)}</b> <small>${esc(carName(p.car))}</small>${p.id === M.id ? ' <small>(you)</small>' : ''}${p.id === r.host ? '<span class="tag2">HOST</span>' : ''}` }));
     const nMaps = (typeof MAPS !== 'undefined' && MAPS.length) || 1;
     box.append(
-      E('h2', { text: r.mode === 'team' ? 'TEAM MATCH' : 'VERSUS MATCH' }),
-      E('div', { class: 'sub', text: r.mode === 'team' ? `You and your friends against ${Math.max(1, 6 - r.players.length)} rivals. Any of you wins, the team wins. A rival wins, the team loses.` : 'Head to head. First across the line wins.' }),
+      E('h2', { text: r.mode === 'battle' ? 'STADIUM BATTLE' : r.mode === 'team' ? 'TEAM MATCH' : 'VERSUS MATCH' }),
+      E('div', { class: 'sub', text: r.mode === 'battle' ? `You and your friends in the arena with ${Math.max(0, 6 - r.players.length)} rivals. Three minutes, most knockouts wins. Each of you brings your car's special skill.` : r.mode === 'team' ? `You and your friends against ${Math.max(1, 6 - r.players.length)} rivals. Any of you wins, the team wins. A rival wins, the team loses.` : 'Head to head. First across the line wins.' }),
       E('div', { class: 'row', style: 'align-items:center;margin-bottom:14px' }, [
         E('div', { class: 'code', text: r.code }),
         E('div', {}, [E('div', { text: 'Send this code to your friend', style: 'font-size:13px;opacity:.75;margin-bottom:8px' }),
@@ -136,14 +139,14 @@
         E('div', { class: 'card' }, [E('b', { text: `DRIVERS ${r.players.length}/4` }), ...players, r.players.length < 2 ? E('div', { text: 'Waiting for your friend to join…', style: 'opacity:.6;font-size:13px;margin-top:8px' }) : null]),
         E('div', { class: 'card' }, [
           E('b', { text: 'RACE' }),
-          E('div', { style: 'margin:8px 0' }, [host ? seg(r.mode, [['versus', 'Versus'], ['team', 'Team']], (v) => send({ t: 'set', mode: v })) : E('span', { text: r.mode === 'team' ? 'Team' : 'Versus' })]),
-          E('div', { class: 'row', style: 'align-items:center;gap:8px;margin:10px 0' }, [
+          E('div', { style: 'margin:8px 0' }, [host ? seg(r.mode, [['versus', 'Versus'], ['team', 'Team'], ['battle', 'Battle']], (v) => send({ t: 'set', mode: v })) : E('span', { text: modeName(r.mode) })]),
+          r.mode === 'battle' ? E('p', { text: 'Apex Arena, floodlit, three minutes. Change car in the garage to change your skill.' }) : E('div', { class: 'row', style: 'align-items:center;gap:8px;margin:10px 0' }, [
             host ? E('button', { class: 'ghost', text: '‹', on: { click: () => send({ t: 'set', map: (r.map + nMaps - 1) % nMaps }) } }) : null,
             E('span', { text: mapName(r.map), style: 'font-weight:700;min-width:140px;text-align:center' }),
             host ? E('button', { class: 'ghost', text: '›', on: { click: () => send({ t: 'set', map: (r.map + 1) % nMaps }) } }) : null,
           ]),
-          E('p', { text: `${g('LAPS', 3)} laps, clear weather. Each driver brings their own car and upgrades.` }),
-          host ? E('button', { text: 'Start race', disabled: r.players.length < 2 ? 'disabled' : null, on: { click: () => send({ t: 'start' }) } }) : E('div', { text: 'Waiting for the host to start…', style: 'opacity:.7;font-size:13px' }),
+          r.mode === 'battle' ? null : E('p', { text: `${g('LAPS', 3)} laps, clear weather. Each driver brings their own car and upgrades.` }),
+          host ? E('button', { text: r.mode === 'battle' ? 'Start battle' : 'Start race', disabled: r.players.length < 2 ? 'disabled' : null, on: { click: () => send({ t: 'start' }) } }) : E('div', { text: 'Waiting for the host to start…', style: 'opacity:.7;font-size:13px' }),
         ]),
       ]),
       err,
@@ -155,7 +158,7 @@
     const o = M.outcome || {}, r = M.room;
     const rows = (o.rows || []).map((x) => E('div', { class: 'pl', html: `<b>${x.place ? 'P' + x.place : '—'}</b> ${esc(x.name)}${x.me ? ' <small>(you)</small>' : ''}<small style="margin-left:auto">${x.time ? x.time.toFixed(2) + ' s' : 'did not finish'}</small>` }));
     box.append(
-      E('div', { class: 'sub', text: r.mode === 'team' ? 'TEAM RESULT' : 'VERSUS RESULT' }),
+      E('div', { class: 'sub', text: r.mode === 'battle' ? `You and your friends in the arena with ${Math.max(0, 6 - r.players.length)} rivals. Three minutes, most knockouts wins. Each of you brings your car's special skill.` : r.mode === 'team' ? 'TEAM RESULT' : 'VERSUS RESULT' }),
       E('div', { class: 'big', text: o.title || 'RACE OVER', style: `color:${o.good ? '#7fe3a0' : o.good === false ? '#ff8a7a' : '#eef2f7'}` }),
       E('div', { class: 'sub', text: o.line || '' }),
       ...rows,
@@ -173,7 +176,7 @@
     if (!M.saved) M.saved = { names: names.slice(), duel: g('duel', false), wx: g('wx', 0) };
     const members = room.players, me = members.findIndex((p) => p.id === M.id), others = members.filter((p) => p.id !== M.id);
     M.members = members; M.meIdx = Math.max(0, me); M.net.clear(); M.fins.clear(); M.result = null; M.outcome = null; M.ai = [];
-    const n = room.mode === 'team' ? ALL.length : Math.min(ALL.length, others.length);
+    const n = room.mode === 'team' || room.mode === 'battle' ? ALL.length : Math.min(ALL.length, others.length);
     try { duel = false; } catch (e) {}
     bots.splice(0, bots.length, ...ALL.slice(0, n));
     ALL.forEach((b) => { b.g.visible = bots.includes(b); delete b.net; delete b.hostAI; delete b.car; });
@@ -197,6 +200,7 @@
   }
 
   function begin(m) {
+    if (m.room && m.room.mode === 'battle') return beginBattle(m);
     M.room = m.room; M.screen = 'race'; close();
     if (currentMap() !== M.room.map) loadMap(M.room.map);
     try { wx = 0; setTime(); } catch (e) {}
@@ -208,6 +212,27 @@
     const localGo = m.at - M.offset, wait = Math.max(0, localGo - 3000 - Date.now());
     bar.style.display = ''; bar.textContent = `${M.room.mode === 'team' ? 'TEAM' : 'VERSUS'} · ${M.room.code} · get ready`;
     setTimeout(() => { M.starting = false; try { reset(); } catch (e) {} placeMe(); startRace(); hud(); }, wait);
+  }
+
+  // Stadium Battle: the arena runs the fight, this hands it the network.
+  function beginBattle(m) {
+    M.room = m.room; M.screen = 'race'; close(); M.battle = true; M.active = false;
+    try { if (window.arena && window.arena.on) window.arena.leave(true); } catch (e) {}
+    setupField(M.room);
+    const net = {
+      myKey: M.id,
+      members: M.room.players.map((p) => p.id),
+      isHost: () => !!M.room && M.room.host === M.id,
+      raw: (d) => send({ t: 'e', d }),
+      result: (st, place) => {
+        send({ t: 'fin', time: place, place });
+        const w = st[0];
+        try { if (typeof vspeak === 'function' && g('VS', {}).an) vspeak('ann', w.me ? 'You win the battle!' : `${w.name} wins the battle!`, 3); } catch (e) {}
+      },
+      left: () => { M.battle = false; endMatch(); if (M.room) { M.screen = 'lobby'; open(); } },
+    };
+    const localGo = m.at - M.offset, secs = Math.max(.5, (localGo - Date.now()) / 1000);
+    window.arena.enter({ net, count: secs });
   }
 
   function hud() {
