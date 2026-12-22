@@ -1,6 +1,7 @@
 // Special races. Each one is a small description: which track, how many laps, who is in it, what to do every frame,
 // and what to say at the end. This file starts them, keeps the normal game out of their way and puts everything back
-// afterwards. Also holds the first race for new players. The others live in trial.js, highway.js and boss.js.
+// afterwards. Also holds the first race for new players. The others live in trial.js, highway.js,
+// police.js, drag.js, boss.js and career.js.
 //   MODES.start({ id, name, laps, map?, bots: [indexes] (none = alone), duel?, quiet?, callAt?, begin(), reset(), tick(dt), end(),
 //                 hud(), sub(), pay(won, place), result(place, laps) })
 (() => {
@@ -35,7 +36,7 @@
   // ---- small helpers the modes share ---------------------------------------------------------
   const css = document.createElement('style'); css.textContent = `#mhud{position:absolute;left:50%;top:calc(66px + var(--t));transform:translateX(-50%);display:none;align-items:center;gap:14px;padding:6px 14px;border-radius:10px;background:#0b1220c0;pointer-events:none;white-space:nowrap;font-variant-numeric:tabular-nums;z-index:4;text-align:center}
 #mhud div{line-height:1.1}#mhud b{display:block;font-size:19px;font-weight:900;font-style:italic}#mhud small{font-size:9px;letter-spacing:1px;opacity:.75}#mpop{position:absolute;left:50%;top:max(30%,calc(124px + var(--t)));transform:translateX(-50%);text-align:center;font-size:26px;font-weight:900;font-style:italic;text-shadow:0 2px 12px #000;pointer-events:none;opacity:0;transition:opacity .25s;z-index:6;white-space:nowrap}#mpop small{display:block;font-size:13px;font-weight:600;font-style:normal;opacity:.9}
-body.solo #hPos{display:none!important}#rs .bt button{white-space:nowrap}.mpage{position:absolute;inset:0;z-index:95;display:none;align-items:center;justify-content:center;background:#050a14e0;pointer-events:auto}.mpage>div{width:min(620px,calc(100% - 24px));max-height:calc(100% - 16px);overflow:auto;box-sizing:border-box;background:#0f1a2c;border:1px solid #fff2;border-radius:16px;padding:12px 14px}
+body.res-on #mtoast{bottom:auto!important;top:calc(14px + var(--t))}body.solo #hPos{display:none!important}#rs .bt button{white-space:nowrap}.mpage{position:absolute;inset:0;z-index:95;display:none;align-items:center;justify-content:center;background:#050a14e0;pointer-events:auto}.mpage>div{width:min(620px,calc(100% - 24px));max-height:calc(100% - 16px);overflow:auto;box-sizing:border-box;background:#0f1a2c;border:1px solid #fff2;border-radius:16px;padding:12px 14px}
 .mpage .top{display:flex;align-items:center;justify-content:space-between;gap:10px}.mpage .top b{font-size:18px}.mpage p{margin:4px 0 8px;font-size:12px;opacity:.8;font-weight:500;line-height:1.4}.mpage .r{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid #fff1;font-size:13px}.mpage .r>span{flex:1;line-height:1.25}.mpage .r i{font-style:normal;opacity:.7;font-size:11px}.mpage .r em{font-style:normal;font-variant-numeric:tabular-nums}
 .mpage button{padding:8px 14px;border-radius:9px;margin:0}.mpage button.on{background:#fff;color:#0b1220;border-color:#fff}.mpage .hl{border:1px solid #4dd8ff88;border-radius:10px;padding:8px 10px;margin:4px 0 8px;background:#4dd8ff14}.mpage .me{color:#4dd8ff}.mpage input{width:130px;box-sizing:border-box;padding:7px 9px;border-radius:8px;border:1px solid #fff3;background:#0a1220;color:#fff;font:inherit;user-select:text;-webkit-user-select:text}`; document.head.appendChild(css);
   const stage = $('stage'), hudE = document.createElement('div'), pop = document.createElement('div'); hudE.id = 'mhud'; pop.id = 'mpop'; stage.append(hudE, pop);
@@ -75,11 +76,20 @@ body.solo #hPos{display:none!important}#rs .bt button{white-space:nowrap}.mpage{
   function cards(base) {
     const all = new Map(base.map((c) => [c[0], c])); all.set('Quick Race', ['Quick Race', 'One lap, one rival, about a minute. The phone rings halfway.', '1 VS 1  |  1 LAP', () => start(FIRST)]);
     for (const f of extra) { const c = f(); all.set(c[0], c); }
-    const order = ['Circuit Race', 'Highway Battle', 'Time Trial', 'Weekly Challenge', 'Stadium Battle', 'Gun Race', 'Boss: OMEN', 'Play with a Friend', 'Quick Race', 'Call a Rival', 'Two-Car Duel'];
+    const order = ['Career', 'Circuit Race', 'Police Chase', 'Drag Race', 'Highway Battle', 'Time Trial', 'Weekly Challenge', 'Stadium Battle', 'Gun Race', 'Boss: OMEN', 'Play with a Friend', 'Quick Race', 'Call a Rival', 'Two-Car Duel'];
     return order.filter((n) => all.has(n)).map((n) => all.get(n));
   }
 
-  window.MODES = { start, finish, cards, extra, fresh, say, strip, page, send, money, mapNow, first: () => start(FIRST),
+  const toastE = document.createElement('div'); toastE.className = 'keep'; toastE.id = 'mtoast'; toastE.style.cssText = 'position:absolute;left:50%;bottom:calc(22px + var(--b));transform:translateX(-50%);background:#fff;color:#0b1220;border-radius:10px;padding:9px 16px;font-weight:800;font-size:13px;z-index:96;display:none;pointer-events:none;white-space:nowrap'; stage.appendChild(toastE);
+  let toastT = 0; const toast = (t, ms) => { toastE.textContent = t; toastE.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => { toastE.style.display = 'none'; }, ms || 2600); };
+  // What happened, for whoever keeps score (missions.js, career.js). count('near') while driving; 'finish' once per race.
+  const ears = []; const count1 = (what, info) => { for (const f of ears) try { f(what, info || {}); } catch (e) { console.warn('listener', e); } };
+  function pay(won, place) {
+    const n = M && M.pay ? M.pay(won, place) : won;
+    count1('finish', Object.assign({ id: M ? M.id : window.gunRace && document.body.classList.contains('gun-race') ? 'gun' : duel ? 'duel' : 'circuit', place, rivals: bots.length, time, map: mapNow(), won: bots.length > 0 && place === 1 }, M && M.info ? M.info(place) : {})); return n;
+  }
+
+  window.MODES = { toast, ears, count: count1, busy, start, finish, cards, extra, fresh, say, strip, page, send, money, mapNow, first: () => start(FIRST),
     get on() { return M; }, get quiet() { return !!(M && M.quiet); }, get callAt() { return M ? M.callAt : 0; },
-    hud: () => M && M.hud ? M.hud() : '', sub: () => M && M.sub ? M.sub() : '', pay: (won, place) => M && M.pay ? M.pay(won, place) : won, result: (place, laps) => M && M.result ? M.result(place, laps) : null };
+    hud: () => M && M.hud ? M.hud() : '', sub: () => M && M.sub ? M.sub() : '', pay, result: (place, laps) => M && M.result ? M.result(place, laps) : null };
 })();

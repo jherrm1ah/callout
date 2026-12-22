@@ -46,7 +46,7 @@ body.res-on #stage>:not(.gl):not(#rs):not(#coCard):not(.keep){visibility:hidden}
     const X = window.MODES && MODES.result ? MODES.result(rank(), laps) : null;
     on = true; settled = 0; const place = rank(), D = window.garageCall && garageCall.duel, two = bots.length === 1;
     rs.innerHTML = ''; rs.className = 'on' + (place === 1 ? ' win' : ''); document.body.classList.add('res-on');
-    const box = el('div', 'in', rs), hd = el('div', 'hd', box), pl = X && X.badge ? el('div', 'pl', hd, X.badge) : el('div', 'pl', hd, 'P' + place); if (!(X && X.badge)) el('small', '', pl, '/' + (bots.length + 1));
+    const box = el('div', 'in', rs), hd = el('div', 'hd', box); hd.style.cssText = `width:max-content;max-width:${Math.round(stage.clientWidth * .66)}px`; const pl = X && X.badge ? el('div', 'pl', hd, X.badge) : el('div', 'pl', hd, 'P' + place); if (!(X && X.badge)) el('small', '', pl, '/' + (bots.length + 1));
     const tx = el('div', '', hd); el('div', 'tt', tx, X ? X.title : two ? (place === 1 ? 'Duel won' : 'Duel lost') : TITLES[place - 1] || 'Finished');
     const record = !X && !two && time > 10 && best0 != null && time < best0;
     el('div', 'st', tx, X && X.sub ? X.sub : 'Time ' + clock(time) + (laps.length > 1 ? '  ·  Best lap ' + clock(Math.min(...laps)) : '') + (record ? '  ·  New personal best' : ''));
@@ -57,9 +57,11 @@ body.res-on #stage>:not(.gl):not(#rs):not(#coCard):not(.keep){visibility:hidden}
       el('b', '', w, i + 1); el('span', '', w, r.n); el('i', '', w, r.me ? clock(time) : Math.abs(d) + (d >= 0 ? ' m ahead' : ' m behind'));
     });
     const cr = el('div', 'cr', box), c = el('b', '', cr, '+0'), say = el('span', '', cr, 'credits'); count2(c, window.lastWon || 0, 900); rs.pay = { c, say, D };
-    const bt = el('div', 'bt', box);
+    const bt = el('div', 'bt', box); bt.style.cssText = `flex-wrap:wrap;width:max-content;max-width:${stage.clientWidth - 52}px`;
     if (!D) { const a = el('button', 'go', bt, 'Race again'); a.onclick = () => { shut(); document.getElementById('go').click(); }; }
+    if (window.CAREER) for (const [t, f] of CAREER.after(() => { shut(); home(); })) el('button', 'go2', bt, t).onclick = f;
     if (X && X.buttons) for (const [t, f] of X.buttons) el('button', '', bt, t).onclick = f;
+    if (window.REPLAY && REPLAY.ready) el('button', '', bt, 'Replay').onclick = () => REPLAY.play();
     if (window.SHARE) el('button', '', bt, 'Picture').onclick = () => SHARE.open(X, place, laps);
     const g = el('button', D ? 'go' : '', bt, D ? 'Continue' : 'Garage'); g.onclick = () => { shut(); home(); };
   }
@@ -120,5 +122,5 @@ body.res-on #stage>:not(.gl):not(#rs):not(#coCard):not(.keep){visibility:hidden}
     if (!garage && !on && $m.style.display === 'flex' && !done) menu(); else if ($m.classList.contains('pz') && (garage || $m.style.display === 'none')) { $m.classList.remove('pz'); if (!garage) $m.classList.remove('set'); }
     if ($m.classList.contains('set')) { sort(); if (slid) slider(); }
   }
-  window.polish = { frame, get results() { return on; } };
+  window.polish = { frame, leave() { shut(); home(); }, get results() { return on; } };
 })();

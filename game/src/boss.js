@@ -3,7 +3,7 @@
 (() => {
   if (!window.MODES || !window.callout || !window.LOOKS || !window.CARLAB) return;
   const CO = window.callout, FIVE = ['NEONDAY', 'FRACTAL', 'KADA', 'ORBIT', 'VOLT'], NAME = 'OMEN', TOP = 48.5;
-  const book = () => { try { return JSON.parse(load('apex-duels') || '{}') || {}; } catch (e) { return {}; } }, left = () => { const b = book(); return FIVE.filter((n) => !(b[n] && b[n].w > 0)); };
+  const book = () => { try { return JSON.parse(load('apex-duels') || '{}') || {}; } catch (e) { return {}; } }, left = () => { const b = book(); return FIVE.filter((n) => !(b[n] && b[n].w > 0 || window.CAREER && CAREER.beat(n))); };
   const rec = (() => { try { const r = JSON.parse(load('apex-boss') || '{}'); return { w: r.w | 0, l: r.l | 0 }; } catch (e) { return { w: 0, l: 0 }; } })();
   let calls = 0;
   const DEF = {
@@ -21,5 +21,5 @@
     result: (place) => ({ title: place === 1 ? (DEF.first ? 'OMEN is beaten' : 'OMEN beaten again') : 'OMEN wins', sub: place === 1 && DEF.first ? 'First win: 10,000 credits. All six rivals have lost to you.' : `You ${rec.w}, OMEN ${rec.l}`, line: place === 1 ? 'I beat OMEN' : 'OMEN got me this time' }),
   };
   MODES.extra.push(() => { const l = left(), open = !l.length; return ['Boss: OMEN', open ? (rec.w ? `You ${rec.w}, OMEN ${rec.l}. Again?` : 'OMEN rings first, lies better and drives harder.') : `Beat ${l.length === 5 ? 'all five rivals' : l.join(', ')} in a duel to unlock.`, open ? '1 VS 1  |  UP TO +10,000' : `${5 - l.length} OF 5 BEATEN`, open ? () => MODES.start(DEF) : null]; });
-  window.boss = { start: () => !left().length && MODES.start(DEF), left, rec, DEF };
+  window.boss = { start: (map) => !left().length && MODES.start(map == null ? DEF : Object.assign({}, DEF, { map })), left, rec, DEF };
 })();

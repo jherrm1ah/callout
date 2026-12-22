@@ -1,0 +1,27 @@
+'use strict';
+const test = require('node:test'), assert = require('node:assert'), fs = require('fs'), path = require('path');
+const Q = require('../shared/daily.js');
+
+test('three missions a day, one of each kind, and they change', () => {
+  const seen = new Set(); let same = 0, prev = '';
+  for (let k = 0; k < 120; k++) {
+    const day = Q.dayOf(new Date(2026, 11, 1 + k, 12)), a = Q.pick(day), ids = a.map((m) => m[0]);
+    assert.equal(a.length, 3); a.forEach((m, g) => assert.ok(Q.GROUPS[g].includes(m))); assert.deepEqual(Q.pick(day).map((m) => m[0]), ids);
+    if (ids.join() === prev) same++; prev = ids.join(); ids.forEach((i) => seen.add(i));
+  }
+  assert.equal(same, 0, 'never the same three two days running'); assert.equal(seen.size, Q.ALL.length, 'every mission comes up: ' + Q.ALL.filter((m) => !seen.has(m[0])).map((m) => m[0]));
+  assert.ok(Q.pick('rubbish').length === 3);
+});
+
+test('missions count the right things', () => {
+  const by = Object.fromEntries(Q.ALL.map((m) => [m[0], m[4]]));
+  assert.equal(by.win1('finish', { won: true }), 1); assert.equal(by.win1('finish', { won: false }), 0); assert.equal(by.win1('near', {}), 0);
+  assert.equal(by.duel1('finish', { won: true, rivals: 5 }), 0); assert.equal(by.duel1('finish', { won: true, rivals: 1 }), 1);
+  assert.equal(by.nitro20('nitro', { s: 1.5 }), 1.5); assert.equal(by.chase1('finish', { id: 'police', escaped: false }), 0); assert.equal(by.clean1('finish', { id: 'drag', clean: true }), 0);
+});
+
+test('the dispatcher only shows care when lying', () => {
+  const src = fs.readFileSync(path.join(__dirname, '../game/src/police.js'), 'utf8'), get = (n) => eval(new RegExp(`const ${n} = (\\[[^\\]]*\\])`).exec(src)[1]);
+  for (const l of get('TRUE_')) { assert.doesNotMatch(l, /safety/i); assert.match(l, /\{s\}/); assert.match(l, /\{o\}/); }
+  for (const l of get('LIE')) { assert.match(l, /for your own safety/i); assert.match(l, /\{s\}/); assert.match(l, /\{o\}/); }
+});
