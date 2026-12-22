@@ -112,7 +112,7 @@ The repo ships a `Dockerfile` (Node 22, non-root, health check on `/healthz`). A
 4. The server shuts down gracefully on SIGTERM, letting calls in progress finish for up to 10 seconds.
 5. Set `METRICS_TOKEN` and scrape `/metrics` (Prometheus format, per instance): calls started and failed, outcomes by engine, voicemail hang-ups, model errors, verification codes sent and approved, and how long players wait for the rival's first word (`callout_rival_first_token_ms_*`).
 
-The game page (about 8 MB, assets inlined) is gzipped once in memory and served with an ETag, so repeat visits are a 304.
+The page itself is about 12 KB and shows the loading screen at once. Everything else is in `dist/a/` under names that carry a content hash, so browsers keep those files for good and a release only downloads what changed. A first visit is about 3 MB: `game/pack.js` packs the car and the sky (decoded in `game/src/loader.js`), and sounds load after the game is on screen.
 
 ### Vercel
 
@@ -149,7 +149,7 @@ The bodies, heads and hands start from [MakeHuman](http://www.makehumancommunity
 ## Layout
 
 - `game/src/index.html`: Apex Run game source. Asset slots are `@ASSET_n@` placeholders.
-- `game/assets/`: the binary assets (HDR sky, textures, car GLB, engine/SFX WAVs, car thumbnails). `manifest.json` maps each placeholder to its file.
+- `game/assets/`: the binary assets (HDR sky, textures, car GLB, engine/SFX WAVs, car thumbnails). `build.js` names and packs them. `game/vendor/`: three.js r128 (MIT).
 - `game/src/callout.js`: the in-game side of rival calls (phone card, trigger, effects, on-screen phone).
 - `game/src/garagecall.js`: the garage challenge: when a rival rings, the offer after the call, the duel and its prize.
 - `game/src/cars.js`: car bodies, wheels and wings. `game/src/looks.js`: garage options. `game/src/gear.js`: arena gear and its mounting sound. `game/src/controls.js`: keys, gamepad and touch. `game/src/fx.js`: post-processing. `game/src/entry.js`: the Race Entry screen and best times. `game/src/circuit.js`: timing tower, floodlights, trails, flag and fireworks. `game/src/real.js`: realism pass and instruments. `game/src/engine.js`: engine sound for each car and upgrade. `game/src/commentary.js`: live overtake commentary. `game/src/match.js` and `server/match.js`: private matches over the `/race` WebSocket (rooms live in one server process: with several instances, route `/race` by code to one instance or move the relay to Redis pub/sub). `game/src/railyard.js`: the Railyard circuit, its shortcut and the train. `game/src/stadium.js`: Stadium Battle.
@@ -160,5 +160,5 @@ The bodies, heads and hands start from [MakeHuman](http://www.makehumancommunity
 ## Build
 
 ```
-npm run build   # -> dist/index.html, a single self-contained page (rival calls use the on-screen phone when opened without the server)
+npm run build   # -> dist/index.html (small page, loading screen) and dist/a/ (scripts, car, sky, sounds)
 ```

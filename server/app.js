@@ -1,6 +1,7 @@
 // HTTP routes: the game page, player verification, callouts, and Twilio's webhooks.
 const http = require('http');
 const fs = require('fs');
+const path = require('path');
 const zlib = require('zlib');
 const crypto = require('crypto');
 const { Metrics } = require('./metrics');
@@ -103,6 +104,20 @@ function createApp({ cfg, store, makeClient, log = console, metrics = new Metric
     const gz = /\bgzip\b/.test(req.headers['accept-encoding'] || '');
     const body = gz ? pageCache.gz : pageCache.raw;
     res.writeHead(200, Object.assign(h, { 'Content-Length': body.length }, gz ? { 'Content-Encoding': 'gzip' } : {}));
+    res.end(req.method === 'HEAD' ? undefined : body);
+  }
+
+  // ---- its files: names carry a content hash, so browsers may keep them for good ----
+  const assets = new Map(), TYPES = { js: 'text/javascript; charset=utf-8', jpg: 'image/jpeg' };
+  function asset(req, res, name) {
+    let a = assets.get(name);
+    if (!a) {
+      let raw; try { raw = fs.readFileSync(path.join(path.dirname(cfg.page), 'a', name)); } catch { return send(res, 404, { error: 'Not found' }); }
+      const ext = name.split('.').pop();
+      a = { raw, gz: ext === 'js' ? zlib.gzipSync(raw, { level: 9 }) : null, type: TYPES[ext] || 'application/octet-stream' }; assets.set(name, a);
+    }
+    const gz = a.gz && /\bgzip\b/.test(req.headers['accept-encoding'] || ''), body = gz ? a.gz : a.raw;
+    res.writeHead(200, Object.assign({ 'Content-Type': a.type, 'Content-Length': body.length, 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff', Vary: 'Accept-Encoding' }, gz ? { 'Content-Encoding': 'gzip' } : {}));
     res.end(req.method === 'HEAD' ? undefined : body);
   }
 
@@ -216,6 +231,7 @@ function createApp({ cfg, store, makeClient, log = console, metrics = new Metric
     const p = url.pathname, m = req.method;
     try {
       if ((m === 'GET' || m === 'HEAD') && (p === '/' || p === '/index.html')) return page(req, res);
+      if ((m === 'GET' || m === 'HEAD') && /^\/a\/[\w-]+(\.\w+)+$/.test(p)) return asset(req, res, p.slice(3));
       if (m === 'GET' && p === '/metrics') {
         if (!cfg.metricsToken || req.headers.authorization !== 'Bearer ' + cfg.metricsToken) return send(res, 404, { error: 'not found' });
         return send(res, 200, metrics.text(), 'text/plain; version=0.0.4');

@@ -3,7 +3,7 @@
 (() => {
   if (typeof THREE === 'undefined' || typeof garageCam !== 'function' || !window.DRIVERS) return;
   const X = THREE, D = DRIVERS, me = D.me, AT = new X.Vector3(1.0, 200, 3.75), HAT = new X.Vector3(-.15, 201.02, 4.35);
-  const FACES = JSON.parse((document.getElementById('drv-faces') || {}).textContent || '{}');
+  const FACES = window.DRV.faces;
   let tab = 'driver', pv = null, lvl = null, shown = null, rot = 0, ls = 0, t = 0, msg = '', k = 0;
   const stage = new X.Group(); stage.visible = false; stage.userData.garage = 1; S.add(stage);
   // A lit plinth for the helmet and a soft contact shadow for the driver.

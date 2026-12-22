@@ -38,8 +38,8 @@
   const of = (id) => CAST.find((c) => c.id === id) || CAST[0], perk = (id) => me.sel === id;
 
   // ------------------------------------------------------------------ mesh data
-  const IDX = JSON.parse(document.getElementById('drv-index').textContent); let BUF = null;
-  function buf() { if (!BUF) { const e = document.getElementById('drv-data'), s = atob(e.textContent.trim()); BUF = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) BUF[i] = s.charCodeAt(i); BUF = BUF.buffer; e.remove(); } return BUF; }
+  const IDX = window.DRV.index;
+  const buf = () => window.ASSETS.now('drivers');
   const vec = (r, k) => { const a = new Int16Array(buf(), r[0], r[1]), o = new Float32Array(a.length); for (let i = 0; i < a.length; i++) o[i] = a[i] / k; return o; };
   const faces = (r) => new Uint16Array(buf(), r[0], r[1]);
 

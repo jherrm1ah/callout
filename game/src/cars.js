@@ -337,6 +337,32 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uLivC,lv);`;
   }
   const aeroOf = (root) => root.children.find((c) => c.name === 'aero');
   const geoCache = {};
+  // First hit on a geometry for rays along an axis, as Raycaster finds it. Triangles are sorted into a grid
+  // for each axis, so a ray tests a handful of them instead of the whole body.
+  function axisRays(geo) {
+    const P = geo.attributes.position, I = geo.index, n = I ? I.count : P.count, C = 48, grids = [], ry = new X.Ray(), hit = new V3(), a = new V3(), b = new V3(), c = new V3();
+    const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], get = [(i) => P.getX(i), (i) => P.getY(i), (i) => P.getZ(i)], at = (k) => I ? I.getX(k) : k;
+    for (let i = 0; i < P.count; i++) for (let k = 0; k < 3; k++) { const v = get[k](i); if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; }
+    const cell = (k, v) => Math.floor((v - lo[k]) / ((hi[k] - lo[k]) || 1) * C), clip = (v) => Math.max(0, Math.min(C - 1, v));
+    const grid = (ax) => grids[ax] || (grids[ax] = (() => {
+      const u = ax ? 0 : 1, w = ax === 2 ? 1 : 2, g = Array.from({ length: C * C }, () => []), e = 1e-6;
+      for (let t = 0; t < n; t += 3) {
+        const i = at(t), j = at(t + 1), k = at(t + 2), U = [get[u](i), get[u](j), get[u](k)], W = [get[w](i), get[w](j), get[w](k)];
+        const u0 = clip(cell(u, Math.min(...U) - e)), u1 = clip(cell(u, Math.max(...U) + e)), w0 = clip(cell(w, Math.min(...W) - e)), w1 = clip(cell(w, Math.max(...W) + e));
+        for (let y = w0; y <= w1; y++) for (let x = u0; x <= u1; x++) g[y * C + x].push(t);
+      }
+      return { u, w, g };
+    })());
+    return (o, d) => {
+      const { u, w, g } = grid(d.x ? 0 : d.y ? 1 : 2), O = [o.x, o.y, o.z]; if (O[u] < lo[u] || O[u] > hi[u] || O[w] < lo[w] || O[w] > hi[w]) return null;
+      ry.set(o, d); let best = Infinity, out = null;
+      for (const t of g[clip(cell(w, O[w])) * C + clip(cell(u, O[u]))]) {
+        a.fromBufferAttribute(P, at(t)); b.fromBufferAttribute(P, at(t + 1)); c.fromBufferAttribute(P, at(t + 2));
+        if (ry.intersectTriangle(a, b, c, false, hit)) { const q = o.distanceTo(hit); if (q < best) { best = q; out = hit.clone(); } }
+      }
+      return out && { point: out, distance: best };
+    };
+  }
   function build(id) {
     const q = Object.assign({ id }, SPEC[id]); q.xf = .85; q.xr = .875; mats();
     const U = { cp: { value: 0 }, liv: { value: 0 }, livC: { value: new X.Color(0x0b0b0d) }, tint: { value: 1 } };
@@ -345,8 +371,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uLivC,lv);`;
     const cabM = zoneMat(q.roof === 'black' ? Object.assign({}, q, { name: 'Roof', c: 0x08090b, met: .2, rou: .16, cc: 1 }) : q, cabZones(q), U), cab = new X.Mesh(G.cab, cabM); cab.castShadow = true; root.add(cab);
     const add = (g, m, x = 0, y = 0, z = 0, p = root) => { const o = new X.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; }, box = (w, h, d) => new X.BoxGeometry(w, h, d);
     // Rays against the plain body, for placing parts on it.
-    const probe = new X.Mesh(G.body, new X.MeshBasicMaterial({ side: X.DoubleSide })), rc = new X.Raycaster();
-    const ray = (o, d) => { rc.set(o, d); const h = rc.intersectObject(probe); return h.length ? h[0] : null; };
+    const ray = G.ray || (G.ray = axisRays(G.body));
     const top = (x, z) => { const h = ray(new V3(x, 3, z), new V3(0, -1, 0)); return h ? h.point : new V3(x, .7, z); };
     const side = (s, z, y) => { const h = ray(new V3(3 * s, y, z), new V3(-s, 0, 0)); return h ? h.point : new V3(s * .95, y, z); };
     const face = (s, x, y) => { const h = ray(new V3(x, y, 4 * s), new V3(0, 0, -s)); return h ? h.point : new V3(x, y, s * 2); };
