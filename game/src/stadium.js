@@ -1,4 +1,4 @@
-// Stadium Battle: six cars in a floodlit arena, three minutes, most knockouts wins.
+// Stadium Battle: six cars in one of five arenas (arenas.js), three minutes, most knockouts wins.
 //
 // Strategy comes from three layers:
 //  - Mystery crates hand out one weapon at a time (missiles, machine gun, mines,
@@ -19,10 +19,12 @@
   const g = (k, d) => { try { const r = eval(k); return r === undefined ? d : r; } catch (e) { return d; } };
   const AX = 0, AZ = -6000, RW = 70, CR = 1.55, MATCH = 180, PI = Math.PI;
   const ang = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const PIL = [[28, 28], [-28, 28], [28, -28], [-28, -28]].map(([a, b]) => ({ x: AX + a, z: AZ + b, r: 3.4 }));
-  const PADS = [0, 1, 2, 3].map((k) => { const a = k * PI / 2; return { x: AX + Math.sin(a) * 47, z: AZ + Math.cos(a) * 47, h: a + PI / 2 }; });
-  const CRATES = [...[0, 1, 2, 3].map((k) => [Math.sin(k * PI / 2) * 13, Math.cos(k * PI / 2) * 13]), ...[0, 1, 2, 3].map((k) => [Math.sin(k * PI / 2 + PI / 4) * 57, Math.cos(k * PI / 2 + PI / 4) * 57])]
-    .map(([a, b]) => ({ x: AX + a, z: AZ + b, on: true, t: 0, mesh: null }));
+  // The arena being fought in (arenas.js). Its shapes are measured from the middle of the floor.
+  const AS = window.ARENAS; let MAP = AS.LIST[0];
+  const lx = (q) => q - AX, lz = (q) => q - AZ;
+  const PADS = [], CRATES = [];
+  const pickMap = (k) => AS.LIST[Math.abs(k | 0) % AS.LIST.length];
+  const savedMap = () => { try { return Math.max(0, AS.LIST.findIndex((m) => m.id === localStorage.getItem('apex-arena'))); } catch (e) { return 0; } };
 
   const SK = {
     concept: { n: 'TITAN FORM', d: 'Transform into a walking mech: heavy armour, arm cannons, ground stomp.', col: '#ff9a2e' },
@@ -99,21 +101,9 @@
   function build() {
     if (AR.built) return; AR.built = true;
     const grp = new X.Group(); grp.visible = false; S.add(grp); G0 = grp;
-    // Floor: sealed concrete with tyre marks and painted rings, our own arena mark in the middle.
-    const floorT = cv(1024, 1024, (c, W) => {
-      c.fillStyle = '#56575a'; c.fillRect(0, 0, W, W);
-      for (let i = 0; i < 30000; i++) { const v = 70 + Math.random() * 40 | 0; c.fillStyle = `rgba(${v},${v},${v + 3},.35)`; c.fillRect(Math.random() * W, Math.random() * W, 2, 2); }
-      c.lineCap = 'round';
-      for (let i = 0; i < 90; i++) { c.strokeStyle = `rgba(15,15,17,${.08 + Math.random() * .15})`; c.lineWidth = 6 + Math.random() * 6; c.beginPath(); const cx = W / 2 + (Math.random() - .5) * 700, cy = W / 2 + (Math.random() - .5) * 700, r = 40 + Math.random() * 260, a = Math.random() * 7; c.arc(cx, cy, r, a, a + .6 + Math.random() * 2); c.stroke(); }
-      c.strokeStyle = 'rgba(240,240,236,.75)'; c.lineWidth = 6; for (const r of [480, 330]) { c.beginPath(); c.arc(W / 2, W / 2, r, 0, 7); c.stroke(); }
-      c.strokeStyle = 'rgba(255,90,40,.85)'; c.lineWidth = 14; c.beginPath(); c.arc(W / 2, W / 2, 120, 0, 7); c.stroke();
-      c.fillStyle = 'rgba(255,255,255,.9)'; c.font = '900 72px Inter,system-ui,sans-serif'; c.textAlign = 'center'; c.fillText('APEX', W / 2, W / 2 - 4); c.font = '800 38px Inter,system-ui,sans-serif'; c.fillStyle = 'rgba(255,90,40,.95)'; c.fillText('ARENA', W / 2, W / 2 + 44);
-    });
-    const floor = new X.Mesh(new X.CircleGeometry(RW + 1, 96), std({ map: floorT, roughness: .75, metalness: .05, color: 0xb0b0b0, envMapIntensity: .35 })); floor.rotation.x = -PI / 2; floor.position.set(AX, .03, AZ); floor.receiveShadow = true; grp.add(floor);
-    // Barrier wall with padded panels.
-    const wallT = cv(512, 64, (c) => { for (let x = 0; x < 512; x += 64) { c.fillStyle = (x / 64) % 2 ? '#d8d6d0' : '#c3261d'; c.fillRect(x, 0, 64, 64); } c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(0, 0, 512, 4); c.fillRect(0, 58, 512, 6); });
-    wallT.wrapS = X.RepeatWrapping; wallT.repeat.set(14, 1);
-    const wall = new X.Mesh(new X.CylinderGeometry(RW + .6, RW + .6, 2.2, 128, 1, true), std({ map: wallT, side: X.BackSide, roughness: .7 })); wall.position.set(AX, 1.1, AZ); grp.add(wall);
+    // Floor and barrier: each arena paints its own (useMap).
+    const floor = new X.Mesh(new X.CircleGeometry(RW + 1, 96), std({ roughness: .75, metalness: .05, color: 0xb0b0b0, envMapIntensity: .35 })); floor.rotation.x = -PI / 2; floor.position.set(AX, .03, AZ); floor.receiveShadow = true; grp.add(floor); AR.floor = floor;
+    const wall = new X.Mesh(new X.CylinderGeometry(RW + .6, RW + .6, 2.2, 128, 1, true), std({ side: X.BackSide, roughness: .7 })); wall.position.set(AX, 1.1, AZ); grp.add(wall); AR.wall = wall;
     const fence = new X.Mesh(new X.CylinderGeometry(RW + .8, RW + .8, 3.5, 128, 1, true), new X.MeshBasicMaterial({ color: 0x111316, transparent: true, opacity: .35, side: X.DoubleSide, wireframe: true })); fence.position.set(AX, 4, AZ); grp.add(fence);
     // The bowl: stepped concrete, rows of crowd, roof ring, floodlight banks.
     const prof = []; prof.push(new X.Vector2(RW + 1, 0)); for (let k = 0; k < 16; k++) { const r = RW + 4 + k * 1.9, y = 2.4 + k * 1.15; prof.push(new X.Vector2(r, y)); prof.push(new X.Vector2(r + 1.9, y)); } prof.push(new X.Vector2(RW + 40, 21)); prof.push(new X.Vector2(RW + 40, -1));
@@ -135,7 +125,7 @@
     const roof = new X.Mesh(new X.RingGeometry(RW + 18, RW + 42, 96, 1), std({ color: 0x24272d, side: X.DoubleSide, metalness: .5, roughness: .5 })); roof.rotation.x = PI / 2; roof.position.set(AX, 30, AZ); grp.add(roof);
     const lampM = glow(0xfff6e0), mast = std({ color: 0x8c9096, metalness: .7, roughness: .4 });
     for (let k = 0; k < 8; k++) { const a = k / 8 * 2 * PI + PI / 8, r = RW + 19; const b = new X.Mesh(new X.BoxGeometry(9, 2.6, .6), lampM); b.position.set(AX + Math.sin(a) * r, 29, AZ + Math.cos(a) * r); b.rotation.set(-.5, a + PI, 0, 'YXZ'); grp.add(b); }
-    for (let k = 0; k < 4; k++) { const a = k / 4 * 2 * PI + PI / 4, l = new X.SpotLight(0xfff1d6, 1.1, 230, .62, .6, 1.2); l.position.set(AX + Math.sin(a) * (RW + 15), 34, AZ + Math.cos(a) * (RW + 15)); l.target.position.set(AX - Math.sin(a) * 10, 0, AZ - Math.cos(a) * 10); grp.add(l); grp.add(l.target); }
+    for (let k = 0; k < 4; k++) { const a = k / 4 * 2 * PI + PI / 4, l = new X.SpotLight(0xfff1d6, 1.1, 230, .62, .6, 1.2); l.position.set(AX + Math.sin(a) * (RW + 15), 34, AZ + Math.cos(a) * (RW + 15)); l.target.position.set(AX - Math.sin(a) * 10, 0, AZ - Math.cos(a) * 10); grp.add(l); grp.add(l.target); (AR.lamps = AR.lamps || []).push(l); }
     const fill = new X.HemisphereLight(0xd7e2ff, 0x3a3430, .28); grp.add(fill);
     // Jumbotron over the centre.
     AR.scr = document.createElement('canvas'); AR.scr.width = 512; AR.scr.height = 288; AR.scrT = new X.CanvasTexture(AR.scr); AR.scrT.encoding = X.sRGBEncoding;
@@ -145,17 +135,11 @@
     for (let k = 0; k < 4; k++) { const p = new X.Mesh(new X.PlaneGeometry(15, 8.44), face); const a = k * PI / 2; p.position.set(Math.sin(a) * 7.85, 0, Math.cos(a) * 7.85); p.rotation.y = a; jt.add(p); }
     for (const [a, b] of [[-6, -6], [6, -6], [-6, 6], [6, 6]]) { const c = new X.Mesh(new X.CylinderGeometry(.06, .06, 12, 4), mast); c.position.set(a, 10, b); jt.add(c); }
     grp.add(jt); AR.jt = jt;
-    // Cover pillars.
-    const hz = cv(128, 64, (c) => { c.fillStyle = '#ffcf2e'; c.fillRect(0, 0, 128, 64); c.fillStyle = '#111'; for (let x = -64; x < 128; x += 32) { c.beginPath(); c.moveTo(x, 64); c.lineTo(x + 16, 64); c.lineTo(x + 80, 0); c.lineTo(x + 64, 0); c.fill(); } }); hz.wrapS = X.RepeatWrapping; hz.repeat.set(4, 1);
-    for (const p of PIL) { const m = new X.Mesh(new X.CylinderGeometry(p.r, p.r + .3, 6, 24), std({ color: 0x77787c, envMapIntensity: .3 })); m.position.set(p.x, 3, p.z); m.castShadow = m.receiveShadow = true; grp.add(m); const b = new X.Mesh(new X.CylinderGeometry(p.r + .32, p.r + .32, 1.2, 24, 1, true), std({ map: hz })); b.position.set(p.x, .6, p.z); grp.add(b); }
-    // Boost pads.
-    const padT = cv(128, 256, (c) => { c.fillStyle = '#062a33'; c.fillRect(0, 0, 128, 256); c.fillStyle = '#28f0ff'; for (let y = 20; y < 256; y += 80) { c.beginPath(); c.moveTo(64, y); c.lineTo(118, y + 50); c.lineTo(96, y + 50); c.lineTo(64, y + 22); c.lineTo(32, y + 50); c.lineTo(10, y + 50); c.fill(); } });
-    for (const p of PADS) { const m = new X.Mesh(new X.PlaneGeometry(4.5, 9), new X.MeshBasicMaterial({ map: padT, toneMapped: false, transparent: true, opacity: .9 })); m.rotation.set(-PI / 2, 0, p.h + PI, 'YXZ'); m.rotation.order = 'YXZ'; m.rotation.y = p.h + PI; m.rotation.x = -PI / 2; m.position.set(p.x, .06, p.z); grp.add(m); p.mesh = m; }
     // Mystery crates.
     const crT = cv(128, 128, (c) => { const r = c.createLinearGradient(0, 0, 128, 128); r.addColorStop(0, '#ff7a1a'); r.addColorStop(1, '#ff2f6d'); c.fillStyle = r; c.fillRect(0, 0, 128, 128); c.strokeStyle = '#fff'; c.lineWidth = 8; c.strokeRect(6, 6, 116, 116); c.fillStyle = '#fff'; c.font = '900 84px Inter,system-ui,sans-serif'; c.textAlign = 'center'; c.fillText('?', 64, 96); });
     const crM = new X.MeshBasicMaterial({ map: crT, toneMapped: false }), crG = new X.BoxGeometry(1.5, 1.5, 1.5);
     const haloT = radial([[0, 'rgba(255,150,60,.8)'], [1, 'rgba(255,80,40,0)']]);
-    for (const c of CRATES) { const m = new X.Mesh(crG, crM); m.position.set(c.x, 1.3, c.z); const s = new X.Sprite(new X.SpriteMaterial({ map: haloT, blending: X.AdditiveBlending, depthWrite: false })); s.scale.setScalar(4.5); m.add(s); grp.add(m); c.mesh = m; }
+    AR.boxes = Array.from({ length: Math.max(...AS.LIST.map((m) => m.crates.length)) }, () => { const m = new X.Mesh(crG, crM); m.visible = false; const s = new X.Sprite(new X.SpriteMaterial({ map: haloT, blending: X.AdditiveBlending, depthWrite: false })); s.scale.setScalar(4.5); m.add(s); grp.add(m); return m; });
     // Effect pools.
     AR.fireT = radial([[0, 'rgba(255,250,220,1)'], [.25, 'rgba(255,190,70,.95)'], [.6, 'rgba(255,80,20,.55)'], [1, 'rgba(120,20,0,0)']]);
     AR.smokeT = radial([[0, 'rgba(70,70,72,.75)'], [1, 'rgba(40,40,40,0)']]);
@@ -167,6 +151,20 @@
     AR.mineG = new X.CylinderGeometry(.55, .65, .22, 14); AR.mineM = std({ color: 0x24262b, metalness: .5 }); AR.mineL = glow(0xff2030);
     AR.shieldM = new X.MeshBasicMaterial({ color: 0x5fb8ff, transparent: true, opacity: .22, depthWrite: false, blending: X.AdditiveBlending, toneMapped: false });
     AR.shieldG = new X.SphereGeometry(2.9, 24, 16);
+  }
+
+  // Swap in an arena: its scenery is built the first time it is used.
+  const made = {}, kit = { X, cv, std, glow, radial };
+  function useMap(m) {
+    MAP = m; AR.map = m;
+    const q = made[m.id] = made[m.id] || Object.assign(AS.scene(m, kit), { floor: AS.floor(m, kit), wall: AS.barrier(m, kit) });
+    if (!q.grp.parent) { q.grp.position.set(AX, 0, AZ); G0.add(q.grp); }
+    for (const k in made) made[k].grp.visible = made[k] === q; AR.scene = q;
+    const f = AR.floor.material, w = AR.wall.material; f.map = q.floor; w.map = q.wall; f.roughness = m.ice ? .16 : m.wx ? .3 : .75; f.metalness = m.ice ? .1 : .05; f.envMapIntensity = m.ice ? .7 : m.wx ? .8 : .35; f.needsUpdate = w.needsUpdate = true;
+    for (const l of AR.lamps) l.color.set(m.lamp);
+    PADS.splice(0, PADS.length, ...m.pads.map((o) => ({ x: AX + o.x, z: AZ + o.z, h: o.h })));
+    AR.boxes.forEach((b) => { b.visible = false; });
+    CRATES.splice(0, CRATES.length, ...m.crates.map(([a, b], k) => { const mesh = AR.boxes[k]; mesh.position.set(AX + a, 1.3, AZ + b); return { x: AX + a, z: AZ + b, on: true, t: 0, mesh }; }));
   }
 
   // ------------------------------------------------------------------ sound
@@ -232,7 +230,7 @@
   }
 
   // ------------------------------------------------------------------ fighters
-  const spawnAt = (k) => { const a = k / 6 * 2 * PI + PI / 6; return { x: AX + Math.sin(a) * 55, z: AZ + Math.cos(a) * 55, h: a + PI }; };
+  const spawnAt = (k) => { const p = MAP.spawns[k % 6]; return { x: AX + p.x, z: AZ + p.z, h: p.h }; };
   function carOf(b) { if (b.car) return b.car; const n = (g('names', [])[ALL.indexOf(b)] || '').toUpperCase(); return RIVAL[n] || ['b8k', 'auron', 'b8v', 'veyronis', 'b8z'][ALL.indexOf(b) % 5]; }
   function makeFighters() {
     const nm = g('names', []), me = { i: 0, me: true, name: 'YOU', car: g('curCar', 'concept'), g: g('car'), b: null };
@@ -300,7 +298,7 @@
   function respawn(f) {
     // Spawn where the rivals are not.
     let best = 0, bd = -1; for (let k = 0; k < 6; k++) { const s = spawnAt(k); const d = Math.min(...enemies(f).map((o) => Math.hypot(o.x - s.x, o.z - s.z)), 999); if (d > bd) { bd = d; best = k; } }
-    const s = spawnAt(best); Object.assign(f, { x: s.x, z: s.z, h: s.h, v: 0, kx: 0, kz: 0, hp: 100, alive: true, inv: 2.2, last: null, emp: 0, slow: 0, stun: 0, revT: 0 }); armUp(f);
+    const s = spawnAt(best); f.mv = null; Object.assign(f, { x: s.x, z: s.z, h: s.h, v: 0, kx: 0, kz: 0, hp: 100, alive: true, inv: 2.2, last: null, emp: 0, slow: 0, stun: 0, revT: 0 }); armUp(f);
     if (f.me) { x = f.x; z = f.z; h = va = f.h; v = 0; window._cy = f.h; banner('', ''); }
   }
 
@@ -332,7 +330,7 @@
     for (const o of enemies(f)) { const dx = o.x - f.x, dz = o.z - f.z, d = Math.hypot(dx, dz); if (d > range) continue; const a = Math.abs(ang(Math.atan2(dx, dz) - f.h)); if (a > cone) continue; const s = d * (1 + a * 1.5); if (s < bs) { bs = s; best = o; } }
     return best;
   }
-  function blocked(ax, az, bx, bz) { for (const p of PIL) { const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz, t = clamp(((p.x - ax) * dx + (p.z - az) * dz) / (L || 1), 0, 1); if (Math.hypot(ax + dx * t - p.x, az + dz * t - p.z) < p.r) return true; } return false; }
+  const blocked = (ax, az, bx, bz) => AS.blocked(MAP, lx(ax), lz(az), lx(bx), lz(bz));
   function fire(f, remote) {
     if (!f.alive || !f.w || f.emp > 0 || AR.count > 0 || AR.over) return;
     const w = f.w;
@@ -379,7 +377,7 @@
       p.x += Math.sin(p.h) * p.sp * dt; p.z += Math.cos(p.h) * p.sp * dt; p.m.position.set(p.x, 1.1, p.z); p.m.rotation.y = p.h;
       if (Math.random() < .7) puff(p.x - Math.sin(p.h), 1.1, p.z - Math.cos(p.h), 1.1, .25);
       let hit = null; for (const o of AR.F) if (o !== p.o && o.alive && !mate(o, p.o) && Math.hypot(o.x - p.x, o.z - p.z) < 2.2) { hit = o; break; }
-      const wallHit = Math.hypot(p.x - AX, p.z - AZ) > RW - .5 || PIL.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < q.r + .2);
+      const wallHit = Math.hypot(p.x - AX, p.z - AZ) > RW - .5 || AS.inside(MAP, lx(p.x), lz(p.z), .2);
       if (hit || wallHit || p.life <= 0) {
         explode(p.x, p.z, .9);
         for (const o of AR.F) { if (!o.alive) continue; const d = Math.hypot(o.x - p.x, o.z - p.z); if (o === hit) { damage(o, p.dm || 30, p.o, 'a missile'); const kk = p.dm ? 5 : 16; knock(o, Math.sin(p.h) * kk, Math.cos(p.h) * kk); } else if (d < 6 && o !== p.o) damage(o, (p.dm ? 3 : 12) * (1 - d / 6), p.o, 'a missile'); }
@@ -502,7 +500,7 @@
   // Vanta: gone, then behind the target.
   function blink(f, tg) {
     sfx('whoosh', f.x, f.z, 1.2); puff(f.x, 1, f.z, 7, .5, 'glow'); ring(f.x, f.z, 5, 0xf2f4f6, .3);
-    if (tg && owns(f)) { let nx = tg.x - Math.sin(tg.h) * 6, nz = tg.z - Math.cos(tg.h) * 6; const r = Math.hypot(nx - AX, nz - AZ), M = RW - 4; if (r > M) { nx = AX + (nx - AX) * M / r; nz = AZ + (nz - AZ) * M / r; } for (const p of PIL) { const d = Math.hypot(nx - p.x, nz - p.z), m = p.r + 2.4; if (d < m) { nx = p.x + (nx - p.x) / (d || 1) * m; nz = p.z + (nz - p.z) / (d || 1) * m; } }
+    if (tg && owns(f)) { let nx = tg.x - Math.sin(tg.h) * 6, nz = tg.z - Math.cos(tg.h) * 6; { const q = AS.clear(MAP, lx(nx), lz(nz), 2.6); nx = AX + q[0]; nz = AZ + q[1]; }
       const hh = Math.atan2(tg.x - nx, tg.z - nz); f.x = nx; f.z = nz; f.h = hh; f.kx = f.kz = 0; f.inv = Math.max(f.inv, .5); if (f.me) { x = nx; z = nz; h = va = hh; v = Math.max(v, 16); window._cy = hh; } else f.v = Math.max(f.v, 16); }
     setTimeout(() => { if (!AR.on || !f.alive) return; sfx('shock', f.x, f.z); puff(f.x, 1, f.z, 8, .4, 'glow'); ring(f.x, f.z, 10, 0xf2f4f6, .4); for (const o of enemies(f)) { const dx = o.x - f.x, dz = o.z - f.z, d = Math.hypot(dx, dz); if (d < 10) { damage(o, 24 + 4 * f.slv, f, 'Phase Strike'); knock(o, dx / (d || 1) * 13, dz / (d || 1) * 13); } } }, 260);
   }
@@ -653,11 +651,18 @@
       }
     }
     if (t.rev && t.rev.alive) { t.rev = null; t.re = 0; }
-    let want = Math.atan2(t.goal.x - f.x, t.goal.z - f.z);
-    // Stay off the wall and out of the pillars.
-    const rc = Math.hypot(f.x - AX, f.z - AZ); if (rc > RW - 13) { const toC = Math.atan2(AX - f.x, AZ - f.z); want = toC + clamp(ang(want - toC), -.9, .9); }
-    for (const p of PIL) { const dx = p.x - f.x, dz = p.z - f.z, d = Math.hypot(dx, dz); if (d < 11) { const a = ang(Math.atan2(dx, dz) - f.h); if (Math.abs(a) < .7) want = f.h - Math.sign(a || 1) * .9; } }
-    const dh = ang(want - f.h), rate = 2.5 * (f.titan > 0 ? .75 : 1);
+    // Round the walls and pools: the route is worked out again each time the goal is.
+    if (t.goal !== t.for) { t.for = t.goal; t.wayT = 0; } t.wayT -= dt;
+    if (t.wayT <= 0) { t.wayT = .3; const q = AS.way(MAP, lx(f.x), lz(f.z), lx(t.goal.x), lz(t.goal.z)); t.via = { x: AX + q[0], z: AZ + q[1] }; }
+    let want = Math.atan2(t.via.x - f.x, t.via.z - f.z);
+    // Stay off the wall, out of the pillars and out of the metal.
+    const rc = Math.hypot(f.x - AX, f.z - AZ), dv = Math.hypot(t.via.x - f.x, t.via.z - f.z); if (rc > RW - MAP.edge[0]) { const toC = Math.atan2(AX - f.x, AZ - f.z); want = toC + clamp(ang(want - toC), -MAP.edge[1], MAP.edge[1]); }
+    for (const o of MAP.solids) { const q = AS.near(o, lx(f.x), lz(f.z)), long = o.x1 !== o.x2 || o.z1 !== o.z2; if (q.d < o.r + (long ? 5 : 7.6) && q.d < dv) { const a = ang(Math.atan2(AX + q.x - f.x, AZ + q.z - f.z) - f.h); if (Math.abs(a) < .7) want = f.h - Math.sign(long ? -ang(want - f.h) || a || 1 : a || 1) * .9; } }
+    { const o = AS.pool(MAP, lx(f.x), lz(f.z), 1); if (o) want = Math.atan2(lx(f.x) - o.x, lz(f.z) - o.z); }
+    // Nose against something and going nowhere: back out and try again.
+    t.stk = Math.abs(f.v) > 9 && Math.hypot(f.x - (t.px || 0), f.z - (t.pz || 0)) < Math.abs(f.v) * dt * .35 ? (t.stk || 0) + dt : Math.max(0, (t.stk || 0) - dt * 2); t.px = f.x; t.pz = f.z;
+    if (t.stk > .5) { t.stk = 0; t.back = .7; } if (t.back > 0) { t.back -= dt; f.v = -9; f.h += clamp(ang(want - f.h), -2 * dt, 2 * dt); return; }
+    const dh = ang(want - f.h), rate = (MAP.ice ? 2.1 : 2.5) * (f.titan > 0 ? .75 : 1);
     if (f.stun > 0) return;
     f.h += clamp(dh, -rate * dt, rate * dt);
     let top = t.top * (Math.abs(dh) > 1.3 ? .45 : 1) * (f.slow > 0 ? .5 : 1) * (f.titan > 0 ? .7 : 1); if (f.inferno > 0) top = 44;
@@ -694,10 +699,10 @@
     if (me.inferno > 0 && v < capV) v += 30 * dt;
     if (v > capV) v -= (v - capV) * Math.min(1, 3 * dt);
     { const c = window.CONTROLS, w = c ? c.steer() : (K.left ? 1 : 0) - (K.right ? 1 : 0); steer += (w - steer) * Math.min(1, dt * 8 * (c ? c.rate() : 1)); }
-    const sp = Math.abs(v), drift = K.drift && v > 10, latMax = 1.9 * tyreGrip() * (9.81 + DF() * v * v / CAR.mass);
+    const ice = MAP.ice, sp = Math.abs(v), drift = K.drift && v > 10, latMax = (ice ? 1.5 : 1.9) * tyreGrip() * (9.81 + DF() * v * v / CAR.mass);
     const capY = (drift ? latMax * 1.5 : latMax) / Math.max(sp, 1), want = steer * Math.min(sp / 5, 1) * (drift ? 2.3 : 1.9), yaw = clamp(want, -capY, capY);
     h += yaw * Math.sign(v) * dt;
-    let slip = ang(h - va); slip -= slip * Math.min(1, (drift ? 1.7 : 7) * tyreGrip() * dt); slip = clamp(slip, -.7, .7); va = h - slip; v -= v * Math.abs(slip) * (drift ? .2 : .45) * dt;
+    let slip = ang(h - va); slip -= slip * Math.min(1, (drift ? 1.7 : 7) * (ice ? .3 : 1) * tyreGrip() * dt); slip = clamp(slip, ice ? -.9 : -.7, ice ? .9 : .7); va = h - slip; v -= v * Math.abs(slip) * (ice ? .15 : drift ? .2 : .45) * dt;
     latA = yaw * sp; slide = Math.abs(slip);
     roll += rv * dt; rv += ((latA * .0032 - roll) * 120 - rv * 13) * dt; pitch += pv * dt; pv += ((-ax * .0028 - pitch) * 110 - pv * 12) * dt;
     x += Math.sin(va) * v * dt; z += Math.cos(va) * v * dt;
@@ -712,10 +717,17 @@
       if (into > 6) { f.v *= .55; if (into > 14) { damage(f, (into - 14) * .5, null, 'the wall'); sfx('crash', f.x, f.z, Math.min(1, into / 30)); } }
       if (!f.me) f.h = ang(f.h + clamp(ang(Math.atan2(-nx, -nz) - f.h), -1, 1) * Math.min(1, dt * 4));
     }
-    for (const p of PIL) {
-      const ex = f.x - p.x, ez = f.z - p.z, d = Math.hypot(ex, ez), m = p.r + CR;
-      if (d < m) { f.x = p.x + ex / d * m; f.z = p.z + ez / d * m; const into = -(Math.sin(f.h) * ex + Math.cos(f.h) * ez) / d * f.v; if (into > 6) { f.v *= .4; if (into > 14) { damage(f, (into - 14) * .5, null, 'a pillar'); sfx('crash', f.x, f.z, .8); } } }
+    for (const o of MAP.solids) {
+      const q = AS.near(o, lx(f.x), lz(f.z)), m = o.r + CR; if (q.d >= m) continue;
+      const nx = q.d > .01 ? (lx(f.x) - q.x) / q.d : 1, nz = q.d > .01 ? (lz(f.z) - q.z) / q.d : 0, into = -(Math.sin(f.h) * nx + Math.cos(f.h) * nz) * f.v;
+      f.x = AX + q.x + nx * m; f.z = AZ + q.z + nz * m; { const k = Math.min(0, f.kx * nx + f.kz * nz) * 1.6; f.kx -= nx * k; f.kz -= nz * k; }
+      if (into > 6) { f.v *= .4; if (into > 14) { damage(f, (into - 14) * .5, null, { pillar: 'a pillar', box: 'a container', crucible: 'a crucible', ice: 'the ice', berg: 'the ice' }[o.k] || 'a wall'); sfx('crash', f.x, f.z, .8); } }
     }
+    // Molten metal burns and drags; an Inferno car drives straight over it.
+    if (MAP.pools.length && f.alive && !(f.inferno > 0) && AS.pool(MAP, lx(f.x), lz(f.z))) {
+      f.v *= Math.exp(-1.1 * dt); f.burn = (f.burn || 0) + dt; if (Math.random() < dt * 25) puff(f.x + (Math.random() - .5) * 2, .8, f.z + (Math.random() - .5) * 2, 2.4, .4);
+      if (f.burn > .25) { f.burn = 0; if (owns(f)) { const own = f.last; damage(f, 5, null, 'the molten metal'); if (own && !f.alive) own.why = 'the molten metal'; } sfx('hit', f.x, f.z, .5); if (f.me && !(performance.now() - (AR.hotT || 0) < 2500)) { AR.hotT = performance.now(); if (f.alive) banner('MOLTEN METAL', '#ff7a1a', 'Get out!'); } }
+    } else f.burn = 0;
   }
   function carCarTick() {
     const F = AR.F.filter((f) => f.alive);
@@ -752,7 +764,7 @@
     if (AR.net && owns(f)) AR.net.send({ k: 'take', f: f.i, c: CRATES.indexOf(c), w });
     sfx('pickup', c.x, c.z, f.me ? 1 : .5);
     if (w === 'repair') { f.hp = Math.min(100, f.hp + 45); if (f.me) banner('REPAIR', '#6dff8a', '+45'); puff(f.x, 1.2, f.z, 5, .5, 'glow'); return; }
-    f.w = w; f.ammo = WP[w].a; f.gunT = 0; if (f.me) banner(WP[w].n, WP[w].col, w === 'shield' || w === 'shock' ? 'Press F to use' : 'Press F to fire');
+    f.w = w; f.ammo = WP[w].a; f.gunT = 0; if (f.me) banner(WP[w].n, WP[w].col, g('touch', false) ? 'Tap FIRE' : w === 'shield' || w === 'shock' ? 'Press F to use' : 'Press F to fire');
   }
   function padsTick(dt) {
     for (const f of AR.F) {
@@ -762,7 +774,7 @@
   }
   function arenaStep(dt) {
     const me = AR.F[0];
-    if (AR.count > 0) { const c0 = Math.ceil(AR.count); AR.count -= dt; const c1 = Math.ceil(AR.count); if (c1 !== c0) { if (c1 > 0) { banner(String(c1), '#fff'); sfx('mine', me.x, me.z, 2); } else { banner('FIGHT', '#ff5a1c', 'Most knockouts in 3 minutes wins'); sfx('boom', AX, AZ, .5); say('ar_go', 4); try { cheer = 1; } catch (e) {} } } }
+    if (AR.count > 0) { const c0 = Math.ceil(AR.count); AR.count -= dt; const c1 = Math.ceil(AR.count); if (c1 !== c0) { if (c1 > 0) { banner(String(c1), '#fff'); sfx('mine', me.x, me.z, 2); } else { banner('FIGHT', '#ff5a1c', MAP.pools.length ? 'Stay out of the molten metal' : MAP.ice ? 'Mind the ice' : 'Most knockouts in 3 minutes wins'); sfx('boom', AX, AZ, .5); say('ar_go', 4, { a: MAP.n.toLowerCase().replace(/(^| )\w/g, (q) => q.toUpperCase()) }); try { cheer = 1; } catch (e) {} } } }
     else if (!AR.over) {
       const t0 = AR.t; AR.t -= dt;
       if (t0 > 60 && AR.t <= 60) { say('ar_minute', 3); banner('ONE MINUTE', '#ffd23a'); }
@@ -782,7 +794,7 @@
         if (!owns(f)) netFollow(f, dt);
         else if (f.ai && f.alive && AR.count <= 0 && !AR.over) aiTick(f, dt);
         else f.v *= Math.exp(-2 * dt);
-        if (owns(f)) { f.x += Math.sin(f.h) * f.v * dt + f.kx * dt; f.z += Math.cos(f.h) * f.v * dt + f.kz * dt; }
+        if (owns(f)) { const a = MAP.ice ? f.mv = f.mv == null ? f.h : f.mv + ang(f.h - f.mv) * Math.min(1, dt * 3) : f.h; f.x += Math.sin(a) * f.v * dt + f.kx * dt; f.z += Math.cos(a) * f.v * dt + f.kz * dt; }
       }
       f.kx *= Math.exp(-3.2 * dt); f.kz *= Math.exp(-3.2 * dt);
       if (f.inferno > 0 && Math.random() < .8) puff(f.x - Math.sin(f.h) * 2, .9 + Math.random() * .6, f.z - Math.cos(f.h) * 2, 2.5 + Math.random() * 1.5, .35);
@@ -865,7 +877,7 @@ body.arena-on #coCard{top:calc(290px + var(--t,0px))!important}
 #arintro .gr b{display:block;font-size:14px}#arintro .pips i{display:inline-block;width:16px;height:5px;border-radius:2px;margin-left:4px;vertical-align:middle}
 #arintro .foot{position:sticky;bottom:0;padding:6px 0 8px;background:linear-gradient(#05081000,#050810 30%)}
 #arintro .gr button{margin:0;min-width:84px;background:#ffd23a;color:#111}#arintro .gr button:disabled{background:#fff2;color:#fff8;cursor:default}
-#arintro kbd{background:#fff2;border-radius:4px;padding:1px 6px;font-weight:700}`;
+#arintro{touch-action:pan-x pan-y}#arintro:not(.gear) .p{box-sizing:border-box;width:min(760px,100%)}#arh.tch .tb{right:calc(158px + var(--r,0px));bottom:calc(14px + var(--b,0px));flex-direction:column;gap:8px}#arh.tch .tb button{width:66px;height:66px}#arh.tch .me-box{left:calc(188px + var(--l,0px));right:calc(240px + var(--r,0px));width:auto;max-width:330px;margin:0 auto}#arh.tch kbd{display:none}body.arena-on.arena-tch #gauge,body.arena-on.arena-tch #spd{display:none!important}#arintro .maps{display:flex;gap:8px;overflow-x:auto;margin:10px 0 6px;padding-bottom:4px}#arintro .maps button{flex:0 0 auto;width:206px;margin:0;padding:8px;display:flex;gap:9px;align-items:center;text-align:left;background:#0b1220;border:2px solid #fff2;color:#fff;font-size:10.5px;line-height:1.35;font-weight:500}#arintro .maps button.on{border-color:#e8761f;background:#24170c}#arintro .maps canvas{width:72px;height:72px;flex:none}#arintro .maps b{display:block;font-size:13px;font-style:italic;font-weight:900}#arintro .maps i{display:block;font-style:normal;font-weight:800;font-size:9px;letter-spacing:1.2px;margin:1px 0 3px}#arintro kbd{background:#fff2;border-radius:4px;padding:1px 6px;font-weight:700}`;
   document.head.appendChild(css);
   const hudEl = document.createElement('div'); hudEl.id = 'arh';
   hudEl.innerHTML = `<div class="hurt"></div><canvas width="300" height="300"></canvas><div class="top"><div class="lbl">STADIUM BATTLE</div><div class="clock">3:00</div></div><div class="board"></div><div class="feed"></div>
@@ -875,7 +887,7 @@ body.arena-on #coCard{top:calc(290px + var(--t,0px))!important}
 <div class="tb"><button data-a="fire">FIRE</button><button data-a="skill">SKILL</button></div>`;
   const resEl = document.createElement('div'); resEl.id = 'arres';
   const introEl = document.createElement('div'); introEl.id = 'arintro';
-  const mount = () => { const st = document.getElementById('stage') || document.body; if (!hudEl.parentNode) { st.appendChild(hudEl); st.appendChild(resEl); st.appendChild(introEl); } };
+  const mount = () => { const st = document.getElementById('stage') || document.body; if (!hudEl.parentNode) { st.appendChild(hudEl); st.appendChild(resEl); st.appendChild(introEl); hudEl.classList.toggle('tch', g('touch', false)); } };
   const $h = (s) => hudEl.querySelector(s);
   let banT = 0;
   function banner(t, col, sub) { const b = $h('.ban'); b.querySelector('b').textContent = t; b.querySelector('b').style.color = col || '#fff'; b.querySelector('small').textContent = sub || ''; b.style.opacity = t ? 1 : 0; banT = performance.now() + 1800; }
@@ -912,15 +924,13 @@ body.arena-on #coCard{top:calc(290px + var(--t,0px))!important}
   }
   function radar() {
     const c = $h('canvas').getContext('2d'), S0 = 300 / (RW * 2 + 8), m = (px, pz) => [150 - (px - AX) * S0, 150 - (pz - AZ) * S0];
-    c.clearRect(0, 0, 300, 300); c.fillStyle = '#0b1220c0'; c.beginPath(); c.arc(150, 150, 148, 0, 7); c.fill(); c.strokeStyle = '#fff5'; c.lineWidth = 4; c.stroke();
-    c.fillStyle = '#9a9b9e'; for (const p of PIL) { const [a, b] = m(p.x, p.z); c.beginPath(); c.arc(a, b, p.r * S0, 0, 7); c.fill(); }
-    for (const p of PADS) { const [a, b] = m(p.x, p.z); c.fillStyle = '#28f0ff'; c.fillRect(a - 4, b - 4, 8, 8); }
+    c.clearRect(0, 0, 300, 300); AS.plan(c, MAP, 300);
     for (const k of CRATES) if (k.on) { const [a, b] = m(k.x, k.z); c.fillStyle = '#ff8a2a'; c.fillRect(a - 6, b - 6, 12, 12); }
     for (const f of AR.F) { if (!f.alive) { if (!f.gone && mate(f, AR.F[0])) { const [a, b] = m(f.x, f.z); c.fillStyle = '#4dff88'; c.fillRect(a - 3, b - 10, 6, 20); c.fillRect(a - 10, b - 3, 20, 6); } continue; } const [a, b] = m(f.x, f.z); c.save(); c.translate(a, b); c.rotate(-f.h + PI); c.fillStyle = f.me ? '#ffd23a' : mate(f, AR.F[0]) ? '#4dd8ff' : '#ff4a3a'; c.beginPath(); c.moveTo(0, 12); c.lineTo(8, -8); c.lineTo(-8, -8); c.fill(); c.restore(); }
   }
   function jumbotron() {
     const c = AR.scr.getContext('2d'); c.fillStyle = '#05070c'; c.fillRect(0, 0, 512, 288);
-    c.fillStyle = '#ff5a1c'; c.font = '900 30px Inter,system-ui,sans-serif'; c.textAlign = 'center'; c.fillText('APEX ARENA', 256, 40);
+    c.fillStyle = '#ff5a1c'; c.font = '900 30px Inter,system-ui,sans-serif'; c.textAlign = 'center'; c.fillText(MAP.n, 256, 40);
     c.fillStyle = '#fff'; c.font = '900 54px Inter,system-ui,sans-serif'; c.fillText(fmt(AR.t), 256, 98);
     c.font = '700 22px Inter,system-ui,sans-serif'; c.textAlign = 'left';
     if (AR.team) { c.textAlign = 'center'; c.font = '900 40px Inter,system-ui,sans-serif'; c.fillStyle = '#4dd8ff'; c.fillText(String(teamKO('H')), 150, 180); c.fillStyle = '#ff6a4a'; c.fillText(String(teamKO('R')), 362, 180); c.font = '700 20px Inter,system-ui,sans-serif'; c.fillStyle = '#dfe6f0'; c.fillText('HOME', 150, 214); c.fillText('RIVALS', 362, 214); c.fillText('TEAM KNOCKOUTS', 256, 250); AR.scrT.needsUpdate = true; return; }
@@ -933,7 +943,7 @@ body.arena-on #coCard{top:calc(290px + var(--t,0px))!important}
     ar_team: ['Team battle! Blue against red. Look after your teammates.', 'Two teams, one arena. Most knockouts as a team wins!'],
     ar_team_win: ['Your team wins the battle!', 'Victory for the home team!'],
     ar_team_lose: ['The rivals take it as a team. Better luck next time.'],
-    ar_go: ['Welcome to the Apex Arena! Six cars, three minutes. Fight!', 'The gates are open. Let the battle begin!'],
+    ar_go: ['Welcome to {a}! Six cars, three minutes. Fight!', '{a}. The gates are open. Let the battle begin!'],
     ar_ko_me: ['You wreck {a}! Knockout!', 'Down goes {a}! What a hit!', 'Knockout! {a} is out of the fight.'],
     ar_ko: ['{a} takes out {b}!', '{b} is wrecked by {a}!'],
     ar_dead: ['You are wrecked! Back in three.', 'You are out! Hang on, you will be back.'],
@@ -956,12 +966,17 @@ body.arena-on #coCard{top:calc(290px + var(--t,0px))!important}
   function intro() {
     mount(); const mine = g('curCar', 'concept'), CNn = g('CN', {});
     introEl.innerHTML = `<div class="p"><div style="letter-spacing:4px;font-size:12px;opacity:.6">EVENT</div><h2>STADIUM BATTLE</h2>
-<p style="opacity:.85;line-height:1.5">Six cars in a floodlit arena. Three minutes. Most knockouts wins. Grab the <b style="color:#ff8a2a">mystery crates</b> for weapons, use the pillars for cover, hit the <b style="color:#28f0ff">boost pads</b> to ram. Every car has its own special skill that charges as you fight.</p>
+<div class="maps">${AS.LIST.map((m, k) => `<button data-map="${k}" class="${k === savedMap() ? 'on' : ''}"><canvas width="180" height="180"></canvas><span><b>${m.n}</b><i style="color:${m.col}">${m.tag}</i>${m.d}</span></button>`).join('')}</div>
+<button style="background:#e8761f;color:#fff" data-go>Free for all</button><button style="background:#1f8fd8;color:#fff" data-team>Team battle 3 v 3</button><button style="background:#fff2;color:#fff" data-x>Back</button>
+<p style="opacity:.85;line-height:1.5">Six cars. Three minutes. Most knockouts wins. Grab the <b style="color:#ff8a2a">mystery crates</b> for weapons, use the walls for cover, hit the <b style="color:#28f0ff">boost pads</b> to ram. Every car has its own special skill that charges as you fight.</p>
 <p style="font-size:13px;opacity:.85">${window.CONTROLS ? [['up', 'gas'], ['down', 'brake'], ['left', 'left'], ['right', 'right'], ['nitro', 'nitro'], ['drift', 'handbrake'], ['fire', 'fire weapon'], ['skill', 'special skill']].map(([a, n]) => `<kbd>${window.CONTROLS.label(a)}</kbd> ${n}`).join(' · ') : ''}</p>
 <div class="grid">${Object.entries(SK).map(([k, s]) => `<div class="${k === mine ? 'mine' : ''}"><b style="color:${s.col}">${s.n}</b><span style="opacity:.6">${CNn[k] || k}${k === mine ? ` · your car · level ${lvl((g('UP', {}) || {}).skill)}/3` : ''}</span><br>${s.d}</div>`).join('')}</div>
-<button style="background:#e8761f;color:#fff" data-go>Free for all</button><button style="background:#1f8fd8;color:#fff" data-team>Team battle 3 v 3</button><button style="background:#fff2;color:#fff" data-x>Back</button>
 <p style="font-size:11px;opacity:.55">In a team battle, stop next to a wrecked teammate for two seconds to revive them, and use your skill within four seconds of a teammate's for a combo. Upgrade your car's skill in the Workshop, change car in the garage to change it. Play with friends: Private match, mode Battle or Team battle.</p></div>`;
-    introEl.style.display = 'flex';
+    introEl.style.display = 'flex'; introEl.scrollTop = 0;
+    introEl.querySelectorAll('[data-map]').forEach((b) => {
+      const k = +b.dataset.map; AS.plan(b.querySelector('canvas').getContext('2d'), AS.LIST[k], 180);
+      b.onclick = () => { try { localStorage.setItem('apex-arena', AS.LIST[k].id); } catch (e) {} introEl.querySelectorAll('[data-map]').forEach((q) => q.classList.toggle('on', q === b)); };
+    });
     introEl.querySelector('[data-go]').onclick = () => { gearUp({ team: false }); };
     introEl.querySelector('[data-team]').onclick = () => { gearUp({ team: true }); };
     introEl.querySelector('[data-x]').onclick = () => { introEl.style.display = 'none'; };
@@ -1011,10 +1026,11 @@ body.arena-on #coCard{top:calc(290px + var(--t,0px))!important}
     try { audio(); } catch (e) {}
     const ring = []; const RR = 50; for (let k = 0; k <= N; k++) { const a = k / N * 2 * PI; ring.push(new X.Vector3(AX + Math.sin(a) * RR, 0, AZ + Math.cos(a) * RR)); }
     const tans = ring.map((p, k) => { const a = k / N * 2 * PI; return new X.Vector3(Math.cos(a), 0, -Math.sin(a)); });
-    AR.keep = { P: P.slice(), D: D.slice(), len, tm, assist, bots: bots.slice(), MM: Object.assign({}, window.MM), mapVis: g('map2') ? map2.style.display : '', fogNear: S.fog.near, fogFar: S.fog.far };
+    AR.keep = { P: P.slice(), D: D.slice(), len, tm, assist, bots: bots.slice(), MM: Object.assign({}, window.MM), wx: g('wx', 0), mapVis: g('map2') ? map2.style.display : '', fogNear: S.fog.near, fogFar: S.fog.far };
     P.length = 0; D.length = 0; P.push(...ring); D.push(...tans); len = 2 * PI * RR; assist = false;
     bots.splice(0, bots.length, ...ALL); ALL.forEach((b) => { b.g.visible = true; });
-    tm = 2; try { setTime(); } catch (e) {}
+    AR.mapI = opts.map != null ? opts.map : savedMap(); useMap(pickMap(AR.mapI));
+    tm = MAP.tm; wx = MAP.wx || 0; try { setTime(); } catch (e) {}
     G0.visible = true; AR.on = true; AR.over = false; AR.t = opts.t || MATCH; AR.count = opts.count != null ? opts.count : 3.5; AR.feed = [];
     AR.net = opts.net || null; AR.team = !!(opts.team || (AR.net && AR.net.team)); AR.opts = opts;
     if (AR.net) { const raw = AR.net.raw; AR.net.send = (d) => raw(out(d)); }
@@ -1028,9 +1044,9 @@ body.arena-on #coCard{top:calc(290px + var(--t,0px))!important}
     for (const e of [g('hud'), g('map2'), g('board2')]) if (e && e.style) e.style.visibility = 'hidden';
     S.fog.near = 120; S.fog.far = 900;
     { const c = window.CONTROLS, f = hudEl.querySelector('[data-kf]'); if (c && f) f.textContent = c.label('fire'); }
-    hudEl.querySelector('.tb').style.display = g('touch', false) ? 'flex' : 'none';
+    { const t = g('touch', false); hudEl.querySelector('.tb').style.display = t ? 'flex' : 'none'; hudEl.classList.toggle('tch', t); document.body.classList.toggle('arena-tch', t); }
     document.body.classList.add('arena-on');
-    run = true; banner(AR.team ? 'TEAM BATTLE' : 'GET READY', AR.team ? '#4dd8ff' : '#fff', AR.team ? `${AR.F.filter((f) => f.side === 'H').length} v ${AR.F.filter((f) => f.side === 'R').length} · no friendly fire` : (SK[me.car] || SK.concept).n + ' charges as you fight');
+    run = true; banner(AR.team ? 'TEAM BATTLE' : MAP.n, AR.team ? '#4dd8ff' : '#fff', AR.team ? `${AR.F.filter((f) => f.side === 'H').length} v ${AR.F.filter((f) => f.side === 'R').length} · no friendly fire` : (SK[me.car] || SK.concept).n + ' charges as you fight');
     if (AR.team) setTimeout(() => say('ar_team', 3), 600);
   }
   function leave(quiet) {
@@ -1039,7 +1055,7 @@ body.arena-on #coCard{top:calc(290px + var(--t,0px))!important}
     for (const f of AR.F) { for (const w of (f.me ? g('wheels', []) : (f.b && f.b.ws) || [])) w.visible = true; if (f.kit) { f.g.remove(f.kit); f.kit = null; } liftModel(f, 0); if (f.sh) { f.g.remove(f.sh); f.sh = null; } if (f.b) f.b.g.rotation.set(0, 0, 0); }
     for (const p of AR.proj) G0.remove(p.m); for (const m of AR.mines) G0.remove(m.m); for (const s of AR.swords) G0.remove(s.s); for (const w of AR.wells) G0.remove(w.grp); for (const e of AR.fx) e.end(); for (const r of rings) G0.remove(r.m);
     AR.proj = []; AR.mines = []; AR.swords = []; AR.wells = []; AR.fx = []; rings.length = 0; for (const c of AR.combos) G0.remove(c.grp); AR.combos = [];
-    const k = AR.keep; if (k) { P.length = 0; D.length = 0; P.push(...k.P); D.push(...k.D); len = k.len; tm = k.tm; assist = k.assist; Object.assign(window.MM, k.MM); S.fog.near = k.fogNear; S.fog.far = k.fogFar; }
+    const k = AR.keep; if (k) { P.length = 0; D.length = 0; P.push(...k.P); D.push(...k.D); len = k.len; tm = k.tm; wx = k.wx; assist = k.assist; Object.assign(window.MM, k.MM); S.fog.near = k.fogNear; S.fog.far = k.fogFar; }
     for (const e of [g('hud'), g('map2'), g('board2')]) if (e && e.style) e.style.visibility = '';
     try { track = null; } catch (e) {}
     try { setTime(); } catch (e) {}
@@ -1170,7 +1186,7 @@ ${AR.net ? '' : '<button style="background:#e8761f;color:#fff" data-again>Battle
   const origStep = step;
   step = function (dt) { if (!AR.on) return origStep.apply(this, arguments); try { arenaStep(dt); } catch (e) { if (!window.__arErr) { window.__arErr = e; console.warn('arena', e); } } };
   const origLoop = loop;
-  loop = function () { const r = origLoop.apply(this, arguments); if (AR.on) { try { hudTick(); if (AR.jt) AR.jt.rotation.y += .003; } catch (e) { if (!window.__arHud) { window.__arHud = e; console.warn('arena hud', e); } } } return r; };
+  loop = function () { const r = origLoop.apply(this, arguments); if (AR.on) { try { hudTick(); if (AR.jt) AR.jt.rotation.y += .003; const n = performance.now() / 1000; if (AR.scene) AR.scene.tick(n, Math.min(.05, n - (AR.tkT || n))); AR.tkT = n; } catch (e) { if (!window.__arHud) { window.__arHud = e; console.warn('arena hud', e); } } } return r; };
   // Raise and pull back the camera while the player's car stands up as a Titan (runs just before the frame renders).
   if (typeof rainTick === 'function') {
     const rt = rainTick;
@@ -1197,5 +1213,5 @@ ${AR.net ? '' : '<button style="background:#e8761f;color:#fff" data-again>Battle
   try { const b = btn('Stadium Battle', $('m'), () => intro()); b.classList.add('gbk'); b.style.background = 'linear-gradient(90deg,#ff5a1c,#e8761f)'; b.style.color = '#fff'; b.style.fontWeight = '800'; } catch (e) {}
   if (/[?&]arena\b/.test(location.search)) { const t = setInterval(() => { if (!$('go').disabled) { clearInterval(t); intro(); } }, 300); }
 
-  Object.assign(AR, { enter, leave, intro, fire, skill, damage, knockout, respawn, take, finish, gearUp, buyGear, mountGear, rivalGear, regear: (b) => { const f = AR.F.find((q) => q.b === b); if (f) { f.gear = (b.look || {}).gear || null; f.car = (b.look || {}).car || f.car; wear(f); } }, comboName, SK, WP, CRATES, PIL, center: { x: AX, z: AZ }, standings });
+  Object.assign(AR, { enter, leave, intro, fire, skill, damage, knockout, respawn, take, finish, gearUp, buyGear, mountGear, rivalGear, regear: (b) => { const f = AR.F.find((q) => q.b === b); if (f) { f.gear = (b.look || {}).gear || null; f.car = (b.look || {}).car || f.car; wear(f); } }, comboName, SK, WP, CRATES, center: { x: AX, z: AZ }, standings });
 })();
