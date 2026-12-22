@@ -63,14 +63,18 @@
   const HEAD = `varying vec3 vP;uniform float uCp,uLiv,uTint;uniform vec3 uLivC;
 float sg2(vec2 p,vec2 a,vec2 b){vec2 q=p-a,e=b-a;return length(q-e*clamp(dot(q,e)/dot(e,e),0.,1.));}
 float ed(float d){float w=max(fwidth(d),.0008);return 1.-smoothstep(-w,w,d);}
+float ew(float d,float w){return 1.-smoothstep(-w,w,d);}
 `;
   const polyFn = (n, p) => `float ${n}(vec2 p){float d=1e9,s=1.;vec2 a,b;${p.map((v, i) => { const w = p[(i + 1) % p.length]; return `a=vec2(${f1(v[0])},${f1(v[1])});b=vec2(${f1(w[0])},${f1(w[1])});d=min(d,sg2(p,a,b));if((a.y>p.y)!=(b.y>p.y)&&p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x)s=-s;`; }).join('')}return s*d;}\n`;
+  // A pixel only works out the outlines it is near: each one is boxed first. (The pixel's size comes from the position, because
+  // the usual way, from the distance itself, goes wrong at the edge of a box.) Cars filling the screen cost far less for it.
+  const near = (i, p, v) => { const xs = p.p.map((q) => q[0]), ys = p.p.map((q) => q[1]), a = [Math.min(...xs), Math.min(...ys)], b = [Math.max(...xs), Math.max(...ys)], w = { side: 'wS', top: 'wT', front: 'wF' }[p.v]; return `if(${p.if ? '(' + p.if + ')&&' : ''}all(lessThan(abs(${v}-vec2(${f1((a[0] + b[0]) / 2)},${f1((a[1] + b[1]) / 2)})),vec2(${f1((b[0] - a[0]) / 2)},${f1((b[1] - a[1]) / 2)})+${w})))${p.to || 'blk'}=max(${p.to || 'blk'},ew(z${i}(${v}),${w}));`; };
   const VIEW = { side: 'vec2(vP.z,vP.y)', top: 'vec2(ax,vP.z)', front: 'vec2(ax,vP.y)' };
   function zoneMat(o, z, U) {
     const m = new X.MeshPhysicalMaterial({ name: o.name || 'Paint 1', color: o.c, metalness: o.met != null ? o.met : .45, roughness: o.rou != null ? o.rou : .22, clearcoat: o.cc != null ? o.cc : 1, clearcoatRoughness: .04, envMapIntensity: o.env || .8, side: X.DoubleSide });
     m.extensions = { derivatives: true };
-    let fn = '', main = 'float ax=abs(vP.x);float blk=0.,hol=0.,gls=0.,gap=0.,two=0.;';
-    (z.polys || []).forEach((p, i) => { fn += polyFn('z' + i, p.p); main += `if(${p.if || 'true'})${p.to || 'blk'}=max(${p.to || 'blk'},ed(z${i}(${VIEW[p.v]})));`; });
+    let fn = '', main = 'float ax=abs(vP.x);vec3 fw=fwidth(vP);float wS=max(length(fw.zy)*.85,.0008),wT=max(length(fw.xz)*.85,.0008),wF=max(length(fw.xy)*.85,.0008);float blk=0.,hol=0.,gls=0.,gap=0.,two=0.;';
+    (z.polys || []).forEach((p, i) => { fn += polyFn('z' + i, p.p); main += near(i, p, VIEW[p.v]); });
     (z.lines || []).forEach((l) => { for (let i = 0; i < l.p.length - 1; i++) main += `if(${l.if || 'true'})gap=max(gap,ed(sg2(${VIEW[l.v]},vec2(${l.p[i].map(f1)}),vec2(${l.p[i + 1].map(f1)}))-.0035));`; });
     main += (z.glsl || '') + 'blk=max(blk,hol);';
     const cut = (z.arch || []).map((a) => `if((abs(vP.x)>.79||(abs(vP.x)>.45&&vP.y<.6))&&distance(vP.zy,vec2(${f1(a[0])},${f1(WR + .01)}))<${f1(a[1])})discard;`).join('');

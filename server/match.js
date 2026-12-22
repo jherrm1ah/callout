@@ -6,13 +6,13 @@
 //
 // Messages, JSON, client to server:
 //   hello {name, car}            who you are (first message)
-//   create {mode, map}           new room; mode 'versus', 'team', 'battle' (Stadium Battle) or 'teambattle' (Stadium Battle, humans and AI allies against the rivals)
+//   create {mode, map}           new room; mode 'versus', 'team', 'battle' (Stadium Battle), 'teambattle' (Stadium Battle, humans and AI allies against the rivals) 'gunrace' (a race with guns, players only) or 'cashrun' (players only, most money banked wins)
 //   join {code}                  join a room
 //   set {mode?, map?}            host changes the room
 //   start {}                     host starts a race (two or more players)
 //   s {d, ai?}                   your car state, relayed to the others
-//   fin {time, place}            you crossed the line, and your place in the field
-//   e {d}                        a Stadium Battle event or car state, relayed to the others
+//   fin {time, place, score?}    you crossed the line, your place in the field, and in a Cash Run the money you banked
+//   e {d}                        a Stadium Battle, Gun Race or Cash Run event, relayed to the others
 //   near {on}                    host: let people on the same WiFi or hotspot see and join this room (off until asked)
 //   nearby {}                    which such rooms are there? Answer: nearby {list}
 //   ping {c}                     clock sync
@@ -32,7 +32,7 @@ const crypto = require('crypto');
 const { MemoryStore } = require('./store');
 
 const CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I/L
-const MODES = ['versus', 'team', 'battle', 'teambattle'];
+const MODES = ['versus', 'team', 'battle', 'teambattle', 'gunrace', 'cashrun'];
 const ROOM_TTL = 2 * 3600;
 
 function cleanName(s) {
@@ -41,6 +41,7 @@ function cleanName(s) {
 }
 const cleanCar = (s) => String(s || 'concept').replace(/[^\w-]/g, '').slice(0, 24) || 'concept';
 const cleanRep = (n) => Number.isFinite(n) ? Math.max(40, Math.min(100, Math.round(n))) : undefined;   // shown to friends only, never trusted
+const cleanScore = (n) => Math.max(0, Math.min(100000, Math.round(Number(n)) || 0));
 const cleanMode = (m) => MODES.includes(m) ? m : 'versus';
 const cleanMap = (m) => Math.max(0, Math.min(20, m | 0));
 const cleanCode = (c) => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
@@ -158,11 +159,11 @@ class Rooms {
     if (!room) throw err(403, 'Only the host can start.');
     return room;
   }
-  finish(code, id, time) {
+  finish(code, id, time, score) {
     const t = Number(time);
     return this.change(code, (r, out) => {
       if (!racing(r) || !(t > 0 && t < 3600) || !r.players.some((x) => x.id === id)) return;
-      if (r.race.times[id] == null) r.race.times[id] = t;
+      if (r.race.times[id] == null) { r.race.times[id] = t; if (r.mode === 'cashrun') (r.race.scores = r.race.scores || {})[id] = cleanScore(score); }
       this.settle(r, out);
     });
   }
@@ -172,7 +173,7 @@ class Rooms {
     r.race.over = true; out.result = this.result(r);
   }
   result(r) {
-    const order = Object.entries(r.race.times).sort((a, b) => a[1] - b[1]).map(([id, time]) => ({ id, time }));
+    const s = r.mode === 'cashrun' && r.race.scores, order = Object.entries(r.race.times).sort((a, b) => (s ? (s[b[0]] || 0) - (s[a[0]] || 0) : 0) || a[1] - b[1]).map(([id, time]) => (s ? { id, time, score: s[id] || 0 } : { id, time }));
     return { round: r.round, mode: r.mode, order };
   }
   view(r) {
@@ -339,8 +340,8 @@ function attachMatches(server, { store = new MemoryStore(), log = console, metri
         }
         case 'fin': {
           if (!h) break;
-          await tell(h, [{ t: 'fin', id: p.id, time: Number(m.time) || 0, place: Math.max(0, Math.min(99, m.place | 0)) }], { except: p.id });
-          const c = await rooms.finish(h.code, p.id, m.time);
+          await tell(h, [{ t: 'fin', id: p.id, time: Number(m.time) || 0, place: Math.max(0, Math.min(99, m.place | 0)), score: m.score == null ? undefined : cleanScore(m.score) }], { except: p.id });
+          const c = await rooms.finish(h.code, p.id, m.time, m.score);
           if (c.room && c.out.result) await tell(h, [{ t: 'result', result: c.out.result }], { room: c.room });
           break;
         }

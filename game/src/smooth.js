@@ -64,27 +64,32 @@
 
   // ---- lighter cars in the distance
   /** The same surface with every vertex snapped to a grid of `cell` metres and the collapsed triangles dropped. */
-  function thin(g, cell) {
+  function thin(g, cell) { const it = thinning(g, cell); for (;;) { const r = it.next(); if (r.done) return r.value; } }
+  function* thinning(g, cell) {
     const p = g.attributes.position, idx = g.index, N = p.count, map = new Map(), to = new Int32Array(N), keep = [];
     for (let i = 0; i < N; i++) {
-      const nr = g.attributes.normal, side = nr ? (nr.getX(i) > .5 ? 1 : nr.getX(i) < -.5 ? 2 : 0) + (nr.getY(i) > .5 ? 3 : nr.getY(i) < -.5 ? 6 : 0) + (nr.getZ(i) > .5 ? 9 : nr.getZ(i) < -.5 ? 18 : 0) : 0;
+      if (i % 1500 === 1499) yield; const nr = g.attributes.normal, side = nr ? (nr.getX(i) > .5 ? 1 : nr.getX(i) < -.5 ? 2 : 0) + (nr.getY(i) > .5 ? 3 : nr.getY(i) < -.5 ? 6 : 0) + (nr.getZ(i) > .5 ? 9 : nr.getZ(i) < -.5 ? 18 : 0) : 0;
       const k = (Math.round(p.getX(i) / cell) + 512) + (Math.round(p.getY(i) / cell) + 512) * 1024 + (Math.round(p.getZ(i) / cell) + 512) * 1048576 + side * 1073741824;
       let j = map.get(k); if (j === undefined) { j = keep.length; map.set(k, j); keep.push(i); } to[i] = j;
     }
-    const out = [], M = idx ? idx.count : N; for (let i = 0; i < M; i += 3) { const a = to[idx ? idx.getX(i) : i], b = to[idx ? idx.getX(i + 1) : i + 1], c = to[idx ? idx.getX(i + 2) : i + 2]; if (a !== b && b !== c && a !== c) out.push(a, b, c); }
-    const r = new X.BufferGeometry(); for (const nm in g.attributes) { const s = g.attributes[nm], z = s.itemSize, arr = new Float32Array(keep.length * z); keep.forEach((v0, j) => { for (let q = 0; q < z; q++) arr[j * z + q] = q === 0 ? s.getX(v0) : q === 1 ? s.getY(v0) : q === 2 ? s.getZ(v0) : s.getW(v0); }); r.setAttribute(nm, new X.BufferAttribute(arr, z)); }
+    const out = [], M = idx ? idx.count : N; yield; for (let i = 0; i < M; i += 3) { if (i % 9000 === 8997) yield; const a = to[idx ? idx.getX(i) : i], b = to[idx ? idx.getX(i + 1) : i + 1], c = to[idx ? idx.getX(i + 2) : i + 2]; if (a !== b && b !== c && a !== c) out.push(a, b, c); }
+    const r = new X.BufferGeometry(); for (const nm in g.attributes) { yield; const s = g.attributes[nm], z = s.itemSize, arr = new Float32Array(keep.length * z); keep.forEach((v0, j) => { for (let q = 0; q < z; q++) arr[j * z + q] = q === 0 ? s.getX(v0) : q === 1 ? s.getY(v0) : q === 2 ? s.getZ(v0) : s.getW(v0); }); r.setAttribute(nm, new X.BufferAttribute(arr, z)); }
     r.setIndex(out); r.boundingSphere = g.boundingSphere && g.boundingSphere.clone(); return r;
   }
   const lows = new WeakMap(), sc3 = new X.Vector3(), tris = (g) => (g.index ? g.index.count : g.attributes.position ? g.attributes.position.count : 0) / 3;
-  const FAR = 38, HIDE = .007, seen = new Map();
-  let todo = [];
+  const MID = .045, LOW = .085, FAR = 38, HIDE = .007, seen = new Map();
+  // Two simpler versions of each large part: one for a rival close by on a phone, one for the distance. Made in slices.
+  const asked = new Set();
+  function* simplify(g) {
+    try { const n = tris(g), low = yield* thinning(g, LOW), mid = yield* thinning(g, MID); lows.set(g, { low: tris(low) < n * .6 ? low : g, mid: tris(mid) < n * .85 ? mid : g }); } catch (e) { lows.set(g, { low: g, mid: g }); } asked.delete(g);
+  }
   function parts(b) {                                                    // the car's meshes with their sizes, listed again when it is restyled
     const c = seen.get(b), T = now(); if (c && T < c.until) return c.list;
     const L = []; b.g.traverse((o) => {
       if (!o.isMesh || o.userData.far || o.userData.joined || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material) || !o.geometry.attributes.position) return;
-      if (o.userData.full && o.geometry !== o.userData.full && o.geometry !== lows.get(o.userData.full)) o.userData.full = null;   // restyled
+      if (o.userData.full && o.geometry !== o.userData.full && !Object.values(lows.get(o.userData.full) || {}).includes(o.geometry)) o.userData.full = null;   // restyled
       const full = o.userData.full || o.geometry; if (!full.boundingSphere) full.computeBoundingSphere(); o.getWorldScale(sc3);
-      const r = full.boundingSphere.radius * Math.max(sc3.x, sc3.y, sc3.z), big = tris(full) > 3000 && !Object.keys(full.morphAttributes || {}).length; if (big && !lows.has(full) && !todo.includes(full)) todo.push(full);
+      const r = full.boundingSphere.radius * Math.max(sc3.x, sc3.y, sc3.z), big = tris(full) > 3000 && !Object.keys(full.morphAttributes || {}).length; if (big && !lows.has(full) && !asked.has(full)) { asked.add(full); slices.push(simplify(full)); }
       L.push({ o, r: /^(Rim|Tire)/.test(o.material.name) ? r * 2 : r, full, big });
     });
     seen.set(b, { list: L, until: T + 900 + Math.random() * 300 }); return L;
@@ -178,6 +183,7 @@
 
   // ---- shaders made ready while the player looks around the garage, so no screen or race waits for them
   function* warm() {
+    for (const b of [...bots]) { yield; gloss(parts(b)); }
     const seenM = new Set(), list = []; S.traverse((o) => { for (const m of o.material ? [].concat(o.material) : []) { const k = m.uuid + (o.isInstancedMesh ? 'i' : '') + (o.isSkinnedMesh ? 's' : ''); if (!seenM.has(k)) { seenM.add(k); list.push(o); } } });
     const part = Object.create(S); let one = null; part.traverse = (f) => f(one);
     for (const o of list) { yield; while (run && !garage) yield 1; one = o; R.compile(part, cam); }
@@ -216,14 +222,22 @@
     const k = pg + innerWidth + 'x' + innerHeight + R.getPixelRatio(), T = now(); if (k !== cover) { cover = k; since = 0; } if (since++ < 2 || T - last2 > 1500) { last2 = T; return false; } return true;
   }
 
+  /** Below High, rivals have one layer of paint to work out for every pixel, not two. Smoother paint makes up for the lost shine. */
+  function gloss(L) {
+    for (const q of L) { const m = q.o.material, u = m.userData; if (!m.isMeshPhysicalMaterial || !u || !u.u) continue;
+      if (gfx < 2) { if (m.clearcoat > 0) { u.coat = [m.clearcoat, m.roughness]; m.clearcoat = 0; m.roughness = Math.min(m.roughness, Math.max(.12, m.roughness * .7)); m.needsUpdate = true; } } else if (u.coat) { if (!m.clearcoat) { [m.clearcoat, m.roughness] = u.coat; m.needsUpdate = true; } u.coat = null; } }
+  }
+
   let tick = 0;
   function cars() {
     const k = bots.length && tick % bots.length, b = bots[k]; if (!b || !b.g.visible) return;
     const d = b.g.position.distanceTo(cam.position) * (cam.fov ? cam.fov / 60 : 1), near = garage || (typeof cer !== 'undefined' && cer);
-    const L = parts(b), F = PLAINCAR && farMesh(b, L), reach = gfx === 2 ? 38 : gfx === 1 ? 20 : 14, far = !!F && !near && d > (F.visible ? reach - 3 : reach); if (F) F.visible = far; if (X.Mesh) join(b.g, b.ws || [], !near && !far);
+    const L = parts(b), F = PLAINCAR && farMesh(b, L), rank2 = bots.reduce((n, o) => n + (o !== b && o.g.visible && o.g.position.distanceToSquared(cam.position) < b.g.position.distanceToSquared(cam.position) ? 1 : 0), 0),
+      // In a bunch only the nearest rivals are worth all their parts; the picture would stutter exactly when it is busiest.
+      reach = gfx === 2 ? (rank2 < 2 ? 38 : 22) : (gfx === 1 ? 18 : 13) - (rank2 < 1 ? 0 : rank2 < 2 ? 4 : 8), far = !!F && !near && d > (F.visible ? reach - 3 : reach); if (F) F.visible = far; if (!garage) gloss(L); if (X.Mesh) join(b.g, b.ws || [], !near && !far);
     for (const q of L) {
       q.o.layers.mask = !(far && !q.paint && (q.in || q.r <= .09)) && (near || q.r > d * HIDE) && !q.o.userData.gone ? 1 : 0;
-      if (q.big) { const low = lows.get(q.full), g = !near && low && (far || d > (q.o.geometry === low ? FAR - 4 : FAR)) ? low : q.full; if (q.o.geometry !== g) { q.o.userData.full = q.full; q.o.geometry = g; } }
+      if (q.big) { const v = lows.get(q.full), g = near || !v ? q.full : far || d > (q.o.geometry === v.low ? FAR - 4 : FAR) ? v.low : gfx < 2 ? v.mid : q.full; if (q.o.geometry !== g) { q.o.userData.full = q.full; q.o.geometry = g; } }
     }
   }
   // Parts nobody sees the shadow of: anything small, or inside the car.
@@ -237,8 +251,7 @@
     // Trees, posts and crowds are many copies in one mesh; three.js measures only the first copy and would hide the rest with it.
     if (tick % 45 === 1 && typeof S !== 'undefined') for (const o of S.children) if (o.isInstancedMesh) o.frustumCulled = false;
     if (tick % 45 === 0) shade();
-    if (todo.length && tick % 4 === 0) { const g = todo.shift(); try { const low = thin(g, .085); lows.set(g, tris(low) < tris(g) * .6 ? low : g); } catch (e) { lows.set(g, g); } }
   }
   if (typeof btn === 'function' && typeof $ === 'function' && $('m')) { const name = () => 'Frame rate: ' + (only30 ? 'Steady 30' : 'Auto'), q = btn('Frame rate', $('m'), () => { only30 = !only30; put('apex-rate', only30 ? '30' : 'auto'); if (!only30) { half = false; put('apex-half', 0); } best = -1; lock = 0; clear(); q.textContent = name(); }); q.textContent = name(); }
-  window.smooth = { frame: each, skip, covered, get warm() { return warmed === 2; }, arena(G0) { slices.push(warmArena(G0)); }, thin, judge, get steady() { return slowly(); }, get refresh() { return refresh; }, get level() { return at; }, get levels() { return list; }, get base() { return base; }, get waiting() { return todo.length; } };
+  window.smooth = { frame: each, skip, covered, get warm() { return warmed === 2; }, arena(G0) { slices.push(warmArena(G0)); }, thin, judge, get steady() { return slowly(); }, get refresh() { return refresh; }, get level() { return at; }, get levels() { return list; }, get base() { return base; }, get waiting() { return asked.size; } };
 })();
