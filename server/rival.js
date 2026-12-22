@@ -163,12 +163,16 @@ class RivalBrain {
     } finally {
       if (this.ctrl === ctrl) this.ctrl = null;
     }
-    this.messages.push({ role: 'assistant', content: final.content });
     if (final.stop_reason === 'refusal') return { refusal: true };
-    if (final.stop_reason === 'max_tokens') return {};
-    const use = final.content.find(b => b.type === 'tool_use' && b.name === DECIDE_TOOL.name);
-    const choice = use && use.input && use.input.choice;
-    return choice === 'bluff' || choice === 'accept' ? { choice } : {};
+    const use = final.content.find(b => b.type === 'tool_use');
+    const choice = final.stop_reason === 'tool_use' && use && use.name === DECIDE_TOOL.name && use.input && use.input.choice;
+    if (choice === 'bluff' || choice === 'accept') return { choice };
+    // Cut off, or never matched the schema: no decision this turn. A tool call without a result must not go back
+    // to the model, so that turn is kept as what was said out loud.
+    const said = final.content.filter(b => b.type === 'text').map(b => b.text).join('').trim();
+    const bad = use || final.stop_reason === 'schema_enforcement_failed' || !final.content.length;
+    this.messages.push({ role: 'assistant', content: bad ? said || '(no reply)' : final.content });
+    return {};
   }
 }
 

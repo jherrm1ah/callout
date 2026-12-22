@@ -53,7 +53,7 @@
     }
     if (kind === 'rack') {
       const y = S.top(0, -.62).y, p = part([0, 2.4, -.4]); add(p, box(.62, .05, .5), M.dark, 0, y + .05, -.62); add(p, new X.CylinderGeometry(.13, .17, .12, 18), M.steel, 0, y + .12, -.62);
-      if (l === 1) { const q = part([0, 1.6, 1.2]); for (const s of [-1, 1]) { add(q, box(.09, .12, .42), M.dark, s * .1, y + .24, -.62); add(q, new X.CylinderGeometry(.022, .022, .62, 10).rotateX(PI / 2), M.steel, s * .1, y + .25, -.16); add(q, new X.CylinderGeometry(.034, .034, .12, 10).rotateX(PI / 2), M.dark, s * .1, y + .25, .13); } add(q, box(.16, .1, .2), M.haz, 0, y + .24, -.74); }
+      if (l === 1) for (const k of [-1, 1]) { const q = part([k * 1.6, 1.4, -1]); add(q, box(.2, .26, .4), M.dark, k * .19, y + .29, -.72); add(q, box(.21, .05, .06), M.haz, k * .19, y + .36, -.6); add(q, box(.21, .05, .06), M.haz, k * .19, y + .36, -.84); add(q, new X.CylinderGeometry(.014, .014, .16, 8).rotateX(PI / 2), M.steel, k * .19, y + .45, -.72); }
       else { const n = l, q = part([0, 1.2, -1.8]); for (const s of [-1, 1]) { const w = l === 3 ? .27 : .2, h = l === 3 ? .27 : .2; add(q, box(w, h, .74), M.dark, s * .27, y + .27, -.56); add(q, box(w + .02, .05, .1), M.haz, s * .27, y + .27 + h / 2, -.56); const m = l === 3 ? [[-.06, .06], [.06, .06], [0, -.06]] : [[0, 0]]; for (const [a, b] of m) { const r = l === 3 ? .046 : .07; add(q, new X.CylinderGeometry(r, r, .04, 16).rotateX(PI / 2), M.steel, s * .27 + a, y + .27 + b, -.18); add(q, new X.ConeGeometry(r * .82, .14, 14).rotateX(PI / 2), M.red, s * .27 + a, y + .27 + b, -.1); } } add(q, box(.3, .05, .1), M.steel, 0, y + .24, -.6); }
     }
     if (kind === 'shield') {
@@ -97,23 +97,17 @@
   // ---- the mounting sound, timed to the animation (count = how many parts lock on)
   function sound(kind, level, count = 1) {
     let c; try { audio(); c = A; } catch (e) { return false; } if (!c || !snd) return false; if (c.state === 'suspended') c.resume();
-    const t0 = c.currentTime + .02, bus = c.createGain(); bus.gain.value = .9; const cmp = c.createDynamicsCompressor(); cmp.threshold.value = -14; cmp.ratio.value = 4; bus.connect(cmp); cmp.connect(snd.out);
-    const env = (t, a, peak, d) => { const g = c.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + a + d); g.connect(bus); return g; };
-    const osc = (type, f0, f1, t, d, peak, a = .005, filt) => { const o = c.createOscillator(), g = env(t, a, peak, d); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(1, f1), t + d); if (filt) { const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = filt; f.Q.value = 1.2; o.connect(f); f.connect(g); } else o.connect(g); o.start(t); o.stop(t + a + d + .05); };
-    const nb = c.createBuffer(1, c.sampleRate, c.sampleRate), dt = nb.getChannelData(0); for (let i = 0; i < dt.length; i++) dt[i] = Math.random() * 2 - 1;
-    const noise = (type, f, q, t, d, peak, a = .002) => { const s = c.createBufferSource(), fl = c.createBiquadFilter(), g = env(t, a, peak, d); s.buffer = nb; s.loop = true; fl.type = type; fl.frequency.value = f; fl.Q.value = q; s.connect(fl); fl.connect(g); s.start(t, Math.random() * .8); s.stop(t + a + d + .05); };
-    const clang = (t, f, v, ring = .5) => { osc('sine', 130, 42, t, .22, .9 * v); noise('lowpass', 900, .7, t, .08, .8 * v); [1, 2.32, 3.86, 5.43, 7.1].forEach((r, i) => osc('sine', f * r * (1 + (Math.random() - .5) * .01), f * r * .995, t, ring / (1 + i * .5), .22 * v / (1 + i * .55), .001)); };
-    const wrench = (t, n, v = .35) => { for (let i = 0; i < n; i++) { noise('bandpass', 2600, 2.5, t + i * .036, .022, v); osc('square', 190, 150, t + i * .036, .02, v * .3, .002, 900); } };
-    const servo = (t, d, f0, f1) => { osc('sawtooth', f0, f1, t, d, .13, .04, f1 * 2.2); osc('square', f0 * 2.01, f1 * 2.01, t, d, .04, .04, f1 * 4); };
+    const t0 = c.currentTime + .02;
+    const GU = window.GUN, hall = GU.room(c), at = (k, v, t, r = 1) => GU.play(c, hall, k, v, t, r);
     const hit = (i) => t0 + START + FLY + i * STAG, last = hit(Math.max(1, count) - 1), big = 1 + (level - 1) * .12;
-    servo(t0, START + FLY, 170, kind === 'rack' ? 520 : 390);
-    for (let i = 0; i < Math.max(1, count); i++) clang(hit(i), kind === 'ram' ? 210 / big : kind === 'armour' ? 420 + i * 26 : kind === 'rack' ? 330 : 560, kind === 'shield' ? .4 : .85, kind === 'ram' ? .9 : .45);
-    if (kind === 'armour') wrench(last + .16, 7 + level * 3);
-    if (kind === 'ram') { wrench(last + .22, 10); clang(last + .66, 160, .6, 1.1); }
-    if (kind === 'rack') { servo(last + .14, .3, 480, 260); for (let i = 0; i < level; i++) { noise('highpass', 3200, 1, last + .5 + i * .13, .03, .5); osc('square', 1400, 700, last + .5 + i * .13, .03, .1, .001); } clang(last + .52 + level * .13, 520, .5, .25); }
-    if (kind === 'shield' || kind === 'skill') { osc('sine', 110, 660, last + .1, .7, .3, .25); osc('triangle', 220, 1320, last + .1, .7, .13, .3); noise('bandpass', 4200, 6, last + .1, .7, .07, .3);[880, 1320, 1760].forEach((f, i) => osc('sine', f, f, last + .82 + i * .05, .6, .1)); }
-    noise('highpass', 3800, .6, last + (kind === 'ram' ? .75 : .55), .35, .09, .03); // air line letting go
-    setTimeout(() => { try { cmp.disconnect(); } catch (e) {} }, 5000); return true;
+    // Steel putting itself together: a motor heaves each piece over, plates ratchet shut, it clamps down, and the last one slams home.
+    const n = Math.max(1, count), low = kind === 'ram' ? .72 : kind === 'armour' ? .88 : kind === 'shield' ? 1.2 : 1;
+    at('servo', .75, t0, low / big);
+    for (let i = 0; i < n; i++) { if (i) at('servo', .4, hit(i) - .3, low * (1.25 + i * .06)); at('ratchet', .55, hit(i) - .34, low * (1 + i * .05)); at('clamp', .8, hit(i), low * (1 + (i % 3) * .09) / big); }
+    at('ratchet', .7, last + .2, low * .85); if (kind === 'rack') at('load', .9, last + .5);
+    at('slam', 1, last + .78, (kind === 'ram' ? .8 : 1) / big); if (level > 2) at('slam', .7, last + 1.05, 1.3);
+    at('hiss', .5, last + 1.05); if (kind === 'shield' || kind === 'skill') at('servo', .5, last + .95, 2.6);
+    return true;
   }
   window.GEARKIT = { fit, remove, mount, sound, probe, get busy() { return anim.length; } };
 })();

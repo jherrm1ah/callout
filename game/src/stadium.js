@@ -1,8 +1,9 @@
 // Stadium Battle: six cars in one of five arenas (arenas.js), three minutes, most knockouts wins.
 //
 // Strategy comes from three layers:
-//  - Mystery crates hand out one weapon at a time (missiles, machine gun, mines,
-//    shield, shockwave) or a repair, so the map is a fight over crate spawns.
+//  - Every car has a roof gun that aims by itself at whoever is in front (gun.js) and can run
+//    out of bullets. Mystery crates hold bullets and one weapon at a time (missiles, mines,
+//    shield, shockwave); the green ARMOUR crates always give armour back, so the map is a fight over crate spawns.
 //  - Every car has its own special skill that charges over time and faster when
 //    you deal or take damage: Car Concept turns into a walking Titan mech,
 //    Veyronis calls swords down from the sky, Auron rams in flames, B8 Velocita
@@ -27,7 +28,7 @@
   const savedMap = () => { try { return Math.max(0, AS.LIST.findIndex((m) => m.id === localStorage.getItem('apex-arena'))); } catch (e) { return 0; } };
 
   const SK = {
-    concept: { n: 'TITAN FORM', d: 'Transform into a walking mech: heavy armour, arm cannons, ground stomp.', col: '#ff9a2e' },
+    concept: { n: 'TITAN FORM', d: 'Transform into a walking mech: heavy armour, arm cannons, ground stomp.', col: '#eaf1ff' },
     veyronis: { n: 'SKY BLADES', d: 'Seven swords fall from the sky onto your target.', col: '#5fd4ff' },
     auron: { n: 'INFERNO RAM', d: 'A blazing charge. Rams hit twice as hard and mines cannot touch you.', col: '#ff5a1c' },
     b8v: { n: 'THUNDERSTORM', d: 'Lightning strikes the three closest rivals and stuns them.', col: '#c9b8ff' },
@@ -54,12 +55,14 @@
     shield: { n: 'SHIELD DEFENCE', col: '#5fb8ff', d: 'A shield that switches on by itself when you drop below 35 health, once per life.', fx: (l) => l ? `${1 + l} s emergency shield` : 'No shield' },
     armour: { n: 'ARMOUR PLATING', col: '#c8d2e0', d: 'Steel plates. Every hit hurts less.', fx: (l) => l ? `${8 * l}% less damage taken` : 'Stock body' },
     ram: { n: 'RAM BARS', col: '#ff5a1c', d: 'A reinforced nose for driving into people.', fx: (l) => l ? `${15 * l}% more ram damage` : 'Stock bumper' },
-    rack: { n: 'WEAPON RACK', col: '#ffd23a', d: 'Start every life with a weapon already loaded.', fx: (l) => ['Start unarmed', 'Start with a machine gun', 'Start with 2 missiles', 'Start with 3 missiles'][l] },
+    rack: { n: 'WEAPON RACK', col: '#ffd23a', d: 'More bullets for the gun, and missiles, every life.', fx: (l) => ['Start with 40 bullets', 'Start with 100 bullets', '100 bullets and 2 missiles', '100 bullets and 3 missiles'][l] },
   };
   const GCOST = [1000, 2000, 3500], SCOST = [1500, 3000, 5000];
   const gearOf = () => { const q = (g('cfg', {}) || {}).gear || {}, o = {}; for (const k in GEAR) o[k] = lvl(q[k]); return o; };
   // Every new life starts with the rack's weapon and a fresh emergency shield.
-  const armUp = (f) => { const r = f.gear ? f.gear.rack : 0; f.autoSh = !!(f.gear && f.gear.shield); if (r && !f.w) { f.w = r === 1 ? 'gun' : 'missile'; f.ammo = r === 1 ? 1 : r; } };
+  const armUp = (f) => { const r = f.gear ? f.gear.rack : 0; f.autoSh = !!(f.gear && f.gear.shield); f.rds = f.net ? 999 : Math.max(f.rds | 0, r ? 100 : 40); f.gunT = 0; if (f.net) return; if (!f.w) { if (r > 1) { f.w = 'missile'; f.ammo = r; } else idleW(f); } };
+  // Between special weapons a car goes back to its gun, for as long as there are bullets.
+  const MAXR = 150, idleW = (f) => { f.w = f.rds > 0 ? 'gun' : null; f.ammo = f.w ? 1 : 0; };
   // Rivals gear up as well: about as much as you have (in a private match, the same everywhere: one of each kind by slot),
   // spent the way each car likes to fight.
   const TASTE = { b8k: ['armour', 'ram', 'shield', 'rack'], auron: ['ram', 'ram', 'armour', 'rack'], b8v: ['rack', 'armour', 'shield', 'ram'], veyronis: ['rack', 'shield', 'armour', 'ram'], b8z: ['shield', 'rack', 'armour', 'ram'], concept: ['armour', 'rack', 'ram', 'shield'], fiend: ['ram', 'armour', 'rack', 'shield'], vanta: ['rack', 'ram', 'shield', 'armour'], razor: ['ram', 'rack', 'armour', 'shield'], mantis: ['rack', 'shield', 'armour', 'ram'], brute: ['armour', 'ram', 'shield', 'rack'], kestrel: ['shield', 'ram', 'rack', 'armour'] };
@@ -68,7 +71,7 @@
     let pts = AR.net ? 2 : Math.max(0, Math.min(12, mine + (f.i % 3) - 1)); for (let k = 0; pts > 0 && k < 40; k++) { const q = t[k % 4]; if (o[q] < 3) { o[q]++; pts--; } } return o;
   }
   // Put the gear on the car as real parts.
-  const wear = (f) => { if (window.GEARKIT) window.GEARKIT.fit(f.g, f.car, f.gear); };
+  const wear = (f) => { if (window.GEARKIT) window.GEARKIT.fit(f.g, f.car, f.gear); f.rig = window.GUN.fit(f.g, f.car, f.gear); };
   const lvl = (n) => clamp(n | 0, 0, 3), chg = (f) => 1 + .15 * (f.slv || 0);
   // Two teammates' skills within COMBO_MS of each other set off a combined strike, named for the pair.
   const COMBO_MS = 4000, REVIVE_T = 2, REVIVE_R = 6.5;
@@ -93,6 +96,7 @@
 
   // ------------------------------------------------------------------ textures and helpers
   const cv = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new X.CanvasTexture(c); t.encoding = X.sRGBEncoding; t.anisotropy = 4; return t; };
+  const armourFace = (c) => { const r = c.createLinearGradient(0, 0, 128, 128); r.addColorStop(0, '#2fbf62'); r.addColorStop(1, '#0f6b38'); c.fillStyle = r; c.fillRect(0, 0, 128, 128); c.strokeStyle = '#eafff0'; c.lineWidth = 8; c.strokeRect(7, 7, 114, 114); c.fillStyle = '#fff'; c.fillRect(54, 20, 20, 60); c.fillRect(34, 40, 60, 20); c.font = '900 22px Inter,system-ui,sans-serif'; c.textAlign = 'center'; c.fillText('ARMOUR', 64, 108, 100); };
   const std = (o) => new X.MeshStandardMaterial(Object.assign({ roughness: .8 }, o));
   const glow = (c) => new X.MeshBasicMaterial({ color: c, toneMapped: false });
   const radial = (stops) => cv(64, 64, (c) => { const r = c.createRadialGradient(32, 32, 0, 32, 32, 32); stops.forEach(([a, b]) => r.addColorStop(a, b)); c.fillStyle = r; c.fillRect(0, 0, 64, 64); });
@@ -105,26 +109,8 @@
     const floor = new X.Mesh(new X.CircleGeometry(RW + 1, 96), std({ roughness: .75, metalness: .05, color: 0xb0b0b0, envMapIntensity: .35 })); floor.rotation.x = -PI / 2; floor.position.set(AX, .03, AZ); floor.receiveShadow = true; grp.add(floor); AR.floor = floor;
     const wall = new X.Mesh(new X.CylinderGeometry(RW + .6, RW + .6, 2.2, 128, 1, true), std({ side: X.BackSide, roughness: .7 })); wall.position.set(AX, 1.1, AZ); grp.add(wall); AR.wall = wall;
     const fence = new X.Mesh(new X.CylinderGeometry(RW + .8, RW + .8, 3.5, 128, 1, true), new X.MeshBasicMaterial({ color: 0x111316, transparent: true, opacity: .35, side: X.DoubleSide, wireframe: true })); fence.position.set(AX, 4, AZ); grp.add(fence);
-    // The bowl: stepped concrete, rows of crowd, roof ring, floodlight banks.
-    const prof = []; prof.push(new X.Vector2(RW + 1, 0)); for (let k = 0; k < 16; k++) { const r = RW + 4 + k * 1.9, y = 2.4 + k * 1.15; prof.push(new X.Vector2(r, y)); prof.push(new X.Vector2(r + 1.9, y)); } prof.push(new X.Vector2(RW + 40, 21)); prof.push(new X.Vector2(RW + 40, -1));
-    const bowl = new X.Mesh(new X.LatheGeometry(prof, 96), std({ color: 0x55585e, side: X.DoubleSide })); bowl.position.set(AX, 0, AZ); grp.add(bowl);
-    // A crowd in team colours and street clothes, some on their feet with flags and phone lights.
-    const crowdT = () => cv(1024, 64, (c) => {
-      const cols = ['#1c2130', '#262a31', '#e4e2dc', '#39485f', '#b3261e', '#5a5e66', '#1f3a6b', '#c6c0b2', '#e8761f', '#2e3b33', '#14161a', '#8a8f96', '#ff5a1c', '#b8b2a6'], skin = ['#8d5524', '#c68642', '#5c3a21', '#e0ac69', '#f1c27d'], pick = (a) => a[Math.random() * a.length | 0];
-      for (let x = 5; x < 1024; x += 12) {
-        const up = Math.random() < .3, y = (up ? 16 : 24) + Math.random() * 6; c.fillStyle = pick(cols); c.beginPath(); c.ellipse(x, y + 25, 6.5, up ? 22 : 17, 0, 0, 7); c.fill();
-        c.fillStyle = pick(skin); c.beginPath(); c.arc(x, y, 5, 0, 7); c.fill();
-        if (up && Math.random() < .5) { c.strokeStyle = c.fillStyle; c.lineWidth = 2.5; c.beginPath(); c.moveTo(x + 4, y + 12); c.lineTo(x + 9, y - 9); c.stroke(); if (Math.random() < .4) { c.fillStyle = pick(['#ff5a1c', '#ffd23a', '#fff', '#28f0ff']); c.fillRect(x + 7, y - 19, 12, 8); } else { c.fillStyle = '#fffbe8'; c.fillRect(x + 8, y - 12, 2.5, 3.5); } }
-      }
-    });
-    const mats = [0, 1, 2].map(() => new X.MeshBasicMaterial({ map: crowdT(), transparent: true, alphaTest: .4, color: 0x9a948e }));
-    const per = mats.map(() => []);
-    for (let k = 0; k < 16; k++) { const r = RW + 4.6 + k * 1.9, y = 2.4 + k * 1.15, n = Math.floor(2 * PI * r / 10); for (let j = 0; j < n; j++) { const a = (j + (k % 2) * .5) / n * 2 * PI; per[(j + k) % mats.length].push({ x: AX + Math.sin(a) * r, y: y + .85, z: AZ + Math.cos(a) * r, a: a + PI }); } }
-    const q = new X.Object3D(), pg = new X.PlaneGeometry(10.2, 1.7);
-    mats.forEach((m, i) => { const im = new X.InstancedMesh(pg, m, per[i].length); per[i].forEach((p, k) => { q.position.set(p.x, p.y, p.z); q.rotation.set(0, p.a, 0); q.updateMatrix(); im.setMatrixAt(k, q.matrix); }); grp.add(im); });
-    const roof = new X.Mesh(new X.RingGeometry(RW + 18, RW + 42, 96, 1), std({ color: 0x24272d, side: X.DoubleSide, metalness: .5, roughness: .5 })); roof.rotation.x = PI / 2; roof.position.set(AX, 30, AZ); grp.add(roof);
-    const lampM = glow(0xfff6e0), mast = std({ color: 0x8c9096, metalness: .7, roughness: .4 });
-    for (let k = 0; k < 8; k++) { const a = k / 8 * 2 * PI + PI / 8, r = RW + 19; const b = new X.Mesh(new X.BoxGeometry(9, 2.6, .6), lampM); b.position.set(AX + Math.sin(a) * r, 29, AZ + Math.cos(a) * r); b.rotation.set(-.5, a + PI, 0, 'YXZ'); grp.add(b); }
+    // The stands, roof and light rig (bowl.js).
+    const mast = std({ color: 0x8c9096, metalness: .7, roughness: .4 }); AR.bowl = window.BOWL.build({ X, cv, std, glow, radial }, grp, AX, AZ, RW, g('touch', false));
     for (let k = 0; k < 4; k++) { const a = k / 4 * 2 * PI + PI / 4, l = new X.SpotLight(0xfff1d6, 1.1, 230, .62, .6, 1.2); l.position.set(AX + Math.sin(a) * (RW + 15), 34, AZ + Math.cos(a) * (RW + 15)); l.target.position.set(AX - Math.sin(a) * 10, 0, AZ - Math.cos(a) * 10); grp.add(l); grp.add(l.target); (AR.lamps = AR.lamps || []).push(l); }
     const fill = new X.HemisphereLight(0xd7e2ff, 0x3a3430, .28); grp.add(fill);
     // Jumbotron over the centre.
@@ -136,9 +122,11 @@
     for (const [a, b] of [[-6, -6], [6, -6], [-6, 6], [6, 6]]) { const c = new X.Mesh(new X.CylinderGeometry(.06, .06, 12, 4), mast); c.position.set(a, 10, b); jt.add(c); }
     grp.add(jt); AR.jt = jt;
     // Mystery crates.
-    const crT = cv(128, 128, (c) => { const r = c.createLinearGradient(0, 0, 128, 128); r.addColorStop(0, '#ff7a1a'); r.addColorStop(1, '#ff2f6d'); c.fillStyle = r; c.fillRect(0, 0, 128, 128); c.strokeStyle = '#fff'; c.lineWidth = 8; c.strokeRect(6, 6, 116, 116); c.fillStyle = '#fff'; c.font = '900 84px Inter,system-ui,sans-serif'; c.textAlign = 'center'; c.fillText('?', 64, 96); });
-    const crM = new X.MeshBasicMaterial({ map: crT, toneMapped: false }), crG = new X.BoxGeometry(1.5, 1.5, 1.5);
-    const haloT = radial([[0, 'rgba(255,150,60,.8)'], [1, 'rgba(255,80,40,0)']]);
+    const crT = cv(128, 128, (c) => { const r = c.createLinearGradient(0, 0, 128, 128); r.addColorStop(0, '#ffffff'); r.addColorStop(1, '#c9d3e4'); c.fillStyle = r; c.fillRect(0, 0, 128, 128); c.strokeStyle = '#13213c'; c.lineWidth = 9; c.strokeRect(7, 7, 114, 114); c.fillStyle = '#13213c'; c.font = '900 84px Inter,system-ui,sans-serif'; c.textAlign = 'center'; c.fillText('?', 64, 96); });
+    // Two crates in every arena always hold armour: a green plate with a cross and the word on it.
+    const arT = cv(128, 128, armourFace); AR.crM = [new X.MeshBasicMaterial({ map: crT, toneMapped: false }), new X.MeshBasicMaterial({ map: arT, toneMapped: false })];
+    const crM = AR.crM[0], crG = new X.BoxGeometry(1.5, 1.5, 1.5);
+    const haloT = radial([[0, 'rgba(215,232,255,.6)'], [1, 'rgba(150,190,255,0)']]);
     AR.boxes = Array.from({ length: Math.max(...AS.LIST.map((m) => m.crates.length)) }, () => { const m = new X.Mesh(crG, crM); m.visible = false; const s = new X.Sprite(new X.SpriteMaterial({ map: haloT, blending: X.AdditiveBlending, depthWrite: false })); s.scale.setScalar(4.5); m.add(s); grp.add(m); return m; });
     // Effect pools.
     AR.fireT = radial([[0, 'rgba(255,250,220,1)'], [.25, 'rgba(255,190,70,.95)'], [.6, 'rgba(255,80,20,.55)'], [1, 'rgba(120,20,0,0)']]);
@@ -166,7 +154,7 @@
     if (!q.ready) { q.ready = true; warm(); }
     PADS.splice(0, PADS.length, ...m.pads.map((o) => ({ x: AX + o.x, z: AZ + o.z, h: o.h })));
     AR.boxes.forEach((b) => { b.visible = false; });
-    CRATES.splice(0, CRATES.length, ...m.crates.map(([a, b], k) => { const mesh = AR.boxes[k]; mesh.position.set(AX + a, 1.3, AZ + b); return { x: AX + a, z: AZ + b, on: true, t: 0, mesh }; }));
+    CRATES.splice(0, CRATES.length, ...m.crates.map(([a, b], k) => { const mesh = AR.boxes[k]; mesh.position.set(AX + a, 1.3, AZ + b); const arm = (m.armour || [5, 7]).includes(k); mesh.material = AR.crM[arm ? 1 : 0]; mesh.children[0].material.color.setHex(arm ? 0x5dff8a : 0xffffff); return { x: AX + a, z: AZ + b, on: true, t: 0, mesh, arm }; }));
   }
 
   // Build the shaders for the skills now, while the gates are shut, so none is built in the middle of the fight.
@@ -185,7 +173,7 @@
   function sfx(kind, x, z, vol = 1) {
     const A = g('A'), sn = g('snd'); if (!A || !sn || A.state !== 'running') return;
     const t = A.currentTime, out = A.createGain(), pan = A.createPanner();
-    Object.assign(pan, { panningModel: 'HRTF', distanceModel: 'inverse', refDistance: 8, rolloffFactor: 1.2, maxDistance: 400 });
+    Object.assign(pan, { panningModel: /^(gun|ping|thud)$/.test(kind) ? 'equalpower' : 'HRTF', distanceModel: 'inverse', refDistance: 8, rolloffFactor: 1.2, maxDistance: 400 });
     if (pan.positionX) { pan.positionX.value = x; pan.positionY.value = 1; pan.positionZ.value = z; } else pan.setPosition(x, 1, z);
     out.connect(pan); pan.connect(sn.out);
     const nb = AR.nb || (AR.nb = (() => { const b = A.createBuffer(1, A.sampleRate, A.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; })());
@@ -195,7 +183,8 @@
       case 'boom': noise(900, 'lowpass', 1.4, 1.4).frequency.exponentialRampToValueAtTime(120, t + 1); tone('sine', 90, 30, .8, .9); break;
       case 'big': noise(700, 'lowpass', 2.2, 1.8).frequency.exponentialRampToValueAtTime(80, t + 1.6); tone('sine', 70, 25, 1.4, 1.2); break;
       case 'launch': noise(2500, 'bandpass', .7, .7, 2).frequency.exponentialRampToValueAtTime(600, t + .6); break;
-      case 'gun': noise(3000, 'bandpass', .05, .9, 1.5); tone('square', 180, 90, .04, .25); break;
+      case 'gun': window.GUN.play(A, out, 'shot', vol); break;
+      case 'ping': case 'thud': window.GUN.play(A, out, kind, vol); break;
       case 'hit': noise(4000, 'highpass', .08, .5); break;
       case 'crash': noise(1800, 'bandpass', .35, 1.1, .8); tone('triangle', 240, 80, .2, .4); break;
       case 'pickup': tone('sine', 660, 1320, .18, .35); tone('sine', 990, 1980, .22, .2); break;
@@ -252,7 +241,7 @@
     // The same grid slot for each car in every game: humans in room order, then the AI by slot.
     const slot = (f, k) => { if (!AR.net || !AR.net.members) return k; const key = f.me ? AR.net.myKey : (f.b.net || ''); const h = AR.net.members.indexOf(key); return h >= 0 ? h : k; };
     F.forEach((f, k) => { const s = spawnAt(slot(f, k)); Object.assign(f, { x: s.x, z: s.z, h: s.h, v: 0, kx: 0, kz: 0, hp: 100, alive: true, rt: 0, inv: 2, w: null, ammo: 0, gunT: 0, gunCd: 0, sk: .25, titan: 0, inferno: 0, shield: 0, emp: 0, slow: 0, stun: 0, ko: 0, deaths: 0, dmg: 0, revs: 0, revT: 0, skAt: 0, slv: f.me ? lvl((g('UP', {}) || {}).skill) : 0, last: null, padCd: 0, lift: 0, ai: f.ai ? { re: 0, goal: null, tgt: null, fd: .3 + Math.random() * .4, top: 29 + Math.random() * 4, ski: 0 } : null }); });
-    F.forEach((f) => { f.gear = f.me ? gearOf() : f.net ? (f.b.look || {}).gear || null : rivalGear(f); if (!f.net) armUp(f); wear(f); });
+    F.forEach((f) => { f.gear = f.me ? gearOf() : f.net ? (f.b.look || {}).gear || null : rivalGear(f); f.rds = 0; armUp(f); wear(f); if (f.rig) f.rig.up = -.4; });
     F.forEach((f) => { f.key = f.me ? (AR.net ? AR.net.myKey : 'me') : (f.b.net || 'ai' + (f.i - 1)); });
     // Team battle: the humans, topped up to three with AI allies (the same AI in every game), against the rest.
     if (AR.team) {
@@ -300,7 +289,7 @@
     if (by && by !== f) by.ko++;
     // A duel from a phone call: knocking out your caller within 20 seconds counts double.
     if (!AR.net && by && by !== f && (by.me || f.me) && by.duel > performance.now() && f.duel > performance.now()) { by.ko++; by.duel = f.duel = 0; feed(`${by.name} wins the duel: double knockout`, '#3aa0ff'); if (by.me) banner('DUEL WON', '#3aa0ff', 'Knockout counts double'); }
-    explode(f.x, f.z, 1.6, 'big'); g('cheer', 0); try { cheer = 1; } catch (e) {}
+    explode(f.x, f.z, 1.6, 'big'); if (AR.bowl) { AR.bowl.pop(.8); AR.bowl.ribbon(by && by !== f ? `KNOCKOUT|${by.name}|KNOCKOUT|${by.name}` : 'KNOCKOUT|WRECKED'); clearTimeout(AR.ribT); AR.ribT = setTimeout(() => AR.bowl.ribbon('APEX RUN|VIRT TECHNOLOGIES|STADIUM BATTLE|MAKE SOME NOISE'), 5000); } g('cheer', 0); try { cheer = 1; } catch (e) {}
     const how = f.last && f.last.why ? f.last.why : 'a wreck';
     feed(by && by !== f ? `${by.name} wrecked ${f.name}` : `${f.name} wrecked`, by && by.me ? '#ffd23a' : f.me || (AR.team && f.side === 'H') ? '#ff5d5d' : AR.team && by && by.side === 'H' ? '#4dd8ff' : '#fff');
     if (f.me) { banner('WRECKED', '#ff4a3a', AR.team ? 'A teammate can revive you' : 'Back in 3'); say(by && by !== f ? 'ar_dead_by' : AR.team ? 'ar_dead_team' : 'ar_dead', 3, { a: by ? by.name : '' }); if (by && by.ai) phoneLater(by, 'wrecked', 2.2); }
@@ -348,13 +337,13 @@
   function fire(f, remote) {
     if (!f.alive || !f.w || f.emp > 0 || AR.count > 0 || AR.over) return;
     const w = f.w;
-    if (AR.net && !remote && owns(f)) AR.net.send({ k: 'fire', f: f.i, w, t: (nearestAhead(f, 70, .9) || {}).i });
+    if (AR.net && !remote && owns(f)) AR.net.send({ k: 'fire', f: f.i, w, t: (nearestAhead(f, 70, .9) || {}).i, l: f.ai ? 1 : 0 });
     if (w === 'missile') {
       const tg = remote && remote.t != null ? AR.F[remote.t] : nearestAhead(f, 70, .9);
       const m = new X.Mesh(AR.missileG, AR.missileM); G0.add(m);
       AR.proj.push({ m, o: f, x: f.x + Math.sin(f.h) * 2.5, z: f.z + Math.cos(f.h) * 2.5, h: f.h, sp: 52, tg, life: 3 });
       sfx('launch', f.x, f.z); f.ammo--;
-    } else if (w === 'gun') { f.gunT = 2.6; f.ammo--; }
+    } else if (w === 'gun') { if (f.rds <= 0) return; f.gunT = f.ai || (remote && remote.long) ? .85 : .34; }
     else if (w === 'mines') {
       const m = new X.Mesh(AR.mineG, AR.mineM); const l = new X.Mesh(new X.SphereGeometry(.12, 8, 6), AR.mineL); l.position.y = .2; m.add(l);
       const mx = f.x - Math.sin(f.h) * 3, mz = f.z - Math.cos(f.h) * 3; m.position.set(mx, .12, mz); G0.add(m);
@@ -364,27 +353,51 @@
       f.ammo--; sfx('shock', f.x, f.z); ring(f.x, f.z, 16, 0x9dffb0, .45);
       for (const o of enemies(f)) { const dx = o.x - f.x, dz = o.z - f.z, d = Math.hypot(dx, dz); if (d < 16) { damage(o, 20 * (1 - d / 24), f, 'the shockwave'); knock(o, dx / (d || 1) * 22, dz / (d || 1) * 22); } }
     }
-    if (f.ammo <= 0 && w !== 'gun') f.w = null;
+    if (f.ammo <= 0 && w !== 'gun') idleW(f);
   }
   function knock(f, kx, kz) { if (f.titan > 0) { kx *= .35; kz *= .35; } f.kx += kx; f.kz += kz; }
   const rings = [];
   function ring(x0, z0, r, col, dur) { const m = new X.Mesh(new X.TorusGeometry(1, .18, 8, 48), new X.MeshBasicMaterial({ color: col, transparent: true, toneMapped: false, blending: X.AdditiveBlending, depthWrite: false })); m.rotation.x = PI / 2; m.position.set(x0, .6, z0); G0.add(m); rings.push({ m, r, t: 0, d: dur }); }
+  // ---- the gun: it aims by itself at whoever is in front, and lets go once they leave the view
+  const off = (f, o) => Math.abs(ang(Math.atan2(o.x - f.x, o.z - f.z) - f.h)), gap = (f, o) => Math.hypot(o.x - f.x, o.z - f.z);
+  const inView = (f, o, cone, far) => o.alive && !o.gone && gap(f, o) < far && off(f, o) < cone && !blocked(f.x, f.z, o.x, o.z);
+  function gunsTick(dt) {
+    const GU = window.GUN, sys = AR.sys || (AR.sys = GU.system(G0)), me = AR.F[0]; let heard = 0;
+    for (const f of AR.F) {
+      const r = f.rig; if (!r) continue; const armed = f.w === 'gun' && f.rds > 0 && f.alive && f.emp <= 0;
+      if (r.lock && !(armed && inView(f, r.lock, .78, 66))) r.lock = null;
+      r.scan = (r.scan || 0) - dt;
+      if (armed && r.scan <= 0) {
+        r.scan = .12; let best = null, bs = 1e9;
+        for (const o of enemies(f)) if (inView(f, o, f.ai ? .5 : .62, 60)) { const s = gap(f, o) * (1 + 1.4 * off(f, o)) * (o === r.lock ? .75 : 1); if (s < bs) { bs = s; best = o; } }
+        if (best !== r.lock && (best || !r.lock)) { r.lock = best; if (f.me && best) GU.own('empty', .22, 1.7); }
+      }
+      if (f.me && K.fire && armed && f.gunT <= .02 && AR.count <= 0 && !AR.over) fire(f);
+      const firing = f.gunT > 0 && armed && r.up >= 1, vx = Math.sin(f.h) * f.v, vz = Math.cos(f.h) * f.v; let yaw = 0, pit = 0;
+      if (r.lock) { const o = r.lock, q = GU.lead(f.x, f.z, o.x, o.z, Math.sin(o.h) * o.v - vx, Math.cos(o.h) * o.v - vz, 120); yaw = ang(Math.atan2(q[0] - f.x, q[1] - f.z) - f.h); pit = Math.atan2(.75 + o.lift - (r.y + .37), Math.max(4, gap(f, o) - 1)); }
+      GU.aim(r, yaw, pit, dt, firing); f.gunT = Math.max(0, f.gunT - dt); r.cd -= dt;
+      if (!firing || r.cd > 0) continue;
+      r.cd = .092; if (!f.net) f.rds--;
+      sys.shoot(r, { x: f.x, y: .02 + f.lift, z: f.z, h: f.h, vx, vz }, f, { speed: 120, range: 75, spread: f.ai ? .045 : .013 });
+      if (f.me) { GU.own('shot', .5); shake = Math.max(g('shake', 0), .045); } else if (heard++ < 2 && gap(f, me) < 90) sfx('gun', f.x, f.z, .55);
+      if (f.rds <= 0) { f.rds = 0; f.gunT = 0; idleW(f); if (f.me) { GU.own('empty', .8); banner('OUT OF BULLETS', '#ff6a5a', 'Grab a crate'); } }
+    }
+    sys.tick(dt, (b, x0, z0, x1, z1) => {
+      const dx = x1 - x0, dz = z1 - z0, L = dx * dx + dz * dz || 1e-6; let hit = null, hu = 2;
+      for (const o of enemies(b.o)) {
+        if (!o.alive || o.gone) continue; const u = clamp(((o.x - x0) * dx + (o.z - z0) * dz) / L, 0, 1), d = Math.hypot(o.x - x0 - dx * u, o.z - z0 - dz * u);
+        if (d < (o.titan > 0 ? 2 : 1.35) && b.y < 2.6 + o.lift * 2 && u < hu) { hu = u; hit = o; }
+      }
+      if (hit) { const px = x0 + dx * hu, pz = z0 + dz * hu; sys.spark(px, clamp(b.y, .4, 1.6 + hit.lift), pz, .9); if (Math.random() < .35) sfx(Math.random() < .5 ? 'ping' : 'thud', px, pz, .5); damage(hit, 1.8, b.o, 'the machine gun'); return true; }
+      if (Math.hypot(x1 - AX, z1 - AZ) > RW + .4 || (b.y < 3 && blocked(x0, z0, x1, z1))) { sys.spark(x0, Math.max(.3, b.y), z0, .7); if (Math.random() < .2) sfx('ping', x0, z0, .5); return true; }
+      return b.y < .03;
+    });
+  }
+  // FIRE pressed: with the gun it keeps shooting for as long as it is held.
+  function trigger() { const me = AR.F[0]; if (!me) return; if (!me.w && me.alive && AR.count <= 0) window.GUN.own('empty', .7); fire(me); }
   function weaponsTick(dt) {
     cracksTick(dt); beamsTick(dt);
-    for (const f of AR.F) {
-      if (f.gunT > 0 && f.alive) {
-        f.gunT -= dt; f.gunCd -= dt;
-        if (f.gunCd <= 0) {
-          f.gunCd = .09; const tg = nearestAhead(f, 45, .16);
-          const sx = f.x + Math.sin(f.h) * 2.2, sz = f.z + Math.cos(f.h) * 2.2, side = (Math.random() < .5 ? -1 : 1) * .6;
-          const ox = Math.cos(f.h) * side, oz = -Math.sin(f.h) * side;
-          if (tg && !blocked(f.x, f.z, tg.x, tg.z)) { tracer(sx + ox, sz + oz, tg.x + (Math.random() - .5), tg.z + (Math.random() - .5)); damage(tg, 3.2, f, 'the machine gun'); if (Math.random() < .3) puff(tg.x, 1.2, tg.z, 1.5, .15); }
-          else tracer(sx + ox, sz + oz, f.x + Math.sin(f.h) * 45, f.z + Math.cos(f.h) * 45);
-          sfx('gun', f.x, f.z, f.me ? .7 : .5);
-        }
-        if (f.gunT <= 0) f.w = null;
-      }
-    }
+    gunsTick(dt);
     for (let i = AR.proj.length - 1; i >= 0; i--) {
       const p = AR.proj[i]; p.life -= dt;
       if (p.tg && p.tg.alive) { const want = Math.atan2(p.tg.x - p.x, p.tg.z - p.z); p.h += clamp(ang(want - p.h), -2.4 * dt, 2.4 * dt); }
@@ -649,11 +662,12 @@
     const t = f.ai; t.re -= dt; t.fd -= dt;
     if (t.re <= 0) {
       t.re = .35 + Math.random() * .3;
-      const crate = CRATES.filter((c) => c.on).map((c) => [c, Math.hypot(c.x - f.x, c.z - f.z)]).sort((a, b) => a[1] - b[1])[0];
+      const hurt = f.hp < 45, near = (q) => CRATES.filter((c) => c.on && q(c)).map((c) => [c, Math.hypot(c.x - f.x, c.z - f.z)]).sort((a, b) => a[1] - b[1])[0];
+      const plate = hurt && near((c) => c.arm), fix = plate && plate[1] < 70, crate = fix ? plate : near((c) => !c.arm);   // badly hit: go for armour first
       t.tgt = pickTarget(f, 200);
       if (f.last && f.last.by.alive && performance.now() - f.last.t < 3000 && Math.random() < .6) t.tgt = f.last.by;   // turn on whoever hit you
       if (t.hunt > performance.now() && AR.F[0].alive && !mate(f, AR.F[0])) t.tgt = AR.F[0];   // after a phone call, it's personal
-      if ((!f.w || f.hp < 45) && crate && crate[1] < (f.w ? 25 : 60) && !(t.hunt > performance.now() && f.sk >= 1)) t.goal = { x: crate[0].x, z: crate[0].z, c: 1 };
+      if ((!f.w || f.w === 'gun' && f.rds < 25 || hurt) && crate && (fix || crate[1] < (f.w ? 25 : 60)) && !(t.hunt > performance.now() && f.sk >= 1)) t.goal = { x: crate[0].x, z: crate[0].z, c: 1 };
       else if (t.tgt) { const o = t.tgt, lead = f.w === 'mines' ? -1 : Math.min(1, Math.hypot(o.x - f.x, o.z - f.z) / 40); t.goal = { x: o.x + Math.sin(o.h) * o.v * lead * .8, z: o.z + Math.cos(o.h) * o.v * lead * .8 }; }
       else t.goal = { x: AX, z: AZ };
       // Go and pick up a wrecked teammate if there is time, and nobody else on the team is closer.
@@ -687,7 +701,7 @@
     const tg = t.tgt; const d = tg ? Math.hypot(tg.x - f.x, tg.z - f.z) : 999, a = tg ? Math.abs(ang(Math.atan2(tg.x - f.x, tg.z - f.z) - f.h)) : 9;
     let act = false;
     if (f.w === 'missile' && tg && d < 55 && a < .5 && !blocked(f.x, f.z, tg.x, tg.z)) { fire(f); act = true; }
-    else if (f.w === 'gun' && f.gunT <= 0 && tg && d < 32 && a < .2) { fire(f); act = true; }
+    else if (f.w === 'gun' && f.gunT <= 0 && f.rig && f.rig.lock && Math.hypot(f.rig.lock.x - f.x, f.rig.lock.z - f.z) < 42 && performance.now() > (t.gunAt || 0)) { t.gunAt = performance.now() + 1500 + Math.random() * 1500; fire(f); act = true; }
     else if (f.w === 'mines' && tg && d < 25 && a > 2.3) { fire(f); act = true; }
     else if (f.w === 'shield' && (f.hp < 55 && tg && d < 20 || AR.proj.some((p) => p.tg === f && Math.hypot(p.x - f.x, p.z - f.z) < 15))) { fire(f); act = true; }
     else if (f.w === 'shock' && enemies(f).some((o) => Math.hypot(o.x - f.x, o.z - f.z) < 10)) { fire(f); act = true; }
@@ -767,17 +781,19 @@
       c.mesh.visible = true; c.mesh.rotation.y = t * 1.6; c.mesh.position.y = 1.3 + Math.sin(t * 2.4 + c.x) * .25;
       for (const f of AR.F) {
         if (!f.alive || Math.hypot(f.x - c.x, f.z - c.z) > 2.6) continue;
-        if (!owns(f)) continue;
-        take(f, c, null); break;
+        if (!owns(f) || (c.arm && f.hp >= 100)) continue;   // nothing to mend: leave the armour for later
+        take(f, c, c.arm ? 'repair' : null); break;
       }
     }
   }
   function take(f, c, w) {
     c.on = false; c.t = 7;
-    if (!w) { const r = Math.random(), lowHp = f.hp < 50; w = lowHp && r < .25 ? 'repair' : r < .3 ? 'missile' : r < .52 ? 'gun' : r < .7 ? 'mines' : r < .84 ? 'shield' : r < .95 ? 'shock' : 'repair'; }
+    if (!w) { const r = Math.random(); w = f.hp < 50 && r < .3 ? 'repair' : r < .3 ? 'missile' : r < .56 ? 'gun' : r < .7 ? 'mines' : r < .84 ? 'shield' : r < .95 || f.hp >= 100 ? 'shock' : 'repair'; }
     if (AR.net && owns(f)) AR.net.send({ k: 'take', f: f.i, c: CRATES.indexOf(c), w });
     sfx('pickup', c.x, c.z, f.me ? 1 : .5);
-    if (w === 'repair') { f.hp = Math.min(100, f.hp + 45); if (f.me) banner('REPAIR', '#6dff8a', '+45'); puff(f.x, 1.2, f.z, 5, .5, 'glow'); return; }
+    if (w === 'repair') { const was = f.hp; f.hp = Math.min(100, f.hp + 50); if (f.me) { banner(`+${Math.round(f.hp - was)} ARMOUR`, '#6dff8a', f.hp >= 100 ? 'Fully armoured' : `${Math.round(f.hp)}%`); window.GUN.own('clamp', .7); } puff(f.x, 1.2, f.z, 5, .5, 'glow'); return; }
+    f.rds = Math.min(MAXR, (f.rds | 0) + (w === 'gun' ? 60 : 20)); if (f.me) window.GUN.own('load', .5);
+    if (w === 'gun') { if (!f.w || f.w === 'gun') idleW(f); if (f.me) banner('+60 BULLETS', WP.gun.col, `${f.rds} in the drum`); return; }
     f.w = w; f.ammo = WP[w].a; f.gunT = 0; if (f.me) banner(WP[w].n, WP[w].col, g('touch', false) ? 'Tap FIRE' : w === 'shield' || w === 'shock' ? 'Press F to use' : 'Press F to fire');
   }
   function padsTick(dt) {
@@ -788,7 +804,7 @@
   }
   function arenaStep(dt) {
     const me = AR.F[0];
-    if (AR.count > 0) { const c0 = Math.ceil(AR.count); AR.count -= dt; const c1 = Math.ceil(AR.count); if (c1 !== c0) { if (c1 > 0) { banner(String(c1), '#fff'); sfx('mine', me.x, me.z, 2); } else { banner('FIGHT', '#ff5a1c', MAP.pools.length ? 'Stay out of the molten metal' : MAP.ice ? 'Mind the ice' : 'Most knockouts in 3 minutes wins'); sfx('boom', AX, AZ, .5); say('ar_go', 4, { a: MAP.n.toLowerCase().replace(/(^| )\w/g, (q) => q.toUpperCase()) }); try { cheer = 1; } catch (e) {} } } }
+    if (AR.count > 0) { const c0 = Math.ceil(AR.count); AR.count -= dt; const c1 = Math.ceil(AR.count); if (c1 !== c0) { if (c1 > 0) { banner(String(c1), '#fff'); sfx('mine', me.x, me.z, 2); } else { AR.bowl.pop(1.5); banner('FIGHT', '#fff', MAP.pools.length ? 'Stay out of the molten metal' : MAP.ice ? 'Mind the ice' : 'Most knockouts in 3 minutes wins'); sfx('boom', AX, AZ, .5); say('ar_go', 4, { a: MAP.n.toLowerCase().replace(/(^| )\w/g, (q) => q.toUpperCase()) }); try { cheer = 1; } catch (e) {} } } }
     else if (!AR.over) {
       const t0 = AR.t; AR.t -= dt;
       if (t0 > 60 && AR.t <= 60) { say('ar_minute', 3); banner('ONE MINUTE', '#ffd23a'); }
@@ -832,6 +848,7 @@
   }
   function shields() {
     { const k = car.children.find((c) => c.name === 'gearkit'); if (k) k.visible = !g('inside', false); }
+    for (const f of AR.F) if (f.rig) f.rig.g.visible = !(f.titan > 0) && f.lift < .3 && !(f.me && g('inside', false));
     for (const f of AR.F) {
       if (!f.sh) { f.sh = new X.Mesh(AR.shieldG, AR.shieldM); f.sh.userData.arShield = true; f.sh.position.y = 1; f.g.add(f.sh); }
       f.sh.visible = f.shield > 0 || (!f.me && f.inv > 0 && f.alive && (performance.now() / 120 | 0) % 2 === 0);
@@ -849,8 +866,15 @@
 #arh .board{position:absolute;top:calc(8px + var(--t,0px));right:calc(10px + var(--r,0px));background:#0b1220cc;border:1px solid #fff2;border-radius:10px;padding:6px 8px;min-width:190px;font-size:12px}
 #arh .board div{display:flex;justify-content:space-between;gap:10px;padding:2px 4px;border-radius:5px}
 #arh .board .score{font-size:14px;letter-spacing:1px;padding:2px 4px 6px;border-bottom:1px solid #fff2;margin-bottom:4px}
-#arh .board .me{background:#e8761f55}
+#arh .board .me{background:#fff;color:#0b1220}
 body.arena-on #coCard{top:calc(290px + var(--t,0px))!important}
+/* Phones: a small score card, and during a call only its score line, so the call fits above the buttons. */
+#arh.tch .board{min-width:0;width:176px;box-sizing:border-box;padding:4px 6px;font-size:10px;line-height:1.25;border-radius:8px}#arh.tch .board div{padding:1px 4px}#arh.tch .board .hd{display:none!important}
+#arh.tch .board .score{font-size:10.5px;letter-spacing:0;gap:6px;padding:1px 4px 3px;margin-bottom:2px;white-space:nowrap}#arh.tch .feed{top:calc(130px + var(--t,0px));font-size:10px;max-width:210px;line-height:1.3}
+body.arena-tch.arena-call #arh .board>:not(.score):not(.me){display:none!important}body.arena-tch.arena-call #arh .board.tm .me{display:none!important}body.arena-tch.arena-call #arh .board .score{border:0;margin:0;padding:1px 4px}body.arena-tch.arena-call #arh .feed{display:none}
+body.arena-on.arena-tch #coCard{top:calc(38px + var(--t,0px))!important;right:calc(10px + var(--r,0px));width:236px;box-sizing:border-box;padding:7px 10px;border-radius:10px;max-height:162px;overflow:hidden}
+body.arena-on.arena-tch #coCard .who{font-size:13px}body.arena-on.arena-tch #coCard .ico{font-size:15px}body.arena-on.arena-tch #coCard .st{font-size:10px;margin-top:0}body.arena-on.arena-tch #coCard .ln{font-size:11.5px;margin-top:4px;line-height:1.25}body.arena-on.arena-tch #coCard .tr{margin-top:4px;max-height:44px}
+body.arena-on.arena-tch #coCard .ch{margin-top:6px}body.arena-on.arena-tch #coCard .ch button{padding:9px 6px;font-size:12px}body.arena-on.arena-tch #coCard .ttl{font-size:16px;margin-top:2px}body.arena-on.arena-tch #coCard .tx{font-size:11px;margin-top:2px;line-height:1.25}
 #arh .feed{position:absolute;top:calc(196px + var(--t,0px));right:calc(10px + var(--r,0px));text-align:right;font-size:12px;font-weight:700;text-shadow:0 1px 4px #000}
 #arh .me-box{position:absolute;left:calc(14px + var(--l,0px));bottom:calc(16px + var(--b,0px));width:300px}
 #arh .hp{height:14px;background:#0008;border-radius:7px;overflow:hidden;border:1px solid #fff3}
@@ -877,7 +901,7 @@ body.arena-on #coCard{top:calc(290px + var(--t,0px))!important}
 #arres h2{font:900 46px/1.05 Inter,system-ui,sans-serif;font-style:italic;margin:0 0 6px}
 #arres table{width:100%;border-collapse:collapse;margin:16px 0;font-size:14px}
 #arres td,#arres th{padding:7px 10px;text-align:left}#arres th{font-size:11px;letter-spacing:2px;opacity:.6}
-#arres tr.me{background:#e8761f44}
+#arres tr.me{background:#ffffff2e}
 #arres button,#arintro button{padding:12px 22px;border-radius:10px;border:0;margin:6px;font-weight:800;font-size:14px;cursor:pointer}
 #arintro{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:#050810ee;z-index:30;font-family:Inter,system-ui,sans-serif;color:#fff;overflow:auto}
 #arintro .p{max-width:760px;padding:20px}
@@ -885,17 +909,17 @@ body.arena-on #coCard{top:calc(290px + var(--t,0px))!important}
 #arintro .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin:16px 0}
 #arintro .grid div{background:#0b1220;border:1px solid #fff2;border-radius:10px;padding:10px;font-size:12px;line-height:1.4}
 #arintro .grid b{display:block;font-size:14px;margin-bottom:3px}
-#arintro .grid .mine{outline:2px solid #e8761f}
+#arintro .grid .mine{outline:2px solid #fff}
 #arintro.gear{justify-content:flex-end;background:linear-gradient(90deg,#05081000 30%,#050810f2 58%)}#arintro.gear .p{width:min(560px,56vw);margin:auto 0 auto auto}#arintro{z-index:47}#arintro .p{margin:auto}
 #arintro .gears{margin:14px 0 8px}#arintro .gr{display:flex;align-items:center;gap:12px;background:#0b1220;border:1px solid #fff2;border-radius:10px;padding:9px 12px;margin:7px 0;font-size:12.5px;line-height:1.45}
 #arintro .gr b{display:block;font-size:14px}#arintro .pips i{display:inline-block;width:16px;height:5px;border-radius:2px;margin-left:4px;vertical-align:middle}
 #arintro .foot{position:sticky;bottom:0;padding:6px 0 8px;background:linear-gradient(#05081000,#050810 30%)}
 #arintro .gr button{margin:0;min-width:84px;background:#ffd23a;color:#111}#arintro .gr button:disabled{background:#fff2;color:#fff8;cursor:default}
-#arintro{touch-action:pan-x pan-y}#arintro:not(.gear) .p{box-sizing:border-box;width:min(760px,100%)}#arh.tch .tb{right:calc(158px + var(--r,0px));bottom:calc(14px + var(--b,0px));flex-direction:column;gap:8px}#arh.tch .tb button{width:66px;height:66px}#arh.tch .me-box{left:calc(188px + var(--l,0px));right:calc(240px + var(--r,0px));width:auto;max-width:330px;margin:0 auto}#arh.tch kbd{display:none}body.arena-on.arena-tch #gauge,body.arena-on.arena-tch #spd{display:none!important}#arintro .maps{display:flex;gap:8px;overflow-x:auto;margin:10px 0 6px;padding-bottom:4px}#arintro .maps button{flex:0 0 auto;width:206px;margin:0;padding:8px;display:flex;gap:9px;align-items:center;text-align:left;background:#0b1220;border:2px solid #fff2;color:#fff;font-size:10.5px;line-height:1.35;font-weight:500}#arintro .maps button.on{border-color:#e8761f;background:#24170c}#arintro .maps canvas{width:72px;height:72px;flex:none}#arintro .maps b{display:block;font-size:13px;font-style:italic;font-weight:900}#arintro .maps i{display:block;font-style:normal;font-weight:800;font-size:9px;letter-spacing:1.2px;margin:1px 0 3px}#arintro kbd{background:#fff2;border-radius:4px;padding:1px 6px;font-weight:700}`;
+#arintro{touch-action:pan-x pan-y}#arintro:not(.gear) .p{box-sizing:border-box;width:min(760px,100%)}#arh.tch .tb{right:calc(158px + var(--r,0px));bottom:calc(14px + var(--b,0px));flex-direction:column;gap:8px}#arh.tch .tb button{width:66px;height:66px}#arh.tch .me-box{left:calc(188px + var(--l,0px));right:calc(240px + var(--r,0px));width:auto;max-width:330px;margin:0 auto}#arh.tch kbd{display:none}body.arena-on.arena-tch #gauge,body.arena-on.arena-tch #spd{display:none!important}#arintro .maps{display:flex;gap:8px;overflow-x:auto;margin:10px 0 6px;padding-bottom:4px}#arintro .maps button{flex:0 0 auto;width:206px;margin:0;padding:8px;display:flex;gap:9px;align-items:center;text-align:left;background:#0b1220;border:2px solid #fff2;color:#fff;font-size:10.5px;line-height:1.35;font-weight:500}#arintro .maps button.on{border-color:#fff;background:#1c2a42}#arintro .maps canvas{width:72px;height:72px;flex:none}#arintro .maps b{display:block;font-size:13px;font-style:italic;font-weight:900}#arintro .maps i{display:block;font-style:normal;font-weight:800;font-size:9px;letter-spacing:1.2px;margin:1px 0 3px}#arintro kbd{background:#fff2;border-radius:4px;padding:1px 6px;font-weight:700}`;
   document.head.appendChild(css);
   const hudEl = document.createElement('div'); hudEl.id = 'arh';
-  hudEl.innerHTML = `<div class="hurt"></div><canvas width="300" height="300"></canvas><div class="top"><div class="lbl">STADIUM BATTLE</div><div class="clock">3:00</div></div><div class="board"></div><div class="feed"></div>
-<div class="ban"><b></b><small></small></div><div class="tags"></div>
+  hudEl.innerHTML = `<div class="hurt"></div><div class="tags"></div><canvas width="300" height="300"></canvas><div class="top"><div class="lbl">STADIUM BATTLE</div><div class="clock">3:00</div></div><div class="board"></div><div class="feed"></div>
+<div class="ban"><b></b><small></small></div>
 <div class="me-box"><div style="display:flex;justify-content:space-between;font-size:11px;font-weight:700;margin-bottom:3px"><span class="nm">YOU</span><span class="hpn">100</span></div><div class="hp"><i style="width:100%"></i></div>
 <div class="slot"><div class="card wpn"><span style="opacity:.7">WEAPON <kbd data-kf>F</kbd></span><b>-</b></div><div class="card skl"><span style="opacity:.7">SKILL <kbd>E</kbd></span><b class="sn">-</b><div class="fill"></div></div></div></div>
 <div class="tb"><button data-a="fire">FIRE</button><button data-a="skill">SKILL</button></div>`;
@@ -907,7 +931,7 @@ body.arena-on #coCard{top:calc(290px + var(--t,0px))!important}
   function banner(t, col, sub) { const b = $h('.ban'); b.querySelector('b').textContent = t; b.querySelector('b').style.color = col || '#fff'; b.querySelector('small').textContent = sub || ''; b.style.opacity = t ? 1 : 0; banT = performance.now() + 1800; }
   function flashHud() { const e = $h('.hurt'); e.style.transition = 'none'; e.style.opacity = .55; requestAnimationFrame(() => { e.style.transition = 'opacity .5s'; e.style.opacity = 0; }); }
   function feed(t, col) { AR.feed.unshift({ t, col, at: performance.now() }); AR.feed.length = Math.min(AR.feed.length, 5); }
-  hudEl.querySelectorAll('.tb button').forEach((b) => { b.onpointerdown = (e) => { e.preventDefault(); if (!AR.on) return; b.dataset.a === 'fire' ? fire(AR.F[0]) : skill(AR.F[0]); }; });
+  hudEl.querySelectorAll('.tb button').forEach((b) => { b.onpointerdown = (e) => { e.preventDefault(); if (!AR.on) return; if (b.dataset.a === 'fire') { K.fire = true; trigger(); } else skill(AR.F[0]); }; if (b.dataset.a === 'fire') b.onpointerup = b.onpointercancel = b.onpointerleave = () => { K.fire = false; }; });
   const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   const standings = () => AR.F.slice().sort((a, b) => b.ko - a.ko || a.deaths - b.deaths || b.dmg - a.dmg);
   let hudN = 0;
@@ -916,21 +940,23 @@ body.arena-on #coCard{top:calc(290px + var(--t,0px))!important}
     if (performance.now() > banT) $h('.ban').style.opacity = 0;
     $h('.clock').textContent = AR.count > 0 ? '0:00'.replace('0:00', fmt(AR.t)) : fmt(AR.t); $h('.clock').style.color = AR.t < 30 && AR.count <= 0 ? '#ff5a3a' : '#fff';
     $h('.hp i').style.width = Math.max(0, me.hp) + '%'; $h('.hpn').textContent = me.alive ? Math.ceil(me.hp) + ' HP' : 'WRECKED ' + Math.max(0, me.rt).toFixed(1);
-    const wc = $h('.wpn'), w = me.w ? WP[me.w] : null; wc.querySelector('b').textContent = me.emp > 0 ? 'JAMMED' : w ? w.n + (me.w === 'gun' && me.gunT > 0 ? ' ' + me.gunT.toFixed(1) + 's' : me.ammo > 1 ? ' x' + me.ammo : '') : 'none: grab a crate'; wc.style.color = w ? w.col : '#fff';
+    const wc = $h('.wpn'), w = me.w ? WP[me.w] : null; wc.querySelector('b').textContent = me.emp > 0 ? 'JAMMED' : me.w === 'gun' ? `GUN ${me.rds}` : w ? w.n + (me.ammo > 1 ? ' x' + me.ammo : '') : 'NO BULLETS'; wc.style.color = me.w === 'gun' ? me.rds <= 15 ? '#ff6a5a' : '#fff' : w ? w.col : '#ff6a5a';
     const sk = SK[me.car] || SK.concept, sc = $h('.skl'); sc.querySelector('.sn').textContent = sk.n; sc.style.color = sk.col; sc.querySelector('.fill').style.width = (me.sk * 100) + '%'; sc.classList.toggle('ready', me.sk >= 1 && me.emp <= 0);
     const cm = AR.team && me.alive && me.sk >= 1 && me.emp <= 0 ? comboMate(me) : null; sc.querySelector('span').innerHTML = cm ? `<b style="color:#4dff88;font-size:11px;animation:arp .4s infinite alternate">COMBO NOW <kbd>${window.CONTROLS ? window.CONTROLS.label('skill') : 'E'}</kbd></b>` : `SKILL <kbd>${window.CONTROLS ? window.CONTROLS.label('skill') : 'E'}</kbd>`; if (cm) sc.querySelector('.sn').textContent = comboName(me.car, cm.car);
     if ((hudN++ % 6) === 0) {
+      const cc = document.getElementById('coCard'); document.body.classList.toggle('arena-call', !!cc && cc.style.display !== 'none' && cc.style.display !== ''); $h('.board').classList.toggle('tm', !!AR.team);
       $h('.board').innerHTML = AR.team
-        ? `<div class="score"><b style="color:#4dd8ff">YOUR TEAM</b><b><span style="color:#4dd8ff">${teamKO('H')}</span> – <span style="color:#ff6a4a">${teamKO('R')}</span></b><b style="color:#ff6a4a">RIVALS</b></div><div style="opacity:.6;font-size:10px;letter-spacing:2px"><span>DRIVER</span><span>KO · WRECKED</span></div>` + ['H', 'R'].map((sd) => standings().filter((f) => f.side === sd).map((f) => `<div class="${f.me ? 'me' : ''}"><span><i style="display:inline-block;width:7px;height:7px;border-radius:2px;margin-right:6px;background:${sd === 'H' ? '#4dd8ff' : '#ff6a4a'}"></i>${f.name}${f.ally ? ' <small style="opacity:.55">AI</small>' : ''}</span><span><b>${f.ko}</b> · ${f.deaths}</span></div>`).join('')).join('<div style="height:4px"></div>')
-        : '<div style="opacity:.6;font-size:10px;letter-spacing:2px"><span>DRIVER</span><span>KO · WRECKED</span></div>' + standings().map((f, i) => `<div class="${f.me ? 'me' : ''}"><span>${i + 1}. ${f.name}</span><span><b>${f.ko}</b> · ${f.deaths}</span></div>`).join('');
+        ? `<div class="score"><b style="color:#4dd8ff">YOUR TEAM</b><b><span style="color:#4dd8ff">${teamKO('H')}</span> – <span style="color:#ff6a4a">${teamKO('R')}</span></b><b style="color:#ff6a4a">RIVALS</b></div><div class="hd" style="opacity:.6;font-size:10px;letter-spacing:2px"><span>DRIVER</span><span>KO · WRECKED</span></div>` + ['H', 'R'].map((sd) => standings().filter((f) => f.side === sd).map((f) => `<div class="${f.me ? 'me' : ''}"><span><i style="display:inline-block;width:7px;height:7px;border-radius:2px;margin-right:6px;background:${sd === 'H' ? '#4dd8ff' : '#ff6a4a'}"></i>${f.name}${f.ally ? ' <small style="opacity:.55">AI</small>' : ''}</span><span><b>${f.ko}</b> · ${f.deaths}</span></div>`).join('')).join('<div style="height:4px"></div>')
+        : '<div class="hd" style="opacity:.6;font-size:10px;letter-spacing:2px"><span>DRIVER</span><span>KO · WRECKED</span></div>' + standings().map((f, i) => `<div class="${f.me ? 'me' : ''}"><span>${i + 1}. ${f.name}</span><span><b>${f.ko}</b> · ${f.deaths}</span></div>`).join('');
       $h('.feed').innerHTML = AR.feed.filter((e) => performance.now() - e.at < 6000).map((e) => `<div style="color:${e.col}">${e.t}</div>`).join('');
       jumbotron();
     }
     // Health tags over the rivals.
-    const W = innerWidth, H = innerHeight, v3 = new X.Vector3(); let html = '';
-    for (const f of AR.F) { if (f.me || !f.alive) continue; v3.set(f.x, 2.6 + f.lift, f.z).project(cam); if (v3.z > 1 || Math.abs(v3.x) > 1.1) continue; const d = Math.hypot(f.x - me.x, f.z - me.z); const al = mate(f, me); html += `<div class="tag" style="left:${(v3.x + 1) / 2 * W}px;top:${(1 - v3.y) / 2 * H}px;opacity:${d > 60 ? .6 : 1}${al ? ';color:#4dd8ff' : AR.team ? ';color:#ffb39f' : ''}">${al ? '◆ ' : ''}${f.name}${f.titan > 0 ? ' · TITAN' : ''}<i><u style="width:${f.hp}%;background:${f.hp > 50 ? '#4dff88' : f.hp > 25 ? '#ffcf3a' : '#ff4a3a'}"></u></i></div>`; }
+    const W = hudEl.clientWidth, H = hudEl.clientHeight, v3 = new X.Vector3(); let html = ''; const put = [];
+    for (const f of AR.F) { if (f.me || !f.alive) continue; v3.set(f.x, 2.6 + f.lift, f.z).project(cam); if (v3.z > 1 || Math.abs(v3.x) > 1.1) continue; const d = Math.hypot(f.x - me.x, f.z - me.z); const al = mate(f, me), tx = (v3.x + 1) / 2 * W; let ty = (1 - v3.y) / 2 * H; for (let k = 0; k < 6; k++) { const q = put.find((o) => Math.abs(o[0] - tx) < 74 && Math.abs(o[1] - ty) < 23); if (!q) break; ty = q[1] - 24; } put.push([tx, ty]); html += `<div class="tag" style="left:${tx}px;top:${ty}px;opacity:${d > 60 ? .6 : 1}${al ? ';color:#4dd8ff' : AR.team ? ';color:#ffb39f' : ''}">${al ? '◆ ' : ''}${f.name}${f.titan > 0 ? ' · TITAN' : ''}<i><u style="width:${f.hp}%;background:${f.hp > 50 ? '#4dff88' : f.hp > 25 ? '#ffcf3a' : '#ff4a3a'}"></u></i></div>`; }
     // Wrecked teammates: where they are, and how far along the revive is.
     if (AR.team && me.alive) for (const f of AR.F) { if (f.alive || f.gone || !mate(f, me)) continue; v3.set(f.x, 2.4, f.z).project(cam); if (v3.z > 1 || Math.abs(v3.x) > 1.1) continue; const on = f.revBy === me; html += `<div class="tag rv" style="left:${(v3.x + 1) / 2 * W}px;top:${(1 - v3.y) / 2 * H}px">${on ? 'REVIVING' : f.revT > 0 ? 'BEING REVIVED' : 'STOP HERE TO REVIVE'} ${f.name}<i><u style="width:${f.revT / REVIVE_T * 100}%;background:#4dff88"></u></i></div>`; }
+    if (me.alive && me.w === 'gun' && me.rig && me.rig.lock) { const o = me.rig.lock; v3.set(o.x, .8 + o.lift, o.z).project(cam); if (v3.z < 1) html += window.GUN.mark((v3.x + 1) / 2 * W, (1 - v3.y) / 2 * H, gap(me, o), me.gunT > 0); }
     $h('.tags').innerHTML = html;
     if (!me.alive && me.revBy) $h('.hpn').textContent = `${me.revBy.name} IS REVIVING YOU`;
     if (hudN % 2 === 0) radar();
@@ -941,12 +967,12 @@ body.arena-on #coCard{top:calc(290px + var(--t,0px))!important}
     const c = $h('canvas').getContext('2d'), S0 = 300 / (RW * 2 + 8), m = (px, pz) => [150 - (px - AX) * S0, 150 - (pz - AZ) * S0];
     if (radarBg.map !== MAP) { radarBg.map = MAP; radarBg.width = radarBg.height = 300; AS.plan(radarBg.getContext('2d'), MAP, 300); }
     c.clearRect(0, 0, 300, 300); c.drawImage(radarBg, 0, 0);
-    for (const k of CRATES) if (k.on) { const [a, b] = m(k.x, k.z); c.fillStyle = '#ff8a2a'; c.fillRect(a - 6, b - 6, 12, 12); }
+    for (const k of CRATES) if (k.on) { const [a, b] = m(k.x, k.z); c.fillStyle = k.arm ? '#4dff88' : '#fff'; c.fillRect(a - 6, b - 6, 12, 12); }
     for (const f of AR.F) { if (!f.alive) { if (!f.gone && mate(f, AR.F[0])) { const [a, b] = m(f.x, f.z); c.fillStyle = '#4dff88'; c.fillRect(a - 3, b - 10, 6, 20); c.fillRect(a - 10, b - 3, 20, 6); } continue; } const [a, b] = m(f.x, f.z); c.save(); c.translate(a, b); c.rotate(-f.h + PI); c.fillStyle = f.me ? '#ffd23a' : mate(f, AR.F[0]) ? '#4dd8ff' : '#ff4a3a'; c.beginPath(); c.moveTo(0, 12); c.lineTo(8, -8); c.lineTo(-8, -8); c.fill(); c.restore(); }
   }
   function jumbotron() {
     const c = AR.scr.getContext('2d'); c.fillStyle = '#05070c'; c.fillRect(0, 0, 512, 288);
-    c.fillStyle = '#ff5a1c'; c.font = '900 30px Inter,system-ui,sans-serif'; c.textAlign = 'center'; c.fillText(MAP.n, 256, 40);
+    c.fillStyle = '#fff'; c.font = '900 30px Inter,system-ui,sans-serif'; c.textAlign = 'center'; c.fillText(MAP.n, 256, 40);
     c.fillStyle = '#fff'; c.font = '900 54px Inter,system-ui,sans-serif'; c.fillText(fmt(AR.t), 256, 98);
     c.font = '700 22px Inter,system-ui,sans-serif'; c.textAlign = 'left';
     if (AR.team) { c.textAlign = 'center'; c.font = '900 40px Inter,system-ui,sans-serif'; c.fillStyle = '#4dd8ff'; c.fillText(String(teamKO('H')), 150, 180); c.fillStyle = '#ff6a4a'; c.fillText(String(teamKO('R')), 362, 180); c.font = '700 20px Inter,system-ui,sans-serif'; c.fillStyle = '#dfe6f0'; c.fillText('HOME', 150, 214); c.fillText('RIVALS', 362, 214); c.fillText('TEAM KNOCKOUTS', 256, 250); AR.scrT.needsUpdate = true; return; }
@@ -983,8 +1009,8 @@ body.arena-on #coCard{top:calc(290px + var(--t,0px))!important}
     mount(); const mine = g('curCar', 'concept'), CNn = g('CN', {});
     introEl.innerHTML = `<div class="p"><div style="letter-spacing:4px;font-size:12px;opacity:.6">EVENT</div><h2>STADIUM BATTLE</h2>
 <div class="maps">${AS.LIST.map((m, k) => `<button data-map="${k}" class="${k === savedMap() ? 'on' : ''}"><canvas width="180" height="180"></canvas><span><b>${m.n}</b><i style="color:${m.col}">${m.tag}</i>${m.d}</span></button>`).join('')}</div>
-<button style="background:#e8761f;color:#fff" data-go>Free for all</button><button style="background:#1f8fd8;color:#fff" data-team>Team battle 3 v 3</button><button style="background:#fff2;color:#fff" data-x>Back</button>
-<p style="opacity:.85;line-height:1.5">Six cars. Three minutes. Most knockouts wins. Grab the <b style="color:#ff8a2a">mystery crates</b> for weapons, use the walls for cover, hit the <b style="color:#28f0ff">boost pads</b> to ram. Every car has its own special skill that charges as you fight.</p>
+<button style="background:#fff;color:#0b1220" data-go>Free for all</button><button style="background:#1f8fd8;color:#fff" data-team>Team battle 3 v 3</button><button style="background:#fff2;color:#fff" data-x>Back</button>
+<p style="opacity:.85;line-height:1.5">Six cars. Three minutes. Most knockouts wins. Grab the <b>mystery crates</b> for weapons and the green <b>armour crates</b> when you are hit, use the walls for cover, hit the <b style="color:#28f0ff">boost pads</b> to ram. Every car has its own special skill that charges as you fight.</p>
 <p style="font-size:13px;opacity:.85">${window.CONTROLS ? [['up', 'gas'], ['down', 'brake'], ['left', 'left'], ['right', 'right'], ['nitro', 'nitro'], ['drift', 'handbrake'], ['fire', 'fire weapon'], ['skill', 'special skill']].map(([a, n]) => `<kbd>${window.CONTROLS.label(a)}</kbd> ${n}`).join(' · ') : ''}</p>
 <div class="grid">${Object.entries(SK).map(([k, s]) => `<div class="${k === mine ? 'mine' : ''}"><b style="color:${s.col}">${s.n}</b><span style="opacity:.6">${CNn[k] || k}${k === mine ? ` · your car · level ${lvl((g('UP', {}) || {}).skill)}/3` : ''}</span><br>${s.d}</div>`).join('')}</div>
 <p style="font-size:11px;opacity:.55">In a team battle, stop next to a wrecked teammate for two seconds to revive them, and use your skill within four seconds of a teammate's for a combo. Upgrade your car's skill in the Workshop, change car in the garage to change it. Play with friends: Private match, mode Battle or Team battle.</p></div>`;
@@ -1007,7 +1033,7 @@ body.arena-on #coCard{top:calc(290px + var(--t,0px))!important}
       const top0 = introEl.scrollTop; introEl.innerHTML = `<div class="p" style="box-sizing:border-box"><div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px"><div><div style="letter-spacing:4px;font-size:12px;opacity:.6">${opts.lobby ? 'PRIVATE BATTLE' : opts.team ? 'TEAM BATTLE' : 'STADIUM BATTLE'}</div><h2>GEAR UP</h2><div style="opacity:.75;font-size:13px;margin-top:4px">${(g('CN', {}) || {})[id] || id} · gear stays on this car for every battle</div></div><div style="text-align:right"><div style="font-size:11px;letter-spacing:2px;opacity:.6">CREDITS</div><b style="font-size:26px;color:#ffd23a">${money.toLocaleString('en-US')}</b></div></div>
 <div class="gears">${Object.entries(GEAR).map(([k, q]) => row(k, q.n, q.col, q.d, q.fx(own[k]), own[k] < 3 ? q.fx(own[k] + 1) : '', own[k], GCOST[own[k]])).join('')}${row('skill', 'SKILL: ' + S0.n, S0.col, `Stronger, and charges 15% faster per level.`, (SKUP[id] || SKUP.concept)(sl), sl < 3 ? (SKUP[id] || SKUP.concept)(sl + 1) : '', sl, SCOST[sl])}</div>
 <div class="foot"><div style="min-height:18px;font-size:13px;color:#4dff88">${msg}</div>
-<button style="background:#e8761f;color:#fff" data-in>${opts.lobby ? 'Done' : 'Enter the arena'}</button>${opts.lobby ? '' : '<button style="background:#fff2;color:#fff" data-x>Back</button>'}</div></div>`;
+<button style="background:#fff;color:#0b1220" data-in>${opts.lobby ? 'Done' : 'Enter the arena'}</button>${opts.lobby ? '' : '<button style="background:#fff2;color:#fff" data-x>Back</button>'}</div></div>`;
       introEl.scrollTop = top0;
       introEl.querySelectorAll('[data-buy]').forEach((b) => { b.onclick = () => { if (buyGear(b.dataset.buy)) { msg = `${b.dataset.buy === 'skill' ? S0.n : GEAR[b.dataset.buy].n} ${b.dataset.buy === 'skill' ? 'upgraded' : 'mounted'}`; mountGear(b.dataset.buy); } draw(); }; });
       introEl.querySelector('[data-in]').onclick = () => { introEl.style.display = 'none'; gearView(false); if (!opts.lobby) enter({ team: opts.team }); };
@@ -1019,15 +1045,15 @@ body.arena-on #coCard{top:calc(290px + var(--t,0px))!important}
   function mountGear(k) {
     const GK = window.GEARKIT, id = g('curCar', 'concept'); if (!GK) { try { snd.thud(.3); } catch (e) {} return; }
     if (k === 'skill') { GK.sound('skill', lvl(UP.skill), 1); return; }
-    GK.fit(car, id, gearOf()); const n = GK.mount(car, k); GK.sound(k, gearOf()[k], n);
+    GK.fit(car, id, gearOf()); window.GUN.fit(car, id, gearOf()); const n = GK.mount(car, k); GK.sound(k, gearOf()[k], n);
   }
   // While the screen is open the car stands beside the panel, wearing its gear.
   let shift0 = false;
   function gearView(on) {
     if (on === shift0) return; shift0 = on; const GU0 = g('GU'), pm = document.getElementById('pm');
     introEl.classList.toggle('gear', on); if (GU0) GU0.style.visibility = on ? 'hidden' : ''; if (pm) pm.style.visibility = on ? 'hidden' : '';
-    if (on) { const W = R.domElement.clientWidth, H = R.domElement.clientHeight; cam.setViewOffset(W, H, W * .21, H * .02, W, H); if (window.GEARKIT) window.GEARKIT.fit(car, g('curCar', 'concept'), gearOf()); }
-    else { cam.clearViewOffset(); if (window.GEARKIT && !AR.on) window.GEARKIT.remove(car); }
+    if (on) { const W = R.domElement.clientWidth, H = R.domElement.clientHeight; cam.setViewOffset(W, H, W * .21, H * .02, W, H); if (window.GEARKIT) window.GEARKIT.fit(car, g('curCar', 'concept'), gearOf()); window.GUN.fit(car, g('curCar', 'concept'), gearOf()); try { audio(); } catch (e) {} window.GUN.ready(); }
+    else { if (!AR.on) window.GUN.remove(car); cam.clearViewOffset(); if (window.GEARKIT && !AR.on) window.GEARKIT.remove(car); }
   }
   function buyGear(k) {
     const sk = k === 'skill', l = sk ? lvl(UP.skill) : gearOf()[k]; if (l == null || l >= 3) return false;
@@ -1062,12 +1088,13 @@ body.arena-on #coCard{top:calc(290px + var(--t,0px))!important}
     { const c = window.CONTROLS, f = hudEl.querySelector('[data-kf]'); if (c && f) f.textContent = c.label('fire'); }
     { const t = g('touch', false); hudEl.querySelector('.tb').style.display = t ? 'flex' : 'none'; hudEl.classList.toggle('tch', t); document.body.classList.toggle('arena-tch', t); }
     document.body.classList.add('arena-on');
+    window.GUN.ready(); setTimeout(() => { if (AR.on) window.GUN.deploy(); }, 700);
     run = true; banner(AR.team ? 'TEAM BATTLE' : MAP.n, AR.team ? '#4dd8ff' : '#fff', AR.team ? `${AR.F.filter((f) => f.side === 'H').length} v ${AR.F.filter((f) => f.side === 'R').length} · no friendly fire` : (SK[me.car] || SK.concept).n + ' charges as you fight');
     if (AR.team) setTimeout(() => say('ar_team', 3), 600);
   }
   function leave(quiet) {
-    if (!AR.on) return; AR.on = false; G0.visible = false; document.body.classList.remove('arena-on'); clearTimeout(callTimer); callTimer = 0; hudEl.style.display = 'none'; resEl.style.display = 'none';
-    if (window.GEARKIT) for (const f of AR.F) window.GEARKIT.remove(f.g);
+    if (!AR.on) return; AR.on = false; G0.visible = false; document.body.classList.remove('arena-on', 'arena-call'); clearTimeout(callTimer); callTimer = 0; hudEl.style.display = 'none'; resEl.style.display = 'none';
+    for (const f of AR.F) { if (window.GEARKIT) window.GEARKIT.remove(f.g); window.GUN.remove(f.g); f.rig = null; } if (AR.sys) AR.sys.clear(); K.fire = false;
     for (const f of AR.F) { for (const w of (f.me ? g('wheels', []) : (f.b && f.b.ws) || [])) w.visible = true; if (f.kit) { f.g.remove(f.kit); f.kit = null; } liftModel(f, 0); if (f.sh) { f.g.remove(f.sh); f.sh = null; } if (f.b) f.b.g.rotation.set(0, 0, 0); }
     for (const p of AR.proj) G0.remove(p.m); for (const m of AR.mines) G0.remove(m.m); for (const s of AR.swords) G0.remove(s.s); for (const w of AR.wells) G0.remove(w.grp); for (const e of AR.fx) e.end(); for (const r of rings) G0.remove(r.m);
     AR.proj = []; AR.mines = []; AR.swords = []; AR.wells = []; AR.fx = []; rings.length = 0; for (const c of AR.combos) G0.remove(c.grp); AR.combos = [];
@@ -1090,7 +1117,7 @@ body.arena-on #coCard{top:calc(290px + var(--t,0px))!important}
       resEl.innerHTML = `<div class="p"><div style="letter-spacing:4px;font-size:12px;opacity:.6">STADIUM BATTLE · RESULT</div><h2 style="color:${place === 1 ? '#ffd23a' : '#fff'}">${place === 1 ? 'ARENA CHAMPION' : `${st[0].name} WINS`}</h2>
 <div style="opacity:.8">You finished ${place} of ${st.length} · +${won} credits</div>
 <table><tr><th>#</th><th>DRIVER</th><th>SKILL</th><th>KO</th><th>WRECKED</th><th>DAMAGE</th></tr>${st.map((f, i) => `<tr class="${f.me ? 'me' : ''}"><td>${i + 1}</td><td><b>${f.name}</b></td><td style="color:${(SK[f.car] || SK.concept).col}">${(SK[f.car] || SK.concept).n}</td><td><b>${f.ko}</b></td><td>${f.deaths}</td><td>${Math.round(f.dmg)}</td></tr>`).join('')}</table>
-${AR.net ? '' : '<button style="background:#e8761f;color:#fff" data-again>Battle again</button>'}<button style="background:#fff2;color:#fff" data-out>Back to garage</button></div>`;
+${AR.net ? '' : '<button style="background:#fff;color:#0b1220" data-again>Battle again</button>'}<button style="background:#fff2;color:#fff" data-out>Back to garage</button></div>`;
       resEl.style.display = 'flex';
       const a = resEl.querySelector('[data-again]'); if (a) a.onclick = () => gearUp({ team: false }, true);
       resEl.querySelector('[data-out]').onclick = () => leave();
@@ -1113,7 +1140,7 @@ ${AR.net ? '' : '<button style="background:#e8761f;color:#fff" data-again>Battle
 <div style="font:900 30px Inter,system-ui,sans-serif;margin:4px 0"><span style="color:#4dd8ff">${h}</span> <span style="opacity:.5">–</span> <span style="color:#ff6a4a">${r}</span></div>
 <div style="opacity:.8">${h === r ? `Level on knockouts: ${teamDeaths('H')} wrecks to ${teamDeaths('R')}. ` : ''}Team MVP: ${mvp ? (mvp.me ? 'you' : mvp.name) : '-'} · +${won} credits</div>
 <table><tr><th></th><th>DRIVER</th><th>SKILL</th><th>KO</th><th>WRECKED</th><th>REVIVES</th><th>DAMAGE</th></tr>${st.filter((f) => f.side === 'H').map(row).join('')}<tr><td colspan="7" style="height:6px"></td></tr>${st.filter((f) => f.side === 'R').map(row).join('')}</table>
-${AR.net ? '' : '<button style="background:#e8761f;color:#fff" data-again>Battle again</button>'}<button style="background:#fff2;color:#fff" data-out>Back to garage</button></div>`;
+${AR.net ? '' : '<button style="background:#fff;color:#0b1220" data-again>Battle again</button>'}<button style="background:#fff2;color:#fff" data-out>Back to garage</button></div>`;
       resEl.style.display = 'flex';
       const a = resEl.querySelector('[data-again]'); if (a) a.onclick = () => gearUp({ team: true }, true);
       resEl.querySelector('[data-out]').onclick = () => leave();
@@ -1172,7 +1199,7 @@ ${AR.net ? '' : '<button style="background:#e8761f;color:#fff" data-again>Battle
     }
     const f = byKey(d.f), tg = d.t != null ? byKey(d.t) : null;
     switch (d.k) {
-      case 'fire': if (f && !owns(f)) { if (f.w !== d.w) { f.w = d.w; f.ammo = (WP[d.w] || {}).a || 1; } f.ammo = Math.max(1, f.ammo); fire(f, { t: tg ? tg.i : null }); } break;
+      case 'fire': if (f && !owns(f)) { if (f.w !== d.w) { f.w = d.w; f.ammo = (WP[d.w] || {}).a || 1; } f.ammo = Math.max(1, f.ammo); if (d.w === 'gun') f.rds = 999; fire(f, { t: tg ? tg.i : null, long: d.l }); } break;
       case 'skill': if (f && !owns(f)) { f.sk = 1; skill(f, { t: tg ? tg.i : null, lv: d.lv }); } break;
       case 'dmg': { const v0 = byKey(d.to), by = byKey(d.by); if (v0 && owns(v0)) damage(v0, +d.a || 0, by, d.w, true); break; }
       case 'rev': if (f && !owns(f)) revive(f, byKey(d.by)); break;
@@ -1202,7 +1229,7 @@ ${AR.net ? '' : '<button style="background:#e8761f;color:#fff" data-again>Battle
   const origStep = step;
   step = function (dt) { if (!AR.on) return origStep.apply(this, arguments); try { arenaStep(dt); } catch (e) { if (!window.__arErr) { window.__arErr = e; console.warn('arena', e); } } };
   const origLoop = loop;
-  loop = function () { const r = origLoop.apply(this, arguments); if (AR.on) { try { hudTick(); if (AR.jt) AR.jt.rotation.y += .003; const n = performance.now() / 1000; if (AR.scene) AR.scene.tick(n, Math.min(.05, n - (AR.tkT || n))); AR.tkT = n; } catch (e) { if (!window.__arHud) { window.__arHud = e; console.warn('arena hud', e); } } } return r; };
+  loop = function () { const r = origLoop.apply(this, arguments); if (AR.on) { try { hudTick(); if (AR.jt) AR.jt.rotation.y += .003; const n = performance.now() / 1000; if (AR.bowl) AR.bowl.tick(n, Math.min(.05, n - (AR.tkT || n))); if (AR.scene) AR.scene.tick(n, Math.min(.05, n - (AR.tkT || n))); AR.tkT = n; } catch (e) { if (!window.__arHud) { window.__arHud = e; console.warn('arena hud', e); } } } return r; };
   // Raise and pull back the camera while the player's car stands up as a Titan (runs just before the frame renders).
   if (typeof rainTick === 'function') {
     const rt = rainTick;
@@ -1222,11 +1249,11 @@ ${AR.net ? '' : '<button style="background:#e8761f;color:#fff" data-again>Battle
   }
   addEventListener('keydown', (e) => {
     if (!AR.on || e.repeat) return; const k = e.key.toLowerCase();
-    if (k === 'f') { fire(AR.F[0]); e.preventDefault(); } else if (k === 'e') { skill(AR.F[0]); e.preventDefault(); }
+    if (k === 'f') { trigger(); e.preventDefault(); } else if (k === 'e') { skill(AR.F[0]); e.preventDefault(); }
   });
   // Menu entries: this one, and the card on the Events screen.
   window.arenaIntro = intro; window.arenaMount = mount;
-  try { const b = btn('Stadium Battle', $('m'), () => intro()); b.classList.add('gbk'); b.style.background = 'linear-gradient(90deg,#ff5a1c,#e8761f)'; b.style.color = '#fff'; b.style.fontWeight = '800'; } catch (e) {}
+  try { const b = btn('Stadium Battle', $('m'), () => intro()); b.classList.add('gbk'); b.style.background = '#fff'; b.style.color = '#0b1220'; b.style.fontWeight = '800'; } catch (e) {}
   if (/[?&]arena\b/.test(location.search)) { const t = setInterval(() => { if (!$('go').disabled) { clearInterval(t); intro(); } }, 300); }
 
   Object.assign(AR, { enter, leave, intro, fire, skill, damage, knockout, respawn, take, finish, gearUp, buyGear, mountGear, rivalGear, regear: (b) => { const f = AR.F.find((q) => q.b === b); if (f) { f.gear = (b.look || {}).gear || null; f.car = (b.look || {}).car || f.car; wear(f); } }, comboName, SK, WP, CRATES, center: { x: AX, z: AZ }, standings });

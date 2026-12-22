@@ -173,30 +173,31 @@ rg=.72+.10*vn(b*30.);bh=(fbm(b*vec3(3.4,2.2,3.4)+3.)*.0036+vn(b*11.)*.0004+wv*.0
 
   // ------------------------------------------------------------------ a whole driver
   const figs = {};
-  function figure(id) {
-    if (figs[id]) return figs[id];
-    const d = of(id), C = IDX.cast[id], G0 = new X.Group(), Q = 16000, J = {}; for (const k in C.j) J[k] = new V3(...C.j[k]);
+  /** A driver standing with the helmet arm bent. With `look` (changes to the cast entry) it is a new, lighter figure of its own. */
+  function figure(id, look) {
+    if (figs[id] && !look) return figs[id];
+    const d = Object.assign({}, of(id), look), lite = look ? 1 : 0, C = IDX.cast[id], G0 = new X.Group(), Q = 16000, J = {}; for (const k in C.j) J[k] = new V3(...C.j[k]);
     const add = (geo, mat, sh = true) => { const o = new X.Mesh(geo, mat); o.castShadow = sh; o.receiveShadow = true; G0.add(o); return o; };
     // Head
-    const T = topo('head', 1), P = T.up(vec(C.head, Q)), bp = T.up(vec(IDX.parts.head.base, 3500)), n = P.length / 3, hm = new Float32Array(n); for (let i = 0; i < n; i++) hm[i] = hairLine(bp[i * 3], bp[i * 3 + 1], bp[i * 3 + 2]);
+    const T = topo('head', 1 - lite), P = T.up(vec(C.head, Q)), bp = T.up(vec(IDX.parts.head.base, 3500)), n = P.length / 3, hm = new Float32Array(n); for (let i = 0; i < n; i++) hm[i] = hairLine(bp[i * 3], bp[i * 3 + 1], bp[i * 3 + 2]);
     const geo = mesh(T, P, { bp: [bp, 3], hm: [hm, 1] }), H = d.hair;
     add(geo, shade({ key: 'skin', m: { side: X.DoubleSide, envMapIntensity: .35 }, post: SKINPOST }, { bp: 'vec3', hm: 'float' }, { uSkin: u('vec3', lin(d.skin)), uLip: u('vec3', lin(d.lip)), uHairC: u('vec3', lin(H.c)), uBrowC: u('vec3', lin(d.browC || H.c)), uBrow: u('float', d.brow), uStub: u('float', d.stub), uScalp: u('float', .92) }, SKIN));
     const N = geo.attributes.normal.array, len = new Float32Array(n);
     for (let i = 0; i < n; i++) { const y = bp[i * 3 + 1], up = sm(7.55, 8.05, y), e = sm(-.06, .24, hm[i]); len[i] = (H.side + (H.top - H.side) * up) * e * (y < 7.45 ? sm(.775, .745, Math.abs(bp[i * 3])) : 1); }
-    const hcol = lin(H.c); G0.add(hairShells(T, P, N, bp, len, hcol, H.kind, H.kind === 'curl' ? 22 : 12));
+    const hcol = lin(H.c); G0.add(hairShells(T, P, N, bp, len, hcol, H.kind, H.kind === 'curl' ? 22 : 12 - lite * 4));
     if (d.beard) { const bl = new Float32Array(n); for (let i = 0; i < n; i++) bl[i] = d.beard * beardMask(bp[i * 3], bp[i * 3 + 1], bp[i * 3 + 2]); G0.add(hairShells(T, P, N, bp, bl, hcol, 'beard', 12)); }
     extraHair(d, J, G0, P, bp, hcol);
     // Eyes: the mesh gives the place and size, the iris is drawn.
     { const E = vec(C.eyes, Q), m = E.length / 6; for (const s of [0, 1]) { const bx = new X.Box3(); for (let i = 0; i < m; i++) bx.expandByPoint(new V3(E[(s * m + i) * 3], E[(s * m + i) * 3 + 1], E[(s * m + i) * 3 + 2])); const c = bx.getCenter(new V3()), r = (bx.max.x - bx.min.x) / 2; const o = add(new X.SphereGeometry(r, 32, 24), eyeMat(d.iris), false); o.position.copy(c); o.name = 'eye'; } }
     // Suit, with cloth folds where the body bends
-    const TS = topo('suit', 2), sb = TS.up(vec(IDX.parts.suit.base, 3500)), SP = TS.up(vec(C.suit, Q)), g0 = mesh(TS, sb, {}), bn = g0.attributes.normal.array, g1 = mesh(TS, SP, {}), sn = g1.attributes.normal.array; g0.dispose(); g1.dispose();
+    const TS = topo('suit', 2 - lite), sb = TS.up(vec(IDX.parts.suit.base, 3500)), SP = TS.up(vec(C.suit, Q)), g0 = mesh(TS, sb, {}), bn = g0.attributes.normal.array, g1 = mesh(TS, SP, {}), sn = g1.attributes.normal.array; g0.dispose(); g1.dispose();
     for (let i = 0; i < SP.length / 3; i++) { const x = sb[i * 3], y = sb[i * 3 + 1], z = sb[i * 3 + 2], ax = Math.abs(x), a = ax > 1.85 && y > 2 ? 1 : 0, al = (ax - 1.75) * .77 + (5.1 - y) * .64; let k = a ? .5 + 1.1 * Math.exp(-Math.pow((al - 1.25) * 1.6, 2)) + sm(2.1, 2.6, al) : .35 + 1.1 * Math.exp(-Math.pow((y + 4.3) * 1.2, 2)) + .9 * Math.exp(-Math.pow((y + .3) * .9, 2)) + 1.5 * sm(-6.2, -7.2, y) + .7 * Math.exp(-Math.pow((y - 1.9) * 1.4, 2)); const w = a ? al : y, ph = Math.sin(x * 2.1 + z * 2.7) * 1.1 + Math.sin(z * 4.3 - x * 3.1) * .5, r = Math.sin(w * 7.3 + ph) * .6 + Math.sin(w * 12.1 + ph * 1.9 + 1.3) * .35, f = (Math.abs(r) - .35) * .0048 * k; const blt = !a && Math.abs(y - 1.05) < .2 ? 0 : 1; for (let c = 0; c < 3; c++) SP[i * 3 + c] += sn[i * 3 + c] * f * blt; }
     const pt = patches(d); add(mesh(TS, SP, { bp: [sb, 3], bn: [bn, 3] }), shade({ key: 'suit', m: { side: X.DoubleSide, envMapIntensity: .3 } }, { bp: 'vec3', bn: 'vec3' }, { uA: u('vec3', lin(d.suit.a)), uB: u('vec3', lin(d.suit.b)), uC: u('vec3', lin(d.suit.c)), uFront: u('sampler2D', pt.front), uBack: u('sampler2D', pt.back) }, SUIT));
     // Boots and gloves
     const bm = shade({ key: 'boot', cc: .3, m: { side: X.DoubleSide } }, {}, { uB: u('vec3', lin(lum(d.suit.b) > .25 ? 0x17181c : d.suit.b)), uC: u('vec3', lin(d.suit.c)) }, 'vec3 b=vLp;float sole=smoothstep(.021,.019,b.y);vec3 c=uB*1.1+.006;c=mix(c,uC,smoothstep(.0015,0.,abs(b.y-.030-.14*max(0.,.12-b.z))-.0045)*step(b.z,.135));float lc=smoothstep(.0015,.0,abs(fract(b.z*62.)-.5)*.016-.0035)*step(abs(b.x),.021)*step(.055,b.y)*step(.03,b.z);c=mix(c,vec3(.55),lc*.8);c=mix(c,uC,smoothstep(.0012,0.,abs(b.y-.128)-.007));c=mix(c,vec3(.010),sole);diffuseColor.rgb=c;rg=mix(.42,.9,sole);bh=vn(b*260.)*.00015+lc*.0009+fbm(b*50.)*.0008;', 1);
     for (const s of ['L', 'R']) { const a = J['foot' + s], t = J['toe' + s], o = new X.Mesh(bootGeo((C.y - .2) / 1.62, s === 'L' ? 1 : -1), bm); o.castShadow = o.receiveShadow = true; o.position.set(a.x, 0, a.z); o.rotation.y = Math.atan2(t.x - a.x, t.z - a.z) * .8; G0.add(o); }
     for (const s of ['L', 'R']) add(mesh(topo('hand' + s, 0), vec(C['hand' + s], Q)), shade({ key: 'gl' + (d.glove.full ? 1 : 0), m: { side: X.DoubleSide } }, {}, { uB: u('vec3', lin(d.glove.c)), uC: u('vec3', lin(d.glove.c2)), uSkin: u('vec3', lin(d.skin)), uW: u('vec3', J['wrist' + s]), uF: u('vec3', J['fing' + s]) }, `vec3 b=vLp;float t=dot(b-uW,normalize(uF-uW))/distance(uF,uW);vec3 c=uB;c=mix(c,uC,smoothstep(.05,.0,abs(t-.12)-.10));rg=.7;${d.glove.full ? '' : 'float sk=smoothstep(1.18,1.22,t);c=mix(c,uSkin,sk);rg=mix(.7,.5,sk);'}diffuseColor.rgb=c;bh=vn(b*900.)*.0002;`, 1));
-    const F = { g: G0, id, J, d, helmet: null, y: C.y }; G0.userData.F = F; return figs[id] = F;
+    const F = { g: G0, id, J, d, helmet: null, y: C.y }; G0.userData.F = F; return look ? F : figs[id] = F;
   }
   // A race boot: outlines stacked from sole to cuff.
   function bootGeo(k, s) {
