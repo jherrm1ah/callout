@@ -19,8 +19,8 @@
 @keyframes rsin{from{opacity:0;transform:translateX(-22px)}}
 @media (prefers-reduced-motion:reduce){#rs *{animation:none!important}}
 body.res-on #stage>:not(.gl):not(#rs):not(#coCard){visibility:hidden}
-#pz{position:absolute;left:calc(14px + var(--l));top:calc(120px + var(--t));width:44px;height:44px;border-radius:10px;padding:0;display:none;z-index:5;background:#0b1220b0;border:1px solid #fff4}
-#pz::before{content:"";display:block;margin:auto;width:5px;height:16px;border:solid #fff;border-width:0 5px}body.arena-on #pz{top:calc(14px + var(--t))}
+#pz{position:absolute;left:calc(14px + var(--l));top:calc(var(--pzt,120px) + var(--t));width:44px;height:44px;border-radius:10px;padding:0;display:none;z-index:5;background:#0b1220b0;border:1px solid #fff4}
+#pz::before{content:"";display:block;margin:auto;width:5px;height:16px;border:solid #fff;border-width:0 5px}body.arena-on #pz{top:calc(14px + var(--t))}body.visor{--pzt:142px}body.arena-on{--pzt:14px}
 #m .pzb,#m .gh,#m .sld{display:none}#m.set>.sld{display:flex;grid-column:1/-1;align-items:center;gap:16px;background:#16233a;border:1px solid #fff2;border-radius:10px;padding:9px 14px;font-size:13px;text-align:left}#m .sld input{flex:1;height:26px;accent-color:#fff;touch-action:pan-y}#m .sld b{width:48px;text-align:right}#m.pz:not(.set){flex-direction:column!important;flex-wrap:nowrap;justify-content:center;gap:8px;background:#070c18d0!important}
 #m.pz:not(.set)>*{display:none!important}#m.pz:not(.set)>h1,#m.pz:not(.set)>.pzs,#m.pz:not(.set)>#go,#m.pz:not(.set)>.pzb:not(.no):not(.pzx){display:block!important;width:min(270px,70%);box-sizing:border-box;margin:0!important;flex:none}
 #m.pz:not(.set)>h1{font-size:28px;font-weight:900;font-style:italic;letter-spacing:1px}#m .pzs{display:none;font-size:12px;opacity:.8;margin-bottom:4px!important}
@@ -79,7 +79,7 @@ body.res-on #stage>:not(.gl):not(#rs):not(#coCard){visibility:hidden}
   }
 
   // ---- Settings in groups -------------------------------------------------------------------
-  const GROUPS = [['DRIVING', /^(Controls|Gearbox|Assists|Start cer)/], ['PICTURE', /^(Graphics|Effects|Car entrance)/], ['SOUND AND VOICES', /^(Voice|Announcer|Coach|Commentary|Subtitles|Sound|Music|Engine)/], ['PHONE', /^Rival calls/], ['MORE', /./]];
+  const GROUPS = [['DRIVING', /^(Controls|Gearbox|Assists|Start cer)/], ['PICTURE', /^(Graphics|Effects|Car entrance)/], ['SOUND AND VOICES', /^(Sound:|Voice|Announcer|Coach|Commentary|Subtitles|Sound|Music|Engine)/], ['PHONE', /^Rival calls/], ['MORE', /./]];
   let sorted = 0, slid = null;
   function slider() {
     const C = window.CONTROLS && CONTROLS.cfg; if (!C) return null;

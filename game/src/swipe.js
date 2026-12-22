@@ -9,7 +9,7 @@
   const find = (el, h) => { for (; el && el !== stage; el = el.parentElement) if (roll(el, h)) return el; return null; };
   const move = (o, d) => { if (o.h) o.el.scrollLeft -= d; else o.el.scrollTop -= d; };
   addEventListener('pointerdown', (e) => {
-    cancelAnimationFrame(glide); if (e.pointerType !== 'touch' || s) return;
+    cancelAnimationFrame(glide); if (e.pointerType !== 'touch' || (s && !e.isPrimary)) return; s = null;
     if (!stage.contains(e.target) || e.target.closest('input,select,textarea,[data-k]')) return;
     const [a, b] = local(e); s = { id: e.pointerId, t: e.target, a, b, el: null, h: false, at: 0, v: 0, tm: e.timeStamp };
   }, true);

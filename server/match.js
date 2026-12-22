@@ -38,6 +38,7 @@ function cleanName(s) {
   return n || 'DRIVER';
 }
 const cleanCar = (s) => String(s || 'concept').replace(/[^\w-]/g, '').slice(0, 24) || 'concept';
+const cleanRep = (n) => Number.isFinite(n) ? Math.max(40, Math.min(100, Math.round(n))) : undefined;   // shown to friends only, never trusted
 const cleanMode = (m) => MODES.includes(m) ? m : 'versus';
 const cleanMap = (m) => Math.max(0, Math.min(20, m | 0));
 const cleanCode = (c) => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
@@ -62,7 +63,7 @@ class Rooms {
     });
     return { room, out: out || {} };
   }
-  seat(p) { return { id: p.id, key: p.key, sid: p.sid, inst: p.inst, name: p.name, car: p.car, off: 0 }; }
+  seat(p) { return { id: p.id, key: p.key, sid: p.sid, inst: p.inst, name: p.name, car: p.car, rep: p.rep, off: 0 }; }
   async create(p, { mode, map }) {
     for (let k = 0; k < 8; k++) {
       const code = this.code(); let taken = false;
@@ -115,7 +116,7 @@ class Rooms {
   edit(code, p, m) {
     return this.change(code, (r, out) => {
       const x = r.players.find((q) => q.id === p.id); if (!x) return;
-      if (m.name != null) { x.name = p.name; out.ok = true; }
+      if (m.name != null) { x.name = p.name; x.rep = p.rep; out.ok = true; }
       if (m.car != null) { x.car = p.car; out.ok = true; }
       if (r.host === p.id && !racing(r)) {
         if (MODES.includes(m.mode)) { r.mode = m.mode; out.ok = true; }
@@ -154,7 +155,7 @@ class Rooms {
   }
   view(r) {
     return { code: r.code, mode: r.mode, map: r.map, host: r.host, round: r.round, racing: racing(r),
-      players: r.players.map((x) => ({ id: x.id, name: x.name, car: x.car, off: x.off ? true : undefined })) };
+      players: r.players.map((x) => ({ id: x.id, name: x.name, car: x.car, rep: x.rep, off: x.off ? true : undefined })) };
   }
 }
 
@@ -265,7 +266,7 @@ function attachMatches(server, { store = new MemoryStore(), log = console, metri
       const h = p.hub;
       switch (m.t) {
         case 'hello': {
-          p.name = cleanName(m.name); p.car = cleanCar(m.car); send({ t: 'hello', id: p.id, key: p.key });
+          p.name = cleanName(m.name); p.car = cleanCar(m.car); if (m.rep != null) p.rep = cleanRep(m.rep); send({ t: 'hello', id: p.id, key: p.key });
           if (h) await announce(h, await rooms.edit(h.code, p, { name: 1, car: 1 }));
           break;
         }
@@ -297,7 +298,7 @@ function attachMatches(server, { store = new MemoryStore(), log = console, metri
           const got = await rooms.resume(p, code).catch((e) => { release(n); throw e; });
           if (!got) { [p.id, p.key] = was; release(n); no(); break; }
           const room = got.room, seat = room.players.find((x) => x.id === p.id), old = n.conns.get(p.id);
-          p.name = seat.name; p.car = seat.car; enter(n);
+          p.name = seat.name; p.car = seat.car; p.rep = seat.rep; enter(n);
           if (old) { old.hub = null; release(n); old.ws.close(4000, 'moved'); }
           send({ t: 'resumed', ok: true, id: p.id });
           await tell(n, [roomMsg(room)], { room });

@@ -192,8 +192,8 @@ body.visor #hrim,body.visor #hvis{display:block}
 body.visor #coCard{background:linear-gradient(180deg,rgba(6,26,38,.62),rgba(4,14,24,.74));border:1px solid var(--vis);box-shadow:0 0 22px -4px var(--vis),inset 0 0 26px -12px var(--vis);transform:perspective(700px) rotateY(-11deg);top:18%;right:calc(9% + var(--r))}
 body.visor #coCard button{border-color:var(--vis)}
 body.visor .vhide{display:none!important}
-#vbtn{position:absolute;top:calc(8px + var(--t));left:calc(200px + var(--l));padding:10px 14px;border-radius:8px;display:none}body.visor.touchui #vbtn{display:block}`; document.head.appendChild(css);
-  const mk = (id) => { const c = document.createElement('canvas'); c.id = id; stage.insertBefore(c, $('mute')); return c; }, rimC = mk('hrim'), visC = mk('hvis'), rx = rimC.getContext('2d'), vx = visC.getContext('2d');
+#vbtn{position:absolute;top:calc(var(--pzt,120px) + var(--t));left:calc(118px + var(--l));height:44px;padding:0 14px;border-radius:10px;display:none}body.visor.touchui #vbtn{display:block}`; document.head.appendChild(css);
+  const mk = (id) => { const c = document.createElement('canvas'); c.id = id; stage.insertBefore(c, $('cl')); return c; }, rimC = mk('hrim'), visC = mk('hvis'), rx = rimC.getContext('2d'), vx = visC.getContext('2d');
   let size = '', W = 0, H = 0, dpr = 1, mode = 0, on = false, t0 = 0, lastD = 0; try { mode = +(localStorage.getItem('apex-visor') || 0) % 3 || 0; } catch (e) {}
   const MODES = ['Full', 'Speed only', 'Off'];
   const setMode = (m) => { mode = m % 3; t0 = performance.now(); try { localStorage.setItem('apex-visor', mode); } catch (e) {} };

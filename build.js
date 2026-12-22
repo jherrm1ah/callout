@@ -26,7 +26,7 @@ let html = src('game/src/index.html');
 const m = /<script>\n([\s\S]*?)<\/script>\s*/.exec(html); if (!m || !html.includes('<!--@CALLOUT@-->')) throw new Error('index.html has changed shape');
 const images = {}; for (const f of ['grass', 'water', 'b8v', 'b8k', 'b8z']) images[`@${f}.jpg@`] = emit(f, 'jpg', A(f + '.jpg'));
 const main = put(m[1], images);
-const parts = ['shared/rivals.js', ...['callout', 'fx', 'entry', 'cars', 'looks', 'gear', 'gun', 'drivers', 'circuit', 'real', 'engine', 'commentary', 'match', 'railyard', 'racecraft', 'arenas', 'bowl', 'stadium', 'controls', 'cockpit', 'garage', 'marshal', 'locker', 'garagecall', 'gunrace', 'smooth', 'polish', 'swipe'].map((f) => `game/src/${f}.js`)];
+const parts = ['shared/rivals.js', ...['callout', 'fx', 'entry', 'cars', 'looks', 'gear', 'gun', 'drivers', 'circuit', 'real', 'engine', 'commentary', 'rep', 'match', 'railyard', 'racecraft', 'arenas', 'bowl', 'stadium', 'controls', 'cockpit', 'garage', 'marshal', 'locker', 'garagecall', 'gunrace', 'smooth', 'polish', 'swipe'].map((f) => `game/src/${f}.js`)];
 const scripts = [
   emit('three', 'js', ['three.min.js', 'GLTFLoader.js', 'BufferGeometryUtils.js'].map((f) => src('game/vendor/' + f)).join('\n;\n')),
   emit('main', 'js', main),

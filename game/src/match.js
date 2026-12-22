@@ -25,17 +25,17 @@
 #pm .card b{display:block;font-size:18px;margin-bottom:4px;letter-spacing:.06em}
 #pm .card p{margin:0 0 12px;font-size:13px;opacity:.75;line-height:1.45}
 #pm button{padding:10px 16px;border-radius:9px;border:1px solid #ffffff30;background:#fff;color:#0b1220;font:700 13px Inter,system-ui,sans-serif;letter-spacing:.05em;cursor:pointer}
-#pm button.ghost{background:#ffffff10}
+#pm button.ghost{background:#ffffff14;color:#fff}
 #pm button:disabled{opacity:.4;cursor:default}
 #pm input{padding:10px 12px;border-radius:9px;border:1px solid #ffffff30;background:#00000055;color:#fff;font:700 15px Inter,system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;width:140px}
 #pm .code{font:800 46px ui-monospace,Menlo,monospace;letter-spacing:.28em;padding:8px 16px;border-radius:12px;background:#000a;border:1px solid #ffffff22;display:inline-block}
 #pm .pl{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:9px;background:#ffffff0a;margin:6px 0}
 #pm .pl small{opacity:.65}
-#pm .tag2{font-size:10px;padding:2px 6px;border-radius:5px;background:#fff;margin-left:auto}
+#pm .tag2{font-size:10px;padding:2px 6px;border-radius:5px;background:#fff;color:#0b1220;font-weight:800;margin-left:auto}
 #pm .err{color:#ff8a7a;font-size:13px;min-height:18px;margin-top:10px}
 #pm .seg{display:inline-flex;border-radius:9px;overflow:hidden;border:1px solid #ffffff30}
-#pm .seg button{border:0;border-radius:0;background:#ffffff08}
-#pm .seg button.on{background:#e8761f}
+#pm .seg button{border:0;border-radius:0;background:#ffffff08;color:#fff}
+#pm .seg button.on{background:#fff;color:#0b1220}
 #pm .big{font:900 54px Inter,system-ui,sans-serif;letter-spacing:.06em;margin:4px 0 8px}
 #pmx{position:absolute;top:calc(10px + var(--t));left:50%;transform:translateX(-50%);z-index:12;padding:6px 12px;border-radius:8px;background:#0b1220c8;font:600 12px Inter,system-ui,sans-serif;color:#eef2f7;pointer-events:none;display:none;margin-top:52px}
 `;
@@ -67,7 +67,7 @@
     if (M.ws && M.ws.readyState <= 1) return Promise.resolve();
     return new Promise((ok, no) => {
       const ws = new WebSocket(wsUrl()); M.ws = ws; listen(ws);
-      ws.onopen = () => { write(ws, { t: 'hello', name: myName(), car: g('curCar', 'concept') }); sync(ws); ok(); };
+      ws.onopen = () => { write(ws, { t: 'hello', name: myName(), car: g('curCar', 'concept'), rep: REP.v }); sync(ws); ok(); };
       ws.onerror = () => { M.err = 'Could not reach the match server.'; draw(); no(); };
     });
   }
@@ -78,7 +78,7 @@
   }
   function lost() {
     M.back = null; M.unsent = []; if (!M.room) return;
-    M.err = 'Connection lost.'; M.room = null;
+    REP.drop(); M.err = 'Connection lost.'; M.room = null;
     if (M.battle && window.arena) { try { window.arena.leave(true); } catch (e) {} M.battle = false; }
     endMatch(); M.screen = 'home'; draw();
   }
@@ -133,7 +133,7 @@
       case 'e': if (m.d && m.d.k === 'look') { gotLook(m.id, m.d); break; } if (window.arena && window.arena.onNet) window.arena.onNet(m.d); break;
       case 'fin': M.fins.set(m.id, { time: m.time, place: m.place }); if (!(M.battle && M.room && M.room.mode === 'teambattle')) checkOutcome(); break;
       case 'result': M.result = m.result; if (!M.battle) checkOutcome(true); break;
-      case 'left': { if (M.battle && window.arena) window.arena.onNet({ k: 'gone', key: m.id }); const n = M.net.get(m.id); if (n && n.b) { n.gone = true; n.b.g.visible = false; n.b.p = -1e9; } if (M.active) toast(`${(n && n.name) || 'Your friend'} left the match.`); break; }
+      case 'left': { if (M.battle && window.arena) window.arena.onNet({ k: 'gone', key: m.id }); const n = M.net.get(m.id); if (n) n.gone = true; if (n && n.b) { n.b.g.visible = false; n.b.p = -1e9; n.b.g.position.set(1e5, -500, 1e5); } if (M.active) toast(`${(n && n.name) || 'Your friend'} left the match.`); break; }
     }
   }
 
@@ -147,10 +147,10 @@
     const err = E('div', { class: 'err', text: M.err || '' });
     if (M.screen === 'home' || !M.room) {
       const name = E('input', { value: myName(), maxlength: 12, style: 'width:180px', 'aria-label': 'Your name' });
-      name.addEventListener('change', () => { store.set('apex-name', name.value.toUpperCase().slice(0, 12)); send({ t: 'hello', name: name.value, car: g('curCar', 'concept') }); });
-      const mk = (mode) => () => { store.set('apex-name', name.value.toUpperCase().slice(0, 12)); connect().then(() => { send({ t: 'hello', name: name.value, car: g('curCar', 'concept') }); send({ t: 'create', mode, map: isBattle(mode) ? Math.max(0, arenas().findIndex((m) => m.id === store.get('apex-arena'))) : currentMap() }); }).catch(() => {}); };
+      name.addEventListener('change', () => { store.set('apex-name', name.value.toUpperCase().slice(0, 12)); send({ t: 'hello', name: name.value, car: g('curCar', 'concept'), rep: REP.v }); });
+      const mk = (mode) => () => { store.set('apex-name', name.value.toUpperCase().slice(0, 12)); connect().then(() => { send({ t: 'hello', name: name.value, car: g('curCar', 'concept'), rep: REP.v }); send({ t: 'create', mode, map: isBattle(mode) ? Math.max(0, arenas().findIndex((m) => m.id === store.get('apex-arena'))) : currentMap() }); }).catch(() => {}); };
       const code = E('input', { placeholder: 'CODE', maxlength: 6, 'aria-label': 'Match code' });
-      const join = () => { const c = code.value.trim(); if (c.length < 6) { M.err = 'Codes are six characters.'; draw(); return; } store.set('apex-name', name.value.toUpperCase().slice(0, 12)); connect().then(() => { send({ t: 'hello', name: name.value, car: g('curCar', 'concept') }); send({ t: 'join', code: c }); }).catch(() => {}); };
+      const join = () => { const c = code.value.trim(); if (c.length < 6) { M.err = 'Codes are six characters.'; draw(); return; } store.set('apex-name', name.value.toUpperCase().slice(0, 12)); connect().then(() => { send({ t: 'hello', name: name.value, car: g('curCar', 'concept'), rep: REP.v }); send({ t: 'join', code: c }); }).catch(() => {}); };
       code.addEventListener('keydown', (e) => { if (e.key === 'Enter') join(); e.stopPropagation(); });
       name.addEventListener('keydown', (e) => e.stopPropagation());
       box.append(
@@ -164,7 +164,7 @@
           E('div', { class: 'card' }, [E('b', { text: 'TEAM BATTLE', style: 'color:#4dd8ff' }), E('p', { text: 'You and your friends on one team in the arena, with AI allies to make it three, against the rivals. No friendly fire. Most team knockouts wins.' }), E('button', { text: 'Create team battle', on: { click: mk('teambattle') } })]),
         ]),
         E('div', { class: 'card', style: 'margin-top:14px' }, [E('b', { text: 'HAVE A CODE?' }), E('div', { class: 'row', style: 'align-items:center' }, [code, E('button', { text: 'Join match', on: { click: join } })])]),
-        err,
+        repCard(), err,
         E('div', { style: 'margin-top:12px' }, [E('button', { class: 'ghost', text: 'Close', on: { click: close } })]),
       );
       return;
@@ -176,7 +176,7 @@
     const share = () => { if (navigator.share) navigator.share({ title: 'Apex Run', text: `Race me in Apex Run. Code ${r.code}`, url: link }).catch(() => {}); else copy(link, 'Share link')({ target: shareB }); };
     const shareB = E('button', { class: 'ghost', text: 'Share link', on: { click: share } });
     const seg = (on, items, pickF) => E('div', { class: 'seg' }, items.map(([v, label]) => E('button', { text: label, class: v === on ? 'on' : '', on: { click: () => pickF(v) } })));
-    const players = r.players.map((p) => E('div', { class: 'pl', html: `<b>${esc(p.name)}</b> <small>${esc(carName(p.car))}</small>${p.id === M.id ? ' <small>(you)</small>' : ''}${p.off ? ' <small>reconnecting…</small>' : ''}${p.id === r.host ? '<span class="tag2">HOST</span>' : ''}` }));
+    const players = r.players.map((p) => E('div', { class: 'pl', html: `<b>${esc(p.name)}</b> <small>${esc(carName(p.car))}</small>${REP.pill(p.rep)}${p.id === M.id ? ' <small>(you)</small>' : ''}${p.off ? ' <small>reconnecting…</small>' : ''}${p.id === r.host ? '<span class="tag2">HOST</span>' : ''}` }));
     const nMaps = isBattle(r.mode) ? arenas().length : (typeof MAPS !== 'undefined' && MAPS.length) || 1;
     box.append(
       E('h2', { text: r.mode === 'teambattle' ? 'TEAM BATTLE' : isBattle(r.mode) ? 'STADIUM BATTLE' : r.mode === 'team' ? 'TEAM MATCH' : 'VERSUS MATCH' }),
@@ -205,20 +205,29 @@
     );
   }
 
+  function repCard() {
+    const t = REP.tier(REP.v);
+    return E('div', { class: 'card', style: 'margin-top:14px' }, [
+      E('div', { style: 'display:flex;align-items:center;gap:12px' }, [E('b', { text: 'TRACK REP', style: 'margin:0' }), E('b', { text: `${REP.v}`, style: `margin:0;color:${t[2]}` }), E('span', { text: t[1], style: `font-size:13px;color:${t[2]}` })]),
+      E('div', { style: 'height:6px;border-radius:3px;background:#ffffff18;margin:10px 0;overflow:hidden' }, [E('div', { style: `height:100%;width:${REP.v}%;background:${t[2]}` })]),
+      E('p', { text: REP.note || 'Finish matches with real players to raise it. Leaving early lowers it a little. Your friends see it in the lobby.', style: 'margin:0' }),
+    ]);
+  }
+
   function drawResult(box) {
     const o = M.outcome || {}, r = M.room;
     const rows = (o.rows || []).map((x) => E('div', { class: 'pl', html: `<b>${x.place ? 'P' + x.place : '—'}</b> ${esc(x.name)}${x.me ? ' <small>(you)</small>' : ''}<small style="margin-left:auto">${x.time ? x.time.toFixed(2) + ' s' : 'did not finish'}</small>` }));
-    box.append(
+    box.append(...[
       E('div', { class: 'sub', text: r.mode === 'teambattle' ? `Your team: ${r.players.length} of you${r.players.length < 3 ? ` and ${3 - r.players.length} AI ${3 - r.players.length > 1 ? 'allies' : 'ally'}` : ''}, against ${6 - Math.max(3, r.players.length)} rivals. No friendly fire, most team knockouts wins.` : isBattle(r.mode) ? `You and your friends in the arena with ${Math.max(0, 6 - r.players.length)} rivals. Three minutes, most knockouts wins. Each of you brings your car's special skill.` : r.mode === 'team' ? 'TEAM RESULT' : 'VERSUS RESULT' }),
       E('div', { class: 'big', text: o.title || 'RACE OVER', style: `color:${o.good ? '#7fe3a0' : o.good === false ? '#ff8a7a' : '#eef2f7'}` }),
       E('div', { class: 'sub', text: o.line || '' }),
-      ...rows,
+      ...rows, REP.note ? E('div', { class: 'sub', text: REP.note, style: 'margin:10px 0 0' }) : null,
       E('div', { class: 'row', style: 'margin-top:14px;gap:8px' }, [
         r.host === M.id ? E('button', { text: 'Rematch', on: { click: () => { M.screen = 'lobby'; send({ t: 'start' }); } } }) : E('span', { text: 'The host can start a rematch.', style: 'opacity:.7;font-size:13px;align-self:center' }),
         E('button', { class: 'ghost', text: 'Back to lobby', on: { click: () => { M.screen = 'lobby'; draw(); } } }),
         E('button', { class: 'ghost', text: 'Leave match', on: { click: () => send({ t: 'leave' }) } }),
       ]),
-    );
+    ].filter(Boolean));
   }
 
   // ---------------------------------------------------------------- the race
@@ -270,7 +279,7 @@
     // Both games press start at the same server time, three seconds before GO.
     const localGo = m.at - M.offset, wait = Math.max(0, localGo - 3000 - Date.now());
     bar.style.display = ''; bar.textContent = `${M.room.mode === 'team' ? 'TEAM' : 'VERSUS'} · ${M.room.code} · get ready`;
-    setTimeout(() => { M.starting = false; try { reset(); } catch (e) {} placeMe(); startRace(); hud(); }, wait);
+    setTimeout(() => { M.starting = false; try { reset(); } catch (e) {} placeMe(); startRace(); hud(); REP.start(); }, wait);
   }
 
   // Stadium Battle: the arena runs the fight, this hands it the network.
@@ -284,15 +293,15 @@
       isHost: () => !!M.room && M.room.host === M.id,
       raw: (d) => send({ t: 'e', d }),
       result: (st, place, tm) => {
-        send({ t: 'fin', time: place, place });
+        send({ t: 'fin', time: place, place }); REP.finish(); repSync();
         const w = st[0];
-        if (tm) { toast(tm.res > 0 ? `TEAM VICTORY · ${tm.h} to ${tm.r}` : tm.res < 0 ? `RIVALS WIN · ${tm.r} to ${tm.h}` : `DRAW · ${tm.h} all`); return; }
+        if (tm) { toast(tm.res > 0 ? `TEAM VICTORY · ${tm.h} to ${tm.r}` + (tm.h === tm.r ? ' · fewer wrecks' : '') : tm.res < 0 ? `RIVALS WIN · ${tm.r} to ${tm.h}` + (tm.h === tm.r ? ' · fewer wrecks' : '') : `DRAW · ${tm.h} all`); return; }
         try { if (typeof vspeak === 'function' && g('VS', {}).an) vspeak('ann', w.me ? 'You win the battle!' : `${w.name} wins the battle!`, 3); } catch (e) {}
       },
-      left: () => { M.battle = false; endMatch(); if (M.room) { M.screen = 'lobby'; open(); } },
+      left: () => { M.battle = false; endMatch(); if (M.room) { M.screen = 'lobby'; repSync(); open(); } },
     };
     const localGo = m.at - M.offset, secs = Math.max(.5, (localGo - Date.now()) / 1000);
-    window.arena.enter({ net, count: secs, map: M.room.map });
+    window.arena.enter({ net, count: secs, map: M.room.map }); REP.start();
   }
 
   function hud() {
@@ -353,7 +362,7 @@
     }
     const done = g('done', false);
     if (done && !M.wasDone) {
-      M.wasDone = true;
+      M.wasDone = true; REP.finish(); repSync();
       const place = typeof rank === 'function' ? rank() : 0, time = g('time', 0);
       M.fins.set(M.id, { time, place });
       send({ t: 'fin', time, place });
@@ -363,12 +372,15 @@
   requestAnimationFrame(pump);
 
   // ---------------------------------------------------------------- results
+  const alone = () => M.net.size > 0 && [...M.net.values()].every((n) => n.gone);
+  const repSync = () => send({ t: 'hello', name: myName(), car: g('curCar', 'concept'), rep: REP.v });
   function checkOutcome(final) {
     if (!M.room) return;
     const team = M.room.mode === 'team';
     const rows = M.members.map((p) => { const f = M.fins.get(p.id) || {}; return { name: p.name, me: p.id === M.id, time: f.time, place: f.place }; })
       .sort((a, b) => (a.time || 1e9) - (b.time || 1e9));
     const finished = rows.filter((r) => r.time);
+    if (!team) finished.forEach((r, i) => { r.place = i + 1; });      // in a versus race the clock decides
     if (!finished.length) return;
     let o;
     if (team) {
@@ -379,7 +391,7 @@
         : { title: 'TEAM LOSS', good: false, line: `A rival won. Best of the team: ${first.me ? 'you' : first.name} in P${first.place}.` };
     } else {
       const w = finished[0];
-      o = { title: w.me ? 'YOU WIN' : `${w.name} WINS`, good: w.me, line: rows.length > 1 && rows[1].time ? `by ${(rows[1].time - w.time).toFixed(2)} s` : 'Waiting for the others to finish…' };
+      o = { title: w.me ? 'YOU WIN' : `${w.name} WINS`, good: w.me, line: rows.length > 1 && rows[1].time ? `by ${(rows[1].time - w.time).toFixed(2)} s` : final || alone() ? 'Everyone else left the match.' : 'Waiting for the others to finish…' };
     }
     o.rows = rows;
     const announce = !M.outcome || M.outcome.title !== o.title;
@@ -390,11 +402,11 @@
     }
     // Show the result once we have finished, or when the server settles it.
     if (M.wasDone || final) setTimeout(() => { if (M.room) { M.screen = 'result'; open(); } }, final ? 600 : 2500);
-    if (final) { M.active = false; bar.style.display = 'none'; }
+    if (final) { REP.drop(); M.active = false; bar.style.display = 'none'; }
   }
 
   function endMatch() {
-    if (!M.saved) return;
+    REP.leave(alone()); if (!M.saved) return;
     M.active = false; bar.style.display = 'none';
     const names = g('names');
     for (let i = 0; i < names.length; i++) names[i] = M.saved.names[i];

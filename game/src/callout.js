@@ -251,7 +251,7 @@
     const c = S.active = { botIndex: r.i, rival: r.name, context: r.context, status: 'dialing', t0: performance.now(), round: 1, out: true };
     if (mode === 'phone') phoneCall(c); else browserCall(c);
   }
-  const callBtn = el('button', 'position:absolute;top:calc(96px + var(--t));left:calc(116px + var(--l));padding:10px 14px;border-radius:8px;background:#1f9d55d9;border-color:#7be39a88;display:none;z-index:5', stage, 'Call rival');
+  const callBtn = el('button', 'position:absolute;top:calc(8px + var(--t));left:calc(116px + var(--l));padding:10px 14px;border-radius:8px;background:#1f9d55d9;border-color:#7be39a88;display:none;z-index:5', stage, 'Call rival');
   callBtn.className = 'phi';
   callBtn.id = 'coCall'; callBtn.onclick = e => { e.stopPropagation(); callRival(); callBtn.blur(); };
 
@@ -328,6 +328,17 @@
       nitro: typeof nitro !== 'undefined' ? nitro : undefined };
   }
 
+  // Pausing a race or a battle puts an on-screen call on hold; on return the rival says the line again.
+  // (A real phone call can't be held from here.)
+  const onHold = (c) => !c.garage && !c.id && !run && !done;
+  function hold(c) {
+    const h = onHold(c); if (h === !!c.held) return h; c.held = h;
+    if (h) { hush(); if (c.status === 'talking') try { speechSynthesis.cancel(); } catch (e) {} }
+    else if (c.waiting) { const f = c.waiting; c.waiting = null; f(); }
+    else if (c.status === 'talking' && c.say) c.say();
+    return h;
+  }
+
   // On-screen phone: ring, speak the claim, then wait for 1 / 2.
   function browserCall(c) {
     const m = RV.makeCallout(c.rival, c.context, Math.random, RV.bluffRate(S.hist), { car: c.car, grudge: c.grudge });
@@ -336,12 +347,13 @@
     Object.assign(c, { bluff: m.bluff, line: m.line, status: 'ringing' });
     const talk = () => {
       if (S.active !== c || c.status !== 'ringing') return;
+      if (onHold(c)) { c.waiting = talk; return; }          // paused: the rival waits for the player to come back
       c.status = 'talking'; hush();
       showCard('', who(c, 'On the line' + (c.sub ? ' · ' + c.sub : '')) + `<div class="ln">“${esc(m.line)}”</div>
         <div class="ch"><button data-c="bluff">1 · Bluff!</button><button data-c="accept">2 · Bring it</button></div>`);
       card.querySelectorAll('[data-c]').forEach(b => b.onpointerdown = e => { e.stopPropagation(); answer(c, b.dataset.c); });
-      speak(`${m.intro} ${m.line}`, m.rival);
-      c.deadline = performance.now() + 9000 + m.line.length * 45;
+      c.say = () => { speak(`${m.intro} ${m.line}`, m.rival); c.deadline = performance.now() + 9000 + m.line.length * 45; };
+      c.say();
     };
     if (c.out) {                                 // the player dialled: let it ring, then the rival picks up
       showCard('ring', who(c, 'Calling…') + (c.garage ? '<div class="ch"><button class="no">Hang up</button></div>' : ''));
@@ -457,7 +469,7 @@
     else if (run && !done && S.first && !S.fired2 && !S.active && typeof N !== 'undefined' &&
              Math.floor(prog / N) + 1 >= LAPS && time - S.first.at >= SECOND_GAP) fire(2);
     const c = S.active;
-    if (c && c.status === 'talking' && c.deadline && performance.now() > c.deadline) {
+    if (c && !hold(c) && c.status === 'talking' && c.deadline && performance.now() > c.deadline) {
       const o = RV.resolve(c.bluff, 'none', c.context);
       land(c, o, { bluff: c.bluff });
       speak(o.reply, c.rival);

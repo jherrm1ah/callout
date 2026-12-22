@@ -61,7 +61,7 @@
 #ctl .w{max-width:760px;margin:0 auto;padding:calc(18px + var(--t)) 18px calc(24px + var(--b))}#ctl h2{margin:0;font-size:26px;font-style:italic;font-weight:900}#ctl h3{margin:20px 0 6px;font-size:12px;letter-spacing:2px;opacity:.65}
 #ctl .r{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #fff1}#ctl .r span{flex:1}#ctl button{min-width:96px;padding:8px 10px;border-radius:8px;border:1px solid #fff3;background:#121b2c;color:#fff;font:600 12px Inter,system-ui,sans-serif;margin:0;cursor:pointer}
 #ctl button.on{background:#fff;color:#0b1220;border-color:#fff}#ctl input[type=range]{width:180px;accent-color:#fff}#ctl .v{flex:0 0 52px!important;text-align:right}#ctl .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:0 26px}#stage.arr>*{visibility:hidden!important}#stage.arr>canvas{visibility:visible!important}#stage.arr>#arrV,#stage.arr>#arrB{visibility:visible!important}#arrV{position:absolute;inset:0;z-index:70;background:#050810d9 linear-gradient(#ffffff08 1px,#0000 1px) 0 0/40px 40px;touch-action:none}
-#stage.arr #cl,#stage.arr #cr,#stage.arr #slide,#stage.arr #mute,#stage.arr .arrT{visibility:visible!important;z-index:71!important}#stage.arr #arh{display:block!important;z-index:71!important}#stage.arr #arh *{visibility:hidden}#stage.arr #arh .tb{display:flex!important}#stage.arr #arh .tb button{visibility:visible}#stage.arr #coCall{display:block!important}
+#stage.arr #cl,#stage.arr #cr,#stage.arr #slide,#stage.arr .arrT{visibility:visible!important;z-index:71!important}#stage.arr #arh{display:block!important;z-index:71!important}#stage.arr #arh *{visibility:hidden}#stage.arr #arh .tb{display:flex!important}#stage.arr #arh .tb button{visibility:visible}#stage.arr #coCall{display:block!important}
 .arrS{outline:3px solid #ffb02e!important;outline-offset:3px}#arrB{position:absolute;z-index:72;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px 14px;border-radius:14px;background:#0f1a2cf2;border:1px solid #fff3;font:600 13px system-ui,sans-serif}
 #arrB .g{display:flex;gap:6px;align-items:center}#arrB i{font-style:normal;opacity:.8;min-width:44px;text-align:center}#arrB button{padding:8px 12px;border-radius:8px;min-width:40px;background:#16233a}#arrB button.on{background:#fff;color:#0b1220;border-color:#fff}
 #ctl .top{display:flex;justify-content:space-between;align-items:center;gap:10px}`; document.head.appendChild(css);
@@ -77,8 +77,8 @@
     cl.style.display = C.touch === 'buttons' ? '' : 'none'; slide.style.display = touch && C.touch === 'slide' && (!garage || arranging) ? 'block' : 'none'; arrange();
   }
   // ---- where each touch button sits: drag it anywhere, make it bigger or smaller
-  const NAMES = { left: 'Steer left', right: 'Steer right', slide: 'Slide pad', up: 'Gas', down: 'Brake', drift: 'Drift', nitro: 'Nitro', fire: 'Arena: fire', skill: 'Arena: skill', view: 'View', mute: 'Sound', call: 'Call rival' };
-  const thing = (k) => k === 'slide' ? slide : k === 'mute' ? $('mute') : k === 'call' ? $('coCall') : k === 'view' ? (typeof vb === 'undefined' ? null : vb) : document.querySelector(k === 'fire' || k === 'skill' ? `#arh [data-a=${k}]` : `[data-k=${k}]`);
+  const NAMES = { left: 'Steer left', right: 'Steer right', slide: 'Slide pad', up: 'Gas', down: 'Brake', drift: 'Drift', nitro: 'Nitro', fire: 'Arena: fire', skill: 'Arena: skill', view: 'View', call: 'Call rival' };
+  const thing = (k) => k === 'slide' ? slide : k === 'call' ? $('coCall') : k === 'view' ? (typeof vb === 'undefined' ? null : vb) : document.querySelector(k === 'fire' || k === 'skill' ? `#arh [data-a=${k}]` : `[data-k=${k}]`);
   const outer = (k) => /^(left|right|up|down|drift|nitro|slide)$/.test(k) ? C.size / 100 : 1;      // these already carry the overall size
   const SEE = ['left', 'right', 'slide', 'up', 'down', 'drift', 'nitro', 'fire', 'skill'];
   function arrange() {
