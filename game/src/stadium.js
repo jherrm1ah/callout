@@ -27,7 +27,7 @@
   const savedMap = () => { try { return Math.max(0, AS.LIST.findIndex((m) => m.id === localStorage.getItem('apex-arena'))); } catch (e) { return 0; } };
 
   const SK = {
-    concept: { n: 'TITAN FORM', d: 'Transform into a walking mech: heavy armour, arm cannons, ground stomp.', col: '#ff9a2e' },
+    concept: { n: 'TITAN FORM', d: 'Transform into a walking mech: heavy armour, arm cannons, ground stomp.', col: '#eaf1ff' },
     veyronis: { n: 'SKY BLADES', d: 'Seven swords fall from the sky onto your target.', col: '#5fd4ff' },
     auron: { n: 'INFERNO RAM', d: 'A blazing charge. Rams hit twice as hard and mines cannot touch you.', col: '#ff5a1c' },
     b8v: { n: 'THUNDERSTORM', d: 'Lightning strikes the three closest rivals and stuns them.', col: '#c9b8ff' },
@@ -105,26 +105,8 @@
     const floor = new X.Mesh(new X.CircleGeometry(RW + 1, 96), std({ roughness: .75, metalness: .05, color: 0xb0b0b0, envMapIntensity: .35 })); floor.rotation.x = -PI / 2; floor.position.set(AX, .03, AZ); floor.receiveShadow = true; grp.add(floor); AR.floor = floor;
     const wall = new X.Mesh(new X.CylinderGeometry(RW + .6, RW + .6, 2.2, 128, 1, true), std({ side: X.BackSide, roughness: .7 })); wall.position.set(AX, 1.1, AZ); grp.add(wall); AR.wall = wall;
     const fence = new X.Mesh(new X.CylinderGeometry(RW + .8, RW + .8, 3.5, 128, 1, true), new X.MeshBasicMaterial({ color: 0x111316, transparent: true, opacity: .35, side: X.DoubleSide, wireframe: true })); fence.position.set(AX, 4, AZ); grp.add(fence);
-    // The bowl: stepped concrete, rows of crowd, roof ring, floodlight banks.
-    const prof = []; prof.push(new X.Vector2(RW + 1, 0)); for (let k = 0; k < 16; k++) { const r = RW + 4 + k * 1.9, y = 2.4 + k * 1.15; prof.push(new X.Vector2(r, y)); prof.push(new X.Vector2(r + 1.9, y)); } prof.push(new X.Vector2(RW + 40, 21)); prof.push(new X.Vector2(RW + 40, -1));
-    const bowl = new X.Mesh(new X.LatheGeometry(prof, 96), std({ color: 0x55585e, side: X.DoubleSide })); bowl.position.set(AX, 0, AZ); grp.add(bowl);
-    // A crowd in team colours and street clothes, some on their feet with flags and phone lights.
-    const crowdT = () => cv(1024, 64, (c) => {
-      const cols = ['#1c2130', '#262a31', '#e4e2dc', '#39485f', '#b3261e', '#5a5e66', '#1f3a6b', '#c6c0b2', '#e8761f', '#2e3b33', '#14161a', '#8a8f96', '#ff5a1c', '#b8b2a6'], skin = ['#8d5524', '#c68642', '#5c3a21', '#e0ac69', '#f1c27d'], pick = (a) => a[Math.random() * a.length | 0];
-      for (let x = 5; x < 1024; x += 12) {
-        const up = Math.random() < .3, y = (up ? 16 : 24) + Math.random() * 6; c.fillStyle = pick(cols); c.beginPath(); c.ellipse(x, y + 25, 6.5, up ? 22 : 17, 0, 0, 7); c.fill();
-        c.fillStyle = pick(skin); c.beginPath(); c.arc(x, y, 5, 0, 7); c.fill();
-        if (up && Math.random() < .5) { c.strokeStyle = c.fillStyle; c.lineWidth = 2.5; c.beginPath(); c.moveTo(x + 4, y + 12); c.lineTo(x + 9, y - 9); c.stroke(); if (Math.random() < .4) { c.fillStyle = pick(['#ff5a1c', '#ffd23a', '#fff', '#28f0ff']); c.fillRect(x + 7, y - 19, 12, 8); } else { c.fillStyle = '#fffbe8'; c.fillRect(x + 8, y - 12, 2.5, 3.5); } }
-      }
-    });
-    const mats = [0, 1, 2].map(() => new X.MeshBasicMaterial({ map: crowdT(), transparent: true, alphaTest: .4, color: 0x9a948e }));
-    const per = mats.map(() => []);
-    for (let k = 0; k < 16; k++) { const r = RW + 4.6 + k * 1.9, y = 2.4 + k * 1.15, n = Math.floor(2 * PI * r / 10); for (let j = 0; j < n; j++) { const a = (j + (k % 2) * .5) / n * 2 * PI; per[(j + k) % mats.length].push({ x: AX + Math.sin(a) * r, y: y + .85, z: AZ + Math.cos(a) * r, a: a + PI }); } }
-    const q = new X.Object3D(), pg = new X.PlaneGeometry(10.2, 1.7);
-    mats.forEach((m, i) => { const im = new X.InstancedMesh(pg, m, per[i].length); per[i].forEach((p, k) => { q.position.set(p.x, p.y, p.z); q.rotation.set(0, p.a, 0); q.updateMatrix(); im.setMatrixAt(k, q.matrix); }); grp.add(im); });
-    const roof = new X.Mesh(new X.RingGeometry(RW + 18, RW + 42, 96, 1), std({ color: 0x24272d, side: X.DoubleSide, metalness: .5, roughness: .5 })); roof.rotation.x = PI / 2; roof.position.set(AX, 30, AZ); grp.add(roof);
-    const lampM = glow(0xfff6e0), mast = std({ color: 0x8c9096, metalness: .7, roughness: .4 });
-    for (let k = 0; k < 8; k++) { const a = k / 8 * 2 * PI + PI / 8, r = RW + 19; const b = new X.Mesh(new X.BoxGeometry(9, 2.6, .6), lampM); b.position.set(AX + Math.sin(a) * r, 29, AZ + Math.cos(a) * r); b.rotation.set(-.5, a + PI, 0, 'YXZ'); grp.add(b); }
+    // The stands, roof and light rig (bowl.js).
+    const mast = std({ color: 0x8c9096, metalness: .7, roughness: .4 }); AR.bowl = window.BOWL.build({ X, cv, std, glow, radial }, grp, AX, AZ, RW, g('touch', false));
     for (let k = 0; k < 4; k++) { const a = k / 4 * 2 * PI + PI / 4, l = new X.SpotLight(0xfff1d6, 1.1, 230, .62, .6, 1.2); l.position.set(AX + Math.sin(a) * (RW + 15), 34, AZ + Math.cos(a) * (RW + 15)); l.target.position.set(AX - Math.sin(a) * 10, 0, AZ - Math.cos(a) * 10); grp.add(l); grp.add(l.target); (AR.lamps = AR.lamps || []).push(l); }
     const fill = new X.HemisphereLight(0xd7e2ff, 0x3a3430, .28); grp.add(fill);
     // Jumbotron over the centre.
@@ -136,9 +118,9 @@
     for (const [a, b] of [[-6, -6], [6, -6], [-6, 6], [6, 6]]) { const c = new X.Mesh(new X.CylinderGeometry(.06, .06, 12, 4), mast); c.position.set(a, 10, b); jt.add(c); }
     grp.add(jt); AR.jt = jt;
     // Mystery crates.
-    const crT = cv(128, 128, (c) => { const r = c.createLinearGradient(0, 0, 128, 128); r.addColorStop(0, '#ff7a1a'); r.addColorStop(1, '#ff2f6d'); c.fillStyle = r; c.fillRect(0, 0, 128, 128); c.strokeStyle = '#fff'; c.lineWidth = 8; c.strokeRect(6, 6, 116, 116); c.fillStyle = '#fff'; c.font = '900 84px Inter,system-ui,sans-serif'; c.textAlign = 'center'; c.fillText('?', 64, 96); });
+    const crT = cv(128, 128, (c) => { const r = c.createLinearGradient(0, 0, 128, 128); r.addColorStop(0, '#ffffff'); r.addColorStop(1, '#c9d3e4'); c.fillStyle = r; c.fillRect(0, 0, 128, 128); c.strokeStyle = '#13213c'; c.lineWidth = 9; c.strokeRect(7, 7, 114, 114); c.fillStyle = '#13213c'; c.font = '900 84px Inter,system-ui,sans-serif'; c.textAlign = 'center'; c.fillText('?', 64, 96); });
     const crM = new X.MeshBasicMaterial({ map: crT, toneMapped: false }), crG = new X.BoxGeometry(1.5, 1.5, 1.5);
-    const haloT = radial([[0, 'rgba(255,150,60,.8)'], [1, 'rgba(255,80,40,0)']]);
+    const haloT = radial([[0, 'rgba(215,232,255,.6)'], [1, 'rgba(150,190,255,0)']]);
     AR.boxes = Array.from({ length: Math.max(...AS.LIST.map((m) => m.crates.length)) }, () => { const m = new X.Mesh(crG, crM); m.visible = false; const s = new X.Sprite(new X.SpriteMaterial({ map: haloT, blending: X.AdditiveBlending, depthWrite: false })); s.scale.setScalar(4.5); m.add(s); grp.add(m); return m; });
     // Effect pools.
     AR.fireT = radial([[0, 'rgba(255,250,220,1)'], [.25, 'rgba(255,190,70,.95)'], [.6, 'rgba(255,80,20,.55)'], [1, 'rgba(120,20,0,0)']]);
@@ -300,7 +282,7 @@
     if (by && by !== f) by.ko++;
     // A duel from a phone call: knocking out your caller within 20 seconds counts double.
     if (!AR.net && by && by !== f && (by.me || f.me) && by.duel > performance.now() && f.duel > performance.now()) { by.ko++; by.duel = f.duel = 0; feed(`${by.name} wins the duel: double knockout`, '#3aa0ff'); if (by.me) banner('DUEL WON', '#3aa0ff', 'Knockout counts double'); }
-    explode(f.x, f.z, 1.6, 'big'); g('cheer', 0); try { cheer = 1; } catch (e) {}
+    explode(f.x, f.z, 1.6, 'big'); if (AR.bowl) { AR.bowl.pop(.8); AR.bowl.ribbon(by && by !== f ? `KNOCKOUT|${by.name}|KNOCKOUT|${by.name}` : 'KNOCKOUT|WRECKED'); clearTimeout(AR.ribT); AR.ribT = setTimeout(() => AR.bowl.ribbon('APEX RUN|VIRT TECHNOLOGIES|STADIUM BATTLE|MAKE SOME NOISE'), 5000); } g('cheer', 0); try { cheer = 1; } catch (e) {}
     const how = f.last && f.last.why ? f.last.why : 'a wreck';
     feed(by && by !== f ? `${by.name} wrecked ${f.name}` : `${f.name} wrecked`, by && by.me ? '#ffd23a' : f.me || (AR.team && f.side === 'H') ? '#ff5d5d' : AR.team && by && by.side === 'H' ? '#4dd8ff' : '#fff');
     if (f.me) { banner('WRECKED', '#ff4a3a', AR.team ? 'A teammate can revive you' : 'Back in 3'); say(by && by !== f ? 'ar_dead_by' : AR.team ? 'ar_dead_team' : 'ar_dead', 3, { a: by ? by.name : '' }); if (by && by.ai) phoneLater(by, 'wrecked', 2.2); }
@@ -788,7 +770,7 @@
   }
   function arenaStep(dt) {
     const me = AR.F[0];
-    if (AR.count > 0) { const c0 = Math.ceil(AR.count); AR.count -= dt; const c1 = Math.ceil(AR.count); if (c1 !== c0) { if (c1 > 0) { banner(String(c1), '#fff'); sfx('mine', me.x, me.z, 2); } else { banner('FIGHT', '#ff5a1c', MAP.pools.length ? 'Stay out of the molten metal' : MAP.ice ? 'Mind the ice' : 'Most knockouts in 3 minutes wins'); sfx('boom', AX, AZ, .5); say('ar_go', 4, { a: MAP.n.toLowerCase().replace(/(^| )\w/g, (q) => q.toUpperCase()) }); try { cheer = 1; } catch (e) {} } } }
+    if (AR.count > 0) { const c0 = Math.ceil(AR.count); AR.count -= dt; const c1 = Math.ceil(AR.count); if (c1 !== c0) { if (c1 > 0) { banner(String(c1), '#fff'); sfx('mine', me.x, me.z, 2); } else { AR.bowl.pop(1.5); banner('FIGHT', '#fff', MAP.pools.length ? 'Stay out of the molten metal' : MAP.ice ? 'Mind the ice' : 'Most knockouts in 3 minutes wins'); sfx('boom', AX, AZ, .5); say('ar_go', 4, { a: MAP.n.toLowerCase().replace(/(^| )\w/g, (q) => q.toUpperCase()) }); try { cheer = 1; } catch (e) {} } } }
     else if (!AR.over) {
       const t0 = AR.t; AR.t -= dt;
       if (t0 > 60 && AR.t <= 60) { say('ar_minute', 3); banner('ONE MINUTE', '#ffd23a'); }
@@ -849,7 +831,7 @@
 #arh .board{position:absolute;top:calc(8px + var(--t,0px));right:calc(10px + var(--r,0px));background:#0b1220cc;border:1px solid #fff2;border-radius:10px;padding:6px 8px;min-width:190px;font-size:12px}
 #arh .board div{display:flex;justify-content:space-between;gap:10px;padding:2px 4px;border-radius:5px}
 #arh .board .score{font-size:14px;letter-spacing:1px;padding:2px 4px 6px;border-bottom:1px solid #fff2;margin-bottom:4px}
-#arh .board .me{background:#e8761f55}
+#arh .board .me{background:#fff;color:#0b1220}
 body.arena-on #coCard{top:calc(290px + var(--t,0px))!important}
 #arh .feed{position:absolute;top:calc(196px + var(--t,0px));right:calc(10px + var(--r,0px));text-align:right;font-size:12px;font-weight:700;text-shadow:0 1px 4px #000}
 #arh .me-box{position:absolute;left:calc(14px + var(--l,0px));bottom:calc(16px + var(--b,0px));width:300px}
@@ -885,13 +867,13 @@ body.arena-on #coCard{top:calc(290px + var(--t,0px))!important}
 #arintro .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin:16px 0}
 #arintro .grid div{background:#0b1220;border:1px solid #fff2;border-radius:10px;padding:10px;font-size:12px;line-height:1.4}
 #arintro .grid b{display:block;font-size:14px;margin-bottom:3px}
-#arintro .grid .mine{outline:2px solid #e8761f}
+#arintro .grid .mine{outline:2px solid #fff}
 #arintro.gear{justify-content:flex-end;background:linear-gradient(90deg,#05081000 30%,#050810f2 58%)}#arintro.gear .p{width:min(560px,56vw);margin:auto 0 auto auto}#arintro{z-index:47}#arintro .p{margin:auto}
 #arintro .gears{margin:14px 0 8px}#arintro .gr{display:flex;align-items:center;gap:12px;background:#0b1220;border:1px solid #fff2;border-radius:10px;padding:9px 12px;margin:7px 0;font-size:12.5px;line-height:1.45}
 #arintro .gr b{display:block;font-size:14px}#arintro .pips i{display:inline-block;width:16px;height:5px;border-radius:2px;margin-left:4px;vertical-align:middle}
 #arintro .foot{position:sticky;bottom:0;padding:6px 0 8px;background:linear-gradient(#05081000,#050810 30%)}
 #arintro .gr button{margin:0;min-width:84px;background:#ffd23a;color:#111}#arintro .gr button:disabled{background:#fff2;color:#fff8;cursor:default}
-#arintro{touch-action:pan-x pan-y}#arintro:not(.gear) .p{box-sizing:border-box;width:min(760px,100%)}#arh.tch .tb{right:calc(158px + var(--r,0px));bottom:calc(14px + var(--b,0px));flex-direction:column;gap:8px}#arh.tch .tb button{width:66px;height:66px}#arh.tch .me-box{left:calc(188px + var(--l,0px));right:calc(240px + var(--r,0px));width:auto;max-width:330px;margin:0 auto}#arh.tch kbd{display:none}body.arena-on.arena-tch #gauge,body.arena-on.arena-tch #spd{display:none!important}#arintro .maps{display:flex;gap:8px;overflow-x:auto;margin:10px 0 6px;padding-bottom:4px}#arintro .maps button{flex:0 0 auto;width:206px;margin:0;padding:8px;display:flex;gap:9px;align-items:center;text-align:left;background:#0b1220;border:2px solid #fff2;color:#fff;font-size:10.5px;line-height:1.35;font-weight:500}#arintro .maps button.on{border-color:#e8761f;background:#24170c}#arintro .maps canvas{width:72px;height:72px;flex:none}#arintro .maps b{display:block;font-size:13px;font-style:italic;font-weight:900}#arintro .maps i{display:block;font-style:normal;font-weight:800;font-size:9px;letter-spacing:1.2px;margin:1px 0 3px}#arintro kbd{background:#fff2;border-radius:4px;padding:1px 6px;font-weight:700}`;
+#arintro{touch-action:pan-x pan-y}#arintro:not(.gear) .p{box-sizing:border-box;width:min(760px,100%)}#arh.tch .tb{right:calc(158px + var(--r,0px));bottom:calc(14px + var(--b,0px));flex-direction:column;gap:8px}#arh.tch .tb button{width:66px;height:66px}#arh.tch .me-box{left:calc(188px + var(--l,0px));right:calc(240px + var(--r,0px));width:auto;max-width:330px;margin:0 auto}#arh.tch kbd{display:none}body.arena-on.arena-tch #gauge,body.arena-on.arena-tch #spd{display:none!important}#arintro .maps{display:flex;gap:8px;overflow-x:auto;margin:10px 0 6px;padding-bottom:4px}#arintro .maps button{flex:0 0 auto;width:206px;margin:0;padding:8px;display:flex;gap:9px;align-items:center;text-align:left;background:#0b1220;border:2px solid #fff2;color:#fff;font-size:10.5px;line-height:1.35;font-weight:500}#arintro .maps button.on{border-color:#fff;background:#1c2a42}#arintro .maps canvas{width:72px;height:72px;flex:none}#arintro .maps b{display:block;font-size:13px;font-style:italic;font-weight:900}#arintro .maps i{display:block;font-style:normal;font-weight:800;font-size:9px;letter-spacing:1.2px;margin:1px 0 3px}#arintro kbd{background:#fff2;border-radius:4px;padding:1px 6px;font-weight:700}`;
   document.head.appendChild(css);
   const hudEl = document.createElement('div'); hudEl.id = 'arh';
   hudEl.innerHTML = `<div class="hurt"></div><canvas width="300" height="300"></canvas><div class="top"><div class="lbl">STADIUM BATTLE</div><div class="clock">3:00</div></div><div class="board"></div><div class="feed"></div>
@@ -941,12 +923,12 @@ body.arena-on #coCard{top:calc(290px + var(--t,0px))!important}
     const c = $h('canvas').getContext('2d'), S0 = 300 / (RW * 2 + 8), m = (px, pz) => [150 - (px - AX) * S0, 150 - (pz - AZ) * S0];
     if (radarBg.map !== MAP) { radarBg.map = MAP; radarBg.width = radarBg.height = 300; AS.plan(radarBg.getContext('2d'), MAP, 300); }
     c.clearRect(0, 0, 300, 300); c.drawImage(radarBg, 0, 0);
-    for (const k of CRATES) if (k.on) { const [a, b] = m(k.x, k.z); c.fillStyle = '#ff8a2a'; c.fillRect(a - 6, b - 6, 12, 12); }
+    for (const k of CRATES) if (k.on) { const [a, b] = m(k.x, k.z); c.fillStyle = '#fff'; c.fillRect(a - 6, b - 6, 12, 12); }
     for (const f of AR.F) { if (!f.alive) { if (!f.gone && mate(f, AR.F[0])) { const [a, b] = m(f.x, f.z); c.fillStyle = '#4dff88'; c.fillRect(a - 3, b - 10, 6, 20); c.fillRect(a - 10, b - 3, 20, 6); } continue; } const [a, b] = m(f.x, f.z); c.save(); c.translate(a, b); c.rotate(-f.h + PI); c.fillStyle = f.me ? '#ffd23a' : mate(f, AR.F[0]) ? '#4dd8ff' : '#ff4a3a'; c.beginPath(); c.moveTo(0, 12); c.lineTo(8, -8); c.lineTo(-8, -8); c.fill(); c.restore(); }
   }
   function jumbotron() {
     const c = AR.scr.getContext('2d'); c.fillStyle = '#05070c'; c.fillRect(0, 0, 512, 288);
-    c.fillStyle = '#ff5a1c'; c.font = '900 30px Inter,system-ui,sans-serif'; c.textAlign = 'center'; c.fillText(MAP.n, 256, 40);
+    c.fillStyle = '#fff'; c.font = '900 30px Inter,system-ui,sans-serif'; c.textAlign = 'center'; c.fillText(MAP.n, 256, 40);
     c.fillStyle = '#fff'; c.font = '900 54px Inter,system-ui,sans-serif'; c.fillText(fmt(AR.t), 256, 98);
     c.font = '700 22px Inter,system-ui,sans-serif'; c.textAlign = 'left';
     if (AR.team) { c.textAlign = 'center'; c.font = '900 40px Inter,system-ui,sans-serif'; c.fillStyle = '#4dd8ff'; c.fillText(String(teamKO('H')), 150, 180); c.fillStyle = '#ff6a4a'; c.fillText(String(teamKO('R')), 362, 180); c.font = '700 20px Inter,system-ui,sans-serif'; c.fillStyle = '#dfe6f0'; c.fillText('HOME', 150, 214); c.fillText('RIVALS', 362, 214); c.fillText('TEAM KNOCKOUTS', 256, 250); AR.scrT.needsUpdate = true; return; }
@@ -983,8 +965,8 @@ body.arena-on #coCard{top:calc(290px + var(--t,0px))!important}
     mount(); const mine = g('curCar', 'concept'), CNn = g('CN', {});
     introEl.innerHTML = `<div class="p"><div style="letter-spacing:4px;font-size:12px;opacity:.6">EVENT</div><h2>STADIUM BATTLE</h2>
 <div class="maps">${AS.LIST.map((m, k) => `<button data-map="${k}" class="${k === savedMap() ? 'on' : ''}"><canvas width="180" height="180"></canvas><span><b>${m.n}</b><i style="color:${m.col}">${m.tag}</i>${m.d}</span></button>`).join('')}</div>
-<button style="background:#e8761f;color:#fff" data-go>Free for all</button><button style="background:#1f8fd8;color:#fff" data-team>Team battle 3 v 3</button><button style="background:#fff2;color:#fff" data-x>Back</button>
-<p style="opacity:.85;line-height:1.5">Six cars. Three minutes. Most knockouts wins. Grab the <b style="color:#ff8a2a">mystery crates</b> for weapons, use the walls for cover, hit the <b style="color:#28f0ff">boost pads</b> to ram. Every car has its own special skill that charges as you fight.</p>
+<button style="background:#fff;color:#0b1220" data-go>Free for all</button><button style="background:#1f8fd8;color:#fff" data-team>Team battle 3 v 3</button><button style="background:#fff2;color:#fff" data-x>Back</button>
+<p style="opacity:.85;line-height:1.5">Six cars. Three minutes. Most knockouts wins. Grab the <b>mystery crates</b> for weapons, use the walls for cover, hit the <b style="color:#28f0ff">boost pads</b> to ram. Every car has its own special skill that charges as you fight.</p>
 <p style="font-size:13px;opacity:.85">${window.CONTROLS ? [['up', 'gas'], ['down', 'brake'], ['left', 'left'], ['right', 'right'], ['nitro', 'nitro'], ['drift', 'handbrake'], ['fire', 'fire weapon'], ['skill', 'special skill']].map(([a, n]) => `<kbd>${window.CONTROLS.label(a)}</kbd> ${n}`).join(' · ') : ''}</p>
 <div class="grid">${Object.entries(SK).map(([k, s]) => `<div class="${k === mine ? 'mine' : ''}"><b style="color:${s.col}">${s.n}</b><span style="opacity:.6">${CNn[k] || k}${k === mine ? ` · your car · level ${lvl((g('UP', {}) || {}).skill)}/3` : ''}</span><br>${s.d}</div>`).join('')}</div>
 <p style="font-size:11px;opacity:.55">In a team battle, stop next to a wrecked teammate for two seconds to revive them, and use your skill within four seconds of a teammate's for a combo. Upgrade your car's skill in the Workshop, change car in the garage to change it. Play with friends: Private match, mode Battle or Team battle.</p></div>`;
@@ -1007,7 +989,7 @@ body.arena-on #coCard{top:calc(290px + var(--t,0px))!important}
       const top0 = introEl.scrollTop; introEl.innerHTML = `<div class="p" style="box-sizing:border-box"><div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px"><div><div style="letter-spacing:4px;font-size:12px;opacity:.6">${opts.lobby ? 'PRIVATE BATTLE' : opts.team ? 'TEAM BATTLE' : 'STADIUM BATTLE'}</div><h2>GEAR UP</h2><div style="opacity:.75;font-size:13px;margin-top:4px">${(g('CN', {}) || {})[id] || id} · gear stays on this car for every battle</div></div><div style="text-align:right"><div style="font-size:11px;letter-spacing:2px;opacity:.6">CREDITS</div><b style="font-size:26px;color:#ffd23a">${money.toLocaleString('en-US')}</b></div></div>
 <div class="gears">${Object.entries(GEAR).map(([k, q]) => row(k, q.n, q.col, q.d, q.fx(own[k]), own[k] < 3 ? q.fx(own[k] + 1) : '', own[k], GCOST[own[k]])).join('')}${row('skill', 'SKILL: ' + S0.n, S0.col, `Stronger, and charges 15% faster per level.`, (SKUP[id] || SKUP.concept)(sl), sl < 3 ? (SKUP[id] || SKUP.concept)(sl + 1) : '', sl, SCOST[sl])}</div>
 <div class="foot"><div style="min-height:18px;font-size:13px;color:#4dff88">${msg}</div>
-<button style="background:#e8761f;color:#fff" data-in>${opts.lobby ? 'Done' : 'Enter the arena'}</button>${opts.lobby ? '' : '<button style="background:#fff2;color:#fff" data-x>Back</button>'}</div></div>`;
+<button style="background:#fff;color:#0b1220" data-in>${opts.lobby ? 'Done' : 'Enter the arena'}</button>${opts.lobby ? '' : '<button style="background:#fff2;color:#fff" data-x>Back</button>'}</div></div>`;
       introEl.scrollTop = top0;
       introEl.querySelectorAll('[data-buy]').forEach((b) => { b.onclick = () => { if (buyGear(b.dataset.buy)) { msg = `${b.dataset.buy === 'skill' ? S0.n : GEAR[b.dataset.buy].n} ${b.dataset.buy === 'skill' ? 'upgraded' : 'mounted'}`; mountGear(b.dataset.buy); } draw(); }; });
       introEl.querySelector('[data-in]').onclick = () => { introEl.style.display = 'none'; gearView(false); if (!opts.lobby) enter({ team: opts.team }); };
@@ -1090,7 +1072,7 @@ body.arena-on #coCard{top:calc(290px + var(--t,0px))!important}
       resEl.innerHTML = `<div class="p"><div style="letter-spacing:4px;font-size:12px;opacity:.6">STADIUM BATTLE · RESULT</div><h2 style="color:${place === 1 ? '#ffd23a' : '#fff'}">${place === 1 ? 'ARENA CHAMPION' : `${st[0].name} WINS`}</h2>
 <div style="opacity:.8">You finished ${place} of ${st.length} · +${won} credits</div>
 <table><tr><th>#</th><th>DRIVER</th><th>SKILL</th><th>KO</th><th>WRECKED</th><th>DAMAGE</th></tr>${st.map((f, i) => `<tr class="${f.me ? 'me' : ''}"><td>${i + 1}</td><td><b>${f.name}</b></td><td style="color:${(SK[f.car] || SK.concept).col}">${(SK[f.car] || SK.concept).n}</td><td><b>${f.ko}</b></td><td>${f.deaths}</td><td>${Math.round(f.dmg)}</td></tr>`).join('')}</table>
-${AR.net ? '' : '<button style="background:#e8761f;color:#fff" data-again>Battle again</button>'}<button style="background:#fff2;color:#fff" data-out>Back to garage</button></div>`;
+${AR.net ? '' : '<button style="background:#fff;color:#0b1220" data-again>Battle again</button>'}<button style="background:#fff2;color:#fff" data-out>Back to garage</button></div>`;
       resEl.style.display = 'flex';
       const a = resEl.querySelector('[data-again]'); if (a) a.onclick = () => gearUp({ team: false }, true);
       resEl.querySelector('[data-out]').onclick = () => leave();
@@ -1113,7 +1095,7 @@ ${AR.net ? '' : '<button style="background:#e8761f;color:#fff" data-again>Battle
 <div style="font:900 30px Inter,system-ui,sans-serif;margin:4px 0"><span style="color:#4dd8ff">${h}</span> <span style="opacity:.5">–</span> <span style="color:#ff6a4a">${r}</span></div>
 <div style="opacity:.8">${h === r ? `Level on knockouts: ${teamDeaths('H')} wrecks to ${teamDeaths('R')}. ` : ''}Team MVP: ${mvp ? (mvp.me ? 'you' : mvp.name) : '-'} · +${won} credits</div>
 <table><tr><th></th><th>DRIVER</th><th>SKILL</th><th>KO</th><th>WRECKED</th><th>REVIVES</th><th>DAMAGE</th></tr>${st.filter((f) => f.side === 'H').map(row).join('')}<tr><td colspan="7" style="height:6px"></td></tr>${st.filter((f) => f.side === 'R').map(row).join('')}</table>
-${AR.net ? '' : '<button style="background:#e8761f;color:#fff" data-again>Battle again</button>'}<button style="background:#fff2;color:#fff" data-out>Back to garage</button></div>`;
+${AR.net ? '' : '<button style="background:#fff;color:#0b1220" data-again>Battle again</button>'}<button style="background:#fff2;color:#fff" data-out>Back to garage</button></div>`;
       resEl.style.display = 'flex';
       const a = resEl.querySelector('[data-again]'); if (a) a.onclick = () => gearUp({ team: true }, true);
       resEl.querySelector('[data-out]').onclick = () => leave();
@@ -1202,7 +1184,7 @@ ${AR.net ? '' : '<button style="background:#e8761f;color:#fff" data-again>Battle
   const origStep = step;
   step = function (dt) { if (!AR.on) return origStep.apply(this, arguments); try { arenaStep(dt); } catch (e) { if (!window.__arErr) { window.__arErr = e; console.warn('arena', e); } } };
   const origLoop = loop;
-  loop = function () { const r = origLoop.apply(this, arguments); if (AR.on) { try { hudTick(); if (AR.jt) AR.jt.rotation.y += .003; const n = performance.now() / 1000; if (AR.scene) AR.scene.tick(n, Math.min(.05, n - (AR.tkT || n))); AR.tkT = n; } catch (e) { if (!window.__arHud) { window.__arHud = e; console.warn('arena hud', e); } } } return r; };
+  loop = function () { const r = origLoop.apply(this, arguments); if (AR.on) { try { hudTick(); if (AR.jt) AR.jt.rotation.y += .003; const n = performance.now() / 1000; if (AR.bowl) AR.bowl.tick(n, Math.min(.05, n - (AR.tkT || n))); if (AR.scene) AR.scene.tick(n, Math.min(.05, n - (AR.tkT || n))); AR.tkT = n; } catch (e) { if (!window.__arHud) { window.__arHud = e; console.warn('arena hud', e); } } } return r; };
   // Raise and pull back the camera while the player's car stands up as a Titan (runs just before the frame renders).
   if (typeof rainTick === 'function') {
     const rt = rainTick;
@@ -1226,7 +1208,7 @@ ${AR.net ? '' : '<button style="background:#e8761f;color:#fff" data-again>Battle
   });
   // Menu entries: this one, and the card on the Events screen.
   window.arenaIntro = intro; window.arenaMount = mount;
-  try { const b = btn('Stadium Battle', $('m'), () => intro()); b.classList.add('gbk'); b.style.background = 'linear-gradient(90deg,#ff5a1c,#e8761f)'; b.style.color = '#fff'; b.style.fontWeight = '800'; } catch (e) {}
+  try { const b = btn('Stadium Battle', $('m'), () => intro()); b.classList.add('gbk'); b.style.background = '#fff'; b.style.color = '#0b1220'; b.style.fontWeight = '800'; } catch (e) {}
   if (/[?&]arena\b/.test(location.search)) { const t = setInterval(() => { if (!$('go').disabled) { clearInterval(t); intro(); } }, 300); }
 
   Object.assign(AR, { enter, leave, intro, fire, skill, damage, knockout, respawn, take, finish, gearUp, buyGear, mountGear, rivalGear, regear: (b) => { const f = AR.F.find((q) => q.b === b); if (f) { f.gear = (b.look || {}).gear || null; f.car = (b.look || {}).car || f.car; wear(f); } }, comboName, SK, WP, CRATES, center: { x: AX, z: AZ }, standings });

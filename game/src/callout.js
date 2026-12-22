@@ -68,7 +68,7 @@
       background:#0a1220;color:#fff;font:inherit;user-select:text;-webkit-user-select:text}
     #coSet .row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
     #coSet .row button{flex:1;padding:10px;border-radius:8px}
-    #coSet button.on{background:#e8761f;border-color:#e8761f}
+    #coSet button.on{background:#fff;color:#0b1220;border-color:#fff}
     #coSet .err{color:#ff8a7a;font-size:12px;min-height:16px;margin-top:6px}
     #coSet .ok{color:#7be39a;font-size:12px;margin-top:6px}
     #coSet .small{font-size:11px;opacity:.65;margin-top:8px;line-height:1.4}

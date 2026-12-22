@@ -20,7 +20,7 @@
   const BOXES = both([[0, 15, 0, 2], [-22, 24, 90, 1], [24, 26, 0, 2], [38, 8, 90, 1], [-44, 16, 90, 2], [-6, 44, 0, 1], [16, 47, 0, 2], [41, 38, 135, 1]]);
 
   const LIST = [
-    { id: 'apex', n: 'APEX ARENA', d: 'The original. Open floor, four pillars for cover.', tag: 'ALL-ROUND', col: '#ff5a28', tm: 2, wall: ['#c3261d', '#d8d6d0'], lamp: 0xfff1d6,
+    { id: 'apex', n: 'APEX ARENA', d: 'The original. Open floor, four pillars for cover.', tag: 'ALL-ROUND', col: '#f2f5fa', tm: 2, wall: ['#c3261d', '#d8d6d0'], lamp: 0xfff1d6,
       solids: [[28, 28], [-28, 28], [28, -28], [-28, -28]].map(([a, b]) => pillar(a, b, 3.4, 'pillar')),
       pads: quarter((a) => pad(a, 47)), crates: [...quarter((a) => at(a, 13)), ...quarter((a) => at(a + 45, 57))], spawns: [30, 90, 150, 210, 270, 330].map((a) => inward(a)) },
     { id: 'ring', n: 'THUNDER RING', d: 'A speed lane round the outside, a brawl in the middle. Eight boost pads.', tag: 'FASTEST', col: '#ffd23a', tm: 1, wall: ['#15171c', '#ffd23a'], lamp: 0xfff1d6, edge: [6, 1.4],
@@ -103,7 +103,15 @@
       if (m.id === 'apex' || m.id === 'dock') { circ(16.6, m.col + 'd8', 14); const [a, b] = m.id === 'apex' ? ['APEX', 'ARENA'] : ['DOCK', 'YARD']; c.fillStyle = 'rgba(255,255,255,.85)'; c.font = '900 72px Inter,system-ui,sans-serif'; c.textAlign = 'center'; c.fillText(a, M, M - 4); c.font = '800 38px Inter,system-ui,sans-serif'; c.fillStyle = m.col; c.fillText(b, M, M + 44); }
     });
   }
-  const barrier = (m, { cv, X }) => { const t = cv(512, 64, (c) => { for (let x = 0; x < 512; x += 64) { c.fillStyle = m.wall[(x / 64) % 2]; c.fillRect(x, 0, 64, 64); } c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(0, 0, 512, 4); c.fillRect(0, 58, 512, 6); }); t.wrapS = X.RepeatWrapping; t.repeat.set(14, 1); return t; };
+  // The wall: padded boards with the sponsors on every other one, seams, a worn lower edge and tyre marks.
+  const barrier = (m, { cv, X }) => { const t = cv(2048, 128, (c, W, H) => {
+    const dark = (h) => { const n = parseInt(h.slice(1), 16); return ((n >> 16) * .3 + (n >> 8 & 255) * .59 + (n & 255) * .11) < 140; }, ad = ['APEX RUN', 'VIRT TECHNOLOGIES', 'STADIUM BATTLE', 'APEX RUN'];
+    for (let k = 0; k < 8; k++) { const x = k * 256, col = m.wall[k % 2]; c.fillStyle = col; c.fillRect(x, 0, 256, H); const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(255,255,255,.22)'); g.addColorStop(.12, 'rgba(255,255,255,0)'); g.addColorStop(.7, 'rgba(0,0,0,.05)'); g.addColorStop(1, 'rgba(0,0,0,.5)'); c.fillStyle = g; c.fillRect(x, 0, 256, H);
+      if (k % 2) { c.fillStyle = dark(col) ? '#fff' : '#10192c'; c.font = 'italic 900 46px Inter,Arial,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(ad[k >> 1], x + 128, 60, 226); }
+      c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(x, 0, 3, H); for (const y of [16, 108]) for (const u of [14, 242]) { c.beginPath(); c.arc(x + u, y, 3.5, 0, 7); c.fill(); } }
+    for (let i = 0; i < 60; i++) { c.strokeStyle = `rgba(12,12,14,${.1 + Math.random() * .3})`; c.lineWidth = 2 + Math.random() * 6; const x = Math.random() * W, y = 66 + Math.random() * 50; c.beginPath(); c.moveTo(x, y); c.lineTo(x + 30 + Math.random() * 150, y + (Math.random() - .5) * 12); c.stroke(); }
+    c.fillStyle = '#d5dae3'; c.fillRect(0, 0, W, 5);
+  }); t.wrapS = X.RepeatWrapping; t.repeat.set(-5, 1); return t; };
 
   /** Builds the solids, pools and pads of one arena into a group whose origin is the middle of the floor. */
   function scene(m, kit) {
@@ -112,9 +120,17 @@
     const tick = [], hazard = std({ map: hz }), stone = std({ color: 0x77787c, envMapIntensity: .3 }), steel = std({ color: 0x4b4744, metalness: .7, roughness: .45 }), hot = glow(0xff7a1a), neon = glow(new X.Color(m.col));
     const iceM = std({ color: 0xbfe8ff, roughness: .12, metalness: .05, transparent: true, opacity: .86, emissive: 0x1c6a96, emissiveIntensity: .35, flatShading: true });
     const boxM = m.id !== 'dock' ? [] : ['#a8321f', '#1f5c8f', '#2f7a4d', '#c98a1c', '#6d7178', '#7a2f5c'].map((col, k) => { const paint = (label) => std({ roughness: .55, metalness: .35, map: cv(512, 128, (c) => { c.fillStyle = col; c.fillRect(0, 0, 512, 128); for (let x = 0; x < 512; x += 16) { c.fillStyle = 'rgba(0,0,0,.28)'; c.fillRect(x, 6, 6, 116); c.fillStyle = 'rgba(255,255,255,.12)'; c.fillRect(x + 7, 6, 3, 116); } for (let i = 0; i < 30; i++) { c.fillStyle = `rgba(70,35,15,${Math.random() * .4})`; c.fillRect(Math.random() * 512, Math.random() * 128, 3 + Math.random() * 14, 2 + Math.random() * 20); } if (label) { c.fillStyle = 'rgba(255,255,255,.88)'; c.font = '900 58px Inter,system-ui,sans-serif'; c.textAlign = 'center'; c.fillText(label, 256, 84); } }) }); const a = paint(['CALLOUT', 'APEX LINE', 'BLUFF CO', 'APEX LINE', 'CALLOUT', 'BRING IT'][k]), b = paint(''); return [b, b, b, b, a, a]; });
+    // Pillars are cast concrete with the arena's name on a printed band.
+    let wm = null; const wrapM = () => wm = wm || std({ roughness: .85, envMapIntensity: .3, map: cv(1024, 512, (c, W, H) => {
+      c.fillStyle = '#74767b'; c.fillRect(0, 0, W, H); for (let i = 0; i < 5000; i++) { const v = 90 + Math.random() * 60 | 0; c.fillStyle = `rgba(${v},${v},${v + 3},.35)`; c.fillRect(Math.random() * W, Math.random() * H, 3, 3); }
+      for (let i = 0; i < 26; i++) { const x = Math.random() * W, g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(25,25,28,.4)'); g.addColorStop(1, 'rgba(25,25,28,0)'); c.fillStyle = g; c.fillRect(x, 0, 4 + Math.random() * 16, H * (.3 + Math.random() * .6)); }
+      c.fillStyle = 'rgba(0,0,0,.4)'; for (const x of [0, 256, 512, 768]) c.fillRect(x, 0, 3, H); for (const y of [90, 395]) { c.fillRect(0, y, W, 2); for (let x = 40; x < W; x += 128) { c.beginPath(); c.arc(x, y - 22, 5, 0, 7); c.fill(); } }
+      c.fillStyle = '#0f1a30'; c.fillRect(0, 170, W, 150); c.fillStyle = '#fff'; c.fillRect(0, 170, W, 8); c.fillRect(0, 312, W, 8); c.font = 'italic 900 92px Inter,Arial,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; for (const x of [256, 768]) c.fillText('APEX RUN', x, 248, 460);
+      for (let i = 0; i < 22; i++) { c.strokeStyle = `rgba(12,12,14,${.15 + Math.random() * .35})`; c.lineWidth = 2 + Math.random() * 6; const x = Math.random() * W, y = 330 + Math.random() * 150; c.beginPath(); c.moveTo(x, y); c.lineTo(x + 50 + Math.random() * 130, y + (Math.random() - .5) * 26); c.stroke(); }
+    }) });
     for (const o of m.solids) {
       const x = (o.x1 + o.x2) / 2, z = (o.z1 + o.z2) / 2, L = Math.hypot(o.x2 - o.x1, o.z2 - o.z1), ry = -Math.atan2(o.z2 - o.z1, o.x2 - o.x1);
-      if (o.k === 'pillar') { add(new X.CylinderGeometry(o.r, o.r + .3, 6, 24), stone, x, 3, z); add(new X.CylinderGeometry(o.r + .32, o.r + .32, 1.2, 24, 1, true), hazard, x, .6, z); }
+      if (o.k === 'pillar') { add(new X.CylinderGeometry(o.r, o.r + .3, 6, 32), wrapM(), x, 3, z); add(new X.CylinderGeometry(o.r + .16, o.r + .16, .34, 32), steel, x, 6.1, z); add(new X.CylinderGeometry(o.r + .06, o.r + .06, .16, 32, 1, true), neon, x, 5.6, z); add(new X.CylinderGeometry(o.r + .32, o.r + .32, 1.2, 24, 1, true), hazard, x, .6, z); }
       else if (o.k === 'wall') { add(new X.BoxGeometry(L + .7, 2.2, o.r * 2), stone, x, 1.1, z, ry); add(new X.BoxGeometry(L + .75, .7, o.r * 2 + .06), hazard, x, .75, z, ry); add(new X.BoxGeometry(L + .7, .12, .5), neon, x, 2.26, z, ry); }
       else if (o.k === 'plate') { add(new X.BoxGeometry(L + 1.6, 3, o.r * 2), steel, x, 1.5, z, ry); add(new X.BoxGeometry(L + 1.64, .8, o.r * 2 + .06), hazard, x, .5, z, ry); add(new X.BoxGeometry(L + 1.6, .14, .4), hot, x, 3.05, z, ry); }
       else if (o.k === 'crucible') { add(new X.CylinderGeometry(o.r + .2, o.r - .5, 7, 20), steel, x, 3.5, z); for (const y of [1.4, 4.4]) add(new X.CylinderGeometry(o.r + .1, o.r + .1, .35, 20, 1, true), hot, x, y, z); const top = add(new X.CircleGeometry(o.r, 20), hot, x, 7.02, z); top.rotation.x = -PI / 2; }

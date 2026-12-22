@@ -24,14 +24,14 @@
 #pm .card{flex:1 1 240px;padding:16px;border-radius:12px;background:#ffffff0a;border:1px solid #ffffff18}
 #pm .card b{display:block;font-size:18px;margin-bottom:4px;letter-spacing:.06em}
 #pm .card p{margin:0 0 12px;font-size:13px;opacity:.75;line-height:1.45}
-#pm button{padding:10px 16px;border-radius:9px;border:1px solid #ffffff30;background:#e8761f;color:#fff;font:700 13px Inter,system-ui,sans-serif;letter-spacing:.05em;cursor:pointer}
+#pm button{padding:10px 16px;border-radius:9px;border:1px solid #ffffff30;background:#fff;color:#0b1220;font:700 13px Inter,system-ui,sans-serif;letter-spacing:.05em;cursor:pointer}
 #pm button.ghost{background:#ffffff10}
 #pm button:disabled{opacity:.4;cursor:default}
 #pm input{padding:10px 12px;border-radius:9px;border:1px solid #ffffff30;background:#00000055;color:#fff;font:700 15px Inter,system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;width:140px}
 #pm .code{font:800 46px ui-monospace,Menlo,monospace;letter-spacing:.28em;padding:8px 16px;border-radius:12px;background:#000a;border:1px solid #ffffff22;display:inline-block}
 #pm .pl{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:9px;background:#ffffff0a;margin:6px 0}
 #pm .pl small{opacity:.65}
-#pm .tag2{font-size:10px;padding:2px 6px;border-radius:5px;background:#e8761f;margin-left:auto}
+#pm .tag2{font-size:10px;padding:2px 6px;border-radius:5px;background:#fff;margin-left:auto}
 #pm .err{color:#ff8a7a;font-size:13px;min-height:18px;margin-top:10px}
 #pm .seg{display:inline-flex;border-radius:9px;overflow:hidden;border:1px solid #ffffff30}
 #pm .seg button{border:0;border-radius:0;background:#ffffff08}
@@ -160,7 +160,7 @@
         E('div', { class: 'row' }, [
           E('div', { class: 'card' }, [E('b', { text: 'VERSUS' }), E('p', { text: 'You against your friend. First across the line takes it.' }), E('button', { text: 'Create versus match', on: { click: mk('versus') } })]),
           E('div', { class: 'card' }, [E('b', { text: 'TEAM' }), E('p', { text: 'You and your friend against the rivals. If either of you wins, you both win. If a rival wins, you both lose.' }), E('button', { text: 'Create team match', on: { click: mk('team') } })]),
-          E('div', { class: 'card' }, [E('b', { text: 'BATTLE', style: 'color:#ff7a3a' }), E('p', { text: 'Stadium Battle with your friends: weapons, special skills, three minutes, most knockouts wins. Rivals fill the arena to six cars.' }), E('button', { text: 'Create battle', on: { click: mk('battle') } })]),
+          E('div', { class: 'card' }, [E('b', { text: 'BATTLE', style: 'color:#fff' }), E('p', { text: 'Stadium Battle with your friends: weapons, special skills, three minutes, most knockouts wins. Rivals fill the arena to six cars.' }), E('button', { text: 'Create battle', on: { click: mk('battle') } })]),
           E('div', { class: 'card' }, [E('b', { text: 'TEAM BATTLE', style: 'color:#4dd8ff' }), E('p', { text: 'You and your friends on one team in the arena, with AI allies to make it three, against the rivals. No friendly fire. Most team knockouts wins.' }), E('button', { text: 'Create team battle', on: { click: mk('teambattle') } })]),
         ]),
         E('div', { class: 'card', style: 'margin-top:14px' }, [E('b', { text: 'HAVE A CODE?' }), E('div', { class: 'row', style: 'align-items:center' }, [code, E('button', { text: 'Join match', on: { click: join } })])]),
