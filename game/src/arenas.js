@@ -32,7 +32,7 @@
       pads: quarter((a) => pad(a + 45, 54)), crates: [...quarter((a) => at(a, 12)), ...quarter((a) => at(a, 57))], spawns: [30, 62, 122, 210, 242, 302].map((a) => inward(a)) },
     { id: 'dock', n: 'THE DOCKYARD', d: 'A maze of containers in the rain. Ambush, or get ambushed.', tag: 'TACTICAL', col: '#2f8be8', tm: 2, wx: 1, wall: ['#123a63', '#c9ced6'], lamp: 0xdfe9ff, edge: [5, 1.45],
       solids: BOXES.map(([x, z, a, up], k) => bar(x, z, 4.8, a, 1.35, 'box', { up, c: k % 6 })),
-      pads: quarter((a) => pad(a + 20, 62)), crates: [[0, 0], ...both([[10, 33], [-33, 8], [31, 16], [-20, 40], [52, 14]])], spawns: [40, 90, 140, 220, 270, 320].map((a) => along(a, 62)) },
+      pads: quarter((a) => pad(a + 20, 62)), crates: [[0, 0], ...both([[10, 33], [-33, 8], [31, 16], [-20, 40], [52, 14]])], armour: [5, 6], spawns: [40, 90, 140, 220, 270, 320].map((a) => along(a, 62)) },
     { id: 'frost', n: 'FROST BOWL', d: 'Polished ice. Everything slides, so aim early and ram hard.', tag: 'SLIPPERY', col: '#7fd8ff', tm: 2, ice: true, wall: ['#e9f4fb', '#4aa3d8'], lamp: 0xd6ecff, edge: [12, 1],
       solids: [pillar(0, 0, 5, 'berg'), ...[0, 60, 120, 180, 240, 300].map((a) => { const [x, z] = at(a, 36); return pillar(x, z, 2.6, 'ice'); })],
       pads: quarter((a) => pad(a + 30, 50)), crates: [...quarter((a) => at(a + 45, 17)), ...quarter((a) => at(a + 45, 57))], spawns: [30, 90, 150, 210, 270, 330].map((a) => inward(a)) },

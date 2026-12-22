@@ -3,7 +3,7 @@
 // Strategy comes from three layers:
 //  - Every car has a roof gun that aims by itself at whoever is in front (gun.js) and can run
 //    out of bullets. Mystery crates hold bullets and one weapon at a time (missiles, mines,
-//    shield, shockwave) or a repair, so the map is a fight over crate spawns.
+//    shield, shockwave); the green ARMOUR crates always give armour back, so the map is a fight over crate spawns.
 //  - Every car has its own special skill that charges over time and faster when
 //    you deal or take damage: Car Concept turns into a walking Titan mech,
 //    Veyronis calls swords down from the sky, Auron rams in flames, B8 Velocita
@@ -96,6 +96,7 @@
 
   // ------------------------------------------------------------------ textures and helpers
   const cv = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new X.CanvasTexture(c); t.encoding = X.sRGBEncoding; t.anisotropy = 4; return t; };
+  const armourFace = (c) => { const r = c.createLinearGradient(0, 0, 128, 128); r.addColorStop(0, '#2fbf62'); r.addColorStop(1, '#0f6b38'); c.fillStyle = r; c.fillRect(0, 0, 128, 128); c.strokeStyle = '#eafff0'; c.lineWidth = 8; c.strokeRect(7, 7, 114, 114); c.fillStyle = '#fff'; c.fillRect(54, 20, 20, 60); c.fillRect(34, 40, 60, 20); c.font = '900 22px Inter,system-ui,sans-serif'; c.textAlign = 'center'; c.fillText('ARMOUR', 64, 108, 100); };
   const std = (o) => new X.MeshStandardMaterial(Object.assign({ roughness: .8 }, o));
   const glow = (c) => new X.MeshBasicMaterial({ color: c, toneMapped: false });
   const radial = (stops) => cv(64, 64, (c) => { const r = c.createRadialGradient(32, 32, 0, 32, 32, 32); stops.forEach(([a, b]) => r.addColorStop(a, b)); c.fillStyle = r; c.fillRect(0, 0, 64, 64); });
@@ -122,7 +123,9 @@
     grp.add(jt); AR.jt = jt;
     // Mystery crates.
     const crT = cv(128, 128, (c) => { const r = c.createLinearGradient(0, 0, 128, 128); r.addColorStop(0, '#ffffff'); r.addColorStop(1, '#c9d3e4'); c.fillStyle = r; c.fillRect(0, 0, 128, 128); c.strokeStyle = '#13213c'; c.lineWidth = 9; c.strokeRect(7, 7, 114, 114); c.fillStyle = '#13213c'; c.font = '900 84px Inter,system-ui,sans-serif'; c.textAlign = 'center'; c.fillText('?', 64, 96); });
-    const crM = new X.MeshBasicMaterial({ map: crT, toneMapped: false }), crG = new X.BoxGeometry(1.5, 1.5, 1.5);
+    // Two crates in every arena always hold armour: a green plate with a cross and the word on it.
+    const arT = cv(128, 128, armourFace); AR.crM = [new X.MeshBasicMaterial({ map: crT, toneMapped: false }), new X.MeshBasicMaterial({ map: arT, toneMapped: false })];
+    const crM = AR.crM[0], crG = new X.BoxGeometry(1.5, 1.5, 1.5);
     const haloT = radial([[0, 'rgba(215,232,255,.6)'], [1, 'rgba(150,190,255,0)']]);
     AR.boxes = Array.from({ length: Math.max(...AS.LIST.map((m) => m.crates.length)) }, () => { const m = new X.Mesh(crG, crM); m.visible = false; const s = new X.Sprite(new X.SpriteMaterial({ map: haloT, blending: X.AdditiveBlending, depthWrite: false })); s.scale.setScalar(4.5); m.add(s); grp.add(m); return m; });
     // Effect pools.
@@ -151,7 +154,7 @@
     if (!q.ready) { q.ready = true; warm(); }
     PADS.splice(0, PADS.length, ...m.pads.map((o) => ({ x: AX + o.x, z: AZ + o.z, h: o.h })));
     AR.boxes.forEach((b) => { b.visible = false; });
-    CRATES.splice(0, CRATES.length, ...m.crates.map(([a, b], k) => { const mesh = AR.boxes[k]; mesh.position.set(AX + a, 1.3, AZ + b); return { x: AX + a, z: AZ + b, on: true, t: 0, mesh }; }));
+    CRATES.splice(0, CRATES.length, ...m.crates.map(([a, b], k) => { const mesh = AR.boxes[k]; mesh.position.set(AX + a, 1.3, AZ + b); const arm = (m.armour || [5, 7]).includes(k); mesh.material = AR.crM[arm ? 1 : 0]; mesh.children[0].material.color.setHex(arm ? 0x5dff8a : 0xffffff); return { x: AX + a, z: AZ + b, on: true, t: 0, mesh, arm }; }));
   }
 
   // Build the shaders for the skills now, while the gates are shut, so none is built in the middle of the fight.
@@ -659,11 +662,12 @@
     const t = f.ai; t.re -= dt; t.fd -= dt;
     if (t.re <= 0) {
       t.re = .35 + Math.random() * .3;
-      const crate = CRATES.filter((c) => c.on).map((c) => [c, Math.hypot(c.x - f.x, c.z - f.z)]).sort((a, b) => a[1] - b[1])[0];
+      const hurt = f.hp < 45, near = (q) => CRATES.filter((c) => c.on && q(c)).map((c) => [c, Math.hypot(c.x - f.x, c.z - f.z)]).sort((a, b) => a[1] - b[1])[0];
+      const plate = hurt && near((c) => c.arm), fix = plate && plate[1] < 70, crate = fix ? plate : near((c) => !c.arm);   // badly hit: go for armour first
       t.tgt = pickTarget(f, 200);
       if (f.last && f.last.by.alive && performance.now() - f.last.t < 3000 && Math.random() < .6) t.tgt = f.last.by;   // turn on whoever hit you
       if (t.hunt > performance.now() && AR.F[0].alive && !mate(f, AR.F[0])) t.tgt = AR.F[0];   // after a phone call, it's personal
-      if ((!f.w || f.w === 'gun' && f.rds < 25 || f.hp < 45) && crate && crate[1] < (f.w ? 25 : 60) && !(t.hunt > performance.now() && f.sk >= 1)) t.goal = { x: crate[0].x, z: crate[0].z, c: 1 };
+      if ((!f.w || f.w === 'gun' && f.rds < 25 || hurt) && crate && (fix || crate[1] < (f.w ? 25 : 60)) && !(t.hunt > performance.now() && f.sk >= 1)) t.goal = { x: crate[0].x, z: crate[0].z, c: 1 };
       else if (t.tgt) { const o = t.tgt, lead = f.w === 'mines' ? -1 : Math.min(1, Math.hypot(o.x - f.x, o.z - f.z) / 40); t.goal = { x: o.x + Math.sin(o.h) * o.v * lead * .8, z: o.z + Math.cos(o.h) * o.v * lead * .8 }; }
       else t.goal = { x: AX, z: AZ };
       // Go and pick up a wrecked teammate if there is time, and nobody else on the team is closer.
@@ -777,17 +781,17 @@
       c.mesh.visible = true; c.mesh.rotation.y = t * 1.6; c.mesh.position.y = 1.3 + Math.sin(t * 2.4 + c.x) * .25;
       for (const f of AR.F) {
         if (!f.alive || Math.hypot(f.x - c.x, f.z - c.z) > 2.6) continue;
-        if (!owns(f)) continue;
-        take(f, c, null); break;
+        if (!owns(f) || (c.arm && f.hp >= 100)) continue;   // nothing to mend: leave the armour for later
+        take(f, c, c.arm ? 'repair' : null); break;
       }
     }
   }
   function take(f, c, w) {
     c.on = false; c.t = 7;
-    if (!w) { const r = Math.random(), lowHp = f.hp < 50; w = lowHp && r < .25 ? 'repair' : r < .3 ? 'missile' : r < .56 ? 'gun' : r < .7 ? 'mines' : r < .84 ? 'shield' : r < .95 ? 'shock' : 'repair'; }
+    if (!w) { const r = Math.random(); w = f.hp < 50 && r < .3 ? 'repair' : r < .3 ? 'missile' : r < .56 ? 'gun' : r < .7 ? 'mines' : r < .84 ? 'shield' : r < .95 || f.hp >= 100 ? 'shock' : 'repair'; }
     if (AR.net && owns(f)) AR.net.send({ k: 'take', f: f.i, c: CRATES.indexOf(c), w });
     sfx('pickup', c.x, c.z, f.me ? 1 : .5);
-    if (w === 'repair') { f.hp = Math.min(100, f.hp + 45); if (f.me) banner('REPAIR', '#6dff8a', '+45'); puff(f.x, 1.2, f.z, 5, .5, 'glow'); return; }
+    if (w === 'repair') { const was = f.hp; f.hp = Math.min(100, f.hp + 50); if (f.me) { banner(`+${Math.round(f.hp - was)} ARMOUR`, '#6dff8a', f.hp >= 100 ? 'Fully armoured' : `${Math.round(f.hp)}%`); window.GUN.own('clamp', .7); } puff(f.x, 1.2, f.z, 5, .5, 'glow'); return; }
     f.rds = Math.min(MAXR, (f.rds | 0) + (w === 'gun' ? 60 : 20)); if (f.me) window.GUN.own('load', .5);
     if (w === 'gun') { if (!f.w || f.w === 'gun') idleW(f); if (f.me) banner('+60 BULLETS', WP.gun.col, `${f.rds} in the drum`); return; }
     f.w = w; f.ammo = WP[w].a; f.gunT = 0; if (f.me) banner(WP[w].n, WP[w].col, g('touch', false) ? 'Tap FIRE' : w === 'shield' || w === 'shock' ? 'Press F to use' : 'Press F to fire');
@@ -963,7 +967,7 @@ body.arena-on.arena-tch #coCard .ch{margin-top:6px}body.arena-on.arena-tch #coCa
     const c = $h('canvas').getContext('2d'), S0 = 300 / (RW * 2 + 8), m = (px, pz) => [150 - (px - AX) * S0, 150 - (pz - AZ) * S0];
     if (radarBg.map !== MAP) { radarBg.map = MAP; radarBg.width = radarBg.height = 300; AS.plan(radarBg.getContext('2d'), MAP, 300); }
     c.clearRect(0, 0, 300, 300); c.drawImage(radarBg, 0, 0);
-    for (const k of CRATES) if (k.on) { const [a, b] = m(k.x, k.z); c.fillStyle = '#fff'; c.fillRect(a - 6, b - 6, 12, 12); }
+    for (const k of CRATES) if (k.on) { const [a, b] = m(k.x, k.z); c.fillStyle = k.arm ? '#4dff88' : '#fff'; c.fillRect(a - 6, b - 6, 12, 12); }
     for (const f of AR.F) { if (!f.alive) { if (!f.gone && mate(f, AR.F[0])) { const [a, b] = m(f.x, f.z); c.fillStyle = '#4dff88'; c.fillRect(a - 3, b - 10, 6, 20); c.fillRect(a - 10, b - 3, 20, 6); } continue; } const [a, b] = m(f.x, f.z); c.save(); c.translate(a, b); c.rotate(-f.h + PI); c.fillStyle = f.me ? '#ffd23a' : mate(f, AR.F[0]) ? '#4dd8ff' : '#ff4a3a'; c.beginPath(); c.moveTo(0, 12); c.lineTo(8, -8); c.lineTo(-8, -8); c.fill(); c.restore(); }
   }
   function jumbotron() {
@@ -1006,7 +1010,7 @@ body.arena-on.arena-tch #coCard .ch{margin-top:6px}body.arena-on.arena-tch #coCa
     introEl.innerHTML = `<div class="p"><div style="letter-spacing:4px;font-size:12px;opacity:.6">EVENT</div><h2>STADIUM BATTLE</h2>
 <div class="maps">${AS.LIST.map((m, k) => `<button data-map="${k}" class="${k === savedMap() ? 'on' : ''}"><canvas width="180" height="180"></canvas><span><b>${m.n}</b><i style="color:${m.col}">${m.tag}</i>${m.d}</span></button>`).join('')}</div>
 <button style="background:#fff;color:#0b1220" data-go>Free for all</button><button style="background:#1f8fd8;color:#fff" data-team>Team battle 3 v 3</button><button style="background:#fff2;color:#fff" data-x>Back</button>
-<p style="opacity:.85;line-height:1.5">Six cars. Three minutes. Most knockouts wins. Grab the <b>mystery crates</b> for weapons, use the walls for cover, hit the <b style="color:#28f0ff">boost pads</b> to ram. Every car has its own special skill that charges as you fight.</p>
+<p style="opacity:.85;line-height:1.5">Six cars. Three minutes. Most knockouts wins. Grab the <b>mystery crates</b> for weapons and the green <b>armour crates</b> when you are hit, use the walls for cover, hit the <b style="color:#28f0ff">boost pads</b> to ram. Every car has its own special skill that charges as you fight.</p>
 <p style="font-size:13px;opacity:.85">${window.CONTROLS ? [['up', 'gas'], ['down', 'brake'], ['left', 'left'], ['right', 'right'], ['nitro', 'nitro'], ['drift', 'handbrake'], ['fire', 'fire weapon'], ['skill', 'special skill']].map(([a, n]) => `<kbd>${window.CONTROLS.label(a)}</kbd> ${n}`).join(' · ') : ''}</p>
 <div class="grid">${Object.entries(SK).map(([k, s]) => `<div class="${k === mine ? 'mine' : ''}"><b style="color:${s.col}">${s.n}</b><span style="opacity:.6">${CNn[k] || k}${k === mine ? ` · your car · level ${lvl((g('UP', {}) || {}).skill)}/3` : ''}</span><br>${s.d}</div>`).join('')}</div>
 <p style="font-size:11px;opacity:.55">In a team battle, stop next to a wrecked teammate for two seconds to revive them, and use your skill within four seconds of a teammate's for a combo. Upgrade your car's skill in the Workshop, change car in the garage to change it. Play with friends: Private match, mode Battle or Team battle.</p></div>`;

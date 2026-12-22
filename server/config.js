@@ -39,7 +39,7 @@ function load(env = process.env) {
     // 'scripted': one claim, one answer, through <Say> and <Gather>.
     engine: live ? 'live' : 'scripted',
     rival: {
-      model: env.RIVAL_MODEL || 'claude-opus-5-5',
+      model: env.RIVAL_MODEL || 'claude-opus-5-6',
       effort: env.RIVAL_EFFORT || 'low',
       ttsProvider: env.RELAY_TTS_PROVIDER || 'ElevenLabs',
       voices: env.RIVAL_VOICES ? JSON.parse(env.RIVAL_VOICES) : null,

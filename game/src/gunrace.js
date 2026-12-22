@@ -1,11 +1,11 @@
 // Gun Race: pick a rival, bolt a gun on both cars and race three laps against each other. The gun aims by
 // itself at a car in front of you; a car whose armour runs out loses its engine for a few seconds and then
-// carries on. Bullets run out: the boxes on the road hold more.
+// carries on. Bullets and armour run out: at every stop on the road one box holds bullets and the other armour.
 // Exposes window.gunRace {pick(), go(rival), state}.
 (() => {
   if (!window.GUN || !window.garageCall || !window.CALLOUT_RIVALS || typeof race !== 'function') return;
   const X = THREE, GU = window.GUN, RV = window.CALLOUT_RIVALS, $e = (t, css, p, h) => { const e = document.createElement(t); if (css) e.style.cssText = css; if (h != null) e.innerHTML = h; if (p) p.appendChild(e); return e; };
-  const START = 80, MAXR = 150, BOX = 40, HIT = 2.4, DEAD = 3, SAFE = 2.5, SPEED = 160, ang = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  const START = 80, MAXR = 150, BOX = 40, PLATE = 50, HIT = 2.4, DEAD = 3, SAFE = 2.5, SPEED = 160, ang = (a) => Math.atan2(Math.sin(a), Math.cos(a));
   let G = null, wanted = null;
 
   // ------------------------------------------------------------------ what is on the screen
@@ -25,11 +25,14 @@ body.gun-race.touchui #gauge{right:calc(236px + var(--r));width:112px;height:112
   function boxes() {
     const grp = new X.Group(), list = [], crate = new X.BoxGeometry(.95, .6, .62), lid = new X.BoxGeometry(1, .08, .67), halo = new X.TorusGeometry(.95, .05, 8, 28).rotateX(Math.PI / 2);
     const c = document.createElement('canvas'); c.width = 128; c.height = 80; const g = c.getContext('2d'); g.fillStyle = '#3d4738'; g.fillRect(0, 0, 128, 80); g.fillStyle = '#e8ecf2'; g.font = '900 25px sans-serif'; g.textAlign = 'center'; g.fillText('BULLETS', 64, 34, 116); for (let k = 0; k < 7; k++) { g.fillStyle = '#d8a546'; g.fillRect(20 + k * 13, 50, 7, 20); g.fillStyle = '#b06a35'; g.fillRect(20 + k * 13, 44, 7, 7); }
+    const c2 = document.createElement('canvas'); c2.width = 128; c2.height = 80; const g2 = c2.getContext('2d'); g2.fillStyle = '#1f9a4d'; g2.fillRect(0, 0, 128, 80); g2.fillStyle = '#fff'; g2.font = '900 25px sans-serif'; g2.textAlign = 'center'; g2.fillText('ARMOUR', 64, 30, 116); g2.fillRect(58, 38, 12, 36); g2.fillRect(46, 50, 36, 12);
+    const m2 = new X.MeshStandardMaterial({ map: new X.CanvasTexture(c2), roughness: .6, metalness: .3 }), w2 = new X.MeshBasicMaterial({ color: 0x4dff88, transparent: true, opacity: .9 });
     const m = new X.MeshStandardMaterial({ map: new X.CanvasTexture(c), roughness: .6, metalness: .3 }), d = new X.MeshStandardMaterial({ color: 0x23291f, roughness: .5, metalness: .6 }), w = new X.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .8 });
-    for (const u of [.12, .34, .56, .78]) for (const o of [-3, 3]) {
-      const i = wrap(L0 + u * N), b = new X.Group(), h = new X.Mesh(halo, w), up = new X.Group(); up.add(new X.Mesh(crate, m)); const l = new X.Mesh(lid, d); l.position.y = .33; up.add(l); up.position.y = .75; h.position.y = .12; b.add(up, h);
-      b.position.set(P[i].x + D[i].z * o, P[i].y, P[i].z - D[i].x * o); b.rotation.y = Math.atan2(D[i].x, D[i].z); grp.add(b); list.push({ b, up, t: 0 });
-    }
+    [.12, .34, .56, .78].forEach((u, k) => { for (const o of [-3, 3]) {   // the armour changes sides from stop to stop
+      const arm = (o > 0) === (k % 2 === 0);
+      const i = wrap(L0 + u * N), b = new X.Group(), h = new X.Mesh(halo, arm ? w2 : w), up = new X.Group(); up.add(new X.Mesh(crate, arm ? m2 : m)); const l = new X.Mesh(lid, d); l.position.y = .33; up.add(l); up.position.y = .75; h.position.y = .12; b.add(up, h);
+      b.position.set(P[i].x + D[i].z * o, P[i].y, P[i].z - D[i].x * o); b.rotation.y = Math.atan2(D[i].x, D[i].z); grp.add(b); list.push({ b, up, t: 0, arm });
+    } });
     S.add(grp); return { grp, list };
   }
   function begin() {
@@ -52,7 +55,7 @@ body.gun-race.touchui #gauge{right:calc(236px + var(--r));width:112px;height:112
   function hurt(f, mine) {
     if (f.dead || f.safe > 0 || done) return; f.hp -= HIT; if (!mine) shake = Math.max(shake, .06);
     if (f.hp > 0) return; f.hp = 0; f.dead = DEAD; f.cap = Math.abs(f.v); G.wrecks[mine ? 0 : 1]++;
-    if (mine) { credits += 100; save('apex-credits', credits); GU.own('slam', .5); msg(`${G.name} IS OUT OF ACTION`, '+100 credits. Go!', '#fff'); } else { GU.own('slam', .8); shake = .6; msg('ENGINE HIT', 'Repairing', '#ff5a4a'); }
+    if (mine) { credits += 100; save('apex-credits', credits); GU.own('slam', .5); msg(`${G.name} IS OUT OF ACTION`, '+100 credits. Go!', '#fff'); } else { GU.own('slam', .8); shake = .6; msg('ENGINE HIT', 'Repairing. Green boxes give armour', '#ff5a4a'); }
   }
   function gun(f, o, dt, mine) {
     const r = f.rig, live = !f.dead && f.rds > 0; r.lock = live && sees(f, o, r.lock ? .8 : .62, mine ? 75 : 55) ? o : null;
@@ -61,7 +64,7 @@ body.gun-race.touchui #gauge{right:calc(236px + var(--r));width:112px;height:112
     if (r.lock) { const p = GU.lead(f.x, f.z, o.x, o.z, Math.sin(o.h) * o.v - vx, Math.cos(o.h) * o.v - vz, SPEED); yaw = ang(Math.atan2(p[0] - f.x, p[1] - f.z) - f.h); pit = Math.atan2(o.y + .75 - f.y - r.y - .37, Math.max(4, Math.hypot(o.x - f.x, o.z - f.z) - 1)); }
     GU.aim(r, yaw, pit, dt, firing); f.t = Math.max(0, f.t - dt); r.cd -= dt; if (!firing || r.cd > 0) return;
     r.cd = .092; f.rds--; G.sys.shoot(r, { x: f.x, y: f.y, z: f.z, h: f.h, vx, vz }, f, { speed: SPEED, range: 95, spread: mine ? .009 : .035 });
-    if (mine) { GU.own('shot', .5); shake = Math.max(shake, .04); if (!f.rds) { GU.own('empty', .8); msg('OUT OF BULLETS', 'Drive through a box', '#ff6a5a'); } }
+    if (mine) { GU.own('shot', .5); shake = Math.max(shake, .04); if (!f.rds) { GU.own('empty', .8); msg('OUT OF BULLETS', 'Drive through a bullet box', '#ff6a5a'); } }
     else GU.own('shot', Math.min(.45, 6 / Math.max(8, Math.hypot(o.x - f.x, o.z - f.z))), .94);
   }
   function tick(dt) {
@@ -83,7 +86,11 @@ body.gun-race.touchui #gauge{right:calc(236px + var(--r));width:112px;height:112
     });
     for (const c of G.box.list) {
       if (c.t > 0) { c.t -= dt; c.b.visible = c.t <= 0; continue; } c.up.rotation.y += dt * 1.6;
-      for (const f of [me, it]) if (Math.hypot(f.x - c.b.position.x, f.z - c.b.position.z) < 2.6) { c.t = 6; c.b.visible = false; f.rds = Math.min(MAXR, f.rds + BOX); if (f === me) { GU.own('load', .7); msg(`+${BOX} BULLETS`, ''); } break; }
+      for (const f of [me, it]) if (Math.hypot(f.x - c.b.position.x, f.z - c.b.position.z) < 2.6) {
+        if (c.arm && (f.dead || f.hp >= 100)) continue;              // nothing to mend: it stays for later
+        c.t = 6; c.b.visible = false;
+        if (c.arm) { const was = f.hp; f.hp = Math.min(100, f.hp + PLATE); if (f === me) { GU.own('clamp', .7); msg(`+${Math.round(f.hp - was)} ARMOUR`, f.hp >= 100 ? 'Fully armoured' : `${Math.round(f.hp)}%`, '#6dff8a'); } break; }
+        f.rds = Math.min(MAXR, f.rds + BOX); if (f === me) { GU.own('load', .7); msg(`+${BOX} BULLETS`, ''); } break; }
     }
   }
   const race0 = race;
@@ -111,7 +118,7 @@ body.gun-race.touchui #gauge{right:calc(236px + var(--r));width:112px;height:112
     if (!garage || run || garageCall.duel) return;
     pg.innerHTML = `<div style="width:min(560px,calc(100% - 28px));max-height:calc(100% - 20px);overflow:auto;touch-action:pan-y;box-sizing:border-box;background:#0f1a2c;border:1px solid #ffffff22;border-radius:16px;padding:12px 14px">
       <div style="display:flex;align-items:center;justify-content:space-between"><b style="font-size:18px">Gun Race: pick your rival</b><button data-x style="padding:6px 14px;border-radius:8px">Close</button></div>
-      <div style="font-size:12px;opacity:.8;margin:2px 0 8px">Three laps, a gun on both cars. It aims by itself at the car ahead. ${START} bullets each, more in the boxes on the road. Win for 1500 credits.</div>
+      <div style="font-size:12px;opacity:.8;margin:2px 0 8px">Three laps, a gun on both cars. It aims by itself at the car ahead. ${START} bullets each, more in the boxes on the road. Green boxes give armour back. Win for 1500 credits.</div>
       ${Object.keys(RV.RIVALS).filter((n) => names.includes(n)).map((n) => `<div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid #ffffff14"><span style="width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:900;background:${FACE[n] || '#555'}">${n[0]}</span><span style="flex:1;line-height:1.25"><b>${n}</b><br><span style="font-size:11px;opacity:.7">${RV.GARAGE[n].car}</span></span><button data-r="${n}" style="padding:9px 18px;border-radius:9px;background:#fff;color:#0b1220;font-weight:800">Race</button></div>`).join('')}</div>`;
     pg.style.display = 'flex'; pg.querySelector('[data-x]').onclick = () => { pg.style.display = 'none'; };
     pg.querySelectorAll('[data-r]').forEach((b) => { b.onclick = () => { pg.style.display = 'none'; go(b.dataset.r); }; });

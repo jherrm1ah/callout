@@ -35,7 +35,7 @@ const mockClaude = http.createServer((req, res) => {
     const r = claude.replies.shift() || { text: 'Well?' };
     res.writeHead(200, { 'Content-Type': 'text/event-stream' });
     const ev = (type, data) => res.write(`event: ${type}\ndata: ${JSON.stringify(Object.assign({ type }, data))}\n\n`);
-    ev('message_start', { message: { id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-opus-5-5', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 1 } } });
+    ev('message_start', { message: { id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-opus-5-6', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 1 } } });
     let i = 0;
     if (r.text) {
       ev('content_block_start', { index: i, content_block: { type: 'text', text: '' } });
@@ -47,7 +47,7 @@ const mockClaude = http.createServer((req, res) => {
       ev('content_block_delta', { index: i, delta: { type: 'input_json_delta', partial_json: JSON.stringify({ choice: r.choice }) } });
       ev('content_block_stop', { index: i++ });
     }
-    ev('message_delta', { delta: { stop_reason: r.refusal ? 'refusal' : r.choice ? 'tool_use' : 'end_turn', stop_sequence: null }, usage: { output_tokens: 5 } });
+    ev('message_delta', { delta: { stop_reason: r.stop ? r.stop : r.refusal ? 'refusal' : r.choice ? 'tool_use' : 'end_turn', stop_sequence: null }, usage: { output_tokens: 5 } });
     ev('message_stop', {});
     res.end();
   });
@@ -148,7 +148,7 @@ test('live call: ConversationRelay TwiML, a conversation with the rival, then th
   assert.strictEqual(s.spoken(), 'My model gives you a 2.4 percent chance. Pull over.');
 
   const req = claude.requests.at(-1);
-  assert.strictEqual(req.body.model, 'claude-opus-5-5');
+  assert.strictEqual(req.body.model, 'claude-opus-5-6');
   assert.strictEqual(req.body.stream, true);
   assert.strictEqual(req.body.fallbacks, 'default');
   assert.match(req.headers['anthropic-beta'], /server-side-fallback-2026-07-01/);
@@ -199,6 +199,21 @@ test('live call: keypad, and "yeah right" goes to the model rather than counting
   s.send({ type: 'prompt', voicePrompt: 'yeah right', last: true });
   await s.waitFor(m => m.type === 'text' && m.last);
   assert.strictEqual((await view(v.id)).status, 'talking');
+  // a decision that was cut off or never matched the schema is not used, and never sent back without its result
+  for (const stop of ['schema_enforcement_failed', 'max_tokens']) {
+    const n = claude.requests.length;
+    claude.replies.push({ choice: 'bluff', stop });
+    s.send({ type: 'prompt', voicePrompt: 'Hmm, tell me about that engine of yours', last: true });
+    for (let k = 0; k < 40 && claude.requests.length === n; k++) await new Promise(r => setTimeout(r, 25));
+    await new Promise(r => setTimeout(r, 80));
+    assert.strictEqual((await view(v.id)).status, 'talking');
+  }
+  const n = claude.requests.length;
+  claude.replies.push({ text: 'Still here.' });
+  s.send({ type: 'prompt', voicePrompt: 'And what else have you got?', last: true });
+  for (let k = 0; k < 40 && claude.requests.length === n; k++) await new Promise(r => setTimeout(r, 25));
+  assert.strictEqual(claude.requests.length, n + 1);
+  assert.ok(!JSON.stringify(claude.requests.at(-1).body.messages).includes('tool_use'));
   s.send({ type: 'dtmf', digit: '2' });
   await s.waitFor(m => m.type === 'end');
   assert.strictEqual((await view(v.id)).choice, 'accept');
