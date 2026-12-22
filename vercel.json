@@ -1,0 +1,21 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "npm ci",
+  "buildCommand": "node build.js",
+  "outputDirectory": "dist",
+  "functions": {
+    "api/server.js": { "maxDuration": 300, "excludeFiles": "{dist,game}/**" }
+  },
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api/server" },
+    { "source": "/twilio/(.*)", "destination": "/api/server" },
+    { "source": "/(race|relay|healthz|metrics)", "destination": "/api/server" }
+  ],
+  "headers": [
+    { "source": "/", "headers": [
+      { "key": "X-Content-Type-Options", "value": "nosniff" },
+      { "key": "Referrer-Policy", "value": "no-referrer" }
+    ] }
+  ]
+}

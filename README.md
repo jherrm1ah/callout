@@ -114,7 +114,15 @@ The repo ships a `Dockerfile` (Node 22, non-root, health check on `/healthz`). A
 
 The game page (about 8 MB, assets inlined) is gzipped once in memory and served with an ETag, so repeat visits are a 304.
 
-Serverless function hosts (Vercel functions, Lambda) don't fit: the live rival needs a long-lived websocket for each call.
+### Vercel
+
+`vercel.json` is ready: the game is served as a static page and everything else (API, Twilio webhooks, websockets) runs through one function, `api/server.js`.
+
+1. Import the repo in Vercel and deploy. No build settings to change. Solo play and on-screen calls work straight away.
+2. Add a Redis database to the project (Storage tab, for example Upstash) and check that it sets `REDIS_URL` (or `KV_URL`), the `redis://` / `rediss://` address. Private matches and phone calls need it, because Vercel spreads visitors over several instances.
+3. Add the Twilio variables and a `SESSION_SECRET`, then redeploy. `PUBLIC_URL` defaults to the production domain; set it if you use another one. Twilio cannot reach preview deployments that are behind Vercel's login, so test calls on production.
+
+Vercel closes every websocket after the function's time limit (300 s here). Before that (`WS_MAX_SECONDS`, 240 on Vercel) the server asks each game to move to a new connection, which happens without interrupting the race.
 
 ## Architecture
 
@@ -130,6 +138,8 @@ game (browser) ──https──▶ server ──REST──▶ Twilio Voice ─�
 - `server/app.js`: HTTP routes. Serves the game; `/api/verify/*`, `/api/forget`, `/api/callout` (start a call), `/api/callout/:id` (poll), `/api/callout/:id/race` (telemetry); `/twilio/*` webhooks, every one checked against `X-Twilio-Signature`.
 - `server/relay.js`: the ConversationRelay websocket. Streams the rival's reply token by token as the player speaks, handles barge-in, keypad and time limits, and closes the call with the outcome.
 - `server/rival.js`: the rival's brain. Persona and tell, the live race as a system message on each turn, and one strict tool, `player_committed`, that Claude calls once the player has made their call.
+- `server/match.js`: private matches. Rooms are records in the store, and instances pass messages over one channel per room, so players in a match can be on different instances. Dropped players keep their seat for 15 s in a race and 90 s in the lobby.
+- `api/server.js`, `vercel.json`: the same server as a Vercel function.
 - `server/store.js`: in-memory or Redis store with atomic updates. `server/callouts.js`: call records. `server/auth.js`: signed player tokens and relay links. `server/twilio.js`: TwiML, signatures, REST and Verify.
 
 ## Driver models

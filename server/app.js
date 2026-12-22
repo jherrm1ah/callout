@@ -242,7 +242,7 @@ function createApp({ cfg, store, makeClient, log = console, metrics = new Metric
     }
   });
   attachRelay(server, { cfg, callouts, makeClient, log, metrics });
-  const matches = attachMatches(server, { log, metrics });
+  const matches = attachMatches(server, { store, log, metrics, maxSocketMs: cfg.wsMaxSeconds * 1000 });
   return { server, callouts, store, cfg, metrics, matches };
 }
 

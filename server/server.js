@@ -22,6 +22,7 @@ let stopping = false;
 function shutdown(sig) {
   if (stopping) return; stopping = true;
   console.log(`${sig}: closing`);
+  app.matches.drain();
   app.server.close(() => store.close().finally(() => process.exit(0)));
   setTimeout(() => process.exit(0), 10000).unref(); // calls in progress get 10 s
 }

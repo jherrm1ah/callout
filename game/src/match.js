@@ -46,7 +46,7 @@
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
   // ---------------------------------------------------------------- state
-  const M = { ws: null, id: null, room: null, offset: 0, rtt: 1e9, screen: 'home', err: '', active: false, starting: false,
+  const M = { ws: null, id: null, key: null, back: null, unsent: [], room: null, offset: 0, rtt: 1e9, screen: 'home', err: '', active: false, starting: false,
     members: [], meIdx: 0, net: new Map(), ai: [], fins: new Map(), result: null, saved: null, sendT: 0, wasDone: false, outcome: null };
   const carName = (id) => (typeof CN !== 'undefined' && CN[id]) || id;
   const mapName = (i) => (typeof MAPS !== 'undefined' && MAPS[i] && MAPS[i].n) || 'Coastline';
@@ -56,22 +56,70 @@
   const MODE = { versus: 'VERSUS', team: 'TEAM', battle: 'BATTLE', teambattle: 'TEAM BATTLE' }, modeName = (m) => MODE[m] || 'VERSUS';
 
   // ---------------------------------------------------------------- connection
+  // The server may ask us to move to a new connection (hosts limit how long one lives), and phones drop
+  // signal. Either way we take our seat back with the key from hello; the race carries on meanwhile.
+  const RETRY = () => (M.active || M.battle ? 15000 : 90000);
+  const wsUrl = () => location.origin.replace(/^http/, 'ws') + '/race';
+  const write = (ws, m) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); };
   function connect() {
+    if (M.back) return M.back;
     if (M.ws && M.ws.readyState <= 1) return Promise.resolve();
     return new Promise((ok, no) => {
-      const ws = new WebSocket(location.origin.replace(/^http/, 'ws') + '/race'); M.ws = ws;
-      ws.onopen = () => { send({ t: 'hello', name: myName(), car: g('curCar', 'concept') }); for (let k = 0; k < 5; k++) setTimeout(() => send({ t: 'ping', c: Date.now() }), k * 150); ok(); };
+      const ws = new WebSocket(wsUrl()); M.ws = ws; listen(ws);
+      ws.onopen = () => { write(ws, { t: 'hello', name: myName(), car: g('curCar', 'concept') }); sync(ws); ok(); };
       ws.onerror = () => { M.err = 'Could not reach the match server.'; draw(); no(); };
-      ws.onclose = () => { if (M.ws === ws) { M.ws = null; if (M.room) { M.err = 'Connection lost.'; M.room = null; endMatch(); M.screen = 'home'; draw(); } } };
-      ws.onmessage = (ev) => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } onMsg(m); };
     });
   }
-  const send = (m) => { if (M.ws && M.ws.readyState === 1) M.ws.send(JSON.stringify(m)); };
+  const sync = (ws) => { for (let k = 0; k < 5; k++) setTimeout(() => write(ws, { t: 'ping', c: Date.now() }), k * 150); };
+  function listen(ws) {
+    ws.onclose = () => { if (M.ws !== ws) return; M.ws = null; if (M.room) resume(); };
+    ws.onmessage = (ev) => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } if (M.ws === ws || m.t !== 'left') onMsg(m); };
+  }
+  function lost() {
+    M.back = null; M.unsent = []; if (!M.room) return;
+    M.err = 'Connection lost.'; M.room = null;
+    if (M.battle && window.arena) { try { window.arena.leave(true); } catch (e) {} M.battle = false; }
+    endMatch(); M.screen = 'home'; draw();
+  }
+  function resume() {
+    if (M.back) return M.back;
+    const until = Date.now() + RETRY(), code = M.room.code; let wait = 250;
+    const gone = !M.ws; if (gone) { M.err = 'Reconnecting…'; draw(); }
+    return M.back = new Promise((ok) => {
+      const again = () => { if (!M.room || M.room.code !== code) { M.back = null; return ok(); } if (Date.now() > until) { lost(); return ok(); } setTimeout(attempt, wait); wait = Math.min(3000, wait * 1.7); };
+      const attempt = () => {
+        if (!M.room) { M.back = null; return ok(); }
+        const ws = new WebSocket(wsUrl()); let settled = false;
+        const fail = () => { if (settled) return; settled = true; ws.onclose = ws.onerror = ws.onmessage = null; try { ws.close(); } catch (e) {} again(); };
+        const slow = setTimeout(fail, 6000);
+        ws.onopen = () => write(ws, { t: 'resume', id: M.id, key: M.key, code, round: M.room ? M.room.round : 0, open: M.active });
+        ws.onerror = ws.onclose = fail;
+        ws.onmessage = (ev) => {
+          let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+          if (m.t !== 'resumed') return;
+          clearTimeout(slow); if (settled) return; settled = true;
+          if (!m.ok) { try { ws.close(); } catch (e) {} lost(); return ok(); }
+          const old = M.ws; M.ws = ws; M.back = null; M.err = ''; ws.onerror = null; listen(ws); sync(ws);
+          for (const x of M.unsent.splice(0)) write(ws, x);
+          if (old && old.readyState <= 1) { old.onclose = old.onmessage = null; old.close(); }
+          ok();
+        };
+      };
+      attempt();
+    });
+  }
+  // Positions are worthless late, so only the rest waits for the connection to come back.
+  function send(m) {
+    if (M.ws && M.ws.readyState === 1) return write(M.ws, m);
+    if (M.room && !/^(s|ping)$/.test(m.t) && !(m.t === 'e' && m.d && m.d.k === 'st') && M.unsent.length < 60) M.unsent.push(m);
+  }
+  setInterval(() => { if (M.room) send({ t: 'ping', c: Date.now() }); }, 15000);   // keeps quiet lobbies open through proxies
   const g = (k, d) => { try { const r = eval(k); return r === undefined ? d : r; } catch (e) { return d; } };
 
   function onMsg(m) {
     switch (m.t) {
-      case 'hello': M.id = m.id; break;
+      case 'hello': M.id = m.id; M.key = m.key; break;
+      case 'move': if (M.room) resume(); else if (M.ws) { const ws = M.ws; M.ws = null; ws.close(); } break;
       case 'pong': { const now = Date.now(), rtt = now - m.c; if (rtt < M.rtt) { M.rtt = rtt; M.offset = m.s - (m.c + rtt / 2); } break; }
       case 'error': M.err = m.error; draw(); break;
       case 'room':
@@ -127,7 +175,7 @@
     const share = () => { if (navigator.share) navigator.share({ title: 'Apex Run', text: `Race me in Apex Run. Code ${r.code}`, url: link }).catch(() => {}); else copy(link, 'Share link')({ target: shareB }); };
     const shareB = E('button', { class: 'ghost', text: 'Share link', on: { click: share } });
     const seg = (on, items, pickF) => E('div', { class: 'seg' }, items.map(([v, label]) => E('button', { text: label, class: v === on ? 'on' : '', on: { click: () => pickF(v) } })));
-    const players = r.players.map((p) => E('div', { class: 'pl', html: `<b>${esc(p.name)}</b> <small>${esc(carName(p.car))}</small>${p.id === M.id ? ' <small>(you)</small>' : ''}${p.id === r.host ? '<span class="tag2">HOST</span>' : ''}` }));
+    const players = r.players.map((p) => E('div', { class: 'pl', html: `<b>${esc(p.name)}</b> <small>${esc(carName(p.car))}</small>${p.id === M.id ? ' <small>(you)</small>' : ''}${p.off ? ' <small>reconnecting…</small>' : ''}${p.id === r.host ? '<span class="tag2">HOST</span>' : ''}` }));
     const nMaps = (typeof MAPS !== 'undefined' && MAPS.length) || 1;
     box.append(
       E('h2', { text: r.mode === 'teambattle' ? 'TEAM BATTLE' : isBattle(r.mode) ? 'STADIUM BATTLE' : r.mode === 'team' ? 'TEAM MATCH' : 'VERSUS MATCH' }),

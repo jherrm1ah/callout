@@ -1,9 +1,10 @@
 // Shared state. Memory for one process; Redis (REDIS_URL) when the server runs on several machines.
-// Everything is a JSON value with a time to live, or a counter in a fixed window.
+// Everything is a JSON value with a time to live, a counter in a fixed window, or a message on a channel.
+// An update function may return null to delete the key, or throw to leave it untouched.
 
 class MemoryStore {
   constructor() {
-    this.m = new Map();
+    this.m = new Map(); this.subs = new Map();
     this.timer = setInterval(() => { const t = Date.now(); for (const [k, v] of this.m) if (v.exp <= t) this.m.delete(k); }, 30000);
     this.timer.unref();
   }
@@ -21,22 +22,38 @@ class MemoryStore {
   async update(k, ttlSec, fn, upsert = false) {
     const v = this._get(k); if (!v && !upsert) return null;
     const next = fn(v ? JSON.parse(v.val) : null);
+    if (next == null) { this.m.delete(k); return null; }
     this.m.set(k, { val: JSON.stringify(next), exp: Date.now() + ttlSec * 1000 });
     return next;
   }
   upsert(k, ttlSec, fn) { return this.update(k, ttlSec, fn, true); }
+  /** Channels. subscribe() resolves to a function that ends the subscription. */
+  async subscribe(ch, fn) {
+    if (!this.subs.has(ch)) this.subs.set(ch, new Set());
+    this.subs.get(ch).add(fn);
+    return async () => { const s = this.subs.get(ch); if (s && s.delete(fn) && !s.size) this.subs.delete(ch); };
+  }
+  async publish(ch, msg) { const s = JSON.stringify(msg); for (const fn of [...(this.subs.get(ch) || [])]) fn(JSON.parse(s)); }
   async close() { clearInterval(this.timer); }
 }
 
 class RedisStore {
   constructor(url) {
-    const { createClientPool, WatchError } = require('redis');
-    this.WatchError = WatchError;
-    this.pool = createClientPool({ url }, { minimum: 1, maximum: 20 });
+    const { createClient, createClientPool, WatchError } = require('redis');
+    this.WatchError = WatchError; this.createClient = () => createClient({ url });
+    // Small pools on serverless: many instances share one Redis, and small plans cap connections.
+    this.pool = createClientPool({ url }, { minimum: 1, maximum: process.env.VERCEL ? 5 : 20 });
     this.pool.on('error', e => console.error('[redis]', e.message));
     this.ready = this.pool.connect();
   }
-  async run(fn) { await this.ready; return this.pool.execute(fn); }
+  async run(fn) {
+    await this.ready;
+    try { return await this.pool.execute(fn); }
+    catch (e) {                                          // an instance woken from a pause finds its sockets gone: once more
+      if (!/socket|closed|offline|disconnect/i.test(`${e && e.name} ${e && e.message}`)) throw e;
+      return this.pool.execute(fn);
+    }
+  }
   async get(k) { const s = await this.run(c => c.get(k)); return s == null ? null : JSON.parse(s); }
   async set(k, val, ttlSec) { await this.run(c => c.set(k, JSON.stringify(val), { EX: Math.ceil(ttlSec) })); }
   async del(k) { await this.run(c => c.del(k)); }
@@ -53,7 +70,10 @@ class RedisStore {
           await c.watch(k);
           const s = await c.get(k);
           if (s == null && !upsert) { await c.unwatch(); return null; }
-          const next = fn(s == null ? null : JSON.parse(s));
+          let next;
+          try { next = fn(s == null ? null : JSON.parse(s)); }
+          catch (e) { await c.unwatch(); throw e; }       // never hand a watching client back to the pool
+          if (next == null) { await c.multi().del(k).exec(); return null; }
           await c.multi().set(k, JSON.stringify(next), { EX: Math.ceil(ttlSec) }).exec();
           return next;
         });
@@ -63,7 +83,22 @@ class RedisStore {
   }
   /** update() that also creates the key: fn receives null when it does not exist yet. */
   upsert(k, ttlSec, fn) { return this.update(k, ttlSec, fn, true); }
-  async close() { await this.ready.catch(() => {}); await this.pool.close().catch(() => {}); }
+  // Subscriptions need a connection of their own; it opens with the first one and resubscribes by itself.
+  async subscribe(ch, fn) {
+    if (!this.sub) {
+      const c = this.createClient(); c.on('error', e => console.error('[redis sub]', e.message));
+      this.sub = c.connect().then(() => c, e => { this.sub = null; throw e; });
+    }
+    const c = await this.sub, on = s => { let m; try { m = JSON.parse(s); } catch { return; } fn(m); };
+    await c.subscribe(ch, on);
+    return () => c.unsubscribe(ch, on);
+  }
+  async publish(ch, msg) { await this.ready; await this.pool.publish(ch, JSON.stringify(msg)); }
+  async close() {
+    if (this.sub) await this.sub.then(c => c.destroy()).catch(() => {});
+    await this.ready.catch(() => {});
+    await this.pool.close().catch(() => {});
+  }
 }
 
 const create = url => url ? new RedisStore(url) : new MemoryStore();
