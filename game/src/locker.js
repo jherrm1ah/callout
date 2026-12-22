@@ -65,5 +65,15 @@
     }
     if (msg) { const m = E('div', 'margin-top:8px;font-size:12px;color:#ffd27a', msg, pan); m.setAttribute('role', 'status'); }
   }
-  window.LOCKER = { draw, FACES, get tab() { return tab; } };
+  /** Store cards for what is still to buy: the next helmet, then the drivers not hired yet. Each opens its own page here. */
+  function shop(W, E, A, ACC) {
+    const card = (kind, name, line, price, face, go) => {
+      const c = E('button', A + `flex:0 0 200px;border-radius:12px;padding:12px;display:flex;flex-direction:column;justify-content:space-between;text-align:left;color:#fff;border:1px solid #fff2;background:${face ? `linear-gradient(90deg,#12203af0 35%,#12203a30),url(${face}) right 20%/72% auto no-repeat,` : 'linear-gradient(160deg,#26456e,#12203a),'}#1b2f4d`, null, W), top = E('div', '', null, c);
+      E('div', 'font-size:10px;letter-spacing:1.5px;opacity:.8', kind, top); E('div', 'font-size:16px;font-weight:900;font-style:italic', name.toUpperCase(), top); E('div', `font-size:11px;font-weight:400;opacity:.85;margin-top:4px;${face ? 'width:62%' : ''}`, line, top);
+      E('div', `align-self:stretch;text-align:center;border-radius:8px;padding:9px;font-size:13px;font-weight:800;background:${credits >= price ? ACC : '#3a4659'}`, price.toLocaleString() + ' CR', c); c.onclick = go;
+    };
+    const h = D.HELM[me.lvl + 1]; if (h) card('HELMET', h.n, h.d, h.price, '', () => { tab = 'helmet'; lvl = me.lvl + 1; msg = ''; go2('drivers'); });
+    for (const d of D.CAST) if (!me.own.includes(d.id)) card('DRIVER', d.name, d.does, d.price, FACES[d.id], () => { tab = 'driver'; pv = d.id; msg = ''; go2('drivers'); });
+  }
+  window.LOCKER = { draw, shop, FACES, get tab() { return tab; } };
 })();
