@@ -5,7 +5,7 @@
   if (typeof THREE === 'undefined') return;
   const PI = Math.PI, SEC = 24;                                              // blocks of seats round the ring
   function build(kit, grp, AX, AZ, RW, phone) {
-    const { X, cv, std, glow, radial } = kit, rnd = Math.random, pick = (a) => a[rnd() * a.length | 0], root = new X.Group(); root.position.set(AX, 0, AZ); grp.add(root);
+    const { X, cv, std, glow, radial } = kit, rnd = Math.random, pick = (a) => a[rnd() * a.length | 0], root = new X.Group(), extra = []; root.position.set(AX, 0, AZ); grp.add(root);
     const rows = []; for (let k = 0; k < 7; k++) rows.push([RW + 4 + k * 1.9, 2.4 + k * 1.05]); for (let k = 0; k < 9; k++) rows.push([RW + 20 + k * 1.75, 14.6 + k * 1.35]);
     const R1 = RW + 17.3, Y1 = 9.75, Y2 = 14.6;                                   // the face between the two decks
 
@@ -40,7 +40,7 @@
       const a0 = s * w + gap / 2, L = (w - gap) * r, n = Math.max(1, Math.round(L / 10)); for (let j = 0; j < n; j++) { const a = a0 + (j + .5) / n * (w - gap); per[(s * 2 + j + k * 5) % 3].push([Math.sin(a) * r, y + .88, Math.cos(a) * r, a + PI, L / n / 10 * (rnd() < .5 ? -1 : 1)]); }
       if (k % 2 === 0) lights.push([Math.sin(s * w) * (r0 + .03), y + .12, Math.cos(s * w) * (r0 + .03), s * w]);
     } });
-    const pg = new X.PlaneGeometry(10, 1.88), put = (g, m, L, f) => { const im = new X.InstancedMesh(g, m, L.length); L.forEach((p, i) => { q.position.set(p[0], p[1], p[2]); q.rotation.set(0, p[3], 0); q.scale.set(1, 1, 1); if (f) f(p); q.updateMatrix(); im.setMatrixAt(i, q.matrix); }); root.add(im); return im; };
+    const pg = new X.PlaneGeometry(10, 1.88), put = (g, m, L, f) => { const im = new X.InstancedMesh(g, m, L.length); L.forEach((p, i) => { q.position.set(p[0], p[1], p[2]); q.rotation.set(0, p[3], 0); q.scale.set(1, 1, 1); if (f) f(p); q.updateMatrix(); im.setMatrixAt(i, q.matrix); }); im.frustumCulled = false; root.add(im); return im; };   // three.js measures only the first copy, and would hide the rest with it
     mats.forEach((m, i) => { m.side = X.DoubleSide; const im = put(pg, m, per[i], (p) => q.scale.set(p[4], 1, 1)); im.frustumCulled = false; });
     put(new X.BoxGeometry(.9, .06, .05), glow(0xdfe9ff), lights);
 
@@ -63,10 +63,10 @@
     const lampT = cv(256, 96, (c) => { c.fillStyle = '#14171c'; c.fillRect(0, 0, 256, 96); for (let i = 0; i < 8; i++) for (let j = 0; j < 3; j++) { const g = c.createRadialGradient(16 + i * 32, 16 + j * 32, 1, 16 + i * 32, 16 + j * 32, 14); g.addColorStop(0, '#fff'); g.addColorStop(.6, '#fff6de'); g.addColorStop(1, '#6a6452'); c.fillStyle = g; c.beginPath(); c.arc(16 + i * 32, 16 + j * 32, 13, 0, 7); c.fill(); } });
     const banks = []; for (let k = 0; k < 12; k++) { const a = k / 12 * 2 * PI; banks.push([Math.sin(a) * (RW + 13.6), 29.3, Math.cos(a) * (RW + 13.6), a]); }
     put(new X.BoxGeometry(7, 2.5, .5), new X.MeshBasicMaterial({ map: lampT, toneMapped: false }), banks, (p) => { q.rotation.order = 'YXZ'; q.rotation.set(-.5 + PI, p[3], 0); });
-    const halo = new X.SpriteMaterial({ map: radial([[0, 'rgba(255,250,235,.75)'], [.2, 'rgba(255,245,220,.22)'], [1, 'rgba(255,240,210,0)']]), blending: X.AdditiveBlending, depthWrite: false }); for (let k = 0; k < 12; k++) { const s = new X.Sprite(halo); s.position.set(banks[k][0] * .985, 29.3, banks[k][2] * .985); s.scale.set(17, 11, 1); root.add(s); }
+    const halo = new X.SpriteMaterial({ map: radial([[0, 'rgba(255,250,235,.75)'], [.2, 'rgba(255,245,220,.22)'], [1, 'rgba(255,240,210,0)']]), blending: X.AdditiveBlending, depthWrite: false }); for (let k = 0; k < 12; k++) { const s = new X.Sprite(halo); s.position.set(banks[k][0] * .985, 29.3, banks[k][2] * .985); s.scale.set(17, 11, 1); root.add(s); extra.push(s); }
     // Shafts of light from the rig.
     const shaftT = cv(8, 128, (c) => { const g = c.createLinearGradient(0, 0, 0, 128); g.addColorStop(0, '#fff'); g.addColorStop(.35, '#555'); g.addColorStop(1, '#000'); c.fillStyle = g; c.fillRect(0, 0, 8, 128); }), shaftM = new X.MeshBasicMaterial({ map: shaftT, blending: X.AdditiveBlending, transparent: true, opacity: .1, depthWrite: false, side: X.BackSide, fog: false }), shafts = [], sg = new X.ConeGeometry(6.5, 46, 20, 1, true).translate(0, -23, 0);
-    for (let k = 0; k < (phone ? 4 : 8); k++) { const a = (k + .5) / (phone ? 4 : 8) * 2 * PI, o = new X.Mesh(sg, shaftM); o.position.set(Math.sin(a) * (RW + 13), 29, Math.cos(a) * (RW + 13)); o.rotation.order = 'YXZ'; root.add(o); shafts.push([o, a, k]); }
+    for (let k = 0; k < (phone ? 4 : 8); k++) { const a = (k + .5) / (phone ? 4 : 8) * 2 * PI, o = new X.Mesh(sg, shaftM); o.position.set(Math.sin(a) * (RW + 13), 29, Math.cos(a) * (RW + 13)); o.rotation.order = 'YXZ'; root.add(o); shafts.push([o, a, k]); extra.push(o); }
 
     // Camera flashes: each point fires for a moment at its own time.
     { const n = 420, p = new Float32Array(n * 3), s = new Float32Array(n); for (let i = 0; i < n; i++) { const [r, y] = pick(rows), a = rnd() * 7; p.set([Math.sin(a) * (r + .4), y + 1.3 + rnd() * .4, Math.cos(a) * (r + .4)], i * 3); s[i] = rnd() * 100; } const g = new X.BufferGeometry(); g.setAttribute('position', new X.BufferAttribute(p, 3)); g.setAttribute('sd', new X.BufferAttribute(s, 1));
@@ -84,6 +84,7 @@
     return {
       ribbon, pop(p) { fire = Math.max(fire, .9 * p); joy = Math.max(joy, 2.6 * p); },
       tick(t, dt) {
+        const q = window.smooth && smooth.levels[smooth.level], show = !q || q[0] > .8; if (extra[0].visible !== show) extra.forEach((o) => { o.visible = show; });   // a slow phone does without the glow and light shafts
         fire = Math.max(0, fire - dt); joy = Math.max(0, joy - dt); U.t.value = t % 1000; U.joy.value += (Math.min(1, joy) - U.joy.value) * Math.min(1, dt * 5); rt.offset.x = t * .03 % 1;
         for (const [o, a, k] of shafts) o.rotation.set(1.0 + Math.sin(t * .35 + k * 1.9) * .18, a + Math.sin(t * .27 + k) * .4, 0);
         jets.forEach((s, k) => { const on = fire > 0; if (s.visible !== on) s.visible = on; if (on) { const h = Math.min(1, fire * 3) * (17 + 3 * Math.sin(t * 31 + k * 2)); s.scale.set(6.4 + .8 * Math.sin(t * 23 + k), h, 1); } });

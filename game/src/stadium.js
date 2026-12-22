@@ -833,6 +833,13 @@
 #arh .board .score{font-size:14px;letter-spacing:1px;padding:2px 4px 6px;border-bottom:1px solid #fff2;margin-bottom:4px}
 #arh .board .me{background:#fff;color:#0b1220}
 body.arena-on #coCard{top:calc(290px + var(--t,0px))!important}
+/* Phones: a small score card, and during a call only its score line, so the call fits above the buttons. */
+#arh.tch .board{min-width:0;width:176px;box-sizing:border-box;padding:4px 6px;font-size:10px;line-height:1.25;border-radius:8px}#arh.tch .board div{padding:1px 4px}#arh.tch .board .hd{display:none!important}
+#arh.tch .board .score{font-size:10.5px;letter-spacing:0;gap:6px;padding:1px 4px 3px;margin-bottom:2px;white-space:nowrap}#arh.tch .feed{top:calc(130px + var(--t,0px));font-size:10px;max-width:210px;line-height:1.3}
+body.arena-tch.arena-call #arh .board>:not(.score):not(.me){display:none!important}body.arena-tch.arena-call #arh .board.tm .me{display:none!important}body.arena-tch.arena-call #arh .board .score{border:0;margin:0;padding:1px 4px}body.arena-tch.arena-call #arh .feed{display:none}
+body.arena-on.arena-tch #coCard{top:calc(38px + var(--t,0px))!important;right:calc(10px + var(--r,0px));width:236px;box-sizing:border-box;padding:7px 10px;border-radius:10px;max-height:162px;overflow:hidden}
+body.arena-on.arena-tch #coCard .who{font-size:13px}body.arena-on.arena-tch #coCard .ico{font-size:15px}body.arena-on.arena-tch #coCard .st{font-size:10px;margin-top:0}body.arena-on.arena-tch #coCard .ln{font-size:11.5px;margin-top:4px;line-height:1.25}body.arena-on.arena-tch #coCard .tr{margin-top:4px;max-height:44px}
+body.arena-on.arena-tch #coCard .ch{margin-top:6px}body.arena-on.arena-tch #coCard .ch button{padding:9px 6px;font-size:12px}body.arena-on.arena-tch #coCard .ttl{font-size:16px;margin-top:2px}body.arena-on.arena-tch #coCard .tx{font-size:11px;margin-top:2px;line-height:1.25}
 #arh .feed{position:absolute;top:calc(196px + var(--t,0px));right:calc(10px + var(--r,0px));text-align:right;font-size:12px;font-weight:700;text-shadow:0 1px 4px #000}
 #arh .me-box{position:absolute;left:calc(14px + var(--l,0px));bottom:calc(16px + var(--b,0px));width:300px}
 #arh .hp{height:14px;background:#0008;border-radius:7px;overflow:hidden;border:1px solid #fff3}
@@ -859,7 +866,7 @@ body.arena-on #coCard{top:calc(290px + var(--t,0px))!important}
 #arres h2{font:900 46px/1.05 Inter,system-ui,sans-serif;font-style:italic;margin:0 0 6px}
 #arres table{width:100%;border-collapse:collapse;margin:16px 0;font-size:14px}
 #arres td,#arres th{padding:7px 10px;text-align:left}#arres th{font-size:11px;letter-spacing:2px;opacity:.6}
-#arres tr.me{background:#e8761f44}
+#arres tr.me{background:#ffffff2e}
 #arres button,#arintro button{padding:12px 22px;border-radius:10px;border:0;margin:6px;font-weight:800;font-size:14px;cursor:pointer}
 #arintro{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:#050810ee;z-index:30;font-family:Inter,system-ui,sans-serif;color:#fff;overflow:auto}
 #arintro .p{max-width:760px;padding:20px}
@@ -876,8 +883,8 @@ body.arena-on #coCard{top:calc(290px + var(--t,0px))!important}
 #arintro{touch-action:pan-x pan-y}#arintro:not(.gear) .p{box-sizing:border-box;width:min(760px,100%)}#arh.tch .tb{right:calc(158px + var(--r,0px));bottom:calc(14px + var(--b,0px));flex-direction:column;gap:8px}#arh.tch .tb button{width:66px;height:66px}#arh.tch .me-box{left:calc(188px + var(--l,0px));right:calc(240px + var(--r,0px));width:auto;max-width:330px;margin:0 auto}#arh.tch kbd{display:none}body.arena-on.arena-tch #gauge,body.arena-on.arena-tch #spd{display:none!important}#arintro .maps{display:flex;gap:8px;overflow-x:auto;margin:10px 0 6px;padding-bottom:4px}#arintro .maps button{flex:0 0 auto;width:206px;margin:0;padding:8px;display:flex;gap:9px;align-items:center;text-align:left;background:#0b1220;border:2px solid #fff2;color:#fff;font-size:10.5px;line-height:1.35;font-weight:500}#arintro .maps button.on{border-color:#fff;background:#1c2a42}#arintro .maps canvas{width:72px;height:72px;flex:none}#arintro .maps b{display:block;font-size:13px;font-style:italic;font-weight:900}#arintro .maps i{display:block;font-style:normal;font-weight:800;font-size:9px;letter-spacing:1.2px;margin:1px 0 3px}#arintro kbd{background:#fff2;border-radius:4px;padding:1px 6px;font-weight:700}`;
   document.head.appendChild(css);
   const hudEl = document.createElement('div'); hudEl.id = 'arh';
-  hudEl.innerHTML = `<div class="hurt"></div><canvas width="300" height="300"></canvas><div class="top"><div class="lbl">STADIUM BATTLE</div><div class="clock">3:00</div></div><div class="board"></div><div class="feed"></div>
-<div class="ban"><b></b><small></small></div><div class="tags"></div>
+  hudEl.innerHTML = `<div class="hurt"></div><div class="tags"></div><canvas width="300" height="300"></canvas><div class="top"><div class="lbl">STADIUM BATTLE</div><div class="clock">3:00</div></div><div class="board"></div><div class="feed"></div>
+<div class="ban"><b></b><small></small></div>
 <div class="me-box"><div style="display:flex;justify-content:space-between;font-size:11px;font-weight:700;margin-bottom:3px"><span class="nm">YOU</span><span class="hpn">100</span></div><div class="hp"><i style="width:100%"></i></div>
 <div class="slot"><div class="card wpn"><span style="opacity:.7">WEAPON <kbd data-kf>F</kbd></span><b>-</b></div><div class="card skl"><span style="opacity:.7">SKILL <kbd>E</kbd></span><b class="sn">-</b><div class="fill"></div></div></div></div>
 <div class="tb"><button data-a="fire">FIRE</button><button data-a="skill">SKILL</button></div>`;
@@ -902,15 +909,16 @@ body.arena-on #coCard{top:calc(290px + var(--t,0px))!important}
     const sk = SK[me.car] || SK.concept, sc = $h('.skl'); sc.querySelector('.sn').textContent = sk.n; sc.style.color = sk.col; sc.querySelector('.fill').style.width = (me.sk * 100) + '%'; sc.classList.toggle('ready', me.sk >= 1 && me.emp <= 0);
     const cm = AR.team && me.alive && me.sk >= 1 && me.emp <= 0 ? comboMate(me) : null; sc.querySelector('span').innerHTML = cm ? `<b style="color:#4dff88;font-size:11px;animation:arp .4s infinite alternate">COMBO NOW <kbd>${window.CONTROLS ? window.CONTROLS.label('skill') : 'E'}</kbd></b>` : `SKILL <kbd>${window.CONTROLS ? window.CONTROLS.label('skill') : 'E'}</kbd>`; if (cm) sc.querySelector('.sn').textContent = comboName(me.car, cm.car);
     if ((hudN++ % 6) === 0) {
+      const cc = document.getElementById('coCard'); document.body.classList.toggle('arena-call', !!cc && cc.style.display !== 'none' && cc.style.display !== ''); $h('.board').classList.toggle('tm', !!AR.team);
       $h('.board').innerHTML = AR.team
-        ? `<div class="score"><b style="color:#4dd8ff">YOUR TEAM</b><b><span style="color:#4dd8ff">${teamKO('H')}</span> – <span style="color:#ff6a4a">${teamKO('R')}</span></b><b style="color:#ff6a4a">RIVALS</b></div><div style="opacity:.6;font-size:10px;letter-spacing:2px"><span>DRIVER</span><span>KO · WRECKED</span></div>` + ['H', 'R'].map((sd) => standings().filter((f) => f.side === sd).map((f) => `<div class="${f.me ? 'me' : ''}"><span><i style="display:inline-block;width:7px;height:7px;border-radius:2px;margin-right:6px;background:${sd === 'H' ? '#4dd8ff' : '#ff6a4a'}"></i>${f.name}${f.ally ? ' <small style="opacity:.55">AI</small>' : ''}</span><span><b>${f.ko}</b> · ${f.deaths}</span></div>`).join('')).join('<div style="height:4px"></div>')
-        : '<div style="opacity:.6;font-size:10px;letter-spacing:2px"><span>DRIVER</span><span>KO · WRECKED</span></div>' + standings().map((f, i) => `<div class="${f.me ? 'me' : ''}"><span>${i + 1}. ${f.name}</span><span><b>${f.ko}</b> · ${f.deaths}</span></div>`).join('');
+        ? `<div class="score"><b style="color:#4dd8ff">YOUR TEAM</b><b><span style="color:#4dd8ff">${teamKO('H')}</span> – <span style="color:#ff6a4a">${teamKO('R')}</span></b><b style="color:#ff6a4a">RIVALS</b></div><div class="hd" style="opacity:.6;font-size:10px;letter-spacing:2px"><span>DRIVER</span><span>KO · WRECKED</span></div>` + ['H', 'R'].map((sd) => standings().filter((f) => f.side === sd).map((f) => `<div class="${f.me ? 'me' : ''}"><span><i style="display:inline-block;width:7px;height:7px;border-radius:2px;margin-right:6px;background:${sd === 'H' ? '#4dd8ff' : '#ff6a4a'}"></i>${f.name}${f.ally ? ' <small style="opacity:.55">AI</small>' : ''}</span><span><b>${f.ko}</b> · ${f.deaths}</span></div>`).join('')).join('<div style="height:4px"></div>')
+        : '<div class="hd" style="opacity:.6;font-size:10px;letter-spacing:2px"><span>DRIVER</span><span>KO · WRECKED</span></div>' + standings().map((f, i) => `<div class="${f.me ? 'me' : ''}"><span>${i + 1}. ${f.name}</span><span><b>${f.ko}</b> · ${f.deaths}</span></div>`).join('');
       $h('.feed').innerHTML = AR.feed.filter((e) => performance.now() - e.at < 6000).map((e) => `<div style="color:${e.col}">${e.t}</div>`).join('');
       jumbotron();
     }
     // Health tags over the rivals.
-    const W = innerWidth, H = innerHeight, v3 = new X.Vector3(); let html = '';
-    for (const f of AR.F) { if (f.me || !f.alive) continue; v3.set(f.x, 2.6 + f.lift, f.z).project(cam); if (v3.z > 1 || Math.abs(v3.x) > 1.1) continue; const d = Math.hypot(f.x - me.x, f.z - me.z); const al = mate(f, me); html += `<div class="tag" style="left:${(v3.x + 1) / 2 * W}px;top:${(1 - v3.y) / 2 * H}px;opacity:${d > 60 ? .6 : 1}${al ? ';color:#4dd8ff' : AR.team ? ';color:#ffb39f' : ''}">${al ? '◆ ' : ''}${f.name}${f.titan > 0 ? ' · TITAN' : ''}<i><u style="width:${f.hp}%;background:${f.hp > 50 ? '#4dff88' : f.hp > 25 ? '#ffcf3a' : '#ff4a3a'}"></u></i></div>`; }
+    const W = hudEl.clientWidth, H = hudEl.clientHeight, v3 = new X.Vector3(); let html = ''; const put = [];
+    for (const f of AR.F) { if (f.me || !f.alive) continue; v3.set(f.x, 2.6 + f.lift, f.z).project(cam); if (v3.z > 1 || Math.abs(v3.x) > 1.1) continue; const d = Math.hypot(f.x - me.x, f.z - me.z); const al = mate(f, me), tx = (v3.x + 1) / 2 * W; let ty = (1 - v3.y) / 2 * H; for (let k = 0; k < 6; k++) { const q = put.find((o) => Math.abs(o[0] - tx) < 74 && Math.abs(o[1] - ty) < 23); if (!q) break; ty = q[1] - 24; } put.push([tx, ty]); html += `<div class="tag" style="left:${tx}px;top:${ty}px;opacity:${d > 60 ? .6 : 1}${al ? ';color:#4dd8ff' : AR.team ? ';color:#ffb39f' : ''}">${al ? '◆ ' : ''}${f.name}${f.titan > 0 ? ' · TITAN' : ''}<i><u style="width:${f.hp}%;background:${f.hp > 50 ? '#4dff88' : f.hp > 25 ? '#ffcf3a' : '#ff4a3a'}"></u></i></div>`; }
     // Wrecked teammates: where they are, and how far along the revive is.
     if (AR.team && me.alive) for (const f of AR.F) { if (f.alive || f.gone || !mate(f, me)) continue; v3.set(f.x, 2.4, f.z).project(cam); if (v3.z > 1 || Math.abs(v3.x) > 1.1) continue; const on = f.revBy === me; html += `<div class="tag rv" style="left:${(v3.x + 1) / 2 * W}px;top:${(1 - v3.y) / 2 * H}px">${on ? 'REVIVING' : f.revT > 0 ? 'BEING REVIVED' : 'STOP HERE TO REVIVE'} ${f.name}<i><u style="width:${f.revT / REVIVE_T * 100}%;background:#4dff88"></u></i></div>`; }
     $h('.tags').innerHTML = html;
@@ -1048,7 +1056,7 @@ body.arena-on #coCard{top:calc(290px + var(--t,0px))!important}
     if (AR.team) setTimeout(() => say('ar_team', 3), 600);
   }
   function leave(quiet) {
-    if (!AR.on) return; AR.on = false; G0.visible = false; document.body.classList.remove('arena-on'); clearTimeout(callTimer); callTimer = 0; hudEl.style.display = 'none'; resEl.style.display = 'none';
+    if (!AR.on) return; AR.on = false; G0.visible = false; document.body.classList.remove('arena-on', 'arena-call'); clearTimeout(callTimer); callTimer = 0; hudEl.style.display = 'none'; resEl.style.display = 'none';
     if (window.GEARKIT) for (const f of AR.F) window.GEARKIT.remove(f.g);
     for (const f of AR.F) { for (const w of (f.me ? g('wheels', []) : (f.b && f.b.ws) || [])) w.visible = true; if (f.kit) { f.g.remove(f.kit); f.kit = null; } liftModel(f, 0); if (f.sh) { f.g.remove(f.sh); f.sh = null; } if (f.b) f.b.g.rotation.set(0, 0, 0); }
     for (const p of AR.proj) G0.remove(p.m); for (const m of AR.mines) G0.remove(m.m); for (const s of AR.swords) G0.remove(s.s); for (const w of AR.wells) G0.remove(w.grp); for (const e of AR.fx) e.end(); for (const r of rings) G0.remove(r.m);

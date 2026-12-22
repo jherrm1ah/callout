@@ -85,6 +85,8 @@
 
   function each() {
     tick++; frame(); cars();
+    // Trees, posts and crowds are many copies in one mesh; three.js measures only the first copy and would hide the rest with it.
+    if (tick % 45 === 1 && typeof S !== 'undefined') for (const o of S.children) if (o.isInstancedMesh) o.frustumCulled = false;
     if (tick % 45 === 0) shade();
     if (todo.length && tick % 4 === 0) { const g = todo.shift(); try { const low = thin(g, .085); lows.set(g, tris(low) < tris(g) * .6 ? low : g); } catch (e) { lows.set(g, g); } }
   }
