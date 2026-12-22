@@ -62,7 +62,7 @@
 #ctl .r{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #fff1}#ctl .r span{flex:1}#ctl button{min-width:96px;padding:8px 10px;border-radius:8px;border:1px solid #fff3;background:#121b2c;color:#fff;font:600 12px Inter,system-ui,sans-serif;margin:0;cursor:pointer}
 #ctl button.on{background:#fff;color:#0b1220;border-color:#fff}#ctl input[type=range]{width:180px;accent-color:#fff}#ctl .v{flex:0 0 52px!important;text-align:right}#ctl .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:0 26px}#stage.arr>#m,#stage.arr>#ctl,#stage.arr>#pm{visibility:hidden!important}#arrV{position:absolute;inset:0;z-index:70;background:#05081040;touch-action:none}
 #stage.arr #cl,#stage.arr #cr,#stage.arr .arrT{z-index:71!important}#stage.arr .arrT{outline:1.5px dashed #ffffffb0;outline-offset:2px}#stage.arr #pz,body:not(.arena-on) #stage.arr #coCall{display:block!important}#stage.arr>#arh{z-index:71!important}body.gun-race #stage.arr>#grh{display:block!important;z-index:71!important}#stage.arrG #arh .tb button:not(.arrS){filter:opacity(.6)}
-#stage.arrG #arh{display:block!important;z-index:71!important}#stage.arrG #arh *{visibility:hidden}#stage.arrG #arh .tb{display:flex!important}#stage.arrG #arh .tb button{visibility:visible}
+body:not(.arena-on) #stage.arr #hPos,body:not(.arena-on) #stage.arr #hProg,body:not(.arena-on) #stage.arr #hMap,body:not(.arena-on) #stage.arr #gauge{display:block!important;z-index:70}#stage.arrG #arh{display:block!important;z-index:71!important}#stage.arrG #arh *{visibility:hidden}#stage.arrG #arh .tb{display:flex!important}#stage.arrG #arh .tb button{visibility:visible}
 #stage.arr .arrS{outline:3px solid #4dd8ff!important;outline-offset:3px}#arrB{position:absolute;z-index:72;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px 14px;border-radius:14px;background:#0f1a2cf2;border:1px solid #fff3;font:600 13px system-ui,sans-serif}
 #arrB .g{display:flex;gap:6px;align-items:center}#arrB i{font-style:normal;opacity:.8;min-width:44px;text-align:center}#arrB button{padding:8px 12px;border-radius:8px;min-width:40px;background:#16233a}#arrB button.on{background:#fff;color:#0b1220;border-color:#fff}
 #ctl .top{display:flex;justify-content:space-between;align-items:center;gap:10px}`; document.head.appendChild(css);
@@ -78,20 +78,22 @@
     cl.style.display = C.touch === 'buttons' ? '' : 'none'; slide.style.display = touch && C.touch === 'slide' && (!garage || arranging) ? 'block' : 'none'; arrange();
   }
   // ---- where each touch button sits: drag it anywhere, make it bigger or smaller
-  const NAMES = { left: 'Steer left', right: 'Steer right', slide: 'Slide pad', up: 'Gas', down: 'Brake', drift: 'Drift', nitro: 'Nitro', fire: 'Fire', skill: 'Skill', view: 'View', pause: 'Pause', call: 'Call rival', gear: 'Gear − / +' };
-  const thing = (k) => k === 'slide' ? slide : k === 'call' ? $('coCall') : k === 'pause' ? $('pz') : k === 'gear' ? $('gbox') : k === 'view' ? (typeof vb === 'undefined' ? null : vb) : document.querySelector(k === 'fire' || k === 'skill' ? `#arh [data-a=${k}]` : `[data-k=${k}]`);
+  const NAMES = { left: 'Steer left', right: 'Steer right', slide: 'Slide pad', up: 'Gas', down: 'Brake', drift: 'Drift', nitro: 'Nitro', fire: 'Fire', skill: 'Skill', view: 'View', pause: 'Pause', call: 'Call rival', gear: 'Gear − / +',
+    map: 'Track map', info: 'Race info', order: 'Positions', dial: 'Speed dial' };
+  const CARD = { map: 'hMap', info: 'hProg', order: 'hPos', dial: 'gauge' };      // the things you read, not press
+  const thing = (k) => CARD[k] ? $(CARD[k]) : k === 'slide' ? slide : k === 'call' ? $('coCall') : k === 'pause' ? $('pz') : k === 'gear' ? $('gbox') : k === 'view' ? (typeof vb === 'undefined' ? null : vb) : document.querySelector(k === 'fire' || k === 'skill' ? `#arh [data-a=${k}]` : `[data-k=${k}]`);
   const outer = (k) => /^(left|right|up|down|drift|nitro|slide)$/.test(k) ? C.size / 100 : 1;      // these already carry the overall size
   const SEE = ['left', 'right', 'slide', 'up', 'down', 'drift', 'nitro', 'fire', 'skill'];
   function arrange() {
     const w = $('stage').clientWidth, h = $('stage').clientHeight;
     for (const k in NAMES) {
-      const e = thing(k); if (!e) continue; const [dx, dy, s] = place[k] || [0, 0, 1], o = outer(k);
+      const e = thing(k); if (!e) continue; const [dx, dy, s] = k === 'map' && inside && !garage ? [0, 0, 1] : place[k] || [0, 0, 1], o = outer(k);
       e.style.translate = dx || dy ? `${(dx * w / o).toFixed(1)}px ${(dy * h / o).toFixed(1)}px` : ''; e.style.scale = s === 1 ? '' : s;
       if (SEE.includes(k)) e.style.opacity = C.opacity === 100 ? '' : C.opacity / 100;
       if (k === 'fire' && $('grFire')) for (const q of ['translate', 'scale', 'opacity']) $('grFire').style[q] = e.style[q];      // the gun race's copy
     }
   }
-  addEventListener('resize', () => setTimeout(arrange, 0));
+  addEventListener('resize', () => setTimeout(arrange, 0)); let wasIn = false; setInterval(() => { if (inside !== wasIn) { wasIn = inside; arrange(); } }, 250);      // the helmet view keeps the map in its own corner
   const seen = (k) => k === 'fire' && document.body.classList.contains('gun-race') && $('grFire') || thing(k);        // gun races show their own fire button, which copies this one
   let arranging = false, stopArranging = null;
   // The buttons are moved over the real race screen: the paused race itself, or, from the garage, the car on the grid.
@@ -120,7 +122,7 @@
       bar.style.left = best[1] + 'px'; bar.style.top = best[2] + 'px';
     };
     const show = () => {
-      mark(); bar.innerHTML = `<b>${sel ? NAMES[sel] : 'Drag any button'}</b><span class="g">${sel ? `<button data-z="-1" aria-label="Smaller">−</button><i>${Math.round((place[sel] || [0, 0, 1])[2] * 100)}%</i><button data-z="1" aria-label="Bigger">+</button>` : '<i>Tap one to resize it</i>'}</span><span class="g"><button data-c="reset">Reset</button><button data-c="undo">Cancel</button><button data-c="ok" class="on">Save</button></span>`;
+      mark(); bar.innerHTML = `<b>${sel ? NAMES[sel] : 'Drag anything'}</b><span class="g">${sel ? `<button data-z="-1" aria-label="Smaller">−</button><i>${Math.round((place[sel] || [0, 0, 1])[2] * 100)}%</i><button data-z="1" aria-label="Bigger">+</button>` : '<i>Tap one to resize it</i>'}</span><span class="g"><button data-c="reset">Reset</button><button data-c="undo">Cancel</button><button data-c="ok" class="on">Save</button></span>`;
       bar.querySelectorAll('[data-z]').forEach((b) => { b.onclick = () => { const t = place[sel] = place[sel] || [0, 0, 1]; t[2] = Math.max(.6, Math.min(2, Math.round((t[2] + b.dataset.z * .1) * 10) / 10)); arrange(); keepIn(sel); show(); }; });
       bar.querySelector('[data-c=reset]').onclick = () => { for (const k in place) delete place[k]; sel = null; arrange(); show(); };
       bar.querySelector('[data-c=undo]').onclick = () => { for (const k in place) delete place[k]; Object.assign(place, JSON.parse(keep)); end(); };

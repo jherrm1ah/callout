@@ -1,0 +1,85 @@
+// Special races. Each one is a small description: which track, how many laps, who is in it, what to do every frame,
+// and what to say at the end. This file starts them, keeps the normal game out of their way and puts everything back
+// afterwards. Also holds the first race for new players. The others live in trial.js, highway.js and boss.js.
+//   MODES.start({ id, name, laps, map?, bots: [indexes] (none = alone), duel?, quiet?, callAt?, begin(), reset(), tick(dt), end(),
+//                 hud(), sub(), pay(won, place), result(place, laps) })
+(() => {
+  if (typeof setMode !== 'function' || typeof race !== 'function' || !window.callout) return;
+  const CO = window.callout; let M = null, keep = null;
+  const busy = () => !garage || run || M || (window.garageCall && garageCall.duel) || (window.privateMatch && (privateMatch.state.active || privateMatch.state.battle)) || (window.arena && arena.on);
+  const mapNow = () => +(load('apex-map') || 0) || 0;
+
+  function start(def) {
+    if (busy()) return false; if (CO.state.active || CO.card.style.display !== 'none') CO.hangUp();
+    keep = { all: ALL.slice(), names: names.slice(), tops: ALL.map((b) => b.top), duel, label: mb.textContent, laps: LAPS };
+    if (def.map != null && def.map !== mapNow()) loadMap(def.map);
+    // Whoever is in this race moves to the front: the game's lists always race the first few.
+    const on = (def.bots || []).filter((k) => ALL[k]); const order = on.concat(ALL.map((_, k) => k).filter((k) => !on.includes(k)));
+    ALL.splice(0, ALL.length, ...order.map((k) => keep.all[k])); order.forEach((k, i) => { names[i] = keep.names[k]; });
+    M = def; LAPS = def.laps || 3; if (def.begin) def.begin(); setMode(!!def.duel);
+    if (!def.duel) { bots.splice(0, bots.length, ...ALL.slice(0, on.length)); ALL.forEach((b) => { b.g.visible = bots.includes(b); }); tags.forEach((e, i) => { if (i >= bots.length) e.style.display = 'none'; }); }
+    if (def.tops) bots.forEach((b, i) => { b.top = def.tops[i] || b.top; });
+    mb.textContent = 'Mode: ' + def.name; document.body.classList.toggle('solo', !bots.length); reset(); startRace(); return true;
+  }
+  function end() {
+    const m = M, k = keep; M = keep = null; try { if (m.end) m.end(); } catch (e) { console.warn('mode end', e); }
+    LAPS = k.laps; ALL.splice(0, ALL.length, ...k.all); k.names.forEach((n, i) => { names[i] = n; }); setMode(k.duel); ALL.forEach((b, i) => { b.top = k.tops[i]; }); mb.textContent = k.label; document.body.classList.remove('solo');
+  }
+  /** Finish now, wherever the car is (for races against the clock). */
+  function finish() { LAPS = 0; lapN = 0; prog = Math.max(prog, 0); }
+
+  const reset0 = reset; reset = function () { const r = reset0.apply(this, arguments); if (M) { LAPS = M.laps || 3; if (M.reset) M.reset(); } return r; };
+  const race0 = race; race = function (dt) { const r = race0.apply(this, arguments); if (M && M.tick && count <= 0 && !done) M.tick(dt); return r; };
+  (function watch() { if (M && garage) end(); requestAnimationFrame(watch); })();
+
+  // ---- small helpers the modes share ---------------------------------------------------------
+  const css = document.createElement('style'); css.textContent = `#mhud{position:absolute;left:50%;top:calc(66px + var(--t));transform:translateX(-50%);display:none;align-items:center;gap:14px;padding:6px 14px;border-radius:10px;background:#0b1220c0;pointer-events:none;white-space:nowrap;font-variant-numeric:tabular-nums;z-index:4;text-align:center}
+#mhud div{line-height:1.1}#mhud b{display:block;font-size:19px;font-weight:900;font-style:italic}#mhud small{font-size:9px;letter-spacing:1px;opacity:.75}#mpop{position:absolute;left:50%;top:max(30%,calc(124px + var(--t)));transform:translateX(-50%);text-align:center;font-size:26px;font-weight:900;font-style:italic;text-shadow:0 2px 12px #000;pointer-events:none;opacity:0;transition:opacity .25s;z-index:6;white-space:nowrap}#mpop small{display:block;font-size:13px;font-weight:600;font-style:normal;opacity:.9}
+body.solo #hPos{display:none!important}#rs .bt button{white-space:nowrap}.mpage{position:absolute;inset:0;z-index:95;display:none;align-items:center;justify-content:center;background:#050a14e0;pointer-events:auto}.mpage>div{width:min(620px,calc(100% - 24px));max-height:calc(100% - 16px);overflow:auto;box-sizing:border-box;background:#0f1a2c;border:1px solid #fff2;border-radius:16px;padding:12px 14px}
+.mpage .top{display:flex;align-items:center;justify-content:space-between;gap:10px}.mpage .top b{font-size:18px}.mpage p{margin:4px 0 8px;font-size:12px;opacity:.8;font-weight:500;line-height:1.4}.mpage .r{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid #fff1;font-size:13px}.mpage .r>span{flex:1;line-height:1.25}.mpage .r i{font-style:normal;opacity:.7;font-size:11px}.mpage .r em{font-style:normal;font-variant-numeric:tabular-nums}
+.mpage button{padding:8px 14px;border-radius:9px;margin:0}.mpage button.on{background:#fff;color:#0b1220;border-color:#fff}.mpage .hl{border:1px solid #4dd8ff88;border-radius:10px;padding:8px 10px;margin:4px 0 8px;background:#4dd8ff14}.mpage .me{color:#4dd8ff}.mpage input{width:130px;box-sizing:border-box;padding:7px 9px;border-radius:8px;border:1px solid #fff3;background:#0a1220;color:#fff;font:inherit;user-select:text;-webkit-user-select:text}`; document.head.appendChild(css);
+  const stage = $('stage'), hudE = document.createElement('div'), pop = document.createElement('div'); hudE.id = 'mhud'; pop.id = 'mpop'; stage.append(hudE, pop);
+  let popT = 0, cells = '';
+  const say = (t, sub, col, ms) => { pop.textContent = t; if (sub) { const s = document.createElement('small'); s.textContent = sub; pop.appendChild(s); } pop.style.color = col || '#fff'; pop.style.opacity = 1; clearTimeout(popT); popT = setTimeout(() => { pop.style.opacity = 0; }, ms || 1500); };
+  /** The strip under the race info: [[value, label, colour], ...]. */
+  function strip(list) { const h = (list || []).map(([v, l, c]) => `<div${c ? ` style="color:${c}"` : ''}><b>${CO.esc(v)}</b><small>${CO.esc(l)}</small></div>`).join(''); if (h !== cells) hudE.innerHTML = cells = h; }
+  (function show() { const on = !!M && run && !done && !garage && !!cells ? 'flex' : 'none'; if (hudE.style.display !== on) hudE.style.display = on; if (on === 'none' && !M) cells = ''; requestAnimationFrame(show); })();
+  function page() { const d = document.createElement('div'); d.className = 'mpage keep'; stage.appendChild(d); const shut = () => { d.style.display = 'none'; }; d.onclick = (e) => { if (e.target === d || e.target.closest('[data-x]')) shut(); }; return { el: d, shut, open: (html) => { d.innerHTML = `<div>${html}</div>`; d.style.display = 'flex'; } }; }
+  /** Send a link: the phone's own share sheet if it has one, else the clipboard. Resolves to what happened. */
+  async function send(text, url) {
+    if (navigator.share) try { await navigator.share({ title: 'Apex Run', text, url }); return 'Sent'; } catch (e) { if (e.name === 'AbortError') return ''; }
+    try { await navigator.clipboard.writeText(text + ' ' + url); return 'Link copied'; } catch (e) { prompt('Copy this link:', url); return ''; }
+  }
+  const money = (n) => { credits += n; save('apex-credits', credits); };
+
+  // ---- the first race: one lap, one rival, and they ring you halfway -------------------------
+  const TIPS = () => touch ? [[.6, 'Hold GAS to go', 'Steer with « and »'], [7, 'Tap NITRO on the straights', 'Ease off or brake for the bends']] : [[.6, 'Hold W to go', 'Steer with A and D'], [7, 'Hold Shift for nitro', 'Ease off or brake for the bends']];
+  let tip = 0;
+  const FIRST = {
+    id: 'first', name: 'Quick Race', laps: 1, map: 0, bots: [3], tops: [38],
+    reset() { tip = 0; },
+    tick() {
+      const T = TIPS()[tip]; if (prof.races < 3 && T && time > T[0]) { tip++; say(T[1], T[2], '#fff', 3200); }
+      const b = bots[0], gap = (b.p - prog) * len / N; b.gr = Math.max(-9, Math.min(15, -gap * .16));      // stays in sight either way, so the lap is a race
+    },
+    end() { ALL.forEach((b) => { b.gr = 0; }); },
+    pay: (won, place) => place === 1 ? 1000 : 500,
+    sub: () => 'One lap against ORBIT',
+    result: (place) => ({ title: place === 1 ? 'You beat ORBIT' : 'ORBIT got there first' }),
+  };
+  const fresh = () => prof.races === 0;
+
+  // ---- events page --------------------------------------------------------------------------
+  const extra = [];
+  /** Cards in the order they are shown. f == null shows a locked card. */
+  function cards(base) {
+    const all = new Map(base.map((c) => [c[0], c])); all.set('Quick Race', ['Quick Race', 'One lap, one rival, about a minute. The phone rings halfway.', '1 VS 1  |  1 LAP', () => start(FIRST)]);
+    for (const f of extra) { const c = f(); all.set(c[0], c); }
+    const order = ['Circuit Race', 'Highway Battle', 'Time Trial', 'Weekly Challenge', 'Stadium Battle', 'Gun Race', 'Boss: OMEN', 'Play with a Friend', 'Quick Race', 'Call a Rival', 'Two-Car Duel'];
+    return order.filter((n) => all.has(n)).map((n) => all.get(n));
+  }
+
+  window.MODES = { start, finish, cards, extra, fresh, say, strip, page, send, money, mapNow, first: () => start(FIRST),
+    get on() { return M; }, get quiet() { return !!(M && M.quiet); }, get callAt() { return M ? M.callAt : 0; },
+    hud: () => M && M.hud ? M.hud() : '', sub: () => M && M.sub ? M.sub() : '', pay: (won, place) => M && M.pay ? M.pay(won, place) : won, result: (place, laps) => M && M.result ? M.result(place, laps) : null };
+})();

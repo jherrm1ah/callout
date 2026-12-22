@@ -15,7 +15,8 @@ const TELL = {
   FRACTAL: 'you quote oddly precise numbers, like "4.27 seconds" or "97.3 percent"',
   KADA: 'you laugh ("ha!") before making a claim',
   ORBIT: 'you repeat words or short phrases ("Done. Done.")',
-  VOLT: 'you blame or quote "my engineer"'
+  VOLT: 'you blame or quote "my engineer"',
+  OMEN: 'you ask a question while making the claim. You are calm and never raise your voice'
 };
 
 const DECIDE_TOOL = {
@@ -179,7 +180,7 @@ class RivalBrain {
 // Default ElevenLabs voices (ElevenLabs premade voice IDs). Override with RIVAL_VOICES.
 const DEFAULT_VOICES = {
   NEONDAY: 'EXAVITQu4vr4xnSDxMaL', FRACTAL: 'pNInz6obpgDQGcFmaJgB', KADA: 'AZnzlk1XvdvUeBnXmlld',
-  ORBIT: 'TxGEqnHWrfWFTfGW9XjX', VOLT: 'VR6AewLTigWG4xSOukaG'
+  ORBIT: 'TxGEqnHWrfWFTfGW9XjX', VOLT: 'VR6AewLTigWG4xSOukaG', OMEN: 'pNInz6obpgDQGcFmaJgB'
 };
 const voiceFor = (cfg, rival) => (cfg.voices && cfg.voices[rival]) || (cfg.ttsProvider === 'ElevenLabs' ? DEFAULT_VOICES[rival] : undefined);
 

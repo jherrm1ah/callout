@@ -28,6 +28,7 @@ class Callouts {
       past: past.slice(-8)
     });
     if (c.round === 2 && !c.garage) c.intro = c.prev === 'busted' ? `It's ${c.spoken}. Remember me? Final lap.` : `${c.spoken} again. Final lap.`;
+    else if (!c.garage && !c.arena) { const memo = R.memoryLine(c.rival, past); if (memo) c.intro += ' ' + memo; }
     await this.store.set(key(c.id), c, TTL);
     return c;
   }

@@ -12,6 +12,7 @@
 
   const book = (() => { try { return JSON.parse(load('apex-duels') || '{}') || {}; } catch (e) { return {}; } })();
   const score = r => { const b = book[r]; return b && (b.w || b.l) ? `Duels: you ${b.w || 0}, them ${b.l || 0}` : ''; };
+  const heat = n => { const k = RV.heat ? RV.heat(n, CO.state.hist) : 0; return k ? `<br><b style="color:#ff7a6a">${['', 'Annoyed with you', 'Angry with you', 'Furious with you'][k]}</b>` : ''; };
   let due = 0, dueCar = '', asked = false, lastAt = -1e9, lastCar = '', lastRival = '';
   let offer = null;           // the challenge on the card, waiting for "race now"
   let D = null;               // the duel being raced
@@ -61,7 +62,7 @@
       <div style="font-size:12px;opacity:.8;margin:2px 0 8px">${off ? 'Rival calls are off. Turn them on in Settings, Rival calls.' : 'Are they as fast as they say? Call their bluff, or bring it and race them.'}</div>
       ${Object.keys(RV.RIVALS).filter(n => names.includes(n)).map(n => `<div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid #ffffff14">
         <span style="width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:900;background:${FACE[n] || '#555'}">${CO.esc(n[0])}</span>
-        <span style="flex:1;line-height:1.25"><b>${CO.esc(n)}</b><br><span style="font-size:11px;opacity:.7">${CO.esc(RV.GARAGE[n].car)}${score(n) ? ' · ' + score(n) : ''}</span></span>
+        <span style="flex:1;line-height:1.25"><b>${CO.esc(n)}</b><br><span style="font-size:11px;opacity:.7">${CO.esc(RV.GARAGE[n].car)}${score(n) ? ' · ' + score(n) : ''}${heat(n)}</span></span>
         <button class="phi" data-r="${CO.esc(n)}" ${off ? 'disabled' : ''} style="padding:9px 18px;border-radius:9px;background:#1f9d55;border-color:#1f9d55;${off ? 'opacity:.4' : ''}">Call</button></div>`).join('')}</div>`;
     book2.style.display = 'flex';
     book2.querySelector('[data-x]').onclick = shut;
