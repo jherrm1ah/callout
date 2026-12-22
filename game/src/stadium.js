@@ -1005,8 +1005,14 @@ body.arena-on.arena-tch #coCard .ch{margin-top:6px}body.arena-on.arena-tch #coCa
   const say = (cat, prio, vars) => { try { vsay('ann', cat, prio, vars); } catch (e) {} };
 
   // ------------------------------------------------------------------ enter, leave, finish
+  // While the player reads the menu: build the arena, its shaders and the gun sounds, so the gates open at once.
+  let prepped = '';
+  function prep() {
+    const k = savedMap(); if (AR.on || prepped === 'm' + k) return; prepped = 'm' + k;
+    setTimeout(() => { if (AR.on) return; build(); setTimeout(() => { if (AR.on) return; useMap(pickMap(k)); if (window.smooth && smooth.arena) smooth.arena(G0); try { audio(); } catch (e) {} window.GUN.ready(); }, 60); }, 120);
+  }
   function intro() {
-    mount(); const mine = g('curCar', 'concept'), CNn = g('CN', {});
+    prep(); mount(); const mine = g('curCar', 'concept'), CNn = g('CN', {});
     introEl.innerHTML = `<div class="p"><div style="letter-spacing:4px;font-size:12px;opacity:.6">EVENT</div><h2>STADIUM BATTLE</h2>
 <div class="maps">${AS.LIST.map((m, k) => `<button data-map="${k}" class="${k === savedMap() ? 'on' : ''}"><canvas width="180" height="180"></canvas><span><b>${m.n}</b><i style="color:${m.col}">${m.tag}</i>${m.d}</span></button>`).join('')}</div>
 <button style="background:#fff;color:#0b1220" data-go>Free for all</button><button style="background:#1f8fd8;color:#fff" data-team>Team battle 3 v 3</button><button style="background:#fff2;color:#fff" data-x>Back</button>
@@ -1017,7 +1023,7 @@ body.arena-on.arena-tch #coCard .ch{margin-top:6px}body.arena-on.arena-tch #coCa
     introEl.style.display = 'flex'; introEl.scrollTop = 0;
     introEl.querySelectorAll('[data-map]').forEach((b) => {
       const k = +b.dataset.map; AS.plan(b.querySelector('canvas').getContext('2d'), AS.LIST[k], 180);
-      b.onclick = () => { try { localStorage.setItem('apex-arena', AS.LIST[k].id); } catch (e) {} introEl.querySelectorAll('[data-map]').forEach((q) => q.classList.toggle('on', q === b)); };
+      b.onclick = () => { try { localStorage.setItem('apex-arena', AS.LIST[k].id); } catch (e) {} prep(); introEl.querySelectorAll('[data-map]').forEach((q) => q.classList.toggle('on', q === b)); };
     });
     introEl.querySelector('[data-go]').onclick = () => { gearUp({ team: false }); };
     introEl.querySelector('[data-team]').onclick = () => { gearUp({ team: true }); };

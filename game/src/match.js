@@ -82,9 +82,9 @@
   }
   function lost() {
     M.back = null; M.unsent = []; if (!M.room) return;
-    REP.drop(); M.err = 'Connection lost.'; M.room = null;
+    const mid = M.active || M.battle; REP.drop(); M.err = 'Connection lost.'; M.room = null;
     if (M.battle && window.arena) { try { window.arena.leave(true); } catch (e) {} M.battle = false; }
-    endMatch(); M.screen = 'home'; draw(); if (LAN()) { APP.room(null); redial(true); connect().catch(() => {}); }
+    endMatch(); M.screen = 'home'; if (mid && window.polish) { polish.leave(); open(); } draw(); if (LAN()) { APP.room(null); redial(true); connect().catch(() => {}); }
   }
   function resume() {
     if (M.back) return M.back;

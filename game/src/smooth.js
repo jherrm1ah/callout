@@ -55,7 +55,7 @@
     const T = now(), dt = T - last; last = T;
     list = steps(); const k = kind() + ':' + cap; if (k !== key) { const s = (get('apex-smooth') || '').split(':'); if (key && half) { half = false; put('apex-half', 0); } at = !key && s[0] + ':' + s[1] === kind() ? Math.min(end(), +s[2] || 0) : 0; key = k; best = -1; from = null; apply(); hold = T + 1500; clear(); }
     // Loading, or a new scene building its shaders: not a fair moment to judge.
-    const sc = garage ? 'g' : (window.arena && window.arena.on ? 'a' : 'r') + (run ? 1 : 0); if (sc !== scene) { if (sc[0] !== scene[0] && sc[0] === 'r' && R.compile) try { R.compile(S, cam); } catch (e) {} scene = sc;     // shaders are built behind the countdown, not mid-race
+    const sc = garage ? 'g' : (window.arena && window.arena.on ? 'a' : 'r') + (run ? 1 : 0); if (sc !== scene) { if (sc[0] !== scene[0] && sc[0] === 'r' && R.compile) try { R.compile(S, cam); } catch (e) {} scene = sc;     // anything new since the garage
       hold = T + 2500; clear(); }
     if (dt > 400 || document.hidden || document.getElementById('ld') || T < hold) return clear();
     if (!t0) t0 = T; n++; sum += dt; quick = Math.min(quick, dt);
@@ -91,7 +91,7 @@
   }
   // ---- slow work in slices of a few milliseconds, so it is never felt
   const slices = [];
-  function slice() { if (!slices.length) return; const till = now() + (run && !(count > 0) ? 2.5 : 7); do { let d = true; try { d = slices[0].next().done; } catch (e) {} if (d) slices.shift(); } while (slices.length && now() < till); }
+  function slice() { if (!slices.length) return; const till = now() + (run && !(count > 0) ? 2.5 : 7); do { let d = true, w = 0; try { const r = slices[0].next(); d = r.done; w = r.value; } catch (e) {} if (d) slices.shift(); else if (w) { slices.push(slices.shift()); break; } } while (slices.length && now() < till); }
 
   // ---- everything on a car but its paint as one simple mesh, for the distance
   const PLAINCAR = X.MeshStandardMaterial ? new X.MeshStandardMaterial({ vertexColors: true, roughness: .38, metalness: .3, envMapIntensity: .9 }) : null, made = new Map(), jobs = [];
@@ -176,6 +176,46 @@
     soft.count = n; soft.instanceMatrix.needsUpdate = true;
   }
 
+  // ---- shaders made ready while the player looks around the garage, so no screen or race waits for them
+  function* warm() {
+    const seenM = new Set(), list = []; S.traverse((o) => { for (const m of o.material ? [].concat(o.material) : []) { const k = m.uuid + (o.isInstancedMesh ? 'i' : '') + (o.isSkinnedMesh ? 's' : ''); if (!seenM.has(k)) { seenM.add(k); list.push(o); } } });
+    const part = Object.create(S); let one = null; part.traverse = (f) => f(one);
+    for (const o of list) { yield; while (run && !garage) yield 1; one = o; R.compile(part, cam); }
+    // Then look each one up, one a frame: where the phone cannot say whether a shader is ready, this is where it waits.
+    for (const p of [...R.info.programs]) { for (let i = 0; i < 200 && !p.ready(); i++) yield 1; p.getUniforms(); p.getAttributes(); yield 1; }
+    // And draw each once, very small, just before the real picture is drawn over it: that sends its shape and
+    // pictures to the graphics chip and readies it for this exact kind of drawing.
+    part.autoUpdate = false; part.background = null; part.onBeforeRender = part.onAfterRender = () => {};
+    const eyeC = new X.PerspectiveCamera(60, 1, .1, 100), was = new X.Vector4(), one1 = new X.Matrix4(); eyeC.updateMatrixWorld();
+    const lit = []; S.traverseVisible((l) => { if (l.isLight) lit.push(l); });
+    for (const o of list) {
+      if (!o.isMesh || o.isSkinnedMesh || Array.isArray(o.material)) continue;
+      while (cover || !garage) yield 1;          // a full page is up (the picture is not redrawn now), or a race is on
+      const q = o.isInstancedMesh ? new X.InstancedMesh(o.geometry, o.material, 1) : new X.Mesh(o.geometry, o.material); if (o.isInstancedMesh) { q.setMatrixAt(0, one1); if (o.instanceColor) q.instanceColor = new X.InstancedBufferAttribute(new Float32Array(3), 3); }
+      q.frustumCulled = false; q.receiveShadow = o.receiveShadow; q.position.z = -6; q.updateMatrixWorld(); part.children = [...lit, q];
+      const old = R.getRenderTarget(), au = R.shadowMap.autoUpdate; R.shadowMap.autoUpdate = false; R.getViewport(was);
+      try { R.setRenderTarget(null); R.setViewport(0, 0, 8, 8); R.setScissor(0, 0, 8, 8); R.setScissorTest(true); R.render(part, eyeC); } finally { R.setScissorTest(false); R.setViewport(was); R.setRenderTarget(old); R.shadowMap.autoUpdate = au; if (q.dispose) q.dispose(); }
+      yield 1;
+    }
+    warmed = 2;
+  }
+  /** The arena, while its menu is open. Its own lamps change every shader, so it is made visible just for the asking. */
+  function* warmArena(G0) {
+    const seenM = new Set(), list = []; S.traverse((o) => { for (const m of o.material ? [].concat(o.material) : []) { const k = m.uuid + (o.isInstancedMesh ? 'i' : '') + (o.isSkinnedMesh ? 's' : ''); if (!seenM.has(k)) { seenM.add(k); list.push(o); } } });
+    const part = Object.create(S); let one = null; part.traverse = (f) => f(one);
+    for (const o of list) { yield; if (!garage) return; const v = G0.visible; one = o; G0.visible = true; try { R.compile(part, cam); } finally { G0.visible = v; } }
+    for (const p of [...R.info.programs]) { for (let i = 0; i < 200 && !p.ready(); i++) yield 1; p.getUniforms(); p.getAttributes(); yield 1; }
+  }
+  let warmed = 0;
+
+  // ---- the garage stands still behind a full page: draw it once and leave it, so the page itself is quick
+  const PAGES = ['pm', 'grPick', 'arintro', 'ctl', 'coSet'], up = (k) => { const e = document.getElementById(k); return !!e && !!e.style.display && e.style.display !== 'none'; };
+  let cover = '', since = 0, last2 = 0; document.addEventListener && document.addEventListener('visibilitychange', () => { cover = ''; });
+  function covered() {
+    const pg = garage && !document.getElementById('ld') ? (/^(events|store|settings)$/.test(lscr) ? lscr : PAGES.find(up) || '') : ''; if (!pg) { cover = ''; return false; }
+    const k = pg + innerWidth + 'x' + innerHeight + R.getPixelRatio(), T = now(); if (k !== cover) { cover = k; since = 0; } if (since++ < 2 || T - last2 > 1500) { last2 = T; return false; } return true;
+  }
+
   let tick = 0;
   function cars() {
     const k = bots.length && tick % bots.length, b = bots[k]; if (!b || !b.g.visible) return;
@@ -191,6 +231,7 @@
 
   function each() {
     tick++; frame(); cars(); if (typeof sun !== 'undefined' && typeof car !== 'undefined' && car) {
+      if (!warmed && garage && !document.getElementById('ld')) { warmed = 1; slices.push(warm()); }
       ground(); join(car, [bodyM, ...wheels].filter(Boolean), !garage && !inside && !(typeof cer !== 'undefined' && cer));
     } slice();
     // Trees, posts and crowds are many copies in one mesh; three.js measures only the first copy and would hide the rest with it.
@@ -199,5 +240,5 @@
     if (todo.length && tick % 4 === 0) { const g = todo.shift(); try { const low = thin(g, .085); lows.set(g, tris(low) < tris(g) * .6 ? low : g); } catch (e) { lows.set(g, g); } }
   }
   if (typeof btn === 'function' && typeof $ === 'function' && $('m')) { const name = () => 'Frame rate: ' + (only30 ? 'Steady 30' : 'Auto'), q = btn('Frame rate', $('m'), () => { only30 = !only30; put('apex-rate', only30 ? '30' : 'auto'); if (!only30) { half = false; put('apex-half', 0); } best = -1; lock = 0; clear(); q.textContent = name(); }); q.textContent = name(); }
-  window.smooth = { frame: each, skip, thin, judge, get steady() { return slowly(); }, get refresh() { return refresh; }, get level() { return at; }, get levels() { return list; }, get base() { return base; }, get waiting() { return todo.length; } };
+  window.smooth = { frame: each, skip, covered, get warm() { return warmed === 2; }, arena(G0) { slices.push(warmArena(G0)); }, thin, judge, get steady() { return slowly(); }, get refresh() { return refresh; }, get level() { return at; }, get levels() { return list; }, get base() { return base; }, get waiting() { return todo.length; } };
 })();

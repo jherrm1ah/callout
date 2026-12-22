@@ -85,7 +85,7 @@
     scan() { N.scan(); list(); },
     save: async (blob) => N.picture(await b64(blob), '', false),
     /** Android's back button. True when the game used it. */
-    back() { try { if (run && !garage) { pause(); return true; } } catch (e) {} return false; },
+    back() { try { return !!polish.back(); } catch (e) { return false; } },
   };
   const SRC = { /*@SERVER@*/ };
 })();

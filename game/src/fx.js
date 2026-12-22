@@ -34,7 +34,7 @@
   const quad = new X.Mesh(new X.PlaneGeometry(2, 2)); quad.frustumCulled = false; qs.add(quad);
   const VS = 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}';
   const mat = (fs, uniforms) => new X.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms, depthTest: false, depthWrite: false });
-  function pass(m, target) { quad.material = m; R.setRenderTarget(target); R.render(qs, qc); }
+  function pass(m, target) { quad.material = m; const z = R.lazy; R.lazy = false; R.setRenderTarget(target); R.render(qs, qc); R.lazy = z; }
 
   // bright parts of the frame, downsampled 4x with a 4-tap box so thin highlights don't flicker
   const bright = mat(`uniform sampler2D t;uniform vec2 px;uniform float th;varying vec2 vUv;

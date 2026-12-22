@@ -17,7 +17,7 @@ try{for(const k of Object.keys(localStorage)){if(!/^apex-/.test(k))continue;cons
 const num=(k,a,b)=>{const q=localStorage.getItem(k);if(q!==null&&!(q.trim()!==''&&+q>=a&&+q<=b))localStorage.removeItem(k)};num('apex-credits',0,1e9);num('apex-gfx',0,2);num('apex-map',0,99)}catch(e){}
 const T=THREE,$=i=>document.getElementById(i),N=700;
 window.createImageBitmap=undefined;
-const R=new T.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,1.5));R.outputEncoding=T.sRGBEncoding;R.toneMapping=T.ACESFilmicToneMapping;R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;$('stage').prepend(R.domElement);
+const R=new T.WebGLRenderer({antialias:true});R.debug.checkShaderErrors=/[?&]debug/.test(location.search);R.setPixelRatio(Math.min(devicePixelRatio,1.5));R.outputEncoding=T.sRGBEncoding;R.toneMapping=T.ACESFilmicToneMapping;R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;$('stage').prepend(R.domElement);
 const S=new T.Scene();S.fog=new T.Fog(0xe0a785,150,750);const cam=new T.PerspectiveCamera(60,1,.1,2000);
 const touch=matchMedia('(pointer:coarse)').matches;
 function size(){const rot=touch&&innerHeight>innerWidth,w=rot?innerHeight:innerWidth,h=rot?innerWidth:innerHeight,s=$('stage');s.classList.toggle('rot',rot);s.style.width=w+'px';s.style.height=h+'px';s.style.transform=rot?`translateX(${innerWidth}px) rotate(90deg)`:'none';$('cl').style.left='calc(14px + var(--l))';$('cr').style.right='calc(14px + var(--r))';R.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
@@ -415,7 +415,7 @@ function go2(s){lscr=s;if(s!='home')note='';ui();gDraw()}
 function gDraw(){if(!SV||!CARS)return;
 const E=(t,c,x,p)=>{const e=document.createElement(t);e.style.cssText=c||'';if(x!=null)e.textContent=x;if(p)p.appendChild(e);return e},A='pointer-events:auto;',ACC='#fff',AB='#fff;color:#0b1220',cl=x=>Math.max(0,Math.min(1,x)),
 BT=(c)=>'border:1px solid #fff4;background:#0b1220cc;border-radius:8px;color:#fff;padding:6px 10px;font-size:12px;'+(c||'');
-fpsEl.style.display='none';GU.innerHTML='';const page=lscr=='events'||lscr=='store';
+fpsEl.style.display='none';const at=lscr+gtab,keep=GU.at===at?[...GU.children].map(e=>[e.scrollLeft,e.scrollTop]):[];GU.at=at;GU.innerHTML='';queueMicrotask(()=>{keep.forEach(([x,y],i)=>{const e=GU.children[i];if(e&&(x||y)){e.scrollLeft=x;e.scrollTop=y}})});const page=lscr=='events'||lscr=='store';
 if(page)E('div','position:absolute;inset:0;background:linear-gradient(180deg,#0a1020f2,#0d1626f7)',null,GU);
 const T=E('div','position:absolute;top:0;left:0;right:0;box-sizing:border-box;padding:calc(6px + var(--t)) calc(14px + var(--r)) 0 calc(14px + var(--l));display:flex;align-items:center;justify-content:space-between;background:linear-gradient(#000a,#0000);height:calc(52px + var(--t))',null,GU);
 const pr=E('div','display:flex;align-items:center;gap:8px',null,T);E('div','width:32px;height:32px;border-radius:50%;background:'+AB+';display:flex;align-items:center;justify-content:center;font-weight:800'+(window.LOCKER&&LOCKER.FACES[DRIVERS.me.sel]?';background:#26456e url('+LOCKER.FACES[DRIVERS.me.sel]+') center 18%/125%':''),window.LOCKER&&LOCKER.FACES[DRIVERS.me.sel]?'':'D',pr);const pt=E('div','line-height:1.15',null,pr);E('div','font-size:13px;font-weight:800',window.DRIVERS?DRIVERS.cur.name.toUpperCase():'DRIVER',pt);E('div','font-size:10px;opacity:.75','RACES '+prof.races+'   WINS '+prof.wins+(window.REP?'   REP '+REP.v:''),pt);
@@ -748,7 +748,7 @@ for(let k=0;k<40;k++){const i=wrap(idx+5+k),o=-1.6;for(let j=0;j<2;j++){const w=
 const sp=Math.abs(v),gr=G;$('vh').innerHTML=`<div style="font-size:54px">${v<-.5?'R':gr+1}</div><div style="font-size:34px">${Math.round(sp*3.6)}</div><small>km/h</small>`}
 fpsN++;fpsT+=dt;if(fpsT>2){const f=fpsN/fpsT;fpsN=fpsT=0;fpsEl.textContent=Math.round(f)+' fps'}
 for(const b of bots)b.g.visible=b.g.position.distanceToSquared(car.position)<90000;if(window.polish)polish.frame(dt);if(window.REPLAY)REPLAY.frame(dt);if(window.smooth)smooth.frame();
-rainTick(dt);if(!(window.fxRender&&fxRender()))R.render(S,cam);if(window.mirrorOverlay)mirrorOverlay();requestAnimationFrame(loop)}
+rainTick(dt);if(!(window.smooth&&smooth.covered())){R.lazy=!document.getElementById('ld');try{if(!(window.fxRender&&fxRender()))R.render(S,cam)}finally{R.lazy=false}if(window.mirrorOverlay)mirrorOverlay()}requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
 </script>
 <!--@CALLOUT@-->
