@@ -17,9 +17,9 @@ class Callouts {
   async history(phone) { return phone ? (await this.store.get(this.histKey(phone))) || [] : []; }
   forgetHistory(phone) { return this.store.del(this.histKey(phone)); }
 
-  async create({ phone, rival, context, engine, round, prev }) {
+  async create({ phone, rival, context, engine, round, prev, car, grudge }) {
     const past = await this.history(phone);
-    const c = Object.assign(R.makeCallout(rival, context, Math.random, R.bluffRate(past)), {
+    const c = Object.assign(R.makeCallout(rival, context, Math.random, R.bluffRate(past), { car, grudge }), {
       id: crypto.randomBytes(12).toString('base64url'),
       // secret the game uses to send race telemetry for this call
       gameKey: crypto.randomBytes(12).toString('base64url'),
@@ -27,7 +27,7 @@ class Callouts {
       round: round === 2 ? 2 : 1, prev: PREV.has(prev) ? prev : undefined,
       past: past.slice(-8)
     });
-    if (c.round === 2) c.intro = c.prev === 'busted' ? `It's ${c.spoken}. Remember me? Final lap.` : `${c.spoken} again. Final lap.`;
+    if (c.round === 2 && !c.garage) c.intro = c.prev === 'busted' ? `It's ${c.spoken}. Remember me? Final lap.` : `${c.spoken} again. Final lap.`;
     await this.store.set(key(c.id), c, TTL);
     return c;
   }
@@ -41,7 +41,7 @@ class Callouts {
       settled = null;
       if (DONE.has(c.status)) return;
       c.choice = choice; c.heard = heard || '';
-      c.outcome = R.resolve(c.bluff, choice);
+      c.outcome = R.resolve(c.bluff, choice, c.context);
       c.status = status || (choice === 'none' ? 'missed' : 'resolved');
       c.ended = Date.now();
       settled = c;

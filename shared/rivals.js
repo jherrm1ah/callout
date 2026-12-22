@@ -172,6 +172,85 @@
     missed: 'No answer. They take it as fear and come after you.'
   };
 
+  // Garage calls. The rival saw which car you just picked, mocks it, and claims theirs will beat it head to head.
+  // The spoken line is one jibe about your car plus one claim. Only the claim carries the tell, so listen to the end.
+  const GARAGE = {
+    NEONDAY: {
+      car: 'B8 Black',
+      honest: ["My B8 Black is tuned, warm and waiting. Two cars, one track. You'll be looking at my tail lights.",
+               "I spent all week on my setup and it's perfect. Race me right now and see."],
+      bluff: ["Honestly, I could beat that thing in reverse. Two cars, one track, right now.",
+              "My setup is perfect. Honestly, it would be cruel to race you."]
+    },
+    FRACTAL: {
+      car: 'Auron',
+      honest: ["My Auron has fresh tyres and a clean setup. I'm quicker than that car, and I'll prove it.",
+               "I've studied how you drive. My car is ready and I have the better pace. Race me."],
+      bluff: ["My simulation has me winning by exactly 6.38 seconds. Race me and confirm the data.",
+              "I ran the numbers. You have a 3.7 percent chance against my Auron. Race me."]
+    },
+    KADA: {
+      car: 'B8 Velocita',
+      honest: ["My Velocita is flying today and I want a race. Just you and me.",
+               "I've found real speed this week. Come out and let me show you."],
+      bluff: ["Ha! Ha ha. My Velocita will eat that for breakfast. Come on, race me!",
+              "Ha ha! Oh, this is too good. I'm way faster than you. Way faster!"]
+    },
+    ORBIT: {
+      car: 'Veyronis',
+      honest: ["My Veyronis is ready. Nobody is close to me today. Race me.",
+               "I'm at the start line and my engine's warm. You won't keep up."],
+      bluff: ["I'm faster. I'm faster. Bring that car to the line. You'll lose. You'll lose.",
+              "Nobody beats me. Nobody beats me. One race. One race."]
+    },
+    VOLT: {
+      car: 'B8 Zero',
+      honest: ["My B8 Zero has been quick all day. Meet me on track, one against one.",
+               "I've got the car, I've got the pace, and I want you next. Let's race."],
+      bluff: ["My engineer says you don't stand a chance against my B8 Zero. So, race me.",
+              "My engineer looked at that car and laughed. Says I win by a mile. Let's race."]
+    }
+  };
+  // What they say about the car you picked. None of these may contain a rival's tell.
+  const CAR_JIBES = {
+    vanta:    { spoken: 'Vanta', jibes: ["A Vanta? All that hybrid tech, and the slowest part is still the driver.", "You picked the Vanta. Did you remember to charge it?"] },
+    razor:    { spoken: 'Razor', jibes: ["The Razor? Looks sharp standing still. Shame about the corners.", "A Razor. That thing's a poster, not a race car."] },
+    mantis:   { spoken: 'Mantis', jibes: ["The Mantis? I've swatted bigger bugs off my windscreen.", "You went with the Mantis. Cute. Does it bite?"] },
+    brute:    { spoken: 'Brute', jibes: ["The Brute? You brought a family saloon to a race.", "That Brute weighs more than my whole garage. Good luck stopping it."] },
+    kestrel:  { spoken: 'Kestrel', jibes: ["A Kestrel? Engine in the back, just like you.", "The Kestrel. Try not to spin it leaving the garage."] },
+    concept:  { spoken: 'Car Concept', jibes: ["That's a concept car. So the winning is just a concept too?", "Did you steal that off a motor show stand? It still has the shine on it."] },
+    fiend:    { spoken: 'Fiend', jibes: ["The Fiend? Great in a straight line. Has anyone told you about corners?", "All that noise from the Fiend, and nowhere to go."] },
+    veyronis: { spoken: 'Veyronis', jibes: ["A Veyronis? Big money, and nobody taught you how to drive it.", "You picked the Veyronis. Heavy, expensive and about to be second."] },
+    auron:    { spoken: 'Auron', jibes: ["An Auron? Bright orange, so I can see it clearly in my mirrors.", "The Auron. Pretty doors. Shame they'll be open while you wait for a tow."] },
+    b8v:      { spoken: 'B8 Velocita', jibes: ["The B8 Velocita? That wing's the only thing keeping you out of the wall.", "A yellow Velocita. Taxi for second place."] },
+    b8k:      { spoken: 'B8 Black', jibes: ["The B8 Black? Good colour. Nobody will notice when you're missing from the podium.", "All black? Dressed for your own funeral, then."] },
+    b8z:      { spoken: 'B8 Zero', jibes: ["The B8 Zero? Named after your chances.", "You picked the B8 Zero. So that's how many wins you're planning on."] }
+  };
+  const ANY_JIBE = ["Is that really the car you're taking? I thought you were just dusting it.", "I saw what you just picked. Brave."];
+  const GRUDGES = {
+    won: n => `It's ${n}. I haven't forgotten that last duel.`,        // the player beat them last time
+    lost: n => `It's ${n}. Yes, the one who beat you last time.`       // they beat the player
+  };
+  // The duel that follows each answer: prize for beating them, and how their car runs (m/s on its top speed).
+  const GARAGE_STAKES = {
+    busted: { win: 2500, pace: -2.5 }, duel: { win: 2000, pace: 0 },
+    burned: { win: 1500, pace: 1.5 }, fooled: { win: 1000, pace: 0 }, missed: null
+  };
+  const GARAGE_TEXT = {
+    busted: 'Good read. They turn up rattled, and their car is slower for this duel.',
+    burned: 'Their car really is quick, and now they are angry. Win anyway and the prize is still yours.',
+    duel: 'You took them on. An even fight for a big prize.',
+    fooled: 'You let them off the hook. The duel is on, but for a smaller prize.',
+    missed: 'You left them hanging. They will call again.'
+  };
+  const GARAGE_REPLY = {
+    busted: "Okay, okay. Maybe I talked it up a little. I'll still race you.",
+    burned: "Bluffing? Get to the line. I'll show you.",
+    duel: "Good. That's what I wanted to hear. See you at the line.",
+    fooled: "Oh. You actually said yes. Fine. See you at the line.",
+    missed: "Hiding in the garage? Thought so."
+  };
+
   const OUTCOMES = {
     // you called the bluff and they were bluffing
     busted:  { title: 'BUSTED', text: 'You called it. Full nitro, and they lose pace.',
@@ -202,9 +281,18 @@
 
   /** Make a callout: which rival, whether they bluff, and the line they say. */
   /** bluffRate: how often this rival bluffs (0.5 by default; rivals adapt to how the player reads them). */
-  function makeCallout(rivalName, context, rnd = Math.random, bluffRate = 0.5) {
+  /** opts, garage calls only: car (the player's car id) and grudge ('won' | 'lost', the player's last duel with them). */
+  function makeCallout(rivalName, context, rnd = Math.random, bluffRate = 0.5, opts = {}) {
     const name = RIVALS[rivalName] ? rivalName : pick(Object.keys(RIVALS), rnd);
     const r = RIVALS[name];
+    if (context === 'garage') {
+      const o = opts || {}, car = Object.prototype.hasOwnProperty.call(CAR_JIBES, o.car) ? o.car : undefined, bluff = rnd() < bluffRate;
+      const line = `${pick(car ? CAR_JIBES[car].jibes : ANY_JIBE, rnd)} ${pick(GARAGE[name][bluff ? 'bluff' : 'honest'], rnd)}`;
+      const grudge = o.grudge === 'won' || o.grudge === 'lost' ? o.grudge : undefined;
+      return { rival: name, spoken: r.spoken, voice: r.voice, context, arena: false, garage: true, bluff, line, car, grudge,
+               carName: car ? CAR_JIBES[car].spoken : undefined, rivalCar: GARAGE[name].car,
+               intro: grudge ? GRUDGES[grudge](r.spoken) : `It's ${r.spoken}.` };
+    }
     const arena = ARENA_CONTEXTS.includes(context);
     const ctx = arena ? context : context === 'ahead' ? 'ahead' : 'behind';
     const bluff = rnd() < bluffRate;
@@ -225,12 +313,13 @@
     return 'none';
   }
 
-  function resolve(bluff, choice) {
+  function resolve(bluff, choice, context) {
     let key;
     if (choice === 'bluff') key = bluff ? 'busted' : 'burned';
     else if (choice === 'accept') key = bluff ? 'fooled' : 'duel';
     else key = 'missed';
-    return Object.assign({ key }, OUTCOMES[key]);
+    const o = Object.assign({ key }, OUTCOMES[key]);
+    return context === 'garage' ? Object.assign(o, { text: GARAGE_TEXT[key], reply: GARAGE_REPLY[key], nitro: null, stakes: GARAGE_STAKES[key] }) : o;
   }
 
   /**
@@ -254,5 +343,5 @@
     return out;
   }
 
-  return { RIVALS, ARENA, ARENA_CONTEXTS, ARENA_TEXT, OUTCOMES, PROMPT, SPEECH_HINTS, makeCallout, parseChoice, resolve, bluffRate, record };
+  return { RIVALS, GARAGE, CAR_JIBES, ANY_JIBE, GARAGE_STAKES, GARAGE_TEXT, GARAGE_REPLY, ARENA, ARENA_CONTEXTS, ARENA_TEXT, OUTCOMES, PROMPT, SPEECH_HINTS, makeCallout, parseChoice, resolve, bluffRate, record };
 });

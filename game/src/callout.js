@@ -48,6 +48,18 @@
     #coCard .ch button{flex:1;padding:9px 6px;border-radius:9px;font-size:13px}
     #coCard .ttl{font-size:22px;font-weight:800;letter-spacing:.5px;margin-top:6px}
     #coCard .tx{font-size:12px;opacity:.85;margin-top:4px;line-height:1.35}
+    #coCard.gar{left:50%;right:auto;top:calc(64px + var(--t));transform:translateX(-50%);width:min(330px,calc(100% - 24px));box-sizing:border-box;z-index:40;
+      padding:14px 16px;border-radius:18px;background:#0a111ef2;box-shadow:0 14px 50px #000c;max-height:calc(100% - 76px);overflow:auto;pointer-events:auto}
+    #coCard.gar .st{font-size:12px}
+    @media (max-height:460px){#coCard.gar{top:calc(6px + var(--t));padding:9px 12px;max-height:calc(100% - 60px)}#coCard.gar .av{width:32px;height:32px;font-size:16px}
+      #coCard.gar .ttl{font-size:18px;margin-top:3px}#coCard.gar .stake{margin-top:6px;padding:6px 9px;font-size:12px}#coCard.gar .rec{display:none}#coCard.gar .ch{margin-top:7px}}
+    #coCard.gar .ln{font-size:14px}
+    #coCard .av{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-size:20px;font-weight:900;color:#fff;flex:none}
+    #coCard.ring .av{animation:coRing .9s infinite}
+    #coCard .ch .yes{background:#1f9d55;border-color:#1f9d55}
+    #coCard .ch .no{background:#b3261e;border-color:#b3261e}
+    #coCard .stake{margin-top:10px;padding:8px 10px;border-radius:10px;background:#ffffff12;font-size:13px;line-height:1.4}
+    #coCard .stake b{color:#ffd27a}
     #coSet{position:absolute;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:#050a14cc}
     #coSet .box{width:min(420px,90%);background:#0f1a2c;border:1px solid #ffffff22;border-radius:14px;padding:18px}
     #coSet h2{margin:0 0 6px;font-size:20px}
@@ -88,6 +100,7 @@
     <div class="ok" id="coOk"></div>
     <div class="err" id="coErr"></div>
     <div class="row"><button data-m="phone">Call my phone</button><button data-m="browser">On-screen phone</button><button data-m="off">Off</button></div>
+    <div class="row" id="coNowRow" style="display:none"><button id="coNow">Call me now: get challenged about this car</button></div>
     <div class="row"><button id="coClose">Done</button></div>
     <div class="small" id="coLegal">We only call a number after it confirms a text code. Message and call rates may apply.
       <a href="#" id="coForget" style="color:#9fd0ff;display:none">Forget my number</a></div></div>`;
@@ -131,6 +144,12 @@
   panel.querySelectorAll('[data-m]').forEach(b => b.onclick = () => setMode(b.dataset.m));
   panel.querySelector('#coClose').onclick = () => { if (S.mode !== 'phone' || savePhone()) panel.style.display = 'none'; };
 
+  q('#coNow').onclick = () => {
+    if (S.mode === 'phone' && !savePhone()) return;
+    panel.style.display = 'none'; window.garageCall.now();
+  };
+  const inGarage = () => typeof garage !== 'undefined' && !!garage;
+
   function savePhone() {
     const p = phoneIn.value.replace(/[\s()-]/g, '');
     if (!/^\+[1-9]\d{7,14}$/.test(p)) { errEl.textContent = 'Enter the number with country code, like +15551234567.'; return false; }
@@ -160,6 +179,7 @@
     q('#coLegal').style.display = S.server === 'twilio' ? '' : 'none';
   }
   function openSetup() {
+    q('#coNowRow').style.display = inGarage() && S.mode !== 'off' && window.garageCall ? '' : 'none';
     phoneIn.value = S.phone; panel.style.display = 'flex'; label(); drawRecord();
     if (S.token && S.server === 'twilio')
       fetch('api/me', { headers: { Authorization: 'Bearer ' + S.token } }).then(r => r.ok ? r.json() : null)
@@ -188,11 +208,13 @@
 
   // ---- card states ------------------------------------------------------------
   function showCard(cls, html, holdSec) {
-    card.className = cls || ''; card.innerHTML = html; card.style.display = 'block';
+    card.className = (cls || '') + (inGarage() ? ' gar' : ''); card.innerHTML = html; card.style.display = 'block';
     S.hideAt = holdSec ? performance.now() + holdSec * 1000 : 0;
   }
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-  const who = (c, st) => `<div class="who"><span class="ico">📞</span><b>${esc(c.rival)}</b></div><div class="st">${esc(st)}</div>`;
+  const AV = { NEONDAY: '#d6249f', FRACTAL: '#2a7de1', KADA: '#e8761f', ORBIT: '#6b4de6', VOLT: '#1fa37a' };
+  const who = (c, st) => c.garage ? `<div class="who"><span class="av" style="background:${AV[c.rival] || '#555'}">${esc(c.rival[0])}</span>
+    <div><b>${esc(c.rival)}</b><div class="st">${esc(st)}</div></div></div>` : `<div class="who"><span class="ico">📞</span><b>${esc(c.rival)}</b></div><div class="st">${esc(st)}</div>`;
   const COLORS = { busted: '#52d273', duel: '#3aa0ff', burned: '#ff5a4a', fooled: '#ffb02e', missed: '#9aa4b2' };
 
   // ---- trigger ----------------------------------------------------------------------
@@ -231,12 +253,28 @@
     return true;
   }
 
+  // Garage: a rival saw the car you picked and challenges you to a duel. info: { car, grudge, sub }.
+  // hooks.landed(outcome, card) runs once the outcome card is up and offers the duel.
+  function garageCall(rival, info, hooks) {
+    if (S.active) return false;
+    const mode = effectiveMode();
+    if (mode === 'off') return false;
+    const c = S.active = Object.assign({ rival, context: 'garage', garage: true, hooks: hooks || {}, status: 'dialing', t0: performance.now(), round: 1 }, info);
+    if (mode === 'phone') phoneCall(c); else browserCall(c);
+    return true;
+  }
+  /** Drop whatever call is on screen without an outcome (the player left the garage, say). */
+  function hangUp() {
+    if (S.active) { S.active = null; try { speechSynthesis.cancel(); } catch (e) {} }
+    card.style.display = 'none'; S.hideAt = 0;
+  }
+
   // Real phone via the server and Twilio.
   async function phoneCall(c) {
     showCard('ring', who(c, 'Calling your phone…'));
     let v;
     try {
-      v = await api('api/callout', { phone: S.phone, rival: c.rival, context: c.context, round: c.round, prev: c.prev }, true);
+      v = await api('api/callout', { phone: S.phone, rival: c.rival, context: c.context, round: c.round, prev: c.prev, car: c.car, grudge: c.grudge }, true);
       if (v.status === 'failed') throw new Error(v.error || 'the call did not go through');
     } catch (e) {
       if (e.status === 401) { setToken(''); }   // token expired or revoked: verify again from the menu
@@ -250,12 +288,12 @@
       api('api/callout/' + c.id + '/race', { key: c.key, race: raceState(c) }).catch(() => {});
       setTimeout(telemetry, 1000);
     };
-    telemetry();
+    if (!c.garage) telemetry();
     const poll = async () => {
       if (S.active !== c) return;
       try { const r = await fetch('api/callout/' + c.id); if (r.ok) v = await r.json(); } catch (e) {}
       if (v.status === 'resolved' || v.status === 'missed' || v.status === 'failed') return land(c, v.outcome, v);
-      if (performance.now() - c.t0 > 75000) return land(c, RV.resolve(false, 'none'), {});
+      if (performance.now() - c.t0 > 75000) return land(c, RV.resolve(false, 'none', c.context), {});
       if (v.status === 'ringing') showCard('ring', who(c, 'Your phone is ringing. Pick up!'));
       else if (v.status === 'talking') showCard('', who(c, 'On the line. Say "bluff" or "bring it", or press 1 / 2.') + transcript(v));
       setTimeout(poll, 800);
@@ -279,30 +317,43 @@
 
   // On-screen phone: ring, speak the claim, then wait for 1 / 2.
   function browserCall(c) {
-    const m = RV.makeCallout(c.rival, c.context, Math.random, RV.bluffRate(S.hist));
+    const m = RV.makeCallout(c.rival, c.context, Math.random, RV.bluffRate(S.hist), { car: c.car, grudge: c.grudge });
     if (c.round === 2) m.intro = c.prev === 'busted' ? `It's ${m.spoken}. Remember me? Final lap.` : `${m.spoken} again. Final lap.`;
     Object.assign(c, { bluff: m.bluff, line: m.line, status: 'ringing' });
-    showCard('ring', who(c, 'Incoming call…'));
-    ring();
-    setTimeout(() => {
-      if (S.active !== c) return;
-      c.status = 'talking';
-      showCard('', who(c, 'On the line') + `<div class="ln">“${esc(m.line)}”</div>
+    const talk = () => {
+      if (S.active !== c || c.status !== 'ringing') return;
+      c.status = 'talking'; hush();
+      showCard('', who(c, 'On the line' + (c.sub ? ' · ' + c.sub : '')) + `<div class="ln">“${esc(m.line)}”</div>
         <div class="ch"><button data-c="bluff">1 · Bluff!</button><button data-c="accept">2 · Bring it</button></div>`);
       card.querySelectorAll('[data-c]').forEach(b => b.onpointerdown = e => { e.stopPropagation(); answer(c, b.dataset.c); });
       speak(`${m.intro} ${m.line}`, m.rival);
       c.deadline = performance.now() + 9000 + m.line.length * 45;
-    }, 2200);
+    };
+    if (!c.garage) { showCard('ring', who(c, 'Incoming call…')); ring(); setTimeout(talk, 2200); return; }
+    // In the garage there is time to let it ring: pick up, or let them stew.
+    c.pickUp = talk;
+    c.decline = () => { if (S.active === c && c.status === 'ringing') { hush(); land(c, RV.resolve(c.bluff, 'none', c.context), {}); } };
+    showCard('ring', who(c, 'Incoming call' + (c.sub ? ' · ' + c.sub : '…')) +
+      '<div class="ch"><button class="yes" data-r="1">1 · Answer</button><button class="no" data-r="0">2 · Decline</button></div>');
+    card.querySelectorAll('[data-r]').forEach(b => b.onclick = e => { e.stopPropagation(); if (b.dataset.r === '1') talk(); else c.decline(); });
+    let n = 0;
+    (function again() {
+      if (S.active !== c || c.status !== 'ringing') return;
+      if (n++ >= 5) return c.decline();
+      ring(); try { if (navigator.vibrate) navigator.vibrate([350, 200, 350]); } catch (e) {}
+      setTimeout(again, 3000);
+    })();
   }
   function answer(c, choice) {
     if (S.active !== c || c.status !== 'talking' || !('bluff' in c)) return;
-    const o = RV.resolve(c.bluff, choice);
+    const o = RV.resolve(c.bluff, choice, c.context);
     speak(o.reply, c.rival);
     land(c, o, { bluff: c.bluff, choice });
   }
   addEventListener('keydown', e => {
     const c = S.active;
-    if (e.key === '1' && c) answer(c, 'bluff');
+    if (c && c.garage && c.status === 'ringing' && c.pickUp && !e.repeat && (e.key === '1' || e.key === '2')) { if (e.key === '1') c.pickUp(); else c.decline(); }
+    else if (e.key === '1' && c) answer(c, 'bluff');
     else if (e.key === '2' && c) answer(c, 'accept');
     else if ((e.key === 'p' || e.key === 'P') && !e.repeat && run && !done && !S.active && !(window.arena && window.arena.on)) fire(S.fired ? 2 : 1);
   });
@@ -312,13 +363,13 @@
     if (S.active !== c) return;
     S.active = null;
     if (c.arena) o = Object.assign({}, o, { text: (RV.ARENA_TEXT && RV.ARENA_TEXT[o.key]) || o.text, nitro: null });
-    const b = c.arena ? null : bots[c.botIndex];
+    const b = c.arena || c.garage ? null : bots[c.botIndex];
     if (b) {
       if (S.fx) endFx();
       b.top0 = b.top; b.top = Math.max(20, b.top + o.rivalDelta);
       S.fx = { b, until: time + o.seconds };
     }
-    if (!c.arena && (c.round !== 2 || !S.first)) S.first = { rival: c.rival, key: o.key, at: time };
+    if (!c.arena && !c.garage && (c.round !== 2 || !S.first)) S.first = { rival: c.rival, key: o.key, at: time };
     if (c.arena && c.hooks.outcome) try { c.hooks.outcome(o, v); } catch (e) {}
     if (o.key !== 'missed' || (v && v.bluff != null)) {
       S.hist = S.hist.concat([{ rival: c.rival, choice: v && v.choice || 'none', outcome: o.key, at: Date.now() }]).slice(-60);
@@ -331,30 +382,34 @@
     if (o.nitro === 'full') nitro = 1; else if (o.nitro === 'empty') nitro = 0;
     if (o.credits && window.DRIVERS && window.DRIVERS.perk('nova')) o.credits += 400;
     if (o.credits) { credits += o.credits; store.set('apex-credits', credits); }
-    if (!c.arena) sign(o.title);
+    if (!c.arena && !c.garage) sign(o.title);
     const truth = v && v.bluff != null ? (v.bluff ? 'They were bluffing.' : 'They were telling the truth.') : '';
     const heard = v && v.heard ? `You said “${esc(v.heard)}”. ` : '';
-    showCard('', `<div class="who"><span class="ico">📞</span><b>${esc(c.rival)}</b></div>
+    showCard('', `${c.garage ? who(c, 'Call ended') : `<div class="who"><span class="ico">📞</span><b>${esc(c.rival)}</b></div>`}
       <div class="ttl" style="color:${COLORS[o.key]}">${esc(o.title)}</div>
       <div class="tx">${heard}${esc(truth)} ${esc(o.text)}${o.credits ? ` +${o.credits} credits.` : ''}</div>
       ${rec && rec.calls ? `<div class="rec">Your reads on ${esc(c.rival)}: ${rec.right} of ${rec.calls}</div>` : ''}`, 6);
+    if (c.garage && c.hooks.landed) try { c.hooks.landed(o, card); } catch (e) { console.error(e); }
   }
   function endFx() { if (S.fx) { S.fx.b.top = S.fx.b.top0; S.fx = null; } }
 
   // ---- audio -----------------------------------------------------------------------
+  let bells = [];
+  const hush = () => { for (const o of bells) try { o.stop(); } catch (e) {} bells = []; };
   function ring() {
+    if (typeof muted !== 'undefined' && muted) return;
     if (typeof A === 'undefined' || !A || A.state !== 'running') return;
     const t = A.currentTime;
     for (let k = 0; k < 2; k++) for (const f of [440, 480]) {
       const o = A.createOscillator(), g = A.createGain();
       o.frequency.value = f; g.gain.value = 0;
       g.gain.setValueAtTime(.06, t + k * 1.1); g.gain.setValueAtTime(0, t + k * 1.1 + .8);
-      o.connect(g).connect(A.destination); o.start(t + k * 1.1); o.stop(t + k * 1.1 + .85);
+      o.connect(g).connect(A.destination); o.start(t + k * 1.1); o.stop(t + k * 1.1 + .85); bells.push(o);
     }
   }
   const PITCH = { NEONDAY: 1.15, FRACTAL: .9, KADA: 1.25, ORBIT: .8, VOLT: 1 };
   function speak(text, rival) {
-    if (!window.speechSynthesis) return;
+    if (!window.speechSynthesis || (typeof muted !== 'undefined' && muted)) return;
     try {
       // keep the game's commentator and coach quiet while the rival talks
       if (typeof VS !== 'undefined' && !S.vs) { S.vs = { an: VS.an, co: VS.co }; VS.an = 0; VS.co = 0; }
@@ -382,15 +437,17 @@
              Math.floor(prog / N) + 1 >= LAPS && time - S.first.at >= SECOND_GAP) fire(2);
     const c = S.active;
     if (c && c.status === 'talking' && c.deadline && performance.now() > c.deadline) {
-      land(c, RV.resolve(c.bluff, 'none'), { bluff: c.bluff });
-      speak(RV.OUTCOMES.missed.reply, c.rival);
+      const o = RV.resolve(c.bluff, 'none', c.context);
+      land(c, o, { bluff: c.bluff });
+      speak(o.reply, c.rival);
     }
     if (S.fx && (time >= S.fx.until || done)) endFx();
-    if (done && S.active && !inArena) { S.active = null; card.style.display = 'none'; }
+    if (S.active && S.active.garage && !inGarage()) { hush(); hangUp(); }
+    if (done && S.active && !S.active.garage && !inArena) { S.active = null; card.style.display = 'none'; }
     if (S.active && S.active.arena && !inArena) { S.active = null; card.style.display = 'none'; }
     if (S.hideAt && performance.now() > S.hideAt) { card.style.display = 'none'; S.hideAt = 0; }
     requestAnimationFrame(tick);
   }
   requestAnimationFrame(tick);
-  window.callout = { fire, arenaCall, state: S, mode: effectiveMode };
+  window.callout = { fire, arenaCall, garageCall, hangUp, showCard, speak, card, who, esc, state: S, mode: effectiveMode };
 })();

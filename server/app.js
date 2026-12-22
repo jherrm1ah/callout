@@ -126,7 +126,7 @@ function createApp({ cfg, store, makeClient, log = console, metrics = new Metric
     if (!await limit('hour', cfg.maxPerHour, 3600)) return send(res, 429, { error: 'The server is at its hourly call limit' });
 
     const c = await callouts.create({ phone, rival: body.rival, context: body.context, engine: cfg.engine,
-      round: Number(body.round), prev: body.prev });
+      round: Number(body.round), prev: body.prev, car: body.car, grudge: body.grudge });
     const base = baseUrl(req);
     metrics.inc('calls_started', { engine: c.engine });
     try {

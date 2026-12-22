@@ -387,6 +387,48 @@ test('an arena callout rings the phone with an arena line', async () => {
   assert.ok(all.some((l) => xml.includes(l.replace(/'/g, '&apos;')) || xml.includes(l)), 'speaks an arena line: ' + xml.slice(0, 300));
 });
 
+test('garage challenge: jibes cover every car in the game, claims keep the tells, answers set the stakes', () => {
+  const tells = { NEONDAY: /honestly/i, FRACTAL: /\d|point/i, KADA: /\bha\b/i, ORBIT: /\b([\w' ]{3,}?)[.!] \1\b/i, VOLT: /engineer/i };
+  const html = require('fs').readFileSync(require('path').join(__dirname, '../game/src/index.html'), 'utf8');
+  const list = html.slice(html.indexOf('var CARS=['), html.indexOf('CARS.sort('));
+  const cars = [...list.matchAll(/\{id:'(\w+)'/g)].map(m => m[1]);
+  assert.ok(cars.length >= 12);
+  assert.deepStrictEqual(Object.keys(R.CAR_JIBES).sort(), cars.slice().sort());
+  const jibes = [...R.ANY_JIBE, ...Object.values(R.CAR_JIBES).flatMap(c => c.jibes)].map(j => j.replace(/B8/g, 'B'));
+  for (const name of Object.keys(R.RIVALS)) {
+    const g = R.GARAGE[name];
+    for (const l of g.bluff) assert.match(l, tells[name], `${name} bluff keeps the tell: ${l}`);
+    for (const l of g.honest) assert.doesNotMatch(l, tells[name], `${name} honest line has no tell: ${l}`);
+    for (const j of jibes) assert.doesNotMatch(j, tells[name], `${name}'s tell must not be in a jibe: ${j}`);
+  }
+  const c = R.makeCallout('KADA', 'garage', () => 0, .5, { car: 'mantis', grudge: 'won' });
+  assert.ok(c.garage && c.bluff && !c.arena); assert.strictEqual(c.carName, 'Mantis');
+  assert.match(c.line, /Mantis/); assert.match(c.intro, /last duel/);
+  const odd = R.makeCallout('KADA', 'garage', () => 0, .5, { car: '__proto__', grudge: 'x' });   // junk from the network
+  assert.strictEqual(odd.car, undefined); assert.strictEqual(odd.intro, "It's Kada."); assert.ok(odd.line);
+  for (const [bluff, choice, key] of [[true, 'bluff', 'busted'], [false, 'bluff', 'burned'], [true, 'accept', 'fooled'], [false, 'accept', 'duel']]) {
+    const o = R.resolve(bluff, choice, 'garage');
+    assert.strictEqual(o.key, key); assert.ok(o.stakes.win > 0); assert.strictEqual(o.nitro, null); assert.strictEqual(o.reply, R.GARAGE_REPLY[key]);
+  }
+  assert.strictEqual(R.resolve(true, 'none', 'garage').stakes, null);
+  assert.strictEqual(R.resolve(true, 'bluff').nitro, 'full');                                     // race calls are unchanged
+});
+
+test('a garage challenge rings the phone, talks about the picked car, and returns the stakes', async () => {
+  const token = await signIn('+15551230032');
+  const v = await (await post('/api/callout', { rival: 'VOLT', context: 'garage', car: 'brute', grudge: 'lost' }, token)).json();
+  const xml = await (await hook(`/twilio/voice?id=${v.id}`, { CallStatus: 'in-progress' })).text();
+  assert.match(xml, /beat you last time/); assert.match(xml, /Brute/);
+  const rec = await app.callouts.get(v.id);
+  const { systemPrompt, raceLine } = require('../server/rival');
+  assert.match(systemPrompt(rec), /in their garage and just picked the Brute/);
+  assert.match(systemPrompt(rec), /You drive the B8 Zero/);
+  assert.match(raceLine(rec, undefined, Date.now()), /still in the garage with the Brute/);
+  const done = await app.callouts.finish(v.id, 'accept', 'bring it');
+  assert.strictEqual(done.outcome.reply, R.GARAGE_REPLY[done.outcome.key]);
+  assert.ok((await view(v.id)).outcome.stakes.win > 0);
+});
+
 test('calls carry a time limit and voicemail detection; voicemail is hung up on', async () => {
   const token = await signIn('+15551230021');
   const v = await (await post('/api/callout', {}, token)).json();

@@ -27,6 +27,19 @@ Each rival has a tell when bluffing (a word they use, a habit of speech). The ga
 
 Your reads against each rival (right / total) show in the **Rival calls** panel and after every call.
 
+### The garage challenge
+
+Pick a car in the garage and, a few seconds later, a rival may ring to mock **that car** and call you out: "You went with the Mantis. Cute. Does it bite?" Every car has its own jibes, and every rival has their own claims. Listen to the claim, not the jibe: that is where the tell is. Answer **bluff** or **bring it** and the duel starts straight from the garage, one against one, against that rival in their own car.
+
+| You say | They were | The duel |
+|---|---|---|
+| Bluff | bluffing | +500 credits now, their car is slower, prize 2,500 |
+| Bring it | honest | an even race, prize 2,000 |
+| Bluff | honest | their car is faster, prize 1,500 |
+| Bring it | bluffing | an even race, prize only 1,000 |
+
+"Bring it" starts the race after six seconds, or press **Not now**. The prize is on top of the normal race winnings, and losing costs nothing. Rivals remember the last duel and open the next call with it. They ring by themselves at most once every three minutes; to be called straight away (handy for a demo), press **P** in the garage or use **Settings > Rival calls > Call me now**. With Twilio set up it is your real phone that rings, and with the live rival you can argue about the car before you answer.
+
 Without Twilio keys, or when the page is opened without the server, the call happens on an on-screen phone with speech synthesis, and you answer with 1 / 2 or the buttons. Choose the mode from **Rival calls** in the menu.
 
 ## Look and feel
@@ -128,6 +141,7 @@ The bodies, heads and hands start from [MakeHuman](http://www.makehumancommunity
 - `game/src/index.html`: Apex Run game source. Asset slots are `@ASSET_n@` placeholders.
 - `game/assets/`: the binary assets (HDR sky, textures, car GLB, engine/SFX WAVs, car thumbnails). `manifest.json` maps each placeholder to its file.
 - `game/src/callout.js`: the in-game side of rival calls (phone card, trigger, effects, on-screen phone).
+- `game/src/garagecall.js`: the garage challenge: when a rival rings, the offer after the call, the duel and its prize.
 - `game/src/cars.js`: car bodies, wheels and wings. `game/src/looks.js`: garage options. `game/src/gear.js`: arena gear and its mounting sound. `game/src/controls.js`: keys, gamepad and touch. `game/src/fx.js`: post-processing. `game/src/entry.js`: the Race Entry screen and best times. `game/src/circuit.js`: timing tower, floodlights, trails, flag and fireworks. `game/src/real.js`: realism pass and instruments. `game/src/engine.js`: engine sound for each car and upgrade. `game/src/commentary.js`: live overtake commentary. `game/src/match.js` and `server/match.js`: private matches over the `/race` WebSocket (rooms live in one server process: with several instances, route `/race` by code to one instance or move the relay to Redis pub/sub). `game/src/railyard.js`: the Railyard circuit, its shortcut and the train. `game/src/stadium.js`: Stadium Battle.
 - `shared/rivals.js`: the five rivals, their voices, claims and tells, answer parsing and outcomes. Used by both the server and the game.
 - `server/`: the Node server (see Architecture). Dependencies: `ws`, `redis`, `@anthropic-ai/sdk`.

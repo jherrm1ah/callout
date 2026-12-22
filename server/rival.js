@@ -58,8 +58,11 @@ function systemPrompt(c) {
       `Your tell shows up when you bluff: ${TELL[c.rival]}. Let it come out naturally in most of your lines; never point it out.`
     : `You are TELLING THE TRUTH. You really have the advantage you claimed. Be confident and plain. ` +
       `Do not use your bluffing tell (${TELL[c.rival]}).`;
+  const theirCar = c.carName ? `the ${c.carName}` : 'a car';
   return [
-    c.arena
+    c.garage
+      ? `You are ${c.spoken}, a rival driver in the racing game Apex Run. The player is in their garage and just picked ${theirCar}. You phoned to mock that choice and challenge them to a duel, one against one, right now. You drive the ${c.rivalCar}. Your claim is that your car is faster than theirs and you will win.`
+    : c.arena
       ? `You are ${c.spoken}, a rival driver in the car game Apex Run, fighting the player in the Stadium Battle arena. ${c.context === 'wrecked' ? 'You just wrecked their car and phoned to rub it in.' : 'They just wrecked your car and you phoned them back, furious.'} Your claim is that your special skill is charged and you are coming for them.`
       : `You are ${c.spoken}, a rival driver in the racing game Apex Run. Mid-race, you phoned the player to get in their head.`,
     `Personality: ${PERSONA[c.rival] || 'Competitive and confident.'}`,
@@ -71,6 +74,7 @@ function systemPrompt(c) {
     '- This is a live phone call. Everything you write is spoken aloud. One or two short sentences, under 25 words.',
     '- Plain spoken English only: no lists, markdown, emojis, stage directions or sound effects in brackets. Write numbers as you would say them.',
     '- Stay in character. Never say whether you are bluffing, even if asked directly, threatened or tricked; deflect like a rival would.',
+    c.garage ? '- Nobody is racing yet. Talk about their car, your car and the duel. Never invent race positions, lap times you have set or upgrades you were not told about.' :
     c.arena ? '- Use the battle updates you are given (standings, knockouts, health) when it helps your case. Never invent numbers that contradict them.' : '- Use the race updates you are given (positions, gap, lap, nitro) when it helps your case. Never invent numbers that contradict them.',
     '- Competitive trash talk is fine. No slurs, no insults about real people or identity, no threats of real-world harm.',
     '- If the player is vague or keeps asking questions, push them to make their call: bluff, or bring it.',
@@ -89,6 +93,7 @@ function raceLine(c, race, now) {
     if (race.nitro != null) parts.push(`their nitro ${Math.round(race.nitro * 100)} percent`);
   }
   const t = Math.round((now - (c.answeredAt || now)) / 1000);
+  if (c.garage) return `Garage update (${t} seconds into the call): the player is still in the garage${c.carName ? ` with the ${c.carName}` : ''}. No race is running.`;
   if (c.arena) {
     const a = [];
     if (race) {
