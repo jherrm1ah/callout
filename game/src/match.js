@@ -67,7 +67,7 @@
     if (M.ws && M.ws.readyState <= 1) return Promise.resolve();
     return new Promise((ok, no) => {
       const ws = new WebSocket(wsUrl()); M.ws = ws; listen(ws);
-      ws.onopen = () => { write(ws, { t: 'hello', name: myName(), car: g('curCar', 'concept'), rep: REP.v }); sync(ws); ok(); };
+      ws.onopen = () => { write(ws, { t: 'hello', name: myName(), car: g('curCar', 'concept'), rep: REP.v }); sync(ws); look(); ok(); };
       ws.onerror = () => { M.err = 'Could not reach the match server.'; draw(); no(); };
     });
   }
@@ -117,8 +117,19 @@
   setInterval(() => { if (M.room) send({ t: 'ping', c: Date.now() }); }, 15000);   // keeps quiet lobbies open through proxies
   const g = (k, d) => { try { const r = eval(k); return r === undefined ? d : r; } catch (e) { return d; } };
 
+  // Matches on the same WiFi or hotspot, joined with one tap. The list is looked up while the first page is open.
+  const nearE = E('div', { class: 'card', style: 'margin-bottom:14px;border-color:#4dd8ff66' }); let nearL = [];
+  function drawNear() {
+    nearE.innerHTML = ''; nearE.append(E('b', { text: 'ON YOUR WIFI' }),
+      ...(nearL.length ? nearL.map((r) => E('div', { class: 'pl' }, [E('b', { text: r.name, style: 'margin:0' }), E('small', { text: `${modeName(r.mode)}, ${isBattle(r.mode) ? arenaOf(r.map).n : mapName(r.map)}, ${r.n}/4` }), E('button', { text: 'Join', style: 'margin-left:auto', on: { click: () => { M.err = ''; send({ t: 'hello', name: myName(), car: g('curCar', 'concept'), rep: REP.v }); send({ t: 'join', code: r.code }); } } })]))
+        : [E('p', { text: 'Nobody yet. Be on the same WiFi or hotspot as your friend. One of you creates a match and turns on Same WiFi, and it shows up here.', style: 'margin:0' })]));
+  }
+  const look = () => { if (pm.style.display !== 'none' && !M.room && M.ws && M.ws.readyState === 1) send({ t: 'nearby' }); };
+  setInterval(look, 3000);
+
   function onMsg(m) {
     switch (m.t) {
+      case 'nearby': if (JSON.stringify(m.list) !== JSON.stringify(nearL)) { nearL = m.list || []; drawNear(); } break;
       case 'hello': M.id = m.id; M.key = m.key; break;
       case 'move': if (M.room) resume(); else if (M.ws) { const ws = M.ws; M.ws = null; ws.close(); } break;
       case 'pong': { const now = Date.now(), rtt = now - m.c; if (rtt < M.rtt) { M.rtt = rtt; M.offset = m.s - (m.c + rtt / 2); } break; }
@@ -146,6 +157,7 @@
     const box = E('div', { class: 'box' }); pm.appendChild(box);
     const err = E('div', { class: 'err', text: M.err || '' });
     if (M.screen === 'home' || !M.room) {
+      drawNear();
       const name = E('input', { value: myName(), maxlength: 12, style: 'width:180px', 'aria-label': 'Your name' });
       name.addEventListener('change', () => { store.set('apex-name', name.value.toUpperCase().slice(0, 12)); send({ t: 'hello', name: name.value, car: g('curCar', 'concept'), rep: REP.v }); });
       const mk = (mode) => () => { store.set('apex-name', name.value.toUpperCase().slice(0, 12)); connect().then(() => { send({ t: 'hello', name: name.value, car: g('curCar', 'concept'), rep: REP.v }); send({ t: 'create', mode, map: isBattle(mode) ? Math.max(0, arenas().findIndex((m) => m.id === store.get('apex-arena'))) : currentMap() }); }).catch(() => {}); };
@@ -157,6 +169,7 @@
         E('h2', { text: 'PRIVATE MATCH' }),
         E('div', { class: 'sub', text: 'Race a friend. Create a match, send them the code, and start when they join.' }),
         E('div', { class: 'row', style: 'align-items:center;margin-bottom:14px' }, [E('span', { text: 'Your name', style: 'opacity:.7;font-size:13px' }), name]),
+        nearE,
         E('div', { class: 'row' }, [
           E('div', { class: 'card' }, [E('b', { text: 'VERSUS' }), E('p', { text: 'You against your friend. First across the line takes it.' }), E('button', { text: 'Create versus match', on: { click: mk('versus') } })]),
           E('div', { class: 'card' }, [E('b', { text: 'TEAM' }), E('p', { text: 'You and your friend against the rivals. If either of you wins, you both win. If a rival wins, you both lose.' }), E('button', { text: 'Create team match', on: { click: mk('team') } })]),
@@ -185,6 +198,7 @@
         E('div', { class: 'code', text: r.code }),
         E('div', {}, [E('div', { text: 'Send this code to your friend', style: 'font-size:13px;opacity:.75;margin-bottom:8px' }),
           E('div', { class: 'row', style: 'gap:8px' }, [E('button', { class: 'ghost', text: 'Copy code', on: { click: copy(r.code, 'Copy code') } }), shareB])]),
+        host ? E('div', { class: 'nr', style: 'flex:1 1 200px' }, [E('div', { text: r.near ? 'Phones on your WiFi or hotspot can see this match and join' : 'Friend on the same WiFi or hotspot? No code needed', style: 'font-size:13px;opacity:.75;margin-bottom:8px' }), E('button', { class: r.near ? '' : 'ghost', text: r.near ? 'Same WiFi: On' : 'Same WiFi: Off', on: { click: () => send({ t: 'near', on: !r.near }) } })]) : null,
       ]),
       E('div', { class: 'row' }, [
         E('div', { class: 'card' }, [E('b', { text: `DRIVERS ${r.players.length}/4` }), ...players, r.players.length < 2 ? E('div', { text: 'Waiting for your friend to join…', style: 'opacity:.6;font-size:13px;margin-top:8px' }) : null]),

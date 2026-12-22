@@ -4,7 +4,7 @@ const WebSocket = require('ws');
 const { createApp } = require('../server/app');
 const { load } = require('../server/config');
 const { MemoryStore } = require('../server/store');
-const { Rooms, CHARS } = require('../server/match');
+const { Rooms, CHARS, netOf } = require('../server/match');
 
 const quiet = { info() {}, warn() {}, error() {} };
 
@@ -15,8 +15,8 @@ async function boot() {
 }
 
 // A test client that queues messages so the test can wait for a given type.
-function client(url) {
-  const ws = new WebSocket(url), box = [], waiters = [];
+function client(url, ip) {
+  const ws = new WebSocket(url, ip ? { headers: { 'x-forwarded-for': ip } } : {}), box = [], waiters = [];
   ws.on('message', (b) => {
     const m = JSON.parse(b);
     const i = waiters.findIndex((w) => w.t === m.t && (!w.f || w.f(m)));
@@ -142,6 +142,32 @@ test('bad codes, full rooms and a player dropping out', async () => {
   assert.equal(after.room.host, after.room.players[0].id, 'host passes to the player left');
   for (const c of cs) c.close();
   app.server.close();
+});
+
+test('same WiFi: a room shows only when the host turns it on, only on that network, and can be joined', async () => {
+  const { app, url } = await boot();
+  const at = (ip) => { const c = client(url, ip); return c; };
+  const a = at('203.0.113.7'), b = at('203.0.113.7'), far = at('198.51.100.9');
+  await Promise.all([a.open(), b.open(), far.open()]);
+  const see = async (c) => { c.send({ t: 'nearby' }); return (await c.next('nearby')).list; };
+  a.send({ t: 'hello', name: 'Jay' }); a.send({ t: 'create', mode: 'versus', map: 1 });
+  const { room } = await a.next('room'); assert.equal(room.near, false);
+  assert.deepEqual(await see(b), [], 'private until the host says so');
+  a.send({ t: 'near', on: true }); await a.next('room', (m) => m.room.near);
+  assert.deepEqual(await see(b), [{ code: room.code, name: 'JAY', mode: 'versus', map: 1, n: 1 }]);
+  assert.deepEqual(await see(far), [], 'other networks never see it');
+  b.send({ t: 'join', code: room.code }); await b.next('room', (m) => m.room.players.length === 2);
+  b.send({ t: 'near', on: false }); assert.match((await b.next('error')).error, /Only the host/);
+  a.send({ t: 'near', on: false }); await a.next('room', (m) => m.room.near === false && m.room.players.length === 2);
+  assert.deepEqual(await see(b), []);
+  for (const c of [a, b, far]) c.close(); app.server.close();
+});
+
+test('the same network: IPv4 as it is, IPv6 by its first half', () => {
+  assert.equal(netOf('::ffff:10.0.0.2'), '10.0.0.2');
+  assert.equal(netOf('2001:db8:1:2::5'), netOf('2001:0db8:1:2:aaaa:bbbb:cccc:dddd'));
+  assert.notEqual(netOf('2001:db8:1:2::5'), netOf('2001:db8:1:3::5'));
+  assert.notEqual(netOf('2001:db8::5'), netOf('2001:db8:1::5'));
 });
 
 test('the callout relay still refuses unknown paths', async () => {

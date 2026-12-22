@@ -13,6 +13,8 @@
 //   s {d, ai?}                   your car state, relayed to the others
 //   fin {time, place}            you crossed the line, and your place in the field
 //   e {d}                        a Stadium Battle event or car state, relayed to the others
+//   near {on}                    host: let people on the same WiFi or hotspot see and join this room (off until asked)
+//   nearby {}                    which such rooms are there? Answer: nearby {list}
 //   ping {c}                     clock sync
 //   leave {}
 //   resume {id, key, code, round, open}   take your seat back on a new connection
@@ -42,6 +44,9 @@ const cleanRep = (n) => Number.isFinite(n) ? Math.max(40, Math.min(100, Math.rou
 const cleanMode = (m) => MODES.includes(m) ? m : 'versus';
 const cleanMap = (m) => Math.max(0, Math.min(20, m | 0));
 const cleanCode = (c) => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+// People on one WiFi or hotspot reach us from the same public address (IPv6: the same /64).
+const netOf = (ip) => { const s = String(ip || '').toLowerCase().replace(/^::ffff:(?=\d+\.)/, ''); if (!s.includes(':')) return s; const [a, b] = s.split('::'), h = a ? a.split(':') : [], t = b ? b.split(':') : []; if (b !== undefined) while (h.length + t.length < 8) h.push('0'); return h.concat(t).slice(0, 4).map((x) => x.replace(/^0+(?=.)/, '')).join(':'); };
+const nearKey = (ip) => 'near:' + crypto.createHash('sha256').update(netOf(ip)).digest('hex').slice(0, 24);
 const err = (status, msg) => Object.assign(new Error(msg), { status });
 const racing = (room) => !!(room.race && !room.race.over);
 
@@ -124,6 +129,23 @@ class Rooms {
       }
     });
   }
+  /** The host opens the room to their own network, or closes it again. */
+  async setNear(p, code, ip, on) {
+    const key = nearKey(ip);
+    const c = await this.change(code, (r, out) => { if (r.host !== p.id) throw err(403, 'Only the host can do that.'); r.near = on ? key : null; out.ok = true; });
+    if (on && c.room) await this.store.upsert(key, ROOM_TTL, (l) => [code, ...(l || []).filter((x) => x !== code)].slice(0, 6));
+    return c;
+  }
+  /** Open rooms on this network that still have a place. */
+  async nearby(ip) {
+    const key = nearKey(ip), codes = (await this.store.get(key)) || [], list = [];
+    for (const r of await Promise.all(codes.map((c) => this.get(c)))) {
+      if (!r || r.near !== key || racing(r) || r.players.length >= this.maxPlayers) continue;
+      const host = r.players.find((x) => x.id === r.host); if (!host || host.off) continue;
+      list.push({ code: r.code, name: host.name, mode: r.mode, map: r.map, n: r.players.length });
+    }
+    return list;
+  }
   async start(p, code) {
     const { room } = await this.change(code, (r) => {
       if (r.host !== p.id) throw err(403, 'Only the host can start.');
@@ -154,7 +176,7 @@ class Rooms {
     return { round: r.round, mode: r.mode, order };
   }
   view(r) {
-    return { code: r.code, mode: r.mode, map: r.map, host: r.host, round: r.round, racing: racing(r),
+    return { code: r.code, mode: r.mode, map: r.map, host: r.host, round: r.round, racing: racing(r), near: !!r.near,
       players: r.players.map((x) => ({ id: x.id, name: x.name, car: x.car, rep: x.rep, off: x.off ? true : undefined })) };
   }
 }
@@ -322,6 +344,8 @@ function attachMatches(server, { store = new MemoryStore(), log = console, metri
           if (c.room && c.out.result) await tell(h, [{ t: 'result', result: c.out.result }], { room: c.room });
           break;
         }
+        case 'near': if (h) { const c = await rooms.setNear(p, h.code, ip, !!m.on); if (c.out.ok) await announce(h, c); } break;
+        case 'nearby': send({ t: 'nearby', list: await rooms.nearby(ip) }); break;
         case 'leave': await exit(); send({ t: 'room', room: null }); break;
       }
     }
@@ -361,4 +385,4 @@ function attachMatches(server, { store = new MemoryStore(), log = console, metri
   return { rooms, wss, drain, hubs };
 }
 
-module.exports = { attachMatches, Rooms, cleanName, CHARS };
+module.exports = { attachMatches, Rooms, cleanName, netOf, CHARS };
