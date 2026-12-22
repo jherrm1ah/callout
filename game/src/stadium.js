@@ -1193,7 +1193,7 @@ ${AR.net ? '' : '<button style="background:#e8761f;color:#fff" data-again>Battle
     if (k === 'f') { fire(AR.F[0]); e.preventDefault(); } else if (k === 'e') { skill(AR.F[0]); e.preventDefault(); }
   });
   // Menu entries: this one, and the card on the Events screen.
-  window.arenaIntro = intro;
+  window.arenaIntro = intro; window.arenaMount = mount;
   try { const b = btn('Stadium Battle', $('m'), () => intro()); b.classList.add('gbk'); b.style.background = 'linear-gradient(90deg,#ff5a1c,#e8761f)'; b.style.color = '#fff'; b.style.fontWeight = '800'; } catch (e) {}
   if (/[?&]arena\b/.test(location.search)) { const t = setInterval(() => { if (!$('go').disabled) { clearInterval(t); intro(); } }, 300); }
 
