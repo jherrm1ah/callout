@@ -22,7 +22,7 @@
     verify: false, engine: 'scripted',
     hist: (() => { try { return JSON.parse(store.get('callout-hist') || '[]'); } catch (e) { return []; } })(),
     serverRecord: null,             // the record the server keeps for a verified number
-    fired: false, fired2: false, first: null, active: null, fx: null, lastTime: 0, hideAt: 0
+    fired: false, fired2: false, called: false, first: null, active: null, fx: null, lastTime: 0, hideAt: 0
   };
 
   // ---- UI -----------------------------------------------------------------
@@ -242,6 +242,18 @@
     if (mode === 'phone') phoneCall(c); else browserCall(c);
   }
 
+  /** The player rings the nearest rival mid-race: once per race, in place of the rival's own first call if that is still to come. */
+  const canCall = () => run && !done && count <= 0 && !S.active && !S.called && !inGarage() && effectiveMode() !== 'off' &&
+    !(window.arena && window.arena.on) && !(window.privateMatch && window.privateMatch.state.active) && bots.length > 0;
+  function callRival() {
+    if (!canCall()) return;
+    S.called = S.fired = true; const r = pickRival(), mode = effectiveMode();
+    const c = S.active = { botIndex: r.i, rival: r.name, context: r.context, status: 'dialing', t0: performance.now(), round: 1, out: true };
+    if (mode === 'phone') phoneCall(c); else browserCall(c);
+  }
+  const callBtn = el('button', 'position:absolute;top:calc(96px + var(--t));left:calc(116px + var(--l));padding:10px 14px;border-radius:8px;background:#1f9d55d9;border-color:#7be39a88;display:none;z-index:5', stage, '📞 Call rival');
+  callBtn.id = 'coCall'; callBtn.onclick = e => { e.stopPropagation(); callRival(); callBtn.blur(); };
+
   // Stadium Battle: a rival rings right after a wreck. hooks.state() gives live battle telemetry,
   // hooks.outcome(o) applies the result to the fight.
   function arenaCall(rival, context, hooks) {
@@ -271,7 +283,7 @@
 
   // Real phone via the server and Twilio.
   async function phoneCall(c) {
-    showCard('ring', who(c, 'Calling your phone…'));
+    showCard('ring', who(c, c.out ? 'Connecting you. Your phone will ring…' : 'Calling your phone…'));
     let v;
     try {
       v = await api('api/callout', { phone: S.phone, rival: c.rival, context: c.context, round: c.round, prev: c.prev, car: c.car, grudge: c.grudge }, true);
@@ -319,6 +331,7 @@
   function browserCall(c) {
     const m = RV.makeCallout(c.rival, c.context, Math.random, RV.bluffRate(S.hist), { car: c.car, grudge: c.grudge });
     if (c.round === 2) m.intro = c.prev === 'busted' ? `It's ${m.spoken}. Remember me? Final lap.` : `${m.spoken} again. Final lap.`;
+    else if (c.out) m.intro = `${m.spoken} here. You're calling me?`;
     Object.assign(c, { bluff: m.bluff, line: m.line, status: 'ringing' });
     const talk = () => {
       if (S.active !== c || c.status !== 'ringing') return;
@@ -329,6 +342,12 @@
       speak(`${m.intro} ${m.line}`, m.rival);
       c.deadline = performance.now() + 9000 + m.line.length * 45;
     };
+    if (c.out) {                                 // the player dialled: let it ring, then the rival picks up
+      showCard('ring', who(c, 'Calling…') + (c.garage ? '<div class="ch"><button class="no">Hang up</button></div>' : ''));
+      const no = card.querySelector('.no'); if (no) no.onclick = e => { e.stopPropagation(); hush(); hangUp(); };
+      c.pickUp = () => {}; c.decline = () => { hush(); hangUp(); };
+      ring(); setTimeout(talk, 2600); return;
+    }
     if (!c.garage) { showCard('ring', who(c, 'Incoming call…')); ring(); setTimeout(talk, 2200); return; }
     // In the garage there is time to let it ring: pick up, or let them stew.
     c.pickUp = talk;
@@ -426,9 +445,10 @@
   // ---- per-frame bookkeeping ----------------------------------------------------------
   function tick() {
     if (time + .5 < S.lastTime) {           // a new race started
-      endFx(); S.fired = S.fired2 = false; S.first = null; S.active = null; card.style.display = 'none';
+      endFx(); S.fired = S.fired2 = S.called = false; S.first = null; S.active = null; card.style.display = 'none';
     }
     S.lastTime = time;
+    { const d = canCall() ? '' : 'none'; if (callBtn.style.display !== d) callBtn.style.display = d; }
     const inArena = window.arena && window.arena.on;
     if (inArena) { /* the arena places its own calls */ }
     else if (run && !done && count <= 0 && !S.fired && time >= TRIGGER_AT) fire(1);
@@ -449,5 +469,5 @@
     requestAnimationFrame(tick);
   }
   requestAnimationFrame(tick);
-  window.callout = { fire, arenaCall, garageCall, hangUp, showCard, speak, card, who, esc, state: S, mode: effectiveMode };
+  window.callout = { fire, callRival, arenaCall, garageCall, hangUp, showCard, speak, card, who, esc, state: S, mode: effectiveMode };
 })();

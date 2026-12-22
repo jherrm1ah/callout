@@ -20,7 +20,7 @@
   const shown = id => { const e = document.getElementById(id); return !!e && getComputedStyle(e).display !== 'none'; };
   const free = () => garage && !run && !D && !offer && !CO.state.active && !document.hidden &&
     (lscr === 'home' || lscr === 'garage') && !(window.arena && window.arena.on) &&
-    !(window.GARAGE && GARAGE.playing) && !['pm', 'entry', 'arintro', 'arres', 'coSet'].some(shown);
+    !(window.GARAGE && GARAGE.playing) && !['pm', 'entry', 'arintro', 'arres', 'coSet', 'coBook'].some(shown);
 
   const swap0 = swapCar;
   swapCar = function () {
@@ -29,12 +29,12 @@
     return r;
   };
 
-  function call() {
+  function call(who) {
     const all = Object.keys(RV.RIVALS).filter(n => names.includes(n));
     const pool = all.filter(n => n !== lastRival);
-    const rival = (pool.length ? pool : all)[Math.floor(Math.random() * (pool.length || all.length))];
+    const rival = who || (pool.length ? pool : all)[Math.floor(Math.random() * (pool.length || all.length))];
     if (!rival) return false;
-    const ok = CO.garageCall(rival, { car: curCar, grudge: (book[rival] || {}).last, sub: score(rival) },
+    const ok = CO.garageCall(rival, { car: curCar, grudge: (book[rival] || {}).last, sub: score(rival), out: !!who },
       { landed: (o, card) => landed(rival, o, card) });
     if (ok) { lastAt = performance.now(); lastCar = curCar; lastRival = rival; due = 0; }
     return ok;
@@ -43,6 +43,33 @@
   function now() {
     if (!garage || CO.mode() === 'off' || lscr !== 'home' && lscr !== 'garage') return;
     due = performance.now(); asked = true;                  // waits for the entrance show to end, if one is on
+  }
+
+  // ---- the player rings a rival -------------------------------------------------------------
+  const FACE = { NEONDAY: '#d6249f', FRACTAL: '#2a7de1', KADA: '#e8761f', ORBIT: '#6b4de6', VOLT: '#1fa37a' };
+  const book2 = document.createElement('div'); book2.id = 'coBook'; document.getElementById('stage').appendChild(book2);
+  book2.style.cssText = 'position:absolute;inset:0;z-index:38;display:none;align-items:center;justify-content:center;background:#050a14d9;pointer-events:auto';
+  const shut = () => { book2.style.display = 'none'; };
+  book2.onclick = e => { if (e.target === book2) shut(); };
+  /** The phone book: choose who to ring. */
+  function pick() {
+    if (!garage || run || D || CO.state.active) return;
+    if (offer) drop();
+    const off = CO.mode() === 'off';
+    book2.innerHTML = `<div style="width:min(560px,calc(100% - 28px));max-height:calc(100% - 20px);overflow:auto;touch-action:pan-y;box-sizing:border-box;background:#0f1a2c;border:1px solid #ffffff22;border-radius:16px;padding:12px 14px">
+      <div style="display:flex;align-items:center;justify-content:space-between"><b style="font-size:18px">Call a rival</b><button data-x style="padding:6px 14px;border-radius:8px">Close</button></div>
+      <div style="font-size:12px;opacity:.8;margin:2px 0 8px">${off ? 'Rival calls are off. Turn them on in Settings, Rival calls.' : 'Are they as fast as they say? Call their bluff, or bring it and race them.'}</div>
+      ${Object.keys(RV.RIVALS).filter(n => names.includes(n)).map(n => `<div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid #ffffff14">
+        <span style="width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:900;background:${FACE[n] || '#555'}">${CO.esc(n[0])}</span>
+        <span style="flex:1;line-height:1.25"><b>${CO.esc(n)}</b><br><span style="font-size:11px;opacity:.7">${CO.esc(RV.GARAGE[n].car)}${score(n) ? ' · ' + score(n) : ''}</span></span>
+        <button data-r="${CO.esc(n)}" ${off ? 'disabled' : ''} style="padding:9px 18px;border-radius:9px;background:#1f9d55;border-color:#1f9d55;${off ? 'opacity:.4' : ''}">📞 Call</button></div>`).join('')}</div>`;
+    book2.style.display = 'flex';
+    book2.querySelector('[data-x]').onclick = shut;
+    book2.querySelectorAll('[data-r]').forEach(b => { b.onclick = e => {
+      e.stopPropagation(); shut();
+      if (lscr !== 'home' && lscr !== 'garage') go2('home');       // the challenge is answered in the garage
+      call(b.dataset.r);
+    }; });
   }
 
   // ---- the challenge after the call --------------------------------------------------------
@@ -118,5 +145,5 @@
     requestAnimationFrame(watch);
   })();
 
-  window.garageCall = { now, get offer() { return offer; }, get duel() { return D; } };
+  window.garageCall = { now, pick, get offer() { return offer; }, get duel() { return D; } };
 })();
