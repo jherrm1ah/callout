@@ -265,5 +265,10 @@ body.visor .vhide{display:none!important}
     rimC.style.transform = `translate(${(HD.sx * -.25).toFixed(1)}px,${(HD.sy * -.25).toFixed(1)}px) scale(1.03)`; if (now - lastD > 30) { lastD = now; drawVisor(now); }
   }
   requestAnimationFrame(tick);
-  window.COCKPIT = { ST, setMode, MODES, get mode() { return mode; } };
+  // The mirrors show the car from outside: put the roof and skin back and take the cabin away for that one picture.
+  const whole = (w) => {
+    if (!bodyM) return; const id = curCar; bodyM.children.forEach((o) => { if (o.userData && o.userData.roof) o.visible = w; }); if (INT[id]) INT[id].visible = !w; if (WF) WF.visible = !w; if (cur) cur.slv.forEach((o) => { o.visible = !w; });
+    if (id !== 'concept') { if (!whole.l || whole.b !== bodyM) { whole.b = bodyM; whole.l = []; bodyM.traverse((o) => { if (o.isMesh && o.material && o.material.name === 'Paint 1') whole.l.push(o); }); } whole.l.forEach((o) => { const q = o.material.userData.u; if (q) q.value = w ? 0 : 1; }); }
+  };
+  window.COCKPIT = { whole, ST, setMode, MODES, get mode() { return mode; } };
 })();
