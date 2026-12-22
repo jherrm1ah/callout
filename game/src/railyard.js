@@ -21,6 +21,7 @@
     [665, 0, 410], [640, 0, 455], [560, 0, 470], [420, 0, 465], [280, 0, 470], [150, 0, 480], [40, 0, 500], [-80, 0, 470], [-160, 0, 390],
     [-190, 0, 250], [-180, 0, 80], [-170, 0, -80], [-150, 0, -220], [-90, 0, -290], [-20, 0, -280]];
   const RAIL_Z = 405, RAIL_X0 = -400, RAIL_X1 = 850, DECK_Y = 8.6;
+  const SE = 1.5;   // the shortcut is narrower than the circuit: 8.5 m either side
 
   const SC = { built: false, curve: null, a: 0, b: 0, P2: [], D2: [], samples: [], piers: [], onShort: false, swapped: false, keepP: [], keepD: [], train: null };
 
@@ -38,8 +39,9 @@
   // Run fn with the global centre line replaced by another path (for strip()).
   function withPath(pts, tans, L, fn) {
     const keepP = P.slice(), keepD = D.slice(), keepL = len;
+    const keepE = EDGE; EDGE = SE;
     P.length = 0; D.length = 0; P.push(...pts); D.push(...tans); len = L;
-    try { fn(); } finally { P.length = 0; D.length = 0; P.push(...keepP); D.push(...keepD); len = keepL; }
+    try { fn(); } finally { EDGE = keepE; P.length = 0; D.length = 0; P.push(...keepP); D.push(...keepD); len = keepL; }
   }
 
   // ------------------------------------------------------------------ build
@@ -70,21 +72,21 @@
     const fullP = [], fullD = [];
     for (let i = 0; i <= N; i++) { const t = i / N; fullP.push(sc.getPointAt(t)); fullD.push(sc.getTangentAt(t).setY(0).normalize()); }
     withPath(fullP, fullD, scLen, () => {
-      strip([-7, 7], (i) => P[i].y + .015, M({ map: asphalt(), roughness: .8, color: 0xb9b2a6 }), 14);
+      strip([-7, 7], (i) => P[i].y + .015, M({ map: asphalt(7 + SE), roughness: .8, color: 0xb9b2a6 }), 14);
       for (const o of [-7.9, 7]) strip([o, o + .9], (i) => P[i].y + .04, M({ map: kt }), 5);
     });
 
     // Concrete barriers along both roads, open where the roads meet.
-    const bar = []; const put = (p, d, side, next) => { const ox = d.z * side * 8.7, oz = -d.x * side * 8.7, x = p.x + ox, z = p.z + oz; bar.push({ x, z, y: p.y, r: Math.atan2(d.x, d.z), l: Math.hypot(next.x - p.x, next.z - p.z) + .3 }); };
-    for (let i = 0; i < N; i += 3) for (const s of [-1, 1]) { const x = P[i].x + D[i].z * s * 8.7, z = P[i].z - D[i].x * s * 8.7; if (nearRoad(x, z, 8.2, true, false)) continue; put(P[i], D[i], s, P[(i + 3) % N]); }
-    for (let k = 0; k < SC.P2.length - 2; k += 2) for (const s of [-1, 1]) { const p = SC.P2[k], d = SC.D2[k], x = p.x + d.z * s * 8.7, z = p.z - d.x * s * 8.7; if (nearRoad(x, z, 8.2, false, true)) continue; put(p, d, s, SC.P2[k + 2]); }
+    const bar = []; const put = (p, d, side, next, w) => { const ox = d.z * side * w, oz = -d.x * side * w, x = p.x + ox, z = p.z + oz; bar.push({ x, z, y: p.y, r: Math.atan2(d.x, d.z), l: Math.hypot(next.x - p.x, next.z - p.z) + .3 }); };
+    for (let i = 0; i < N; i += 3) for (const s of [-1, 1]) { const w = 8.7 + EDGE, x = P[i].x + D[i].z * s * w, z = P[i].z - D[i].x * s * w; if (nearRoad(x, z, 8.2 + SE, true, false)) continue; put(P[i], D[i], s, P[(i + 3) % N], w); }
+    for (let k = 0; k < SC.P2.length - 2; k += 2) for (const s of [-1, 1]) { const p = SC.P2[k], d = SC.D2[k], w = 8.7 + SE, x = p.x + d.z * s * w, z = p.z - d.x * s * w; if (nearRoad(x, z, 8.2 + EDGE, false, true)) continue; put(p, d, s, SC.P2[k + 2], w); }
     const bt = paint(64, 32, (c) => { c.fillStyle = '#cfccc4'; c.fillRect(0, 0, 64, 32); c.fillStyle = '#b8231c'; for (let x = 0; x < 64; x += 16) c.fillRect(x, 0, 8, 8); for (let i = 0; i < 300; i++) { c.fillStyle = 'rgba(0,0,0,.08)'; c.fillRect(rnd() * 64, rnd() * 32, 2, 2); } });
     const bm = new X.InstancedMesh(new X.BoxGeometry(.6, 1, 1), M({ map: bt, roughness: .85 }), bar.length), q = new X.Object3D();
     bar.forEach((o, k) => { q.position.set(o.x, o.y + .5, o.z); q.rotation.set(0, o.r, 0); q.scale.set(1, 1, o.l); q.updateMatrix(); bm.setMatrixAt(k, q.matrix); });
     bm.castShadow = bm.receiveShadow = true; S.add(bm);
 
     // Start: grandstands and the gantry, like the other circuits.
-    for (const xx of [-9.5, 9.5]) box(.6, 9, .6, steel, xx, 4.5, 0); box(20, .5, .8, steel, 0, 9.2, 0);
+    for (const xx of [-9.5, 9.5]) box(.6, 9, .6, steel, ow(xx), 4.5, 0); box(20 + 2 * EDGE, .5, .8, steel, 0, 9.2, 0);
     stand(1, 6, 10, 100); stand(-1, 4, 30, 70);
 
     // The railway viaduct: brick piers, deck, rails.
@@ -94,13 +96,13 @@
     for (const dz of [-3.6, 3.6]) { const p = new X.Mesh(new X.BoxGeometry(RAIL_X1 - RAIL_X0, .9, .3), bmat); p.position.set(deck.position.x, DECK_Y + 1, RAIL_Z + dz); S.add(p); }
     for (const dz of [-.75, .75]) { const r = new X.Mesh(new X.BoxGeometry(RAIL_X1 - RAIL_X0, .15, .12), steel); r.position.set(deck.position.x, DECK_Y + .68, RAIL_Z + dz); S.add(r); }
     const piers = [];
-    for (let x = RAIL_X0 + 10; x < RAIL_X1; x += 26) if (!nearRoad(x, RAIL_Z, 13)) piers.push(x);
+    for (let x = RAIL_X0 + 10; x < RAIL_X1; x += 26) if (!nearRoad(x, RAIL_Z, 13 + EDGE)) piers.push(x);
     // Portals where roads pass under: piers either side of each road.
     const crossings = [];
     for (let i = 0; i < N; i++) { const z0 = P[i].z - RAIL_Z, z1 = P[(i + 1) % N].z - RAIL_Z; if (z0 * z1 <= 0 && P[i].x > RAIL_X0 && P[i].x < RAIL_X1) crossings.push({ p: P[i], d: D[i], main: true }); }
     let mid = null;
     for (let k = 0; k < SC.P2.length - 1; k++) { const z0 = SC.P2[k].z - RAIL_Z, z1 = SC.P2[k + 1].z - RAIL_Z; if (z0 * z1 <= 0) { mid = { p: SC.P2[k], d: SC.D2[k], main: false }; crossings.push(mid); break; } }
-    for (const c of crossings) for (const s of [-1, 1]) { const ex = c.p.x + c.d.z * s * 10.5 * Math.sign(c.d.z || 1); piers.push(ex); }
+    for (const c of crossings) for (const s of [-1, 1]) { const ex = c.p.x + c.d.z * s * (10.5 + (c.main ? EDGE : SE)) * Math.sign(c.d.z || 1); piers.push(ex); }
     SC.piers = [];
     if (mid) { SC.piers.push({ x: mid.p.x, z: RAIL_Z, hx: 1.3, hz: 3.7 }); piers.push(mid.p.x); }
     const pg = new X.BoxGeometry(2.6, DECK_Y, 7.4), pm = new X.InstancedMesh(pg, bmat, piers.length);
@@ -110,7 +112,7 @@
     // Shortcut signs: board at the turn-in and chevrons through the arches.
     if (mid) {
       const sign = paint(512, 128, (c) => { c.fillStyle = '#0d2a52'; c.fillRect(0, 0, 512, 128); c.strokeStyle = '#fff'; c.lineWidth = 6; c.strokeRect(6, 6, 500, 116); c.fillStyle = '#fff'; c.font = '800 46px Inter,system-ui,sans-serif'; c.textAlign = 'center'; c.fillText('RAILWAY SHORTCUT', 256, 62); c.font = '600 28px Inter,system-ui,sans-serif'; c.fillStyle = '#ffd23a'; c.fillText('CHOOSE AN ARCH  ◀ ▶', 256, 102); });
-      const k = 10, p = SC.P2[k], d = SC.D2[k], side = -1, sx = p.x + d.z * side * 11, sz = p.z - d.x * side * 11;
+      const k = 10, p = SC.P2[k], d = SC.D2[k], side = -1, sx = p.x + d.z * side * (11 + SE), sz = p.z - d.x * side * (11 + SE);
       const s = new X.Mesh(new X.PlaneGeometry(8, 2), new X.MeshBasicMaterial({ map: sign, toneMapped: false, side: X.DoubleSide }));
       s.position.set(sx, 4.4, sz); s.rotation.y = Math.atan2(d.x, d.z) + Math.PI; S.add(s);
       for (const o of [-3.5, 3.5]) box(.25, 3.4, .25, steel, sx + d.z * o * .0 + Math.cos(s.rotation.y) * o, 1.7, sz - Math.sin(s.rotation.y) * o);
@@ -125,9 +127,9 @@
     const spots = [];
     // Stacks hug the circuit: pick a road sample, step out 22-90 m to one side.
     for (let t = 0; t < 6000 && spots.length < 520; t++) {
-      const i = (rnd() * N) | 0, side = rnd() < .5 ? -1 : 1, o = side * (22 + rnd() * 70);
+      const i = (rnd() * N) | 0, side = rnd() < .5 ? -1 : 1, o = side * (22 + EDGE + rnd() * 70);
       const x = P[i].x + D[i].z * o + (rnd() - .5) * 10, z = P[i].z - D[i].x * o + (rnd() - .5) * 10;
-      if (Math.abs(z - RAIL_Z) < 12 || (Math.abs(x) < 60 && z > -120 && z < 140) || nearRoad(x, z, 20)) continue;
+      if (Math.abs(z - RAIL_Z) < 12 || (Math.abs(x) < 60 && z > -120 && z < 140) || nearRoad(x, z, 20 + EDGE)) continue;
       if (spots.some((s) => Math.abs(s.x - x) < 13 && Math.abs(s.z - z) < 13)) continue;
       const rot = rnd() < .5 ? 0 : Math.PI / 2, hgt = 1 + (rnd() * 3 | 0);
       for (let l = 0; l < hgt; l++) spots.push({ x, z, y: l * 2.6 + 1.3, rot, c: ccol[(rnd() * ccol.length) | 0] });
@@ -147,7 +149,7 @@
     // Yard light towers.
     const lt = M({ color: 0x9aa0a6, metalness: .7, roughness: .4 }), lampM = new X.MeshBasicMaterial({ color: 0xfff2cf, toneMapped: false });
     for (let i = 8; i < N; i += 55) for (const sd of [-1, 1]) {
-      const o = sd * 16, x = P[i].x + D[i].z * o, z = P[i].z - D[i].x * o; if (nearRoad(x, z, 12) || Math.abs(z - RAIL_Z) < 8) continue;
+      const o = sd * (16 + EDGE), x = P[i].x + D[i].z * o, z = P[i].z - D[i].x * o; if (nearRoad(x, z, 12 + EDGE) || Math.abs(z - RAIL_Z) < 8) continue;
       box(.5, 22, .5, lt, x, 10.7, z); const hd = box(3.2, 1.1, .5, lampM, x, 22, z); hd.rotation.y = Math.atan2(D[i].x, D[i].z) + Math.PI / 2;
     }
     // The train.
@@ -191,7 +193,7 @@
       const k = i - a;
       if (k >= P2.length - 3) { SC.onShort = false; moveTo(nearestIdx(P, b - 5, b + 15, px, pz)); return; }
       // Back out of the entry the way you came in.
-      if (k < 30) {
+      if (k < 48) {
         const m = nearestIdx(P, a - 6, a + 45, px, pz);
         if (perp(P[m], D[m], px, pz) < perp(P2[k], D2[k], px, pz) - .5) { SC.onShort = false; moveTo(m); }
       }
@@ -202,6 +204,15 @@
   function onEnter() {
     const now = performance.now(); if (now - lastCall < 8000) return; lastCall = now;
     try { vsay('ann', 'sc_me', 2); } catch (e) {}
+  }
+
+  // How far from the centre line the car may go: the wall, except where the two roads overlap and there is none.
+  function limit(off) {
+    if (!SC.onShort || !active()) return HW + .4;
+    const w = 7.4 + SE; if (Math.abs(off) <= w || !SC.swapped) return w;
+    const k = idx - SC.a, n = SC.P2.length; if (k > 60 && k < n - 60) return w;
+    const j = k <= 60 ? nearestIdx(SC.keepP, 0, 50, x, z) : nearestIdx(SC.keepP, n - 51, n - 1, x, z);
+    return perp(SC.keepP[j], SC.keepD[j], x, z) < HW + .4 ? 99 : w;
   }
 
   // Hitting the pier between the arches.
@@ -301,7 +312,7 @@
   try { for (const q in LN) if (LN[q].ann) Object.assign(LN[q].ann, LINES); Object.assign(CD, { sc_me: 10, sc_rival: 10, sc_pier: 4, train: 30 }); } catch (e) {}
 
   window.trackAlt = {
-    get on() { return active(); }, get onShort() { return SC.onShort && active(); }, pose: altPose,
+    get on() { return active(); }, get onShort() { return SC.onShort && active(); }, pose: altPose, limit,
     samplesFor: (c) => (SC.built && SC.curve === c ? SC.samples : []), state: SC, def: DEF,
   };
 })();

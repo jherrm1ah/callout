@@ -28,10 +28,10 @@ body.gun-race.touchui #gauge{right:calc(236px + var(--r));width:112px;height:112
     const c2 = document.createElement('canvas'); c2.width = 128; c2.height = 80; const g2 = c2.getContext('2d'); g2.fillStyle = '#1f9a4d'; g2.fillRect(0, 0, 128, 80); g2.fillStyle = '#fff'; g2.font = '900 25px sans-serif'; g2.textAlign = 'center'; g2.fillText('ARMOUR', 64, 30, 116); g2.fillRect(58, 38, 12, 36); g2.fillRect(46, 50, 36, 12);
     const m2 = new X.MeshStandardMaterial({ map: new X.CanvasTexture(c2), roughness: .6, metalness: .3 }), w2 = new X.MeshBasicMaterial({ color: 0x4dff88, transparent: true, opacity: .9 });
     const m = new X.MeshStandardMaterial({ map: new X.CanvasTexture(c), roughness: .6, metalness: .3 }), d = new X.MeshStandardMaterial({ color: 0x23291f, roughness: .5, metalness: .6 }), w = new X.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .8 });
-    [.12, .34, .56, .78].forEach((u, k) => { for (const o of [-3, 3]) {   // the armour changes sides from stop to stop
+    [.12, .34, .56, .78].forEach((u, k) => { for (const o of [-4.5, 4.5]) {   // the armour changes sides from stop to stop
       const arm = (o > 0) === (k % 2 === 0);
       const i = wrap(L0 + u * N), b = new X.Group(), h = new X.Mesh(halo, arm ? w2 : w), up = new X.Group(); up.add(new X.Mesh(crate, arm ? m2 : m)); const l = new X.Mesh(lid, d); l.position.y = .33; up.add(l); up.position.y = .75; h.position.y = .12; b.add(up, h);
-      b.position.set(P[i].x + D[i].z * o, P[i].y, P[i].z - D[i].x * o); b.rotation.y = Math.atan2(D[i].x, D[i].z); grp.add(b); list.push({ b, up, t: 0, arm });
+      b.position.set(P[i].x + D[i].z * o, P[i].y, P[i].z - D[i].x * o); b.rotation.y = Math.atan2(D[i].x, D[i].z); grp.add(b); list.push({ b, up, t: 0, arm, p: ((i - L0) % N + N) % N, o });
     } });
     S.add(grp); return { grp, list };
   }
@@ -45,7 +45,7 @@ body.gun-race.touchui #gauge{right:calc(236px + var(--r));width:112px;height:112
   }
   function end() {
     if (!G) return; GU.remove(G.me.g); GU.remove(G.it.g); S.remove(G.root); S.remove(G.box.grp); G.box.grp.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });
-    G = null; K.fire = false; hudE.style.display = 'none'; document.body.classList.remove('gun-race');
+    G.b.want = null; G = null; K.fire = false; hudE.style.display = 'none'; document.body.classList.remove('gun-race');
   }
 
   // ------------------------------------------------------------------ the fight
@@ -77,6 +77,11 @@ body.gun-race.touchui #gauge{right:calc(236px + var(--r));width:112px;height:112
         if (Math.random() < dt * 22) { const s = puffs[pi++ % puffs.length]; s.position.set(f.x + (Math.random() - .5), f.y + 1.1, f.z + (Math.random() - .5)); s.scale.setScalar(1.2); s.material.opacity = .8; s.material.color.setHex(0x33363b); }
         if (!f.dead) { f.hp = 100; f.safe = SAFE; if (f === me) { GU.own('clamp', .7); msg('REPAIRED', 'Back in it'); } }
       }
+    }
+    // The rival steers for the box it needs: armour when hurt, bullets otherwise.
+    b.want = null; if (go && !it.dead) for (const c of G.box.list) {
+      const ahead = ((c.p - b.p) % N + N) % N * len / N; if (c.t > 0 || ahead > 70) continue;
+      if (c.arm ? it.hp <= 60 : it.rds < MAXR - BOX && (b.want == null || it.hp > 60)) b.want = c.o;
     }
     if (go) { gun(me, it, dt, true); gun(it, me, dt, false); } else for (const f of [me, it]) GU.aim(f.rig, 0, 0, dt, false);
     G.sys.tick(dt, (s, x0, z0, x1, z1) => {

@@ -79,9 +79,9 @@
     for (let k = 0; k < n; k++) {
       const u = (k + .5) / n, p = curve.getPointAt(u), t = curve.getTangentAt(u);
       const nrm = new X.Vector3(-t.z, 0, t.x).normalize(), side = k % 2 ? 1 : -1;
-      const at = p.clone().addScaledVector(nrm, side * 17);
+      const at = p.clone().addScaledVector(nrm, side * (17 + EDGE));
       // keep clear of every stretch of road (hairpins and crossovers pass close)
-      if (road.some(r => Math.hypot(r.x - at.x, r.z - at.z) < 13)) continue;
+      if (road.some(r => Math.hypot(r.x - at.x, r.z - at.z) < 13 + EDGE)) continue;
       if (Math.hypot(at.x, at.z) < 30) continue;   // leave the start line to the gantry and tower
       const gy = groundY(at.x, at.z, p.y);
       const face = Math.atan2(-nrm.x * side, -nrm.z * side);   // turn towards the track
@@ -214,10 +214,10 @@
   function layout() {
     laidFor = curve;
     S.updateMatrixWorld(true);   // raycasts read world matrices; on the first frame nothing has rendered yet
-    const ty = groundY(-11, 16, 0);
-    tower.position.set(-11, ty, 16); tower.rotation.y = 2.55;   // screen turned towards cars on the approach (they come from -z)
-    const fy = groundY(-8.6, -.5, 0);
-    flag.position.set(-8.6, fy + 5.6, -.5); flag.rotation.y = -Math.PI / 2;
+    const ty = groundY(ow(-11), 16, 0);
+    tower.position.set(ow(-11), ty, 16); tower.rotation.y = 2.55;   // screen turned towards cars on the approach (they come from -z)
+    const fy = groundY(ow(-8.6), -.5, 0);
+    flag.position.set(ow(-8.6), fy + 5.6, -.5); flag.rotation.y = -Math.PI / 2;
     placeFloodlights(); applyTime();
   }
 
@@ -253,7 +253,7 @@
       const before = show; show -= dt;
       if (Math.floor(before * 2.2) !== Math.floor(show * 2.2)) {
         // over the straight ahead of the line, where a finishing driver is looking
-        const sx = (Math.random() < .5 ? -1 : 1) * (12 + Math.random() * 22);
+        const sx = (Math.random() < .5 ? -1 : 1) * (16 + Math.random() * 22);
         burst(sx, 22 + Math.random() * 10, 70 + Math.random() * 90);
       }
     }

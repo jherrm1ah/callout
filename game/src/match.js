@@ -250,8 +250,8 @@
     const n = M.net.get(id); if (!n || !window.LOOKS) return; const L = window.LOOKS.clean(d), key = JSON.stringify(L); if (n.look === key) return; n.look = key;
     n.b.look = L; window.LOOKS.dress(n.b, L.car || n.b.car || 'concept', L); if (window.arena && window.arena.on) window.arena.regear(n.b);
   }
-  // Grid: the humans line up behind the rivals, two by two.
-  const gridSlot = (j) => ({ p: -10 - 3 * j, off: j % 2 ? 3.5 : -3.5 });
+  // Grid: the humans line up behind the rivals in the painted boxes.
+  const gridSlot = (j) => { const row = M.ai.length + j; return { p: -Math.round((6 + row * 7) * N / len), off: row % 2 ? -GRID : GRID }; };
   function placeMe() {
     const s = gridSlot(M.meIdx), i = wrap(L0 + s.p);
     prog = s.p; idx = i; x = P[i].x + D[i].z * s.off; z = P[i].z - D[i].x * s.off; h = va = Math.atan2(D[i].x, D[i].z); v = 0; first = true;
