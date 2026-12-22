@@ -16,7 +16,7 @@ body.gun-race.touchui #gauge{right:calc(236px + var(--r));width:112px;height:112
 #grh .m{position:absolute;left:0;right:0;top:30%;text-align:center;font-size:26px;font-weight:900;font-style:italic;text-shadow:0 2px 10px #000;opacity:0;transition:opacity .25s}#grh .m small{display:block;position:static;max-width:none;margin:2px 0 0;text-align:center;font-size:13px;font-style:normal;font-weight:700}
 #grh button{position:absolute;right:calc(158px + var(--r));bottom:calc(88px + var(--b));width:66px;height:66px;border-radius:50%;border:2px solid #fff6;background:#0b1220aa;color:#fff;font-weight:800;font-size:13px;pointer-events:auto;touch-action:none;padding:0;margin:0}#grh button:active{background:#c8321e}`; document.head.appendChild(css);
   const hudE = $e('div', '', st, `<div class="lk"></div><div class="p"><div>YOU<div class="b"><i></i></div></div><div class="n"><b></b><small>BULLETS</small></div><div class="r"><span></span><div class="b"><i></i></div></div></div><div class="m"></div><button>FIRE</button>`); hudE.id = 'grh';
-  const q = (s) => hudE.querySelector(s), bars = hudE.querySelectorAll('.b i'), fb = q('button');
+  const q = (s) => hudE.querySelector(s), bars = hudE.querySelectorAll('.b i'), fb = q('button'); fb.id = 'grFire';
   fb.onpointerdown = (e) => { e.preventDefault(); K.fire = true; tap(); }; fb.onpointerup = fb.onpointercancel = fb.onpointerleave = () => { K.fire = false; };
   let msgT = 0; const msg = (t, sub, col) => { const m = q('.m'); m.innerHTML = `${t}<small>${sub || ''}</small>`; m.style.color = col || '#fff'; m.style.opacity = 1; msgT = performance.now() + 1700; };
 

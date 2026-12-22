@@ -140,7 +140,7 @@ body.touchui #gauge{right:calc(150px + var(--r));width:136px;height:136px;bottom
     const gear = v < -.5 ? 'R' : Math.abs(v) < .3 && rpm < 1300 ? 'N' : String(G + 1);
     const kmh = Math.round(Math.abs(v) * 3.6);
     const showG = !garage && !inside && !(g('lscr') === 'menu' && !run);
-    const menuOpen = (() => { const m = document.getElementById('m'); return m && getComputedStyle(m).display !== 'none'; })();
+    const menuOpen = (() => { const m = document.getElementById('m'); return !stage.classList.contains('arr') && m && getComputedStyle(m).display !== 'none'; })();
     gauge.style.display = showG && !menuOpen ? '' : 'none';
     if (now - lastDraw > 33) {
       lastDraw = now;

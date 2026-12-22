@@ -56,13 +56,14 @@
   // ---- touch: buttons, a sliding pad, or tilting the phone
   const cl = $('cl'), cr = $('cr'), slide = document.createElement('div'); slide.id = 'slide'; slide.innerHTML = '<i></i>'; $('stage').appendChild(slide);
   const css = document.createElement('style'); css.textContent = `#slide{position:absolute;left:calc(14px + var(--l));bottom:calc(16px + var(--b));width:220px;height:88px;border-radius:44px;background:#0b122088;border:2px solid #fff4;display:none;touch-action:none;z-index:5}
-#slide i{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px;border-radius:50%;background:#e8761fcc;border:2px solid #fff8}
+#slide i{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px;border-radius:50%;background:#ffffffd0;border:2px solid #fff8}
 #ctl{position:absolute;inset:0;z-index:60;display:none;overflow:auto;background:#050810e8;color:#eef2f7;font:13px/1.4 Inter,system-ui,sans-serif;text-align:left}
 #ctl .w{max-width:760px;margin:0 auto;padding:calc(18px + var(--t)) 18px calc(24px + var(--b))}#ctl h2{margin:0;font-size:26px;font-style:italic;font-weight:900}#ctl h3{margin:20px 0 6px;font-size:12px;letter-spacing:2px;opacity:.65}
 #ctl .r{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #fff1}#ctl .r span{flex:1}#ctl button{min-width:96px;padding:8px 10px;border-radius:8px;border:1px solid #fff3;background:#121b2c;color:#fff;font:600 12px Inter,system-ui,sans-serif;margin:0;cursor:pointer}
-#ctl button.on{background:#fff;color:#0b1220;border-color:#fff}#ctl input[type=range]{width:180px;accent-color:#fff}#ctl .v{flex:0 0 52px!important;text-align:right}#ctl .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:0 26px}#stage.arr>*{visibility:hidden!important}#stage.arr>canvas{visibility:visible!important}#stage.arr>#arrV,#stage.arr>#arrB{visibility:visible!important}#arrV{position:absolute;inset:0;z-index:70;background:#050810d9 linear-gradient(#ffffff08 1px,#0000 1px) 0 0/40px 40px;touch-action:none}
-#stage.arr #cl,#stage.arr #cr,#stage.arr #slide,#stage.arr .arrT{visibility:visible!important;z-index:71!important}#stage.arr #arh{display:block!important;z-index:71!important}#stage.arr #arh *{visibility:hidden}#stage.arr #arh .tb{display:flex!important}#stage.arr #arh .tb button{visibility:visible}#stage.arr #coCall{display:block!important}
-.arrS{outline:3px solid #ffb02e!important;outline-offset:3px}#arrB{position:absolute;z-index:72;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px 14px;border-radius:14px;background:#0f1a2cf2;border:1px solid #fff3;font:600 13px system-ui,sans-serif}
+#ctl button.on{background:#fff;color:#0b1220;border-color:#fff}#ctl input[type=range]{width:180px;accent-color:#fff}#ctl .v{flex:0 0 52px!important;text-align:right}#ctl .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:0 26px}#stage.arr>#m,#stage.arr>#ctl,#stage.arr>#pm{visibility:hidden!important}#arrV{position:absolute;inset:0;z-index:70;background:#05081040;touch-action:none}
+#stage.arr #cl,#stage.arr #cr,#stage.arr .arrT{z-index:71!important}#stage.arr .arrT{outline:1.5px dashed #ffffffb0;outline-offset:2px}#stage.arr #pz,body:not(.arena-on) #stage.arr #coCall{display:block!important}#stage.arr>#arh{z-index:71!important}body.gun-race #stage.arr>#grh{display:block!important;z-index:71!important}#stage.arrG #arh .tb button:not(.arrS){filter:opacity(.6)}
+#stage.arrG #arh{display:block!important;z-index:71!important}#stage.arrG #arh *{visibility:hidden}#stage.arrG #arh .tb{display:flex!important}#stage.arrG #arh .tb button{visibility:visible}
+#stage.arr .arrS{outline:3px solid #4dd8ff!important;outline-offset:3px}#arrB{position:absolute;z-index:72;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px 14px;border-radius:14px;background:#0f1a2cf2;border:1px solid #fff3;font:600 13px system-ui,sans-serif}
 #arrB .g{display:flex;gap:6px;align-items:center}#arrB i{font-style:normal;opacity:.8;min-width:44px;text-align:center}#arrB button{padding:8px 12px;border-radius:8px;min-width:40px;background:#16233a}#arrB button.on{background:#fff;color:#0b1220;border-color:#fff}
 #ctl .top{display:flex;justify-content:space-between;align-items:center;gap:10px}`; document.head.appendChild(css);
   const knob = slide.firstChild; const mv = (e) => { const r = slide.getBoundingClientRect(), rot = $('stage').classList.contains('rot'), u = rot ? (e.clientY - r.top) / r.height : (e.clientX - r.left) / r.width, k = Math.max(-1, Math.min(1, (u - .5) * 2.5)); analog = -k; knob.style.left = 50 + k * 36 + '%'; };
@@ -77,8 +78,8 @@
     cl.style.display = C.touch === 'buttons' ? '' : 'none'; slide.style.display = touch && C.touch === 'slide' && (!garage || arranging) ? 'block' : 'none'; arrange();
   }
   // ---- where each touch button sits: drag it anywhere, make it bigger or smaller
-  const NAMES = { left: 'Steer left', right: 'Steer right', slide: 'Slide pad', up: 'Gas', down: 'Brake', drift: 'Drift', nitro: 'Nitro', fire: 'Arena: fire', skill: 'Arena: skill', view: 'View', call: 'Call rival' };
-  const thing = (k) => k === 'slide' ? slide : k === 'call' ? $('coCall') : k === 'view' ? (typeof vb === 'undefined' ? null : vb) : document.querySelector(k === 'fire' || k === 'skill' ? `#arh [data-a=${k}]` : `[data-k=${k}]`);
+  const NAMES = { left: 'Steer left', right: 'Steer right', slide: 'Slide pad', up: 'Gas', down: 'Brake', drift: 'Drift', nitro: 'Nitro', fire: 'Fire', skill: 'Skill', view: 'View', pause: 'Pause', call: 'Call rival', gear: 'Gear − / +' };
+  const thing = (k) => k === 'slide' ? slide : k === 'call' ? $('coCall') : k === 'pause' ? $('pz') : k === 'gear' ? $('gbox') : k === 'view' ? (typeof vb === 'undefined' ? null : vb) : document.querySelector(k === 'fire' || k === 'skill' ? `#arh [data-a=${k}]` : `[data-k=${k}]`);
   const outer = (k) => /^(left|right|up|down|drift|nitro|slide)$/.test(k) ? C.size / 100 : 1;      // these already carry the overall size
   const SEE = ['left', 'right', 'slide', 'up', 'down', 'drift', 'nitro', 'fire', 'skill'];
   function arrange() {
@@ -87,24 +88,30 @@
       const e = thing(k); if (!e) continue; const [dx, dy, s] = place[k] || [0, 0, 1], o = outer(k);
       e.style.translate = dx || dy ? `${(dx * w / o).toFixed(1)}px ${(dy * h / o).toFixed(1)}px` : ''; e.style.scale = s === 1 ? '' : s;
       if (SEE.includes(k)) e.style.opacity = C.opacity === 100 ? '' : C.opacity / 100;
+      if (k === 'fire' && $('grFire')) for (const q of ['translate', 'scale', 'opacity']) $('grFire').style[q] = e.style[q];      // the gun race's copy
     }
   }
   addEventListener('resize', () => setTimeout(arrange, 0));
+  const seen = (k) => k === 'fire' && document.body.classList.contains('gun-race') && $('grFire') || thing(k);        // gun races show their own fire button, which copies this one
   let arranging = false, stopArranging = null;
+  // The buttons are moved over the real race screen: the paused race itself, or, from the garage, the car on the grid.
+  let preview = false;
+  const inMatch = () => !!(window.privateMatch && (privateMatch.state.active || privateMatch.state.battle));
   function startArranging() {
-    if (arranging) return; const st = $('stage'), keep = JSON.stringify(place), bar = document.createElement('div'), veil = document.createElement('div');
-    arranging = true; let sel = null, drag = null; veil.id = 'arrV'; bar.id = 'arrB'; st.append(veil, bar); st.classList.add('arr'); pg.style.display = 'none'; layout();
+    if (arranging) return; preview = garage; if (preview) { garage = false; reset(); ui(); }
+    const st = $('stage'), keep = JSON.stringify(place), bar = document.createElement('div'), veil = document.createElement('div');
+    arranging = true; let sel = null, drag = null; veil.id = 'arrV'; bar.id = 'arrB'; st.append(veil, bar); st.classList.add('arr'); st.classList.toggle('arrG', preview); for (const k in NAMES) { const e = seen(k); if (e && e.offsetWidth > 9) e.classList.add('arrT'); } pg.style.display = 'none'; layout();
     const at = (x, y) => st.classList.contains('rot') ? [y, innerWidth - x] : [x, y];              // page to stage
     const box = (e) => { const b = e.getBoundingClientRect(), p = at(b.left, b.top), q = at(b.right, b.bottom); return [Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.abs(p[0] - q[0]), Math.abs(p[1] - q[1])]; };
     const keepIn = (k) => {                                                                         // never lose a button off the screen
-      const e = thing(k), b = box(e), w = st.clientWidth, h = st.clientHeight, t = place[k]; if (!b[2] || !t) return;
+      const e = seen(k), b = box(e), w = st.clientWidth, h = st.clientHeight, t = place[k]; if (!b[2] || !t) return;
       t[0] += (Math.max(0, -b[0]) - Math.max(0, b[0] + b[2] - w)) / w; t[1] += (Math.max(0, -b[1]) - Math.max(0, b[1] + b[3] - h)) / h; arrange();
     };
     const put = () => { try { save('apex-layout', JSON.stringify(place)); } catch (e) {} };
-    const keys = () => Object.keys(NAMES).filter((k) => { const e = thing(k); return e && e.getClientRects().length; });
-    const mark = () => { for (const k in NAMES) { const e = thing(k); if (e) e.classList.toggle('arrS', k === sel); } };
+    const keys = () => Object.keys(NAMES).filter((k) => { const e = seen(k); return e && e.offsetWidth > 9 && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden'; });
+    const mark = () => { for (const k in NAMES) { const e = seen(k); if (e) e.classList.toggle('arrS', k === sel); } };
     const clear = () => {                                                                           // the box sits where it covers the fewest buttons
-      const w = bar.offsetWidth, h = bar.offsetHeight, W = st.clientWidth, H = st.clientHeight, bs = keys().map((k) => box(thing(k))); let best = null;
+      const w = bar.offsetWidth, h = bar.offsetHeight, W = st.clientWidth, H = st.clientHeight, bs = keys().map((k) => box(seen(k))); let best = null;
       for (const fy of [.5, .24, .76]) for (const fx of [.5, .34, .66]) {
         const x = Math.max(w / 2 + 4, Math.min(W - w / 2 - 4, fx * W)), y = Math.max(h / 2 + 4, Math.min(H - h / 2 - 4, fy * H));
         const over = bs.reduce((n, b) => n + Math.max(0, Math.min(b[0] + b[2], x + w / 2) - Math.max(b[0], x - w / 2)) * Math.max(0, Math.min(b[1] + b[3], y + h / 2) - Math.max(b[1], y - h / 2)), 0);
@@ -123,18 +130,21 @@
     const eat = (e) => { if (!drag && bar.contains(e.target)) return false; e.preventDefault(); e.stopPropagation(); return true; };
     const dn = (e) => {
       if (!eat(e) || (drag && !e.isPrimary)) return; const [x, y] = at(e.clientX, e.clientY);
-      const hit = keys().map((k) => { const b = box(thing(k)); return [k, Math.hypot(Math.max(b[0] - x, 0, x - b[0] - b[2]), Math.max(b[1] - y, 0, y - b[1] - b[3])), b[2] * b[3]]; }).filter((q) => q[1] < 14).sort((a, b) => a[1] - b[1] || a[2] - b[2])[0];
+      const hit = keys().map((k) => { const b = box(seen(k)); return [k, Math.hypot(Math.max(b[0] - x, 0, x - b[0] - b[2]), Math.max(b[1] - y, 0, y - b[1] - b[3])), b[2] * b[3]]; }).filter((q) => q[1] < 14).sort((a, b) => a[1] - b[1] || a[2] - b[2])[0];
       sel = hit ? hit[0] : null; if (hit) { place[sel] = place[sel] || [0, 0, 1]; drag = { id: e.pointerId, x, y, a: place[sel][0], b: place[sel][1] }; } show(); bar.style.opacity = drag ? .15 : '';
     };
     const mvd = (e) => { if (!eat(e) || !drag || e.pointerId !== drag.id) return; const [x, y] = at(e.clientX, e.clientY), t = place[sel]; t[0] = drag.a + (x - drag.x) / st.clientWidth; t[1] = drag.b + (y - drag.y) / st.clientHeight; arrange(); keepIn(sel); };
     const upd = (e) => { if (eat(e) && drag && e.pointerId === drag.id) { drag = null; bar.style.opacity = ''; clear(); } }, EV = [['pointerdown', dn], ['pointermove', mvd], ['pointerup', upd], ['pointercancel', upd], ['click', eat]];
     for (const [n, f] of EV) st.addEventListener(n, f, true);
-    function end() { for (const [n, f] of EV) st.removeEventListener(n, f, true); sel = null; mark(); arranging = false; stopArranging = null; veil.remove(); bar.remove(); st.classList.remove('arr'); layout(); open(); }
+    function end() { for (const [n, f] of EV) st.removeEventListener(n, f, true); sel = null; mark(); for (const k in NAMES) { const e = seen(k); if (e) e.classList.remove('arrT'); }
+      arranging = false; stopArranging = null; veil.remove(); bar.remove(); st.classList.remove('arr', 'arrG'); const begun = run || inMatch() && preview;
+      if (preview && !begun) { garage = true; ui(); } preview = false; layout(); if (!begun) open();
+    }
     stopArranging = end; show();
   }
   let autoOn = false;
   function frame() {
-    pad();
+    pad(); if (arranging && run) stopArranging();               // a friend's match started meanwhile
     if (touch && C.auto) { const want = run && !K.down; if (want !== autoOn) { autoOn = want; K.up = want; } }
     if (touch) slide.style.visibility = garage && !arranging ? 'hidden' : '';
     requestAnimationFrame(frame);
@@ -171,6 +181,6 @@ ${touch ? '' : TOUCH}<h3>GAMEPAD</h3><p style="margin:0;opacity:.8">${padOn ? 'C
   try { btn('Controls', $('m'), open); } catch (e) {}
   window.CONTROLS = { save: store, steer: steerNow, rate, open, label, bind, cfg: C, place, arrange: startArranging, get pad() { return padOn; } };
   if (window.arenaMount) window.arenaMount();       // its touch buttons can be arranged too
-  for (const k of ['view', 'call']) { const e = thing(k); if (e) e.classList.add('arrT'); }
+setTimeout(arrange, 0);             // the pause button is made later
   layout(); requestAnimationFrame(frame);
 })();
