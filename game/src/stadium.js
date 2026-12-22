@@ -1192,8 +1192,9 @@ ${AR.net ? '' : '<button style="background:#e8761f;color:#fff" data-again>Battle
     if (!AR.on || e.repeat) return; const k = e.key.toLowerCase();
     if (k === 'f') { fire(AR.F[0]); e.preventDefault(); } else if (k === 'e') { skill(AR.F[0]); e.preventDefault(); }
   });
-  // Menu entry.
-  try { const b = btn('Stadium Battle', $('m'), () => intro()); b.style.background = 'linear-gradient(90deg,#ff5a1c,#e8761f)'; b.style.color = '#fff'; b.style.fontWeight = '800'; } catch (e) {}
+  // Menu entries: this one, and the card on the Events screen.
+  window.arenaIntro = intro;
+  try { const b = btn('Stadium Battle', $('m'), () => intro()); b.classList.add('gbk'); b.style.background = 'linear-gradient(90deg,#ff5a1c,#e8761f)'; b.style.color = '#fff'; b.style.fontWeight = '800'; } catch (e) {}
   if (/[?&]arena\b/.test(location.search)) { const t = setInterval(() => { if (!$('go').disabled) { clearInterval(t); intro(); } }, 300); }
 
   Object.assign(AR, { enter, leave, intro, fire, skill, damage, knockout, respawn, take, finish, gearUp, buyGear, mountGear, rivalGear, regear: (b) => { const f = AR.F.find((q) => q.b === b); if (f) { f.gear = (b.look || {}).gear || null; f.car = (b.look || {}).car || f.car; wear(f); } }, comboName, SK, WP, CRATES, PIL, center: { x: AX, z: AZ }, standings });

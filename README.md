@@ -27,6 +27,8 @@ Each rival has a tell when bluffing (a word they use, a habit of speech). The ga
 
 Your reads against each rival (right / total) show in the **Rival calls** panel and after every call.
 
+**You can call them too.** **Call a rival** on the Home and Events screens opens the phone book: ring any of the five, call their bluff or bring it, then race them for the prize. In a race, **Call rival** rings the driver nearest to you, once per race.
+
 ### The garage challenge
 
 Pick a car in the garage and, a few seconds later, a rival may ring to mock **that car** and call you out: "You went with the Mantis. Cute. Does it bite?" Every car has its own jibes, and every rival has their own claims. Listen to the claim, not the jibe: that is where the tell is. Answer **bluff** or **bring it** and the duel starts straight from the garage, one against one, against that rival in their own car.
