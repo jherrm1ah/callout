@@ -1,7 +1,8 @@
 // Stadium Battle: six cars in one of five arenas (arenas.js), three minutes, most knockouts wins.
 //
 // Strategy comes from three layers:
-//  - Mystery crates hand out one weapon at a time (missiles, machine gun, mines,
+//  - Every car has a roof gun that aims by itself at whoever is in front (gun.js) and can run
+//    out of bullets. Mystery crates hold bullets and one weapon at a time (missiles, mines,
 //    shield, shockwave) or a repair, so the map is a fight over crate spawns.
 //  - Every car has its own special skill that charges over time and faster when
 //    you deal or take damage: Car Concept turns into a walking Titan mech,
@@ -54,12 +55,14 @@
     shield: { n: 'SHIELD DEFENCE', col: '#5fb8ff', d: 'A shield that switches on by itself when you drop below 35 health, once per life.', fx: (l) => l ? `${1 + l} s emergency shield` : 'No shield' },
     armour: { n: 'ARMOUR PLATING', col: '#c8d2e0', d: 'Steel plates. Every hit hurts less.', fx: (l) => l ? `${8 * l}% less damage taken` : 'Stock body' },
     ram: { n: 'RAM BARS', col: '#ff5a1c', d: 'A reinforced nose for driving into people.', fx: (l) => l ? `${15 * l}% more ram damage` : 'Stock bumper' },
-    rack: { n: 'WEAPON RACK', col: '#ffd23a', d: 'Start every life with a weapon already loaded.', fx: (l) => ['Start unarmed', 'Start with a machine gun', 'Start with 2 missiles', 'Start with 3 missiles'][l] },
+    rack: { n: 'WEAPON RACK', col: '#ffd23a', d: 'More bullets for the gun, and missiles, every life.', fx: (l) => ['Start with 40 bullets', 'Start with 100 bullets', '100 bullets and 2 missiles', '100 bullets and 3 missiles'][l] },
   };
   const GCOST = [1000, 2000, 3500], SCOST = [1500, 3000, 5000];
   const gearOf = () => { const q = (g('cfg', {}) || {}).gear || {}, o = {}; for (const k in GEAR) o[k] = lvl(q[k]); return o; };
   // Every new life starts with the rack's weapon and a fresh emergency shield.
-  const armUp = (f) => { const r = f.gear ? f.gear.rack : 0; f.autoSh = !!(f.gear && f.gear.shield); if (r && !f.w) { f.w = r === 1 ? 'gun' : 'missile'; f.ammo = r === 1 ? 1 : r; } };
+  const armUp = (f) => { const r = f.gear ? f.gear.rack : 0; f.autoSh = !!(f.gear && f.gear.shield); f.rds = f.net ? 999 : Math.max(f.rds | 0, r ? 100 : 40); f.gunT = 0; if (f.net) return; if (!f.w) { if (r > 1) { f.w = 'missile'; f.ammo = r; } else idleW(f); } };
+  // Between special weapons a car goes back to its gun, for as long as there are bullets.
+  const MAXR = 150, idleW = (f) => { f.w = f.rds > 0 ? 'gun' : null; f.ammo = f.w ? 1 : 0; };
   // Rivals gear up as well: about as much as you have (in a private match, the same everywhere: one of each kind by slot),
   // spent the way each car likes to fight.
   const TASTE = { b8k: ['armour', 'ram', 'shield', 'rack'], auron: ['ram', 'ram', 'armour', 'rack'], b8v: ['rack', 'armour', 'shield', 'ram'], veyronis: ['rack', 'shield', 'armour', 'ram'], b8z: ['shield', 'rack', 'armour', 'ram'], concept: ['armour', 'rack', 'ram', 'shield'], fiend: ['ram', 'armour', 'rack', 'shield'], vanta: ['rack', 'ram', 'shield', 'armour'], razor: ['ram', 'rack', 'armour', 'shield'], mantis: ['rack', 'shield', 'armour', 'ram'], brute: ['armour', 'ram', 'shield', 'rack'], kestrel: ['shield', 'ram', 'rack', 'armour'] };
@@ -68,7 +71,7 @@
     let pts = AR.net ? 2 : Math.max(0, Math.min(12, mine + (f.i % 3) - 1)); for (let k = 0; pts > 0 && k < 40; k++) { const q = t[k % 4]; if (o[q] < 3) { o[q]++; pts--; } } return o;
   }
   // Put the gear on the car as real parts.
-  const wear = (f) => { if (window.GEARKIT) window.GEARKIT.fit(f.g, f.car, f.gear); };
+  const wear = (f) => { if (window.GEARKIT) window.GEARKIT.fit(f.g, f.car, f.gear); f.rig = window.GUN.fit(f.g, f.car, f.gear); };
   const lvl = (n) => clamp(n | 0, 0, 3), chg = (f) => 1 + .15 * (f.slv || 0);
   // Two teammates' skills within COMBO_MS of each other set off a combined strike, named for the pair.
   const COMBO_MS = 4000, REVIVE_T = 2, REVIVE_R = 6.5;
@@ -167,7 +170,7 @@
   function sfx(kind, x, z, vol = 1) {
     const A = g('A'), sn = g('snd'); if (!A || !sn || A.state !== 'running') return;
     const t = A.currentTime, out = A.createGain(), pan = A.createPanner();
-    Object.assign(pan, { panningModel: 'HRTF', distanceModel: 'inverse', refDistance: 8, rolloffFactor: 1.2, maxDistance: 400 });
+    Object.assign(pan, { panningModel: /^(gun|ping|thud)$/.test(kind) ? 'equalpower' : 'HRTF', distanceModel: 'inverse', refDistance: 8, rolloffFactor: 1.2, maxDistance: 400 });
     if (pan.positionX) { pan.positionX.value = x; pan.positionY.value = 1; pan.positionZ.value = z; } else pan.setPosition(x, 1, z);
     out.connect(pan); pan.connect(sn.out);
     const nb = AR.nb || (AR.nb = (() => { const b = A.createBuffer(1, A.sampleRate, A.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; })());
@@ -177,7 +180,8 @@
       case 'boom': noise(900, 'lowpass', 1.4, 1.4).frequency.exponentialRampToValueAtTime(120, t + 1); tone('sine', 90, 30, .8, .9); break;
       case 'big': noise(700, 'lowpass', 2.2, 1.8).frequency.exponentialRampToValueAtTime(80, t + 1.6); tone('sine', 70, 25, 1.4, 1.2); break;
       case 'launch': noise(2500, 'bandpass', .7, .7, 2).frequency.exponentialRampToValueAtTime(600, t + .6); break;
-      case 'gun': noise(3000, 'bandpass', .05, .9, 1.5); tone('square', 180, 90, .04, .25); break;
+      case 'gun': window.GUN.play(A, out, 'shot', vol); break;
+      case 'ping': case 'thud': window.GUN.play(A, out, kind, vol); break;
       case 'hit': noise(4000, 'highpass', .08, .5); break;
       case 'crash': noise(1800, 'bandpass', .35, 1.1, .8); tone('triangle', 240, 80, .2, .4); break;
       case 'pickup': tone('sine', 660, 1320, .18, .35); tone('sine', 990, 1980, .22, .2); break;
@@ -234,7 +238,7 @@
     // The same grid slot for each car in every game: humans in room order, then the AI by slot.
     const slot = (f, k) => { if (!AR.net || !AR.net.members) return k; const key = f.me ? AR.net.myKey : (f.b.net || ''); const h = AR.net.members.indexOf(key); return h >= 0 ? h : k; };
     F.forEach((f, k) => { const s = spawnAt(slot(f, k)); Object.assign(f, { x: s.x, z: s.z, h: s.h, v: 0, kx: 0, kz: 0, hp: 100, alive: true, rt: 0, inv: 2, w: null, ammo: 0, gunT: 0, gunCd: 0, sk: .25, titan: 0, inferno: 0, shield: 0, emp: 0, slow: 0, stun: 0, ko: 0, deaths: 0, dmg: 0, revs: 0, revT: 0, skAt: 0, slv: f.me ? lvl((g('UP', {}) || {}).skill) : 0, last: null, padCd: 0, lift: 0, ai: f.ai ? { re: 0, goal: null, tgt: null, fd: .3 + Math.random() * .4, top: 29 + Math.random() * 4, ski: 0 } : null }); });
-    F.forEach((f) => { f.gear = f.me ? gearOf() : f.net ? (f.b.look || {}).gear || null : rivalGear(f); if (!f.net) armUp(f); wear(f); });
+    F.forEach((f) => { f.gear = f.me ? gearOf() : f.net ? (f.b.look || {}).gear || null : rivalGear(f); f.rds = 0; armUp(f); wear(f); if (f.rig) f.rig.up = -.4; });
     F.forEach((f) => { f.key = f.me ? (AR.net ? AR.net.myKey : 'me') : (f.b.net || 'ai' + (f.i - 1)); });
     // Team battle: the humans, topped up to three with AI allies (the same AI in every game), against the rest.
     if (AR.team) {
@@ -330,13 +334,13 @@
   function fire(f, remote) {
     if (!f.alive || !f.w || f.emp > 0 || AR.count > 0 || AR.over) return;
     const w = f.w;
-    if (AR.net && !remote && owns(f)) AR.net.send({ k: 'fire', f: f.i, w, t: (nearestAhead(f, 70, .9) || {}).i });
+    if (AR.net && !remote && owns(f)) AR.net.send({ k: 'fire', f: f.i, w, t: (nearestAhead(f, 70, .9) || {}).i, l: f.ai ? 1 : 0 });
     if (w === 'missile') {
       const tg = remote && remote.t != null ? AR.F[remote.t] : nearestAhead(f, 70, .9);
       const m = new X.Mesh(AR.missileG, AR.missileM); G0.add(m);
       AR.proj.push({ m, o: f, x: f.x + Math.sin(f.h) * 2.5, z: f.z + Math.cos(f.h) * 2.5, h: f.h, sp: 52, tg, life: 3 });
       sfx('launch', f.x, f.z); f.ammo--;
-    } else if (w === 'gun') { f.gunT = 2.6; f.ammo--; }
+    } else if (w === 'gun') { if (f.rds <= 0) return; f.gunT = f.ai || (remote && remote.long) ? .85 : .34; }
     else if (w === 'mines') {
       const m = new X.Mesh(AR.mineG, AR.mineM); const l = new X.Mesh(new X.SphereGeometry(.12, 8, 6), AR.mineL); l.position.y = .2; m.add(l);
       const mx = f.x - Math.sin(f.h) * 3, mz = f.z - Math.cos(f.h) * 3; m.position.set(mx, .12, mz); G0.add(m);
@@ -346,27 +350,51 @@
       f.ammo--; sfx('shock', f.x, f.z); ring(f.x, f.z, 16, 0x9dffb0, .45);
       for (const o of enemies(f)) { const dx = o.x - f.x, dz = o.z - f.z, d = Math.hypot(dx, dz); if (d < 16) { damage(o, 20 * (1 - d / 24), f, 'the shockwave'); knock(o, dx / (d || 1) * 22, dz / (d || 1) * 22); } }
     }
-    if (f.ammo <= 0 && w !== 'gun') f.w = null;
+    if (f.ammo <= 0 && w !== 'gun') idleW(f);
   }
   function knock(f, kx, kz) { if (f.titan > 0) { kx *= .35; kz *= .35; } f.kx += kx; f.kz += kz; }
   const rings = [];
   function ring(x0, z0, r, col, dur) { const m = new X.Mesh(new X.TorusGeometry(1, .18, 8, 48), new X.MeshBasicMaterial({ color: col, transparent: true, toneMapped: false, blending: X.AdditiveBlending, depthWrite: false })); m.rotation.x = PI / 2; m.position.set(x0, .6, z0); G0.add(m); rings.push({ m, r, t: 0, d: dur }); }
+  // ---- the gun: it aims by itself at whoever is in front, and lets go once they leave the view
+  const off = (f, o) => Math.abs(ang(Math.atan2(o.x - f.x, o.z - f.z) - f.h)), gap = (f, o) => Math.hypot(o.x - f.x, o.z - f.z);
+  const inView = (f, o, cone, far) => o.alive && !o.gone && gap(f, o) < far && off(f, o) < cone && !blocked(f.x, f.z, o.x, o.z);
+  function gunsTick(dt) {
+    const GU = window.GUN, sys = AR.sys || (AR.sys = GU.system(G0)), me = AR.F[0]; let heard = 0;
+    for (const f of AR.F) {
+      const r = f.rig; if (!r) continue; const armed = f.w === 'gun' && f.rds > 0 && f.alive && f.emp <= 0;
+      if (r.lock && !(armed && inView(f, r.lock, .78, 66))) r.lock = null;
+      r.scan = (r.scan || 0) - dt;
+      if (armed && r.scan <= 0) {
+        r.scan = .12; let best = null, bs = 1e9;
+        for (const o of enemies(f)) if (inView(f, o, f.ai ? .5 : .62, 60)) { const s = gap(f, o) * (1 + 1.4 * off(f, o)) * (o === r.lock ? .75 : 1); if (s < bs) { bs = s; best = o; } }
+        if (best !== r.lock && (best || !r.lock)) { r.lock = best; if (f.me && best) GU.own('empty', .22, 1.7); }
+      }
+      if (f.me && K.fire && armed && f.gunT <= .02 && AR.count <= 0 && !AR.over) fire(f);
+      const firing = f.gunT > 0 && armed && r.up >= 1, vx = Math.sin(f.h) * f.v, vz = Math.cos(f.h) * f.v; let yaw = 0, pit = 0;
+      if (r.lock) { const o = r.lock, q = GU.lead(f.x, f.z, o.x, o.z, Math.sin(o.h) * o.v - vx, Math.cos(o.h) * o.v - vz, 120); yaw = ang(Math.atan2(q[0] - f.x, q[1] - f.z) - f.h); pit = Math.atan2(.75 + o.lift - (r.y + .37), Math.max(4, gap(f, o) - 1)); }
+      GU.aim(r, yaw, pit, dt, firing); f.gunT = Math.max(0, f.gunT - dt); r.cd -= dt;
+      if (!firing || r.cd > 0) continue;
+      r.cd = .092; if (!f.net) f.rds--;
+      sys.shoot(r, { x: f.x, y: .02 + f.lift, z: f.z, h: f.h, vx, vz }, f, { speed: 120, range: 75, spread: f.ai ? .045 : .013 });
+      if (f.me) { GU.own('shot', .5); shake = Math.max(g('shake', 0), .045); } else if (heard++ < 2 && gap(f, me) < 90) sfx('gun', f.x, f.z, .55);
+      if (f.rds <= 0) { f.rds = 0; f.gunT = 0; idleW(f); if (f.me) { GU.own('empty', .8); banner('OUT OF BULLETS', '#ff6a5a', 'Grab a crate'); } }
+    }
+    sys.tick(dt, (b, x0, z0, x1, z1) => {
+      const dx = x1 - x0, dz = z1 - z0, L = dx * dx + dz * dz || 1e-6; let hit = null, hu = 2;
+      for (const o of enemies(b.o)) {
+        if (!o.alive || o.gone) continue; const u = clamp(((o.x - x0) * dx + (o.z - z0) * dz) / L, 0, 1), d = Math.hypot(o.x - x0 - dx * u, o.z - z0 - dz * u);
+        if (d < (o.titan > 0 ? 2 : 1.35) && b.y < 2.6 + o.lift * 2 && u < hu) { hu = u; hit = o; }
+      }
+      if (hit) { const px = x0 + dx * hu, pz = z0 + dz * hu; sys.spark(px, clamp(b.y, .4, 1.6 + hit.lift), pz, .9); if (Math.random() < .35) sfx(Math.random() < .5 ? 'ping' : 'thud', px, pz, .5); damage(hit, 1.8, b.o, 'the machine gun'); return true; }
+      if (Math.hypot(x1 - AX, z1 - AZ) > RW + .4 || (b.y < 3 && blocked(x0, z0, x1, z1))) { sys.spark(x0, Math.max(.3, b.y), z0, .7); if (Math.random() < .2) sfx('ping', x0, z0, .5); return true; }
+      return b.y < .03;
+    });
+  }
+  // FIRE pressed: with the gun it keeps shooting for as long as it is held.
+  function trigger() { const me = AR.F[0]; if (!me) return; if (!me.w && me.alive && AR.count <= 0) window.GUN.own('empty', .7); fire(me); }
   function weaponsTick(dt) {
     cracksTick(dt); beamsTick(dt);
-    for (const f of AR.F) {
-      if (f.gunT > 0 && f.alive) {
-        f.gunT -= dt; f.gunCd -= dt;
-        if (f.gunCd <= 0) {
-          f.gunCd = .09; const tg = nearestAhead(f, 45, .16);
-          const sx = f.x + Math.sin(f.h) * 2.2, sz = f.z + Math.cos(f.h) * 2.2, side = (Math.random() < .5 ? -1 : 1) * .6;
-          const ox = Math.cos(f.h) * side, oz = -Math.sin(f.h) * side;
-          if (tg && !blocked(f.x, f.z, tg.x, tg.z)) { tracer(sx + ox, sz + oz, tg.x + (Math.random() - .5), tg.z + (Math.random() - .5)); damage(tg, 3.2, f, 'the machine gun'); if (Math.random() < .3) puff(tg.x, 1.2, tg.z, 1.5, .15); }
-          else tracer(sx + ox, sz + oz, f.x + Math.sin(f.h) * 45, f.z + Math.cos(f.h) * 45);
-          sfx('gun', f.x, f.z, f.me ? .7 : .5);
-        }
-        if (f.gunT <= 0) f.w = null;
-      }
-    }
+    gunsTick(dt);
     for (let i = AR.proj.length - 1; i >= 0; i--) {
       const p = AR.proj[i]; p.life -= dt;
       if (p.tg && p.tg.alive) { const want = Math.atan2(p.tg.x - p.x, p.tg.z - p.z); p.h += clamp(ang(want - p.h), -2.4 * dt, 2.4 * dt); }
@@ -635,7 +663,7 @@
       t.tgt = pickTarget(f, 200);
       if (f.last && f.last.by.alive && performance.now() - f.last.t < 3000 && Math.random() < .6) t.tgt = f.last.by;   // turn on whoever hit you
       if (t.hunt > performance.now() && AR.F[0].alive && !mate(f, AR.F[0])) t.tgt = AR.F[0];   // after a phone call, it's personal
-      if ((!f.w || f.hp < 45) && crate && crate[1] < (f.w ? 25 : 60) && !(t.hunt > performance.now() && f.sk >= 1)) t.goal = { x: crate[0].x, z: crate[0].z, c: 1 };
+      if ((!f.w || f.w === 'gun' && f.rds < 25 || f.hp < 45) && crate && crate[1] < (f.w ? 25 : 60) && !(t.hunt > performance.now() && f.sk >= 1)) t.goal = { x: crate[0].x, z: crate[0].z, c: 1 };
       else if (t.tgt) { const o = t.tgt, lead = f.w === 'mines' ? -1 : Math.min(1, Math.hypot(o.x - f.x, o.z - f.z) / 40); t.goal = { x: o.x + Math.sin(o.h) * o.v * lead * .8, z: o.z + Math.cos(o.h) * o.v * lead * .8 }; }
       else t.goal = { x: AX, z: AZ };
       // Go and pick up a wrecked teammate if there is time, and nobody else on the team is closer.
@@ -669,7 +697,7 @@
     const tg = t.tgt; const d = tg ? Math.hypot(tg.x - f.x, tg.z - f.z) : 999, a = tg ? Math.abs(ang(Math.atan2(tg.x - f.x, tg.z - f.z) - f.h)) : 9;
     let act = false;
     if (f.w === 'missile' && tg && d < 55 && a < .5 && !blocked(f.x, f.z, tg.x, tg.z)) { fire(f); act = true; }
-    else if (f.w === 'gun' && f.gunT <= 0 && tg && d < 32 && a < .2) { fire(f); act = true; }
+    else if (f.w === 'gun' && f.gunT <= 0 && f.rig && f.rig.lock && Math.hypot(f.rig.lock.x - f.x, f.rig.lock.z - f.z) < 42 && performance.now() > (t.gunAt || 0)) { t.gunAt = performance.now() + 1500 + Math.random() * 1500; fire(f); act = true; }
     else if (f.w === 'mines' && tg && d < 25 && a > 2.3) { fire(f); act = true; }
     else if (f.w === 'shield' && (f.hp < 55 && tg && d < 20 || AR.proj.some((p) => p.tg === f && Math.hypot(p.x - f.x, p.z - f.z) < 15))) { fire(f); act = true; }
     else if (f.w === 'shock' && enemies(f).some((o) => Math.hypot(o.x - f.x, o.z - f.z) < 10)) { fire(f); act = true; }
@@ -756,10 +784,12 @@
   }
   function take(f, c, w) {
     c.on = false; c.t = 7;
-    if (!w) { const r = Math.random(), lowHp = f.hp < 50; w = lowHp && r < .25 ? 'repair' : r < .3 ? 'missile' : r < .52 ? 'gun' : r < .7 ? 'mines' : r < .84 ? 'shield' : r < .95 ? 'shock' : 'repair'; }
+    if (!w) { const r = Math.random(), lowHp = f.hp < 50; w = lowHp && r < .25 ? 'repair' : r < .3 ? 'missile' : r < .56 ? 'gun' : r < .7 ? 'mines' : r < .84 ? 'shield' : r < .95 ? 'shock' : 'repair'; }
     if (AR.net && owns(f)) AR.net.send({ k: 'take', f: f.i, c: CRATES.indexOf(c), w });
     sfx('pickup', c.x, c.z, f.me ? 1 : .5);
     if (w === 'repair') { f.hp = Math.min(100, f.hp + 45); if (f.me) banner('REPAIR', '#6dff8a', '+45'); puff(f.x, 1.2, f.z, 5, .5, 'glow'); return; }
+    f.rds = Math.min(MAXR, (f.rds | 0) + (w === 'gun' ? 60 : 20)); if (f.me) window.GUN.own('load', .5);
+    if (w === 'gun') { if (!f.w || f.w === 'gun') idleW(f); if (f.me) banner('+60 BULLETS', WP.gun.col, `${f.rds} in the drum`); return; }
     f.w = w; f.ammo = WP[w].a; f.gunT = 0; if (f.me) banner(WP[w].n, WP[w].col, g('touch', false) ? 'Tap FIRE' : w === 'shield' || w === 'shock' ? 'Press F to use' : 'Press F to fire');
   }
   function padsTick(dt) {
@@ -814,6 +844,7 @@
   }
   function shields() {
     { const k = car.children.find((c) => c.name === 'gearkit'); if (k) k.visible = !g('inside', false); }
+    for (const f of AR.F) if (f.rig) f.rig.g.visible = !(f.titan > 0) && f.lift < .3 && !(f.me && g('inside', false));
     for (const f of AR.F) {
       if (!f.sh) { f.sh = new X.Mesh(AR.shieldG, AR.shieldM); f.sh.userData.arShield = true; f.sh.position.y = 1; f.g.add(f.sh); }
       f.sh.visible = f.shield > 0 || (!f.me && f.inv > 0 && f.alive && (performance.now() / 120 | 0) % 2 === 0);
@@ -896,7 +927,7 @@ body.arena-on.arena-tch #coCard .ch{margin-top:6px}body.arena-on.arena-tch #coCa
   function banner(t, col, sub) { const b = $h('.ban'); b.querySelector('b').textContent = t; b.querySelector('b').style.color = col || '#fff'; b.querySelector('small').textContent = sub || ''; b.style.opacity = t ? 1 : 0; banT = performance.now() + 1800; }
   function flashHud() { const e = $h('.hurt'); e.style.transition = 'none'; e.style.opacity = .55; requestAnimationFrame(() => { e.style.transition = 'opacity .5s'; e.style.opacity = 0; }); }
   function feed(t, col) { AR.feed.unshift({ t, col, at: performance.now() }); AR.feed.length = Math.min(AR.feed.length, 5); }
-  hudEl.querySelectorAll('.tb button').forEach((b) => { b.onpointerdown = (e) => { e.preventDefault(); if (!AR.on) return; b.dataset.a === 'fire' ? fire(AR.F[0]) : skill(AR.F[0]); }; });
+  hudEl.querySelectorAll('.tb button').forEach((b) => { b.onpointerdown = (e) => { e.preventDefault(); if (!AR.on) return; if (b.dataset.a === 'fire') { K.fire = true; trigger(); } else skill(AR.F[0]); }; if (b.dataset.a === 'fire') b.onpointerup = b.onpointercancel = b.onpointerleave = () => { K.fire = false; }; });
   const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   const standings = () => AR.F.slice().sort((a, b) => b.ko - a.ko || a.deaths - b.deaths || b.dmg - a.dmg);
   let hudN = 0;
@@ -905,7 +936,7 @@ body.arena-on.arena-tch #coCard .ch{margin-top:6px}body.arena-on.arena-tch #coCa
     if (performance.now() > banT) $h('.ban').style.opacity = 0;
     $h('.clock').textContent = AR.count > 0 ? '0:00'.replace('0:00', fmt(AR.t)) : fmt(AR.t); $h('.clock').style.color = AR.t < 30 && AR.count <= 0 ? '#ff5a3a' : '#fff';
     $h('.hp i').style.width = Math.max(0, me.hp) + '%'; $h('.hpn').textContent = me.alive ? Math.ceil(me.hp) + ' HP' : 'WRECKED ' + Math.max(0, me.rt).toFixed(1);
-    const wc = $h('.wpn'), w = me.w ? WP[me.w] : null; wc.querySelector('b').textContent = me.emp > 0 ? 'JAMMED' : w ? w.n + (me.w === 'gun' && me.gunT > 0 ? ' ' + me.gunT.toFixed(1) + 's' : me.ammo > 1 ? ' x' + me.ammo : '') : 'none: grab a crate'; wc.style.color = w ? w.col : '#fff';
+    const wc = $h('.wpn'), w = me.w ? WP[me.w] : null; wc.querySelector('b').textContent = me.emp > 0 ? 'JAMMED' : me.w === 'gun' ? `GUN ${me.rds}` : w ? w.n + (me.ammo > 1 ? ' x' + me.ammo : '') : 'NO BULLETS'; wc.style.color = me.w === 'gun' ? me.rds <= 15 ? '#ff6a5a' : '#fff' : w ? w.col : '#ff6a5a';
     const sk = SK[me.car] || SK.concept, sc = $h('.skl'); sc.querySelector('.sn').textContent = sk.n; sc.style.color = sk.col; sc.querySelector('.fill').style.width = (me.sk * 100) + '%'; sc.classList.toggle('ready', me.sk >= 1 && me.emp <= 0);
     const cm = AR.team && me.alive && me.sk >= 1 && me.emp <= 0 ? comboMate(me) : null; sc.querySelector('span').innerHTML = cm ? `<b style="color:#4dff88;font-size:11px;animation:arp .4s infinite alternate">COMBO NOW <kbd>${window.CONTROLS ? window.CONTROLS.label('skill') : 'E'}</kbd></b>` : `SKILL <kbd>${window.CONTROLS ? window.CONTROLS.label('skill') : 'E'}</kbd>`; if (cm) sc.querySelector('.sn').textContent = comboName(me.car, cm.car);
     if ((hudN++ % 6) === 0) {
@@ -921,6 +952,7 @@ body.arena-on.arena-tch #coCard .ch{margin-top:6px}body.arena-on.arena-tch #coCa
     for (const f of AR.F) { if (f.me || !f.alive) continue; v3.set(f.x, 2.6 + f.lift, f.z).project(cam); if (v3.z > 1 || Math.abs(v3.x) > 1.1) continue; const d = Math.hypot(f.x - me.x, f.z - me.z); const al = mate(f, me), tx = (v3.x + 1) / 2 * W; let ty = (1 - v3.y) / 2 * H; for (let k = 0; k < 6; k++) { const q = put.find((o) => Math.abs(o[0] - tx) < 74 && Math.abs(o[1] - ty) < 23); if (!q) break; ty = q[1] - 24; } put.push([tx, ty]); html += `<div class="tag" style="left:${tx}px;top:${ty}px;opacity:${d > 60 ? .6 : 1}${al ? ';color:#4dd8ff' : AR.team ? ';color:#ffb39f' : ''}">${al ? '◆ ' : ''}${f.name}${f.titan > 0 ? ' · TITAN' : ''}<i><u style="width:${f.hp}%;background:${f.hp > 50 ? '#4dff88' : f.hp > 25 ? '#ffcf3a' : '#ff4a3a'}"></u></i></div>`; }
     // Wrecked teammates: where they are, and how far along the revive is.
     if (AR.team && me.alive) for (const f of AR.F) { if (f.alive || f.gone || !mate(f, me)) continue; v3.set(f.x, 2.4, f.z).project(cam); if (v3.z > 1 || Math.abs(v3.x) > 1.1) continue; const on = f.revBy === me; html += `<div class="tag rv" style="left:${(v3.x + 1) / 2 * W}px;top:${(1 - v3.y) / 2 * H}px">${on ? 'REVIVING' : f.revT > 0 ? 'BEING REVIVED' : 'STOP HERE TO REVIVE'} ${f.name}<i><u style="width:${f.revT / REVIVE_T * 100}%;background:#4dff88"></u></i></div>`; }
+    if (me.alive && me.w === 'gun' && me.rig && me.rig.lock) { const o = me.rig.lock; v3.set(o.x, .8 + o.lift, o.z).project(cam); if (v3.z < 1) html += window.GUN.mark((v3.x + 1) / 2 * W, (1 - v3.y) / 2 * H, gap(me, o), me.gunT > 0); }
     $h('.tags').innerHTML = html;
     if (!me.alive && me.revBy) $h('.hpn').textContent = `${me.revBy.name} IS REVIVING YOU`;
     if (hudN % 2 === 0) radar();
@@ -1009,15 +1041,15 @@ body.arena-on.arena-tch #coCard .ch{margin-top:6px}body.arena-on.arena-tch #coCa
   function mountGear(k) {
     const GK = window.GEARKIT, id = g('curCar', 'concept'); if (!GK) { try { snd.thud(.3); } catch (e) {} return; }
     if (k === 'skill') { GK.sound('skill', lvl(UP.skill), 1); return; }
-    GK.fit(car, id, gearOf()); const n = GK.mount(car, k); GK.sound(k, gearOf()[k], n);
+    GK.fit(car, id, gearOf()); window.GUN.fit(car, id, gearOf()); const n = GK.mount(car, k); GK.sound(k, gearOf()[k], n);
   }
   // While the screen is open the car stands beside the panel, wearing its gear.
   let shift0 = false;
   function gearView(on) {
     if (on === shift0) return; shift0 = on; const GU0 = g('GU'), pm = document.getElementById('pm');
     introEl.classList.toggle('gear', on); if (GU0) GU0.style.visibility = on ? 'hidden' : ''; if (pm) pm.style.visibility = on ? 'hidden' : '';
-    if (on) { const W = R.domElement.clientWidth, H = R.domElement.clientHeight; cam.setViewOffset(W, H, W * .21, H * .02, W, H); if (window.GEARKIT) window.GEARKIT.fit(car, g('curCar', 'concept'), gearOf()); }
-    else { cam.clearViewOffset(); if (window.GEARKIT && !AR.on) window.GEARKIT.remove(car); }
+    if (on) { const W = R.domElement.clientWidth, H = R.domElement.clientHeight; cam.setViewOffset(W, H, W * .21, H * .02, W, H); if (window.GEARKIT) window.GEARKIT.fit(car, g('curCar', 'concept'), gearOf()); window.GUN.fit(car, g('curCar', 'concept'), gearOf()); try { audio(); } catch (e) {} window.GUN.ready(); }
+    else { if (!AR.on) window.GUN.remove(car); cam.clearViewOffset(); if (window.GEARKIT && !AR.on) window.GEARKIT.remove(car); }
   }
   function buyGear(k) {
     const sk = k === 'skill', l = sk ? lvl(UP.skill) : gearOf()[k]; if (l == null || l >= 3) return false;
@@ -1052,12 +1084,13 @@ body.arena-on.arena-tch #coCard .ch{margin-top:6px}body.arena-on.arena-tch #coCa
     { const c = window.CONTROLS, f = hudEl.querySelector('[data-kf]'); if (c && f) f.textContent = c.label('fire'); }
     { const t = g('touch', false); hudEl.querySelector('.tb').style.display = t ? 'flex' : 'none'; hudEl.classList.toggle('tch', t); document.body.classList.toggle('arena-tch', t); }
     document.body.classList.add('arena-on');
+    window.GUN.ready(); setTimeout(() => { if (AR.on) window.GUN.deploy(); }, 700);
     run = true; banner(AR.team ? 'TEAM BATTLE' : MAP.n, AR.team ? '#4dd8ff' : '#fff', AR.team ? `${AR.F.filter((f) => f.side === 'H').length} v ${AR.F.filter((f) => f.side === 'R').length} · no friendly fire` : (SK[me.car] || SK.concept).n + ' charges as you fight');
     if (AR.team) setTimeout(() => say('ar_team', 3), 600);
   }
   function leave(quiet) {
     if (!AR.on) return; AR.on = false; G0.visible = false; document.body.classList.remove('arena-on', 'arena-call'); clearTimeout(callTimer); callTimer = 0; hudEl.style.display = 'none'; resEl.style.display = 'none';
-    if (window.GEARKIT) for (const f of AR.F) window.GEARKIT.remove(f.g);
+    for (const f of AR.F) { if (window.GEARKIT) window.GEARKIT.remove(f.g); window.GUN.remove(f.g); f.rig = null; } if (AR.sys) AR.sys.clear(); K.fire = false;
     for (const f of AR.F) { for (const w of (f.me ? g('wheels', []) : (f.b && f.b.ws) || [])) w.visible = true; if (f.kit) { f.g.remove(f.kit); f.kit = null; } liftModel(f, 0); if (f.sh) { f.g.remove(f.sh); f.sh = null; } if (f.b) f.b.g.rotation.set(0, 0, 0); }
     for (const p of AR.proj) G0.remove(p.m); for (const m of AR.mines) G0.remove(m.m); for (const s of AR.swords) G0.remove(s.s); for (const w of AR.wells) G0.remove(w.grp); for (const e of AR.fx) e.end(); for (const r of rings) G0.remove(r.m);
     AR.proj = []; AR.mines = []; AR.swords = []; AR.wells = []; AR.fx = []; rings.length = 0; for (const c of AR.combos) G0.remove(c.grp); AR.combos = [];
@@ -1162,7 +1195,7 @@ ${AR.net ? '' : '<button style="background:#fff;color:#0b1220" data-again>Battle
     }
     const f = byKey(d.f), tg = d.t != null ? byKey(d.t) : null;
     switch (d.k) {
-      case 'fire': if (f && !owns(f)) { if (f.w !== d.w) { f.w = d.w; f.ammo = (WP[d.w] || {}).a || 1; } f.ammo = Math.max(1, f.ammo); fire(f, { t: tg ? tg.i : null }); } break;
+      case 'fire': if (f && !owns(f)) { if (f.w !== d.w) { f.w = d.w; f.ammo = (WP[d.w] || {}).a || 1; } f.ammo = Math.max(1, f.ammo); if (d.w === 'gun') f.rds = 999; fire(f, { t: tg ? tg.i : null, long: d.l }); } break;
       case 'skill': if (f && !owns(f)) { f.sk = 1; skill(f, { t: tg ? tg.i : null, lv: d.lv }); } break;
       case 'dmg': { const v0 = byKey(d.to), by = byKey(d.by); if (v0 && owns(v0)) damage(v0, +d.a || 0, by, d.w, true); break; }
       case 'rev': if (f && !owns(f)) revive(f, byKey(d.by)); break;
@@ -1212,7 +1245,7 @@ ${AR.net ? '' : '<button style="background:#fff;color:#0b1220" data-again>Battle
   }
   addEventListener('keydown', (e) => {
     if (!AR.on || e.repeat) return; const k = e.key.toLowerCase();
-    if (k === 'f') { fire(AR.F[0]); e.preventDefault(); } else if (k === 'e') { skill(AR.F[0]); e.preventDefault(); }
+    if (k === 'f') { trigger(); e.preventDefault(); } else if (k === 'e') { skill(AR.F[0]); e.preventDefault(); }
   });
   // Menu entries: this one, and the card on the Events screen.
   window.arenaIntro = intro; window.arenaMount = mount;

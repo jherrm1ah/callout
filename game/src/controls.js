@@ -7,7 +7,7 @@
   const ACT = {
     up: ['Accelerate', ['KeyW', 'ArrowUp']], down: ['Brake / reverse', ['KeyS', 'ArrowDown']], left: ['Steer left', ['KeyA', 'ArrowLeft']], right: ['Steer right', ['KeyD', 'ArrowRight']],
     drift: ['Handbrake', ['Space', '']], nitro: ['Nitro', ['ShiftLeft', 'ShiftRight']], view: ['Change view', ['KeyC', '']], gearUp: ['Gear up (manual)', ['KeyE', '']], gearDown: ['Gear down (manual)', ['KeyQ', '']],
-    call: ['Call your rival', ['KeyP', '']], fire: ['Arena: fire weapon', ['KeyF', '']], skill: ['Arena: special skill', ['KeyE', '']], pause: ['Pause', ['Escape', '']],
+    call: ['Call your rival', ['KeyP', '']], fire: ['Fire (hold for the gun)', ['KeyF', '']], skill: ['Arena: special skill', ['KeyE', '']], pause: ['Pause', ['Escape', '']],
   };
   const HOLD = ['up', 'down', 'left', 'right', 'drift', 'nitro'], KEYOF = { view: 'c', gearUp: 'e', gearDown: 'q', call: 'p', fire: 'f', skill: 'e' };
   const OLD = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight', 'KeyC', 'KeyE', 'KeyQ', 'KeyP', 'KeyF']);
@@ -19,7 +19,7 @@
   const store = () => { try { save('apex-controls', JSON.stringify(C)); } catch (e) {} };
   const typing = (t) => t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName);
   const actionsOf = (code) => Object.keys(ACT).filter((a) => C.keys[a].includes(code));
-  const send = (a) => { if (a === 'pause') { if (run) pause(); return; } dispatchEvent(new KeyboardEvent('keydown', { key: KEYOF[a] })); };
+  const send = (a) => { if (a === 'fire') K.fire = true; if (a === 'pause') { if (run) pause(); return; } dispatchEvent(new KeyboardEvent('keydown', { key: KEYOF[a] })); };
 
   // ---- keyboard
   let capture = null; const down = new Set();
@@ -32,8 +32,8 @@
     e.stopImmediatePropagation(); if (acts.length && (run || !/^(BUTTON|A)$/.test(e.target.tagName || ''))) e.preventDefault();
     down.add(e.code); const sent = new Set(); for (const a of acts) { if (HOLD.includes(a)) K[a] = true; else if (!e.repeat && !sent.has(KEYOF[a] || a)) { sent.add(KEYOF[a] || a); send(a); } }
   }, true);
-  addEventListener('keyup', (e) => { if (!e.isTrusted) return; down.delete(e.code); for (const a of actionsOf(e.code)) if (HOLD.includes(a) && !C.keys[a].some((c) => down.has(c))) K[a] = false; }, true);
-  addEventListener('blur', () => { down.clear(); analog = null; });
+  addEventListener('keyup', (e) => { if (!e.isTrusted) return; down.delete(e.code); for (const a of actionsOf(e.code)) if ((HOLD.includes(a) || a === 'fire') && !C.keys[a].some((c) => down.has(c))) K[a] = false; }, true);
+  addEventListener('blur', () => { down.clear(); analog = null; K.fire = false; });
 
   // ---- steering value, -1 (right) to 1 (left) as the game expects
   let analog = null;
@@ -47,7 +47,7 @@
     if (!p) { if (padOn) { padOn = false; analog = null; for (const k in held) { if (held[k] && HOLD.includes(k)) K[k] = false; held[k] = false; } } return; }
     if (!padOn) { padOn = true; padName = p.id; if (typeof toastPad === 'function') toastPad(); }
     const b = (i) => p.buttons[i] ? (p.buttons[i].pressed ? Math.max(p.buttons[i].value, .5) : p.buttons[i].value) : 0;
-    const set = (a, on) => { if (!!held[a] === on) return; held[a] = on; if (HOLD.includes(a)) K[a] = on; else if (on) send(a); };
+    const set = (a, on) => { if (!!held[a] === on) return; held[a] = on; if (HOLD.includes(a)) K[a] = on; else if (on) send(a); else if (a === 'fire') K.fire = false; };
     set('up', b(7) > .15); set('down', b(6) > .15); set('left', b(14) > .5); set('right', b(15) > .5);
     for (const a in PADBTN) set(a, b(PADBTN[a]) > .4);
     const x0 = p.axes[0], d = C.dead / 100; if (Math.abs(x0) > d) { const u = (Math.abs(x0) - d) / (1 - d); analog = -Math.sign(x0) * Math.pow(Math.min(1, u), 1.4); held.stick = true; } else if (held.stick) { held.stick = false; analog = null; }

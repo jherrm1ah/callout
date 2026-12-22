@@ -20,7 +20,7 @@
   const shown = id => { const e = document.getElementById(id); return !!e && getComputedStyle(e).display !== 'none'; };
   const free = () => garage && !run && !D && !offer && !CO.state.active && !document.hidden &&
     (lscr === 'home' || lscr === 'garage') && !(window.arena && window.arena.on) &&
-    !(window.GARAGE && GARAGE.playing) && !['pm', 'entry', 'arintro', 'arres', 'coSet', 'coBook'].some(shown);
+    !(window.GARAGE && GARAGE.playing) && !['pm', 'entry', 'arintro', 'arres', 'coSet', 'coBook', 'grPick'].some(shown);
 
   const swap0 = swapCar;
   swapCar = function () {
@@ -103,10 +103,12 @@
     if (k < 0 || !ALL[k]) return;
     D = { rival: o.rival, win: o.win, all: ALL.slice(), names: names.slice(), tops: ALL.map(b => b.top), duel, label: mb.textContent, won: null };
     ALL.unshift(ALL.splice(k, 1)[0]); names.unshift(names.splice(k, 1)[0]);
-    setMode(true); mb.textContent = 'Mode: Two-Car Duel';
+    setMode(true); mb.textContent = o.label || 'Mode: Two-Car Duel';
     ALL[0].top = BASE_TOP + o.pace;
     startRace();
   }
+  /** Straight to a race against this rival, no call first (the Gun Race uses it). */
+  function race1(rival, o) { if (!garage || run || D || CO.state.active) return false; if (offer) drop(); due = 0; offer = Object.assign({ rival, win: 1500, pace: 0 }, o); go(); return !!D; }
   function settle() {
     const won = !(bots[0].p > prog), b = book[D.rival] = book[D.rival] || { w: 0, l: 0 };
     D.won = won; b[won ? 'w' : 'l']++; b.last = won ? 'won' : 'lost'; save('apex-duels', JSON.stringify(book));
@@ -145,5 +147,5 @@
     requestAnimationFrame(watch);
   })();
 
-  window.garageCall = { now, pick, get offer() { return offer; }, get duel() { return D; } };
+  window.garageCall = { now, pick, race: race1, get offer() { return offer; }, get duel() { return D; } };
 })();
