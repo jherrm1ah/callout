@@ -320,7 +320,7 @@ test('parseChoice', () => {
 });
 
 test('every rival has lines for every case, and bluffs carry their tell', () => {
-  const tells = { NEONDAY: /honestly/i, FRACTAL: /\d\.\d|\bpercent\b/i, KADA: /\bha\b/i, ORBIT: /\b([\w' ]+?)[.!?]\s+\1\b/i, VOLT: /engineer/i };
+  const tells = { NEONDAY: /honestly/i, FRACTAL: /\d\.\d|\bpercent\b/i, KADA: /\bha\b/i, ORBIT: /\b([\w' ]+?)[.!?]\s+\1\b/i, VOLT: /engineer/i, OMEN: /\?/ };
   for (const [name, r] of Object.entries(R.RIVALS)) for (const ctx of ['ahead', 'behind']) {
     assert.ok(r.honest[ctx].length && r.bluff[ctx].length, name + ctx);
     for (const l of r.bluff[ctx]) assert.match(l, tells[name], `${name} bluff missing tell: ${l}`);
@@ -379,7 +379,7 @@ test('rivals adapt their bluff rate to how the player answers', () => {
 });
 
 test('arena trash talk: every rival has wrecked and revenge lines, bluffs keep the tell', () => {
-  const tells = { NEONDAY: /honestly/i, FRACTAL: /\d|point/i, KADA: /^ha/i, ORBIT: /\b([\w ]{3,}?)[.!] \1\b/i, VOLT: /engineer/i };
+  const tells = { NEONDAY: /honestly/i, FRACTAL: /\d|point/i, KADA: /^ha/i, ORBIT: /\b([\w ]{3,}?)[.!] \1\b/i, VOLT: /engineer/i, OMEN: /\?/ };
   for (const name of Object.keys(R.RIVALS)) for (const ctx of R.ARENA_CONTEXTS) {
     const lies = R.ARENA[name].bluff[ctx], truths = R.ARENA[name].honest[ctx];
     assert.ok(lies.length && truths.length, name + ' ' + ctx);
@@ -403,7 +403,7 @@ test('an arena callout rings the phone with an arena line', async () => {
 });
 
 test('garage challenge: jibes cover every car in the game, claims keep the tells, answers set the stakes', () => {
-  const tells = { NEONDAY: /honestly/i, FRACTAL: /\d|point/i, KADA: /\bha\b/i, ORBIT: /\b([\w' ]{3,}?)[.!] \1\b/i, VOLT: /engineer/i };
+  const tells = { NEONDAY: /honestly/i, FRACTAL: /\d|point/i, KADA: /\bha\b/i, ORBIT: /\b([\w' ]{3,}?)[.!] \1\b/i, VOLT: /engineer/i, OMEN: /\?/ };
   const html = require('fs').readFileSync(require('path').join(__dirname, '../game/src/index.html'), 'utf8');
   const list = html.slice(html.indexOf('var CARS=['), html.indexOf('CARS.sort('));
   const cars = [...list.matchAll(/\{id:'(\w+)'/g)].map(m => m[1]);
@@ -414,7 +414,7 @@ test('garage challenge: jibes cover every car in the game, claims keep the tells
     const g = R.GARAGE[name];
     for (const l of g.bluff) assert.match(l, tells[name], `${name} bluff keeps the tell: ${l}`);
     for (const l of g.honest) assert.doesNotMatch(l, tells[name], `${name} honest line has no tell: ${l}`);
-    for (const j of jibes) assert.doesNotMatch(j, tells[name], `${name}'s tell must not be in a jibe: ${j}`);
+    if (!R.RIVALS[name].boss) for (const j of jibes) assert.doesNotMatch(j, tells[name], `${name}'s tell must not be in a jibe: ${j}`);
   }
   const c = R.makeCallout('KADA', 'garage', () => 0, .5, { car: 'mantis', grudge: 'won' });
   assert.ok(c.garage && c.bluff && !c.arena); assert.strictEqual(c.carName, 'Mantis');

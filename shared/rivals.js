@@ -84,6 +84,18 @@
         behind: ["My engineer says I'm two seconds a lap faster. I'm through in a moment.",
                  "My engineer says full boost. Next straight, you're mine."]
       }
+    },
+    // The boss: not in the five-car field. The tell is quiet: a bluff has a question in it.
+    OMEN: {
+      spoken: 'Omen', voice: 'Polly.Gregory-Neural', boss: true, tell: 'asks a question',
+      honest: {
+        ahead: ["I have boost left, and you have run out of road.", "I have driven this lap a thousand times. You will not see me make a mistake.", "You beat the others. I am not the others. My tank is full."],
+        behind: ["I am letting you lead. That ends on the next straight.", "I can see every line you take. I have the boost to use it.", "Enjoy the view from the front. I am coming past."]
+      },
+      bluff: {
+        ahead: ["Do you really think I have nothing left? My tank is full.", "You beat five drivers. Did you think I would be the sixth? I have boost to burn.", "I am pulling away. Can you feel it?"],
+        behind: ["Why do you think I am sitting back here? I have full boost, and I will use it.", "You are in front because I let you be. Did that not cross your mind?", "I am coming past now. Are you ready?"]
+      }
     }
   };
 
@@ -160,6 +172,12 @@
         revenge: ["My engineer says EMP is at full charge and you're the target. Bad move.",
                   "My engineer said you'd get lucky once. EMP's charged. My turn."]
       }
+    },
+    OMEN: {
+      honest: { wrecked: ["That was a warning. My power is charged again.", "You are down. I am ready to do it twice."],
+                revenge: ["You touched me. My power is charged, and I am coming.", "Good. Now I have a reason. I am charged."] },
+      bluff: { wrecked: ["Did that hurt? My power is already charged again.", "Shall I do that again? I am charged."],
+               revenge: ["Was that your best? My power is full, and I am coming.", "Do you know what you just did? I am fully charged."] }
     }
   };
   const ARENA_CONTEXTS = ['wrecked', 'revenge'];
@@ -209,6 +227,11 @@
                "I've got the car, I've got the pace, and I want you next. Let's race."],
       bluff: ["My engineer says you don't stand a chance against my B8 Zero. So, race me.",
               "My engineer looked at that car and laughed. Says I win by a mile. Let's race."]
+    },
+    OMEN: {
+      car: 'Vanta',
+      honest: ["You beat the five of them. Now it is my turn. Come to the line.", "I have watched all of your races. I know how to beat you."],
+      bluff: ["Did you think it ended with five? I have never lost. Come to the line.", "Do you want to see what a real driver looks like? Come to the line."]
     }
   };
   // What they say about the car you picked. None of these may contain a rival's tell.
@@ -283,11 +306,12 @@
   /** bluffRate: how often this rival bluffs (0.5 by default; rivals adapt to how the player reads them). */
   /** opts, garage calls only: car (the player's car id) and grudge ('won' | 'lost', the player's last duel with them). */
   function makeCallout(rivalName, context, rnd = Math.random, bluffRate = 0.5, opts = {}) {
-    const name = RIVALS[rivalName] ? rivalName : pick(Object.keys(RIVALS), rnd);
+    const name = Object.prototype.hasOwnProperty.call(RIVALS, rivalName) ? rivalName : pick(Object.keys(RIVALS).filter(n => !RIVALS[n].boss), rnd);
     const r = RIVALS[name];
     if (context === 'garage') {
       const o = opts || {}, car = Object.prototype.hasOwnProperty.call(CAR_JIBES, o.car) ? o.car : undefined, bluff = rnd() < bluffRate;
-      const line = `${pick(car ? CAR_JIBES[car].jibes : ANY_JIBE, rnd)} ${pick(GARAGE[name][bluff ? 'bluff' : 'honest'], rnd)}`;
+      const claim = pick(GARAGE[name][bluff ? 'bluff' : 'honest'], rnd);
+      const line = r.boss ? claim : `${pick(car ? CAR_JIBES[car].jibes : ANY_JIBE, rnd)} ${claim}`;   // the boss does not joke, and jokes ask questions
       const grudge = o.grudge === 'won' || o.grudge === 'lost' ? o.grudge : undefined;
       return { rival: name, spoken: r.spoken, voice: r.voice, context, arena: false, garage: true, bluff, line, car, grudge,
                carName: car ? CAR_JIBES[car].spoken : undefined, rivalCar: GARAGE[name].car,
@@ -333,6 +357,21 @@
     return Math.max(0.3, Math.min(0.7, 0.5 + (0.5 - callRate) * 0.8));
   }
 
+  const DAY = 24 * 3600e3, TIMES = ['', '', 'twice ', 'three times ', 'four times ', 'five times '];
+  const when = (at, now) => { const d = Math.floor(now / DAY) - Math.floor(at / DAY); return now - at < 6 * 3600e3 ? 'earlier' : d < 1 ? 'today' : d === 1 ? 'yesterday' : d < 7 ? 'this week' : 'last time'; };
+  const mine = (name, past, now, days) => (past || []).filter(h => h && h.rival === name && h.at > 0 && h.at <= now && now - h.at < days * DAY);
+  /** What this rival still holds against the player, in one or two short sentences. '' when there is nothing. Never carries a tell. */
+  function memoryLine(name, past, now = Date.now()) {
+    const all = mine(name, past, now, 30), last = all[all.length - 1]; if (!last) return '';
+    const caught = mine(name, past, now, 7).filter(h => h.outcome === 'busted'), n = caught.length;
+    if (n > 1) return n > 5 ? 'You keep calling my bluff. That stops now.' : `You called my bluff ${TIMES[n]}${n > 2 ? 'this week' : when(caught[n - 1].at, now) === 'earlier' ? 'today' : 'this week'}. Not this time.`;
+    const w = when(last.at, now);
+    return ({ busted: `You called my bluff ${w}. Not this time.`, burned: `You called me a liar ${w}. You were wrong.`, fooled: `You believed me ${w}. I enjoyed that.`,
+      duel: `You stood up to me ${w}. I remember.`, missed: `You let my call ring out ${w}. I noticed.` })[last.outcome] || '';
+  }
+  /** How angry a rival is, 0 to 3: one step for every bluff caught in the last week. Angry rivals drive harder. */
+  const heat = (name, past, now = Date.now()) => Math.min(3, mine(name, past, now, 7).filter(h => h.outcome === 'busted').length);
+
   /** Reads per rival: { RIVAL: { calls, right } }. A read is right on BUSTED or DUEL. */
   function record(past) {
     const out = {};
@@ -343,5 +382,5 @@
     return out;
   }
 
-  return { RIVALS, GARAGE, CAR_JIBES, ANY_JIBE, GARAGE_STAKES, GARAGE_TEXT, GARAGE_REPLY, ARENA, ARENA_CONTEXTS, ARENA_TEXT, OUTCOMES, PROMPT, SPEECH_HINTS, makeCallout, parseChoice, resolve, bluffRate, record };
+  return { RIVALS, GARAGE, CAR_JIBES, ANY_JIBE, GARAGE_STAKES, GARAGE_TEXT, GARAGE_REPLY, ARENA, ARENA_CONTEXTS, ARENA_TEXT, OUTCOMES, PROMPT, SPEECH_HINTS, makeCallout, parseChoice, resolve, bluffRate, record, memoryLine, heat };
 });

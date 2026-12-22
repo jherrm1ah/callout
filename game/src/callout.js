@@ -212,7 +212,7 @@
     S.hideAt = holdSec ? performance.now() + holdSec * 1000 : 0;
   }
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-  const AV = { NEONDAY: '#d6249f', FRACTAL: '#2a7de1', KADA: '#e8761f', ORBIT: '#6b4de6', VOLT: '#1fa37a' };
+  const AV = { NEONDAY: '#d6249f', FRACTAL: '#2a7de1', KADA: '#e8761f', ORBIT: '#6b4de6', VOLT: '#1fa37a', OMEN: '#b0121b' };
   const who = (c, st) => c.garage ? `<div class="who"><span class="av" style="background:${AV[c.rival] || '#555'}">${esc(c.rival[0])}</span>
     <div><b>${esc(c.rival)}</b><div class="st">${esc(st)}</div></div></div>` : `<div class="who"><span class="ico phi"></span><b>${esc(c.rival)}</b></div><div class="st">${esc(st)}</div>`;
   const COLORS = { busted: '#52d273', duel: '#3aa0ff', burned: '#ff5a4a', fooled: '#ffb02e', missed: '#9aa4b2' };
@@ -344,15 +344,16 @@
     const m = RV.makeCallout(c.rival, c.context, Math.random, RV.bluffRate(S.hist), { car: c.car, grudge: c.grudge });
     if (c.round === 2) m.intro = c.prev === 'busted' ? `It's ${m.spoken}. Remember me? Final lap.` : `${m.spoken} again. Final lap.`;
     else if (c.out) m.intro = `${m.spoken} here. You're calling me?`;
+    else if (!c.garage && !c.arena && RV.memoryLine) { c.memo = RV.memoryLine(c.rival, S.hist); if (c.memo) m.intro += ' ' + c.memo; }
     Object.assign(c, { bluff: m.bluff, line: m.line, status: 'ringing' });
     const talk = () => {
       if (S.active !== c || c.status !== 'ringing') return;
       if (onHold(c)) { c.waiting = talk; return; }          // paused: the rival waits for the player to come back
       c.status = 'talking'; hush();
-      showCard('', who(c, 'On the line' + (c.sub ? ' · ' + c.sub : '')) + `<div class="ln">“${esc(m.line)}”</div>
+      showCard('', who(c, 'On the line' + (c.sub ? ' · ' + c.sub : '')) + (c.memo ? `<div class="ln" style="opacity:.75">“${esc(c.memo)}”</div>` : '') + `<div class="ln">“${esc(m.line)}”</div>
         <div class="ch"><button data-c="bluff">1 · Bluff!</button><button data-c="accept">2 · Bring it</button></div>`);
       card.querySelectorAll('[data-c]').forEach(b => b.onpointerdown = e => { e.stopPropagation(); answer(c, b.dataset.c); });
-      c.say = () => { speak(`${m.intro} ${m.line}`, m.rival); c.deadline = performance.now() + 9000 + m.line.length * 45; };
+      c.say = () => { speak(`${m.intro} ${m.line}`, m.rival); c.deadline = performance.now() + 9000 + (m.line.length + (c.memo || '').length) * 45; };
       c.say();
     };
     if (c.out) {                                 // the player dialled: let it ring, then the rival picks up
@@ -439,7 +440,7 @@
       o.connect(g).connect(A.destination); o.start(t + k * 1.1); o.stop(t + k * 1.1 + .85); bells.push(o);
     }
   }
-  const PITCH = { NEONDAY: 1.15, FRACTAL: .9, KADA: 1.25, ORBIT: .8, VOLT: 1 };
+  const PITCH = { NEONDAY: 1.15, FRACTAL: .9, KADA: 1.25, ORBIT: .8, VOLT: 1, OMEN: .6 };
   function speak(text, rival) {
     if (!window.speechSynthesis || (typeof muted !== 'undefined' && muted)) return;
     try {
@@ -464,9 +465,9 @@
     { const d = canCall() ? '' : 'none'; if (callBtn.style.display !== d) callBtn.style.display = d; }
     const inArena = window.arena && window.arena.on;
     if (inArena) { /* the arena places its own calls */ }
-    else if (run && !done && count <= 0 && !S.fired && time >= TRIGGER_AT) fire(1);
+    else if (run && !done && count <= 0 && !S.fired && time >= (window.MODES && MODES.callAt || TRIGGER_AT)) fire(1);
     // Second call: final lap, once the first has settled and enough time has passed.
-    else if (run && !done && S.first && !S.fired2 && !S.active && typeof N !== 'undefined' &&
+    else if (run && !done && LAPS > 1 && S.first && !S.fired2 && !S.active && typeof N !== 'undefined' &&
              Math.floor(prog / N) + 1 >= LAPS && time - S.first.at >= SECOND_GAP) fire(2);
     const c = S.active;
     if (c && !hold(c) && c.status === 'talking' && c.deadline && performance.now() > c.deadline) {

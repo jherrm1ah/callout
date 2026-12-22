@@ -11,13 +11,14 @@ const { Callouts } = require('./callouts');
 const { attachRelay } = require('./relay');
 const { attachMatches } = require('./match');
 const { voiceFor } = require('./rival');
+const { Weekly } = require('./weekly');
 const R = require('../shared/rivals');
 
 const E164 = /^\+[1-9]\d{7,14}$/;
 const cleanPhone = p => String(p || '').replace(/[\s().-]/g, '');
 
 function createApp({ cfg, store, makeClient, log = console, metrics = new Metrics() }) {
-  const callouts = new Callouts(store, cfg.secret);
+  const callouts = new Callouts(store, cfg.secret), weekly = new Weekly(store, cfg.secret);
   const tw = Object.assign({}, cfg.twilio);
   const mode = cfg.twilio.enabled ? 'twilio' : 'browser';
 
@@ -87,6 +88,18 @@ function createApp({ cfg, store, makeClient, log = console, metrics = new Metric
     const p = await player(req);
     if (!p) return send(res, 401, { error: 'Not signed in' });
     send(res, 200, { phone: '•••• ' + p.phone.slice(-4), record: R.record(await callouts.history(p.phone)) });
+  }
+
+  // ---- the weekly board ----------------------------------------------------------------
+  async function board(req, res) {
+    const id = req.headers['x-player']; let kept;
+    if (req.method === 'POST') {
+      if (!await limit('wk:' + ip(req), 60, 3600)) return send(res, 429, { error: 'Too many laps sent. Try again later.' });
+      const r = await weekly.submit(id, (await json(req)).ghost);
+      if (r.error) return send(res, 400, r);
+      kept = r.kept;
+    }
+    send(res, 200, Object.assign(await weekly.view(id), { kept, shared: !!cfg.redisUrl }));
   }
 
   // ---- the game page: gzip once, then serve from memory with an ETag ----------------
@@ -236,6 +249,7 @@ function createApp({ cfg, store, makeClient, log = console, metrics = new Metric
         if (!cfg.metricsToken || req.headers.authorization !== 'Bearer ' + cfg.metricsToken) return send(res, 404, { error: 'not found' });
         return send(res, 200, metrics.text(), 'text/plain; version=0.0.4');
       }
+      if ((m === 'GET' || m === 'POST') && p === '/api/weekly') return await board(req, res);
       if (m === 'GET' && p === '/api/me') return await me(req, res);
       if (m === 'GET' && p === '/healthz') return send(res, 200, { ok: true });
       if (m === 'GET' && p === '/api/config') return send(res, 200, { mode, engine: cfg.engine, verify: cfg.requireVerify });

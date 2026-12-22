@@ -152,7 +152,7 @@
   let wasDone = true;
   (function watch() {
     if (typeof done !== 'undefined') {
-      if (done && !wasDone && typeof time === 'number' && time > 10 && !(typeof duel !== 'undefined' && duel)) {
+      if (done && !wasDone && !(window.MODES && MODES.on) && typeof time === 'number' && time > 10 && !(typeof duel !== 'undefined' && duel)) {
         const b = bests(), i = current();
         if (b[i] == null || time < b[i]) { b[i] = +time.toFixed(3); store.set('apex-best', JSON.stringify(b)); }
       }

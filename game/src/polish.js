@@ -18,7 +18,7 @@
 #rs .bt{display:flex;gap:8px;animation:rsin .4s .9s both}#rs .bt button{border:1px solid #fff4;background:#16233a;color:#fff;border-radius:9px;padding:11px 20px;font-weight:800;font-size:14px}#rs .bt .go{background:#fff;color:#0b1220;border-color:#fff}
 @keyframes rsin{from{opacity:0;transform:translateX(-22px)}}
 @media (prefers-reduced-motion:reduce){#rs *{animation:none!important}}
-body.res-on #stage>:not(.gl):not(#rs):not(#coCard){visibility:hidden}
+body.res-on #stage>:not(.gl):not(#rs):not(#coCard):not(.keep){visibility:hidden}
 #pz{position:absolute;left:calc(14px + var(--l));top:calc(var(--pzt,120px) + var(--t));width:44px;height:44px;border-radius:10px;padding:0;display:none;z-index:5;background:#0b1220b0;border:1px solid #fff4}
 #pz::before{content:"";display:block;margin:auto;width:5px;height:16px;border:solid #fff;border-width:0 5px}body.arena-on #pz{top:calc(14px + var(--t))}body.visor{--pzt:142px}body.arena-on{--pzt:14px}
 #m .pzb,#m .gh,#m .sld{display:none}#m.set>.sld{display:flex;grid-column:1/-1;align-items:center;gap:16px;background:#16233a;border:1px solid #fff2;border-radius:10px;padding:9px 14px;font-size:13px;text-align:left}#m .sld input{flex:1;height:26px;accent-color:#fff;touch-action:pan-y}#m .sld b{width:48px;text-align:right}#m.pz:not(.set){flex-direction:column!important;flex-wrap:nowrap;justify-content:center;gap:8px;background:#070c18d0!important}
@@ -43,20 +43,24 @@ body.res-on #stage>:not(.gl):not(#rs):not(#coCard){visibility:hidden}
   }
   function count2(node, to, ms) { const t0 = performance.now(); (function f() { if (!on) return; const k = Math.min(1, Math.max(0, (performance.now() - t0 - 750) / ms)); node.textContent = '+' + Math.round(to * (1 - (1 - k) ** 3)).toLocaleString(); if (k < 1) requestAnimationFrame(f); })(); }
   function results() {
+    const X = window.MODES && MODES.result ? MODES.result(rank(), laps) : null;
     on = true; settled = 0; const place = rank(), D = window.garageCall && garageCall.duel, two = bots.length === 1;
     rs.innerHTML = ''; rs.className = 'on' + (place === 1 ? ' win' : ''); document.body.classList.add('res-on');
-    const box = el('div', 'in', rs), hd = el('div', 'hd', box), pl = el('div', 'pl', hd, 'P' + place); el('small', '', pl, '/' + (bots.length + 1));
-    const tx = el('div', '', hd); el('div', 'tt', tx, two ? (place === 1 ? 'Duel won' : 'Duel lost') : TITLES[place - 1] || 'Finished');
-    const record = !two && time > 10 && best0 != null && time < best0;
-    el('div', 'st', tx, 'Time ' + clock(time) + (laps.length > 1 ? '  ·  Best lap ' + clock(Math.min(...laps)) : '') + (record ? '  ·  New personal best' : ''));
+    const box = el('div', 'in', rs), hd = el('div', 'hd', box), pl = X && X.badge ? el('div', 'pl', hd, X.badge) : el('div', 'pl', hd, 'P' + place); if (!(X && X.badge)) el('small', '', pl, '/' + (bots.length + 1));
+    const tx = el('div', '', hd); el('div', 'tt', tx, X ? X.title : two ? (place === 1 ? 'Duel won' : 'Duel lost') : TITLES[place - 1] || 'Finished');
+    const record = !X && !two && time > 10 && best0 != null && time < best0;
+    el('div', 'st', tx, X && X.sub ? X.sub : 'Time ' + clock(time) + (laps.length > 1 ? '  ·  Best lap ' + clock(Math.min(...laps)) : '') + (record ? '  ·  New personal best' : ''));
     const list = el('div', '', box);
-    bots.map((b, i) => ({ n: names[i], p: b.p })).concat([{ n: 'YOU', p: prog, me: 1 }]).sort((a, b) => b.p - a.p).forEach((r, i) => {
+    if (X && X.rows) X.rows.forEach((r, i) => { const w = el('div', 'rw' + (r[3] ? ' me' : ''), list); w.style.animationDelay = .2 + i * .07 + 's'; el('b', '', w, r[0]); el('span', '', w, r[1]); el('i', '', w, r[2]); });
+    else bots.map((b, i) => ({ n: names[i], p: b.p })).concat([{ n: 'YOU', p: prog, me: 1 }]).sort((a, b) => b.p - a.p).forEach((r, i) => {
       const w = el('div', 'rw' + (r.me ? ' me' : ''), list), d = Math.round((r.p - prog) * len / N); w.style.animationDelay = .2 + i * .07 + 's';
       el('b', '', w, i + 1); el('span', '', w, r.n); el('i', '', w, r.me ? clock(time) : Math.abs(d) + (d >= 0 ? ' m ahead' : ' m behind'));
     });
     const cr = el('div', 'cr', box), c = el('b', '', cr, '+0'), say = el('span', '', cr, 'credits'); count2(c, window.lastWon || 0, 900); rs.pay = { c, say, D };
     const bt = el('div', 'bt', box);
     if (!D) { const a = el('button', 'go', bt, 'Race again'); a.onclick = () => { shut(); document.getElementById('go').click(); }; }
+    if (X && X.buttons) for (const [t, f] of X.buttons) el('button', '', bt, t).onclick = f;
+    if (window.SHARE) el('button', '', bt, 'Picture').onclick = () => SHARE.open(X, place, laps);
     const g = el('button', D ? 'go' : '', bt, D ? 'Continue' : 'Garage'); g.onclick = () => { shut(); home(); };
   }
   function shut() { on = false; rs.className = ''; document.body.classList.remove('res-on'); }
@@ -74,7 +78,7 @@ body.res-on #stage>:not(.gl):not(#rs):not(#coCard){visibility:hidden}
     if (!$m.classList.contains('pz')) {
       $m.classList.add('pz'); $m.classList.remove('set'); h1.textContent = 'PAUSED';
       again.classList.toggle('no', battle() || online()); quit.textContent = battle() ? 'Leave the arena' : 'Leave to garage';
-      sub.textContent = online() ? 'Your friends are still driving.' : battle() ? 'Stadium Battle' : `Lap ${Math.min(lapN, LAPS)} of ${LAPS}  ·  Position ${rank()} of ${bots.length + 1}`;
+      sub.textContent = online() ? 'Your friends are still driving.' : battle() ? 'Stadium Battle' : window.MODES && MODES.on ? MODES.sub() : `Lap ${Math.min(lapN, LAPS)} of ${LAPS}  ·  Position ${rank()} of ${bots.length + 1}`;
     }
   }
 
