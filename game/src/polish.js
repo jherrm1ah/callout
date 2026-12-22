@@ -85,7 +85,7 @@ body.res-on #stage>:not(.gl):not(#rs):not(#coCard):not(.keep){visibility:hidden}
   }
 
   // ---- Settings in groups -------------------------------------------------------------------
-  const GROUPS = [['DRIVING', /^(Controls|Gearbox|Assists|Start cer)/], ['PICTURE', /^(Graphics|Effects|Car entrance)/], ['SOUND AND VOICES', /^(Sound:|Voice|Announcer|Coach|Commentary|Subtitles|Sound|Music|Engine)/], ['PHONE', /^Rival calls/], ['MORE', /./]];
+  const GROUPS = [['DRIVING', /^(Controls|Gearbox|Assists|Start cer)/], ['PICTURE', /^(Graphics|Frame rate|Effects|Car entrance)/], ['SOUND AND VOICES', /^(Sound:|Voice|Announcer|Coach|Commentary|Subtitles|Sound|Music|Engine)/], ['PHONE', /^Rival calls/], ['MORE', /./]];
   let sorted = 0, slid = null;
   function slider() {
     const C = window.CONTROLS && CONTROLS.cfg; if (!C) return null;

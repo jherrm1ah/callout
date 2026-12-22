@@ -7,7 +7,7 @@ def key = System.getenv('APEX_KEYSTORE')
 android {
     namespace 'run.apex.callout'
     compileSdk 35
-    defaultConfig { applicationId 'run.apex.callout'; minSdk 26; targetSdk 35; versionCode 2; versionName '1.1' }
+    defaultConfig { applicationId 'run.apex.callout'; minSdk 26; targetSdk 35; versionCode 3; versionName '1.2' }
     compileOptions { sourceCompatibility JavaVersion.VERSION_11; targetCompatibility JavaVersion.VERSION_11 }
     signingConfigs { if (key) release { storeFile file(key); storePassword System.getenv('APEX_KEYSTORE_PASS'); keyAlias 'apex'; keyPassword System.getenv('APEX_KEYSTORE_PASS') } }
     testOptions { unitTests { includeAndroidResources = true } }

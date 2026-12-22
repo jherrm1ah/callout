@@ -3,45 +3,63 @@
 //    the triangles in the bodywork. Parts hidden inside a car no longer cast shadows.
 //  - Quality steps down one notch at a time when frames run late, and stays down: a level that was
 //    too slow is not tried again for a while, so the picture never flickers between two settings.
-//    If no notch helps, something else is the limit and the picture quality goes back up.
-// Exposes window.smooth {frame(), stats, level, thin(geometry, cell)}.
+//    If no notch reaches 60, the game holds an even 30 instead of jumping about between the two.
+//  - Cars in the distance are drawn as their paint and one simple piece instead of some forty parts.
+//  - Close cars look exactly the same, but parts of one material are drawn together.
+//  - Without real shadows, a soft one keeps the cars on the ground.
+// Exposes window.smooth {frame(), skip(now), stats, level, thin(geometry, cell)}.
 (() => {
   if (typeof R === 'undefined' || typeof bots === 'undefined') return;
   const X = THREE, get = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, put = (k, q) => { try { localStorage.setItem(k, q); } catch (e) {} };
 
-  // ---- quality notches: share of the full sharpness, and whether the photographic effects are on
-  const HIGH = [[1, 1], [.85, 1], [1, 0], [.85, 0], [.7, 0], [.55, 0]], PLAIN = [[1, 0], [.85, 0], [.7, 0], [.55, 0]];
-  const steps = () => gfx === 2 && window.fx && window.fx.user && !window.fx.forced && R.capabilities.isWebGL2 ? HIGH : PLAIN;
+  // ---- quality notches: share of the full sharpness, the photographic effects, real shadows
+  const HIGH = [[1, 1, 1], [1, 0, 1], [.85, 0, 1], [1, 0, 0], [.85, 0, 0], [.7, 0, 0], [.55, 0, 0]], PLAIN = [[1, 0, 0], [.85, 0, 0], [.7, 0, 0], [.55, 0, 0]];
+  const steps = () => gfx === 2 ? HIGH : PLAIN;
   let at = 0, list = steps(), key = '', best = -1, bestT = 0, lock = 0, from = null, idle = 0, t0 = 0, n = 0, sum = 0, quick = 99, base = 16.7, scene = '', hold = 0;
   const now = () => performance.now(), kind = () => gfx + ':' + (list === HIGH ? 'h' : 'p');
+  // ---- frame pacing: 60 a second, or an even 30 when 60 cannot be held (or the player asks for it)
+  const DAY = 864e5; let half = Date.now() - (+get('apex-half') || 0) < DAY, only30 = get('apex-rate') === '30', raw = 0, drawn = 0, gaps = [], refresh = 16.7;
+  const slowly = () => half || only30, every = () => slowly() ? Math.max(1, Math.round(33.3 / refresh)) : refresh < 8.9 ? 2 : 1;
+  /** Called with each screen refresh; true when this one should be left out. */
+  function skip(T) {
+    const d = T - raw; raw = T; if (d > 3 && d < 60) gaps.push(d);
+    if (gaps.length >= 90) { gaps.sort((a, b) => a - b); const g = gaps[9]; refresh = [6.9, 8.3, 11.1, 16.7].reduce((a, b) => Math.abs(b - g) < Math.abs(a - g) ? b : a); gaps = []; }
+    const n = every(); if (n > 1 && T - drawn < (n - .5) * refresh) return true;
+    drawn = T; return false;
+  }
+  const end = () => list.length - (slowly() ? 1 : 2);                    // the blurriest notch is only for phones that miss 30
   function apply() {
-    const [q, f] = list[at]; if (window.fx && list === HIGH) window.fx.slow = !f;
+    const [q, f, sh] = list[at]; if (window.fx && list === HIGH) window.fx.slow = !f;
+    if (typeof sun !== 'undefined' && sun.castShadow !== !!(sh && gfx === 2)) sun.castShadow = !!(sh && gfx === 2);
     res = Math.max(Math.min(cap, .6), cap * q); if (Math.abs(R.getPixelRatio() - res) > .01) R.setPixelRatio(res);
   }
-  function go(k) { at = Math.max(0, Math.min(list.length - 1, k)); apply(); put('apex-smooth', kind() + ':' + at); hold = now() + 700; clear(); }
+  function go(k) { at = Math.max(0, Math.min(end(), k)); apply(); put('apex-smooth', kind() + ':' + at); hold = now() + 700; clear(); }
   const clear = () => { t0 = 0; n = 0; sum = 0; quick = 99; };
   function judge(ms) {
     const late = ms > Math.max(20.5, base * 1.22), T = now();
     if (from) {                                                          // did the last notch down help?
       // A frame waits for the screen, so nothing shows until it fits the next slot: try every notch before giving up.
       if (ms <= from.ms * .93) from = null;
-      else if (at === list.length - 1) { const k = from.at; from = null; lock = T + 600000; best = -1; return go(k); }
+      else if (at >= end()) { const k = from.at; from = null; best = -1; if (slowly()) lock = T + 600000; else hold30(); return go(k); }
     }
-    if (late && T > lock && at < list.length - 1) { from = from || { at, ms }; from.ms = Math.min(from.ms, ms); best = at; bestT = T + 180000; idle = 0; return go(at + 1); }
+    if (late && at >= end() && !slowly()) { hold30(); best = -1; return go(list.length >> 1); }
+    if (late && T > lock && at < end()) { from = from || { at, ms }; from.ms = Math.min(from.ms, ms); best = at; bestT = T + 600000; idle = 0; return go(at + 1); }
     if (!late) from = null;
     idle = ms < base * 1.1 ? idle + 1 : 0;
     if (idle >= 8 && at > 0 && (at - 1 > best || T > bestT)) { idle = 0; go(at - 1); }
   }
+  function hold30() { half = true; lock = 0; from = null; put('apex-half', Date.now()); }
   /** Once a frame: watch the time between frames. */
   let last = 0;
   function frame() {
     const T = now(), dt = T - last; last = T;
-    list = steps(); const k = kind() + ':' + cap; if (k !== key) { const s = (get('apex-smooth') || '').split(':'); at = !key && s[0] + ':' + s[1] === kind() ? Math.min(list.length - 1, +s[2] || 0) : 0; key = k; best = -1; from = null; apply(); hold = T + 1500; clear(); }
+    list = steps(); const k = kind() + ':' + cap; if (k !== key) { const s = (get('apex-smooth') || '').split(':'); if (key && half) { half = false; put('apex-half', 0); } at = !key && s[0] + ':' + s[1] === kind() ? Math.min(end(), +s[2] || 0) : 0; key = k; best = -1; from = null; apply(); hold = T + 1500; clear(); }
     // Loading, or a new scene building its shaders: not a fair moment to judge.
-    const sc = garage ? 'g' : (window.arena && window.arena.on ? 'a' : 'r') + (run ? 1 : 0); if (sc !== scene) { scene = sc; hold = T + 2500; clear(); }
+    const sc = garage ? 'g' : (window.arena && window.arena.on ? 'a' : 'r') + (run ? 1 : 0); if (sc !== scene) { if (sc[0] !== scene[0] && sc[0] === 'r' && R.compile) try { R.compile(S, cam); } catch (e) {} scene = sc;     // shaders are built behind the countdown, not mid-race
+      hold = T + 2500; clear(); }
     if (dt > 400 || document.hidden || document.getElementById('ld') || T < hold) return clear();
     if (!t0) t0 = T; n++; sum += dt; quick = Math.min(quick, dt);
-    if (n >= 12 && T - t0 > 1500) { const ms = sum / n; base = Math.max(6, Math.min(16.7, Math.min(base + .2, quick * 1.05))); clear(); judge(ms); }
+    if (n >= 12 && T - t0 > 1500) { const ms = sum / n; base = slowly() ? every() * refresh : Math.max(6, Math.min(16.7, Math.min(base + .2, quick * 1.05))); clear(); judge(ms); }
   }
 
   // ---- lighter cars in the distance
@@ -63,7 +81,7 @@
   function parts(b) {                                                    // the car's meshes with their sizes, listed again when it is restyled
     const c = seen.get(b), T = now(); if (c && T < c.until) return c.list;
     const L = []; b.g.traverse((o) => {
-      if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material) || !o.geometry.attributes.position) return;
+      if (!o.isMesh || o.userData.far || o.userData.joined || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material) || !o.geometry.attributes.position) return;
       if (o.userData.full && o.geometry !== o.userData.full && o.geometry !== lows.get(o.userData.full)) o.userData.full = null;   // restyled
       const full = o.userData.full || o.geometry; if (!full.boundingSphere) full.computeBoundingSphere(); o.getWorldScale(sc3);
       const r = full.boundingSphere.radius * Math.max(sc3.x, sc3.y, sc3.z), big = tris(full) > 3000 && !Object.keys(full.morphAttributes || {}).length; if (big && !lows.has(full) && !todo.includes(full)) todo.push(full);
@@ -71,24 +89,115 @@
     });
     seen.set(b, { list: L, until: T + 900 + Math.random() * 300 }); return L;
   }
+  // ---- slow work in slices of a few milliseconds, so it is never felt
+  const slices = [];
+  function slice() { if (!slices.length) return; const till = now() + (run && !(count > 0) ? 2.5 : 7); do { let d = true; try { d = slices[0].next().done; } catch (e) {} if (d) slices.shift(); } while (slices.length && now() < till); }
+
+  // ---- everything on a car but its paint as one simple mesh, for the distance
+  const PLAINCAR = X.MeshStandardMaterial ? new X.MeshStandardMaterial({ vertexColors: true, roughness: .38, metalness: .3, envMapIntensity: .9 }) : null, made = new Map(), jobs = [];
+  const solid = (m) => !(m.transparent && (m.opacity < .35 || m.blending === X.AdditiveBlending || m.type === 'ShaderMaterial')) && m.colorWrite !== false;
+  const shown = (o, top) => { for (; o && o !== top; o = o.parent) if (!o.visible) return false; return true; };
+  function sig(b, L) { let k = ''; for (const q of L) { q.paint = !!(q.o.material.userData && q.o.material.userData.u); q.in = !q.paint && q.r > .09 && solid(q.o.material) && shown(q.o, b.g); if (q.in) k += q.full.id + (q.o.material.color ? q.o.material.color.getHexString() : '') + ','; } return k; }
+  function* build(b, L) {
+    const pos = [], nor = [], col = [], idx = [], M = new X.Matrix4(), v = new X.Vector3(), nm = new X.Matrix3();
+    for (const q of L) {
+      if (!q.in) continue; yield; M.copy(local(q.o, b.g)); nm.getNormalMatrix(M);
+      const src = q.full, p = src.attributes.position, n = src.attributes.normal, m = q.o.material, N = p.count, g = new X.BufferGeometry(), P = new Float32Array(N * 3), Q = new Float32Array(N * 3); if (!n) continue;
+      for (let i = 0; i < N; i++) { v.fromBufferAttribute(p, i).applyMatrix4(M).toArray(P, i * 3); v.fromBufferAttribute(n, i).applyMatrix3(nm).normalize().toArray(Q, i * 3); }
+      g.setAttribute('position', new X.BufferAttribute(P, 3)); g.setAttribute('normal', new X.BufferAttribute(Q, 3)); if (src.index) g.setIndex(src.index); const t = tris(g) > 60 ? thin(g, .09) : g;
+      const c = m.color ? m.color.clone() : new X.Color(.3, .3, .3); if (m.map) c.multiplyScalar(.35); if (m.emissive) c.add(m.emissive.clone().multiplyScalar(Math.min(1, m.emissiveIntensity || 0)));
+      const at0 = pos.length / 3, tp = t.attributes.position, tn = t.attributes.normal, I = t.index, flip = M.determinant() < 0; for (let i = 0; i < tp.count; i++) { pos.push(tp.getX(i), tp.getY(i), tp.getZ(i)); nor.push(tn.getX(i), tn.getY(i), tn.getZ(i)); col.push(Math.min(1, c.r), Math.min(1, c.g), Math.min(1, c.b)); }
+      for (let i = 0, k = I ? I.count : tp.count; i < k; i += 3) { const a = [0, flip ? 2 : 1, flip ? 1 : 2]; for (const j of a) idx.push(at0 + (I ? I.getX(i + j) : i + j)); }
+    }
+    if (!idx.length) return null;
+    const g = new X.BufferGeometry(); g.setAttribute('position', new X.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new X.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new X.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeBoundingSphere(); return g;
+  }
+  function* work() {
+    const b = jobs.shift(), L = b && bots.includes(b) && parts(b); if (!L) return; const k = sig(b, L); if (made.has(k)) return;
+    let g = null; made.set(k, null); try { g = yield* build(b, L); } catch (e) {} made.set(k, g);
+    if (made.size > 24) for (const [q, o] of made) if (q !== k && !bots.some((c) => c.far && c.far.geometry === o)) { if (o) o.dispose(); made.delete(q); break; }
+  }
+  function farMesh(b, L) {
+    if (b.sigT !== L) { b.sigT = L; b.sig = sig(b, L); if (!made.has(b.sig) && !jobs.includes(b)) { jobs.push(b); slices.push(work()); } }
+    const g = made.get(b.sig); if (!g) return null;
+    if (!b.far) { b.far = new X.Mesh(g, PLAINCAR); b.far.userData.far = 1; b.far.visible = false; }
+    if (b.far.geometry !== g) b.far.geometry = g; if (b.far.parent !== b.g) b.g.add(b.far); return b.far;
+  }
+
+  // ---- parts of one material joined, for cars seen from outside. The parts stay where they are, on no layer.
+  const joins = new Map(), usual = X.Material ? X.Material.prototype.onBeforeCompile : null;
+  const local = (o, m) => { const M = new X.Matrix4(); for (let q = o; q && q !== m; q = q.parent) { q.updateMatrix(); M.premultiply(q.matrix); } return M; };
+  function joinSort(root, movers) {                                      // which parts go together, and what would make that wrong
+    const by = new Map(); let k = '';
+    root.traverse((o) => {
+      if (!o.isMesh || o.userData.far || o.userData.joined || o.userData.moves || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material) || o.renderOrder) return; const m = o.material, g = o.userData.full || o.geometry;
+      if (m.transparent || m.vertexColors || (m.vertexTangents && !g.attributes.tangent) || m.wireframe || !m.isMeshStandardMaterial || m.onBeforeCompile !== usual || !g.attributes.normal || Object.keys(g.morphAttributes || {}).length || !shown(o, root.parent)) return;
+      let mv = o.parent; while (mv !== root && !movers.includes(mv)) mv = mv.parent;
+      const id = mv.id + '|' + m.uuid + '|' + (o.castShadow ? 1 : 0) + (o.receiveShadow ? 1 : 0); let e = by.get(id); if (!e) by.set(id, e = { mv, m, cast: o.castShadow, rec: o.receiveShadow, L: [] }); e.L.push({ o, g, M: local(o, mv) }); k += id + g.id + ';';
+    });
+    return { key: k, sets: [...by.values()].filter((e) => e.L.length > 1) };
+  }
+  function* joinUp(e) {
+    const pos = [], nor = [], uv = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'alphaMap', 'bumpMap', 'clearcoatNormalMap'].some((q) => e.m[q]) ? [] : null, tan = e.m.vertexTangents ? [] : null, idx = [], v = new X.Vector3(), nm = new X.Matrix3();
+    for (const { g, M } of e.L) {
+      yield; const T4 = g.attributes.tangent;
+      const p = g.attributes.position, n = g.attributes.normal, t = g.attributes.uv, at0 = pos.length / 3, I = g.index, flip = M.determinant() < 0; nm.getNormalMatrix(M);
+      for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(M); pos.push(v.x, v.y, v.z); v.fromBufferAttribute(n, i).applyMatrix3(nm).normalize(); nor.push(v.x, v.y, v.z); if (uv) uv.push(t ? t.getX(i) : 0, t ? t.getY(i) : 0); if (tan) { v.fromBufferAttribute(T4, i).transformDirection(M); tan.push(v.x, v.y, v.z, T4.getW(i) * (flip ? -1 : 1)); } }
+      for (let i = 0, c = I ? I.count : p.count; i < c; i += 3) for (const j of flip ? [0, 2, 1] : [0, 1, 2]) idx.push(at0 + (I ? I.getX(i + j) : i + j));
+    }
+    const g = new X.BufferGeometry(); g.setAttribute('position', new X.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new X.Float32BufferAttribute(nor, 3)); if (uv) g.setAttribute('uv', new X.Float32BufferAttribute(uv, 2)); if (tan) g.setAttribute('tangent', new X.Float32BufferAttribute(tan, 4)); g.setIndex(idx); g.computeBoundingSphere();
+    const o = new X.Mesh(g, e.m); o.castShadow = e.cast; o.receiveShadow = e.rec; o.userData.joined = 1; return o;
+  }
+  const near16 = (a, b) => a.elements.every((q, i) => Math.abs(q - b.elements[i]) < 1e-4);
+  function undo(J) { for (const o of J.out) { if (o.parent) o.parent.remove(o); o.geometry.dispose(); } for (const p of J.off) { p.layers.mask = 1; p.userData.gone = 0; } J.out = []; J.off = []; J.on = false; J.key = ''; }
+  function show(J, on) { if (J.on === on) return; J.on = on; for (const o of J.out) o.visible = on; for (const p of J.off) { p.userData.gone = on ? 1 : 0; p.layers.mask = on ? 0 : 1; } }
+  function* fill(J, sets, key) { const out = []; for (const e of sets) { const o = yield* joinUp(e); o.visible = false; out.push([e, o]); } if (J.want !== key) return out.forEach((q) => q[1].geometry.dispose()); undo(J); J.key = key; J.sets = sets; for (const [e, o] of out) { e.mv.add(o); J.out.push(o); for (const q of e.L) J.off.push(q.o); } show(J, J.use); }
+  /** Once a second for each car: join it, or notice that a part moved, went or changed. */
+  function join(root, movers, on) {
+    let J = joins.get(root); if (!J) { if (garage) return; joins.set(root, J = { out: [], off: [], on: false, key: '', until: 0 }); }
+    J.use = on; show(J, on && J.out.length > 0); const T = now(); if (garage || inside || T < J.until) return; J.until = T + 900 + Math.random() * 300;
+    if (J.sets) for (const e of J.sets) for (const q of e.L) if (!near16(q.M, local(q.o, e.mv))) { q.o.userData.moves = 1; J.key = J.want = ''; }
+    const s = joinSort(root, movers); if (s.key === J.want) return;
+    if (J.key) undo(J); J.want = s.key; slices.push(fill(J, s.sets, s.key));
+    for (const [q, K] of joins) if (q !== root && q !== car && !bots.some((b) => b.g === q)) { undo(K); joins.delete(q); }
+  }
+
+  // ---- soft shadows under the cars when the real ones are off
+  let soft = null; const flat = X.Matrix4 && new X.Matrix4(), one = new X.Vector3(1, 1, 1), spot = new X.Vector3();
+  function ground() {
+    const on = !garage && !sun.castShadow; if (!soft) {
+      if (!on) return; const c = document.createElement('canvas'); c.width = 64; c.height = 128; const g = c.getContext('2d'), im = g.createImageData(64, 128);
+      for (let y0 = 0; y0 < 128; y0++) for (let x0 = 0; x0 < 64; x0++) { const u = Math.abs(x0 - 31.5) / 32, w = Math.abs(y0 - 63.5) / 64, d = Math.pow(Math.pow(u, 4) + Math.pow(w, 5), .22), a = Math.max(0, Math.min(1, (1 - d) / .42)); im.data[(y0 * 64 + x0) * 4 + 3] = 175 * a * a * (3 - 2 * a); }
+      g.putImageData(im, 0, 0); soft = new X.InstancedMesh(new X.PlaneGeometry(2.7, 5.5).rotateX(-Math.PI / 2), new X.MeshBasicMaterial({ map: new X.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), 12); soft.frustumCulled = false; soft.renderOrder = 1; S.add(soft);
+    }
+    soft.visible = on; if (!on) return; let n = 0;
+    const put1 = (o) => { if (n < 12) { spot.set(0, .035, 0).applyQuaternion(o.quaternion).add(o.position); flat.compose(spot, o.quaternion, one); soft.setMatrixAt(n++, flat); } };
+    if (car.visible) put1(car); for (const b of bots) if (b.g.visible && b.g.position.distanceToSquared(cam.position) < 6400) put1(b.g);
+    soft.count = n; soft.instanceMatrix.needsUpdate = true;
+  }
+
   let tick = 0;
   function cars() {
     const k = bots.length && tick % bots.length, b = bots[k]; if (!b || !b.g.visible) return;
     const d = b.g.position.distanceTo(cam.position) * (cam.fov ? cam.fov / 60 : 1), near = garage || (typeof cer !== 'undefined' && cer);
-    for (const q of parts(b)) {
-      q.o.layers.mask = near || q.r > d * HIDE ? 1 : 0;
-      if (q.big) { const low = lows.get(q.full), g = !near && low && d > (q.o.geometry === low ? FAR - 4 : FAR) ? low : q.full; if (q.o.geometry !== g) { q.o.userData.full = q.full; q.o.geometry = g; } }
+    const L = parts(b), F = PLAINCAR && farMesh(b, L), reach = gfx === 2 ? 38 : gfx === 1 ? 20 : 14, far = !!F && !near && d > (F.visible ? reach - 3 : reach); if (F) F.visible = far; if (X.Mesh) join(b.g, b.ws || [], !near && !far);
+    for (const q of L) {
+      q.o.layers.mask = !(far && !q.paint && (q.in || q.r <= .09)) && (near || q.r > d * HIDE) && !q.o.userData.gone ? 1 : 0;
+      if (q.big) { const low = lows.get(q.full), g = !near && low && (far || d > (q.o.geometry === low ? FAR - 4 : FAR)) ? low : q.full; if (q.o.geometry !== g) { q.o.userData.full = q.full; q.o.geometry = g; } }
     }
   }
   // Parts nobody sees the shadow of: anything small, or inside the car.
   function shade() { if (typeof car === 'undefined' || !car) return; car.traverse((o) => { if (!o.isMesh || !o.castShadow || o.userData.sh === o.geometry) return; o.userData.sh = o.geometry; const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); o.getWorldScale(sc3); if (g.boundingSphere.radius * Math.max(sc3.x, sc3.y, sc3.z) < .3 || /^(Interior|Dash|Floor|Brake$|Disc|Hardware|Glass|Rim2)/.test(o.material.name || '')) o.castShadow = false; }); }
 
   function each() {
-    tick++; frame(); cars();
+    tick++; frame(); cars(); if (typeof sun !== 'undefined' && typeof car !== 'undefined' && car) {
+      ground(); join(car, [bodyM, ...wheels].filter(Boolean), !garage && !inside && !(typeof cer !== 'undefined' && cer));
+    } slice();
     // Trees, posts and crowds are many copies in one mesh; three.js measures only the first copy and would hide the rest with it.
     if (tick % 45 === 1 && typeof S !== 'undefined') for (const o of S.children) if (o.isInstancedMesh) o.frustumCulled = false;
     if (tick % 45 === 0) shade();
     if (todo.length && tick % 4 === 0) { const g = todo.shift(); try { const low = thin(g, .085); lows.set(g, tris(low) < tris(g) * .6 ? low : g); } catch (e) { lows.set(g, g); } }
   }
-  window.smooth = { frame: each, thin, judge, get level() { return at; }, get levels() { return list; }, get base() { return base; }, get waiting() { return todo.length; } };
+  if (typeof btn === 'function' && typeof $ === 'function' && $('m')) { const name = () => 'Frame rate: ' + (only30 ? 'Steady 30' : 'Auto'), q = btn('Frame rate', $('m'), () => { only30 = !only30; put('apex-rate', only30 ? '30' : 'auto'); if (!only30) { half = false; put('apex-half', 0); } best = -1; lock = 0; clear(); q.textContent = name(); }); q.textContent = name(); }
+  window.smooth = { frame: each, skip, thin, judge, get steady() { return slowly(); }, get refresh() { return refresh; }, get level() { return at; }, get levels() { return list; }, get base() { return base; }, get waiting() { return todo.length; } };
 })();
