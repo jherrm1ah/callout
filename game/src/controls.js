@@ -78,12 +78,12 @@ body:not(.arena-on) #stage.arr #hPos,body:not(.arena-on) #stage.arr #hProg,body:
     cl.style.display = C.touch === 'buttons' ? '' : 'none'; slide.style.display = touch && C.touch === 'slide' && (!garage || arranging) ? 'block' : 'none'; arrange();
   }
   // ---- where each touch button sits: drag it anywhere, make it bigger or smaller
-  const NAMES = { left: 'Steer left', right: 'Steer right', slide: 'Slide pad', up: 'Gas', down: 'Brake', drift: 'Drift', nitro: 'Nitro', fire: 'Fire', skill: 'Skill', view: 'View', pause: 'Pause', call: 'Call rival', gear: 'Gear − / +',
-    map: 'Track map', info: 'Race info', order: 'Positions', dial: 'Speed dial' };
-  const CARD = { map: 'hMap', info: 'hProg', order: 'hPos', dial: 'gauge' };      // the things you read, not press
+  const NAMES = { left: 'Steer left', right: 'Steer right', slide: 'Slide pad', up: 'Gas', down: 'Brake', drift: 'Drift', nitro: 'Nitro', fire: 'Fire', skill: 'Skill', view: 'View', pause: 'Pause', call: 'Call rival', gear: 'Gear − / +', shift: 'Shift',
+    map: 'Track map', info: 'Race info', order: 'Positions', dial: 'Speed dial', revs: 'Rev bar' };
+  const CARD = { map: 'hMap', info: 'hProg', order: 'hPos', dial: 'gauge', revs: 'dgb', shift: 'dgs' };      // the last two are the drag race's
   const thing = (k) => CARD[k] ? $(CARD[k]) : k === 'slide' ? slide : k === 'call' ? $('coCall') : k === 'pause' ? $('pz') : k === 'gear' ? $('gbox') : k === 'view' ? (typeof vb === 'undefined' ? null : vb) : document.querySelector(k === 'fire' || k === 'skill' ? `#arh [data-a=${k}]` : `[data-k=${k}]`);
   const outer = (k) => /^(left|right|up|down|drift|nitro|slide)$/.test(k) ? C.size / 100 : 1;      // these already carry the overall size
-  const SEE = ['left', 'right', 'slide', 'up', 'down', 'drift', 'nitro', 'fire', 'skill'];
+  const SEE = ['left', 'right', 'slide', 'up', 'down', 'drift', 'nitro', 'fire', 'skill', 'shift'];
   function arrange() {
     const w = $('stage').clientWidth, h = $('stage').clientHeight;
     for (const k in NAMES) {

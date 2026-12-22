@@ -139,16 +139,17 @@ c*=(.86+.28*fbm(b*vec3(30.,9.,30.)))*(1.-.45*min(seam,1.));diffuseColor.rgb=c;rg
     sheet(g, L2, 24, 40, (a, t) => { const z = lerp(.66, -.95, t), w = .115, k = (a - .5) * 2, e = Math.pow(Math.abs(k), 5), y = lerp(.615, .575, sm(0, .35, t)); return [k * w, y - .20 * e - .01 * k * k, z]; }); sheet(g, CARB, 12, 30, (a, t) => [(a - .5) * .15, lerp(.619, .5785, sm(0, .5, t)) + .001, lerp(.56, -.30, t)]);
     put(g, new X.ConeGeometry(.034, .07, 24, 1, true), L, .012, .612, .10); tube(g, MET, [[.012, .62, .10], [.012, .68, .095], [.012, .715, .085]], .006, 12, 12); put(g, new X.SphereGeometry(.021, 24, 18), std({ color: s.tr, roughness: .25 }), .012, .728, .082).scale.set(1, 1.12, 1);
     for (let i = 0; i < 4; i++) { const x = -.045 + i * .03; put(g, new X.CylinderGeometry(.005, .006, .008, 12), MET, x, .592, .30); tube(g, i ? MET : TR, [[x, .592, .30], [x, .612, .304]], .0024, 4, 8); }
-    // Doors, pillars, roof
+    // Doors, pillars, roof. The roof parts stretch upward on the road, where the driver sits higher.
+    const up = new X.Group(), upIn = new X.Group(); upIn.position.y = -.725; up.position.y = .725; up.add(upIn); g.add(up); g.userData.up = up;
     for (const sx of [-1, 1]) {
       sheet(g, L, 50, 26, (a, t) => { const z = lerp(1.0, -.95, a), y = lerp(.800 - .05 * sm(.55, 1, z), .30, t), b = .030 * sm(.02, .16, t) * (1 - sm(.30, .42, t)) + .055 * Math.exp(-Math.pow((t - .46) / .09, 2)) * sm(.62, .40, z); return [sx * (.768 - b), y, z]; }); sheet(g, L2, 40, 10, (a, t) => [sx * (.7365 - .004 * Math.sin(t * PI)), lerp(.755, .690, t), lerp(.62, -.8, a)]); sheet(g, TR, 40, 1, (a, t) => [sx * .7345, lerp(.688, .684, t), lerp(.62, -.8, a)]);
       tube(g, MET, [[sx * .715, .640, .42], [sx * .690, .655, .39], [sx * .690, .655, .22], [sx * .715, .640, .19]], .0075, 30, 12); put(g, new X.CylinderGeometry(.045, .045, .006, 32), BLK, sx * .744, .52, .55, 0, 0, PI / 2); put(g, new X.TorusGeometry(.046, .003, 8, 36), GUN, sx * .741, .52, .55, 0, PI / 2);
-      const pil = tube(g, ALC, [[sx * .800, .725, .985], [sx * .775, .88, .66], [sx * .715, 1.045, .34], [sx * .625, 1.110, .06], [sx * .585, 1.12, -.4], [sx * .60, 1.08, -.95]], .0165, 60, 12); void pil;
+      const pil = tube(upIn, ALC, [[sx * .800, .725, .985], [sx * .775, .88, .66], [sx * .715, 1.045, .34], [sx * .625, 1.110, .06], [sx * .585, 1.12, -.4], [sx * .60, 1.08, -.95]], .0165, 60, 12); void pil;
       tube(g, GUN, [[sx * .70, .34, -.62], [sx * .69, .90, -.66], [sx * .55, 1.085, -.68], [0, 1.10, -.68]], .020, 40, 14);
     }
-    sheet(g, ALC, 30, 16, (a, t) => { const x = lerp(-.62, .62, a), z = lerp(.075, -1.0, t); return [x, 1.128 - .045 * Math.pow(Math.abs(x) / .62, 3) - .012 * sm(.05, 0, t), z]; }); tube(g, ALC, [[-.61, 1.092, .07], [-.3, 1.118, .095], [0, 1.124, .10], [.3, 1.118, .095], [.61, 1.092, .07]], .017, 40, 12);
+    sheet(upIn, ALC, 30, 16, (a, t) => { const x = lerp(-.62, .62, a), z = lerp(.075, -1.0, t); return [x, 1.128 - .045 * Math.pow(Math.abs(x) / .62, 3) - .012 * sm(.05, 0, t), z]; }); tube(upIn, ALC, [[-.61, 1.092, .07], [-.3, 1.118, .095], [0, 1.124, .10], [.3, 1.118, .095], [.61, 1.092, .07]], .017, 40, 12);
     // Scuttle: closes the body where it is cut away ahead of the dash, following that car's own bonnet line.
-    { const gc = window.CARLAB && CARLAB.geoCache[id]; if (gc) { const pr = new X.Mesh(gc.body, new X.MeshBasicMaterial({ side: X.DoubleSide })), rc = new X.Raycaster(), top = []; for (let i = 0; i <= 48; i++) { const x = lerp(-1.02, 1.02, i / 48); rc.set(new V3(x, 3, .992), new V3(0, -1, 0)); const h = rc.intersectObject(pr)[0]; if (h) top.push([x, h.point.y - .003]); } const pos = [], idx = []; top.forEach(([x, y], i) => { pos.push(x, y, .988, x, .30, .988); if (i) { const o = i * 2; idx.push(o - 2, o - 1, o, o, o - 1, o + 1); } }); const q1 = new X.BufferGeometry(); q1.setAttribute('position', new X.Float32BufferAttribute(pos, 3)); q1.setIndex(idx); q1.computeVertexNormals(); put(g, q1, new X.MeshStandardMaterial({ color: 0x060607, roughness: 1, envMapIntensity: .1, side: X.DoubleSide })); } }
+    { const gc = window.CARLAB && CARLAB.geoCache[id]; if (gc) { const pr = new X.Mesh(gc.body, new X.MeshBasicMaterial({ side: X.DoubleSide })), rc = new X.Raycaster(), top = []; for (let i = 0; i <= 48; i++) { const x = lerp(-1.02, 1.02, i / 48); rc.set(new V3(x, 3, .992), new V3(0, -1, 0)); const h = rc.intersectObject(pr)[0]; if (h) top.push([x, h.point.y - .003]); } const pos = [], idx = []; top.forEach(([x, y], i) => { pos.push(x, y, .988, x, .30, .988); if (i) { const o = i * 2; idx.push(o - 2, o - 1, o, o, o - 1, o + 1); } }); const q1 = new X.BufferGeometry(); q1.setAttribute('position', new X.Float32BufferAttribute(pos, 3)); q1.setIndex(idx); q1.computeVertexNormals(); put(g, q1, new X.MeshStandardMaterial({ color: 0x1b1c20, roughness: .85, envMapIntensity: .45, side: X.DoubleSide })); } }
     // Floor, bulkhead, pedals, column
     put(g, new X.BoxGeometry(1.72, .05, 2.2), ALC, 0, .285, -.05); put(g, new X.BoxGeometry(1.5, .85, .03), ALC, 0, .70, -1.06); for (const [dx, w] of [[.10, .055], [0, .07], [-.09, .05]]) put(g, rbox(w, .10, .008, .004), MET, ex + dx, .40, .86, -.5); put(g, new X.CylinderGeometry(.04, .055, .20, 24), BLK, ex, .690, .52, PI / 2 - .36);
     for (const sx of [-1, 1]) tube(g, BLK, [[ex + sx * .03, .722, .452], [ex + sx * .10, .728, .445], [ex + sx * .135, .736, .440]], .0055, 14, 10);
@@ -157,15 +158,19 @@ c*=(.86+.28*fbm(b*vec3(30.,9.,30.)))*(1.-.45*min(seam,1.));diffuseColor.rgb=c;rg
     g.traverse((o) => { o.castShadow = false; o.receiveShadow = false; if (o.isMesh) o.frustumCulled = false; }); g.visible = false; car.add(g); return g;
   }
   // The scanned car has its own cabin and the others hide their roof; both need the shell cut away inside.
-  function cutaway(m) { if (m.userData.cp) return; m.userData.cp = 1; m.onBeforeCompile = (sh) => { sh.uniforms.uCp = { value: 0 }; m.userData.u = sh.uniforms.uCp; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vCz;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCz=position.z;'); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uCp;varying float vCz;').replace('void main() {', 'void main() {\nif(uCp>.5&&vCz<.93&&vCz>-1.3)discard;'); }; m.needsUpdate = true; }
+  // Trim outside the doors (the arm of a door mirror) would hang in the air once the door skin is gone, so it goes too,
+  // on this car only and only while the driver looks out from inside.
+  const armless = (m) => { const c = m.clone(); c.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCq;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCq=position;'); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCq;').replace('void main() {', 'void main() {\nif(abs(vCq.x)>.7&&vCq.y>.62&&vCq.z<1.05&&vCq.z>-1.3)discard;'); }; c.customProgramCacheKey = () => 'armless'; return c; };
+  function arms(b, on) { b.traverse((o) => { if (!o.isMesh || !o.material || Array.isArray(o.material) || o.userData.roof) return; if (on) { if (o.material.name || o.material.transparent || o.userData.m0 || o.material.onBeforeCompile !== X.Material.prototype.onBeforeCompile) return; o.userData.m0 = o.material; o.material = o.userData.m1 && o.userData.m1.from === o.material ? o.userData.m1.mat : (o.userData.m1 = { from: o.material, mat: armless(o.material) }).mat; } else if (o.userData.m0) { o.material = o.userData.m0; o.userData.m0 = null; } }); }
+  function cutaway(m) { if (m.userData.cp) return; m.userData.cp = 1; m.onBeforeCompile = (sh) => { sh.uniforms.uCp = { value: 0 }; m.userData.u = sh.uniforms.uCp; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vCz;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCz=position.z;'); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uCp;varying float vCz;').replace('void main() {', 'void main() {\nif(uCp>.5&&vCz<.984&&vCz>-1.3)discard;'); }; m.needsUpdate = true; }
 
   // ------------------------------------------------------------------ every frame
   const INT = {}; let lastW = null, WF = null, held = null, cur = null, fr = 0; const tp = new V3(), te = new V3(), td = new V3(), UP1 = new V3(0, 1, 0);
   window.handsUpdate = () => {
     const ins = !!Q('inside', false), gar = !!Q('garage', false), on = ins || (gar && Q('view2', 0) === 4), id = curCar, s = ST[id] || ST.auron, scan = id === 'concept';
-    if (bodyM && bodyM.userData.rin !== on) { bodyM.userData.rin = on; bodyM.children.forEach((o) => { if (o.userData && o.userData.roof) o.visible = !on; }); }
+    if (bodyM && bodyM.userData.rin !== on) { bodyM.userData.rin = on; if (!scan) arms(bodyM, on); bodyM.children.forEach((o) => { if (o.userData && o.userData.roof) o.visible = !on; }); }
     nitroFx(); mirrorFx(ins && !gar); if (!wheel) return;
-    if (!scan && !INT[id] && on) INT[id] = buildCabin(s, id); for (const k in INT) INT[k].visible = on && k === id;
+    if (!scan && !INT[id] && on) INT[id] = buildCabin(s, id); for (const k in INT) { INT[k].visible = on && k === id; INT[k].userData.up.scale.y = gar ? 1 : 1.5; }
     if (bodyM && !scan) bodyM.traverse((o) => { if (o.isMesh && o.material && o.material.name === 'Paint 1') { cutaway(o.material); if (o.material.userData.u) o.material.userData.u.value = on ? 1 : 0; } });
     if (wheel !== lastW) { lastW = wheel; while (wheel.children.length) wheel.remove(wheel.children[0]); if (scan) { eye.set(0, 1.066, .16); wheel.position.set(0, .845, .60); } else { eye.set(...EYE); wheel.position.set(...WH); } WF = buildWheel(s); wheel.add(WF); held = null; }
     WF.visible = on || (!Q('run', false) && gar === false); if (held !== D3.me.sel || !cur) { if (cur) { if (cur.G.parent) cur.G.parent.remove(cur.G); cur.slv.forEach((o) => car.remove(o)); } held = D3.me.sel; cur = rig(held); }
@@ -177,12 +182,14 @@ c*=(.86+.28*fbm(b*vec3(30.,9.,30.)))*(1.-.45*min(seam,1.));diffuseColor.rgb=c;rg
   };
 
   // The driver's head: eyes lead the car into a bend, the neck loads up in corners and under braking.
-  const HD = { yaw: 0, roll: 0, pit: 0, sx: 0, sy: 0, nx: 0 }; let tl = performance.now(); const fovL = [70, 73, 75, 78];
+  const HD = { yaw: 0, roll: 0, pit: 0, sx: 0, sy: 0, nx: 0 }; let tl = performance.now(); const fovL = [73, 75, 77, 79], aim = new V3();
   window.headCam = () => {
     const now = performance.now(), dt = Math.min(.1, (now - tl) / 1000); tl = now; const k = 1 - Math.exp(-5 * dt), st = Q('steer', 0), v0 = Math.abs(Q('v', 0)), lat = clamp(Q('latA', 0) / 14, -1, 1), a = clamp(Q('ax', 0) / 12, -1, 1);
+    // On the road the driver sits up: the dash drops out of the way and the road just ahead of the bonnet comes into view.
+    const LIFT = curCar === 'concept' ? .135 : .15; cam.position.set(eye.x, eye.y + LIFT, eye.z + .05).applyMatrix4(car.matrixWorld); aim.set(eye.x * .5, eye.y + LIFT - 1.2, eye.z + 12).applyMatrix4(car.matrixWorld); cam.lookAt(aim);
     HD.yaw += (clamp(st, -1, 1) * .30 * Math.min(1, v0 / 14) - HD.yaw) * k; HD.roll += (st * Math.min(1, v0 / 40) * .075 - HD.roll) * k; HD.pit += (a * .028 - HD.pit) * k; HD.sx += (-st * Math.min(1, v0 / 30) * 26 + lat * 0 - HD.sx) * k * .8; HD.sy += (a * 12 - HD.sy) * k * .8;
-    const t = now / 1000, b = Math.min(1, v0 / 70), bump = Q('shake', 0); cam.rotateY(HD.yaw); cam.rotateX(HD.pit + (Math.sin(t * 41) + Math.sin(t * 27.3)) * .0007 * b + bump * .02 * Math.sin(t * 60)); cam.rotateZ(HD.roll + Math.sin(t * 33) * .0008 * b);
-    cam.fov = fovL[D3.me.lvl] + v0 * .11; cam.updateProjectionMatrix();
+    const t = now / 1000, b = Math.min(1, v0 / 70), bump = Q('shake', 0) + Math.max(0, b - .45) * .10; cam.rotateY(HD.yaw); cam.rotateX(HD.pit + (Math.sin(t * 41) + Math.sin(t * 27.3)) * .0007 * b + bump * .02 * Math.sin(t * 60)); cam.rotateZ(HD.roll + Math.sin(t * 33) * .0008 * b);
+    cam.fov = Math.min(97, fovL[D3.me.lvl] + v0 * .24); cam.updateProjectionMatrix();
   };
 
   // ------------------------------------------------------------------ helmet opening and visor display
