@@ -61,12 +61,16 @@
   // signal. Either way we take our seat back with the key from hello; the race carries on meanwhile.
   const RETRY = () => (M.active || M.battle ? 15000 : 90000);
   const wsUrl = () => location.origin.replace(/^http/, 'ws') + '/race';
+  // Inside the Android app a match can also run between phones on one WiFi, with no internet (android/web/app.js).
+  const APP = window.APEXAPP, LAN = () => !!(APP && APP.lan), dial = () => APP ? APP.socket() : new WebSocket(wsUrl()), HOME = APP ? APP.site : location.origin + location.pathname;
+  /** Start over on another line: this phone's own table, a friend's phone, or the internet. */
+  function redial(lan, target) { if (!APP) return; APP.lan = lan; APP.target = target || null; const ws = M.ws; M.ws = null; if (ws) { ws.onclose = ws.onmessage = null; ws.close(); } M.rtt = 1e9; nearL = []; }
   const write = (ws, m) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); };
   function connect() {
     if (M.back) return M.back;
     if (M.ws && M.ws.readyState <= 1) return Promise.resolve();
     return new Promise((ok, no) => {
-      const ws = new WebSocket(wsUrl()); M.ws = ws; listen(ws);
+      const ws = dial(); M.ws = ws; listen(ws);
       ws.onopen = () => { write(ws, { t: 'hello', name: myName(), car: g('curCar', 'concept'), rep: REP.v }); sync(ws); look(); ok(); };
       ws.onerror = () => { M.err = 'Could not reach the match server.'; draw(); no(); };
     });
@@ -80,7 +84,7 @@
     M.back = null; M.unsent = []; if (!M.room) return;
     REP.drop(); M.err = 'Connection lost.'; M.room = null;
     if (M.battle && window.arena) { try { window.arena.leave(true); } catch (e) {} M.battle = false; }
-    endMatch(); M.screen = 'home'; draw();
+    endMatch(); M.screen = 'home'; draw(); if (LAN()) { APP.room(null); redial(true); connect().catch(() => {}); }
   }
   function resume() {
     if (M.back) return M.back;
@@ -90,7 +94,7 @@
       const again = () => { if (!M.room || M.room.code !== code) { M.back = null; return ok(); } if (Date.now() > until) { lost(); return ok(); } setTimeout(attempt, wait); wait = Math.min(3000, wait * 1.7); };
       const attempt = () => {
         if (!M.room) { M.back = null; return ok(); }
-        const ws = new WebSocket(wsUrl()); let settled = false;
+        const ws = dial(); let settled = false;
         const fail = () => { if (settled) return; settled = true; ws.onclose = ws.onerror = ws.onmessage = null; try { ws.close(); } catch (e) {} again(); };
         const slow = setTimeout(fail, 6000);
         ws.onopen = () => write(ws, { t: 'resume', id: M.id, key: M.key, code, round: M.room ? M.room.round : 0, open: M.active });
@@ -121,11 +125,11 @@
   const nearE = E('div', { class: 'card', style: 'margin-bottom:14px;border-color:#4dd8ff66' }); let nearL = [];
   function drawNear() {
     nearE.innerHTML = ''; nearE.append(E('b', { text: 'ON YOUR WIFI' }),
-      ...(nearL.length ? nearL.map((r) => E('div', { class: 'pl' }, [E('b', { text: r.name, style: 'margin:0' }), E('small', { text: `${modeName(r.mode)}, ${isBattle(r.mode) ? arenaOf(r.map).n : mapName(r.map)}, ${r.n}/4` }), E('button', { text: 'Join', style: 'margin-left:auto', on: { click: () => { M.err = ''; send({ t: 'hello', name: myName(), car: g('curCar', 'concept'), rep: REP.v }); send({ t: 'join', code: r.code }); } } })]))
-        : [E('p', { text: 'Nobody yet. Be on the same WiFi or hotspot as your friend. One of you creates a match and turns on Same WiFi, and it shows up here.', style: 'margin:0' })]));
+      ...(nearL.length ? nearL.map((r) => E('div', { class: 'pl' }, [E('b', { text: r.name, style: 'margin:0' }), E('small', { text: `${modeName(r.mode)}, ${isBattle(r.mode) ? arenaOf(r.map).n : mapName(r.map)}, ${r.n}/4` }), E('button', { text: 'Join', style: 'margin-left:auto', on: { click: () => { M.err = r.ip ? 'Connecting…' : ''; if (r.ip) { redial(true, r); draw(); } connect().then(() => { send({ t: 'hello', name: myName(), car: g('curCar', 'concept'), rep: REP.v }); send({ t: 'join', code: r.code }); }).catch(() => { if (r.ip) { redial(true); M.err = 'Could not reach that phone. Check that you are both on the same WiFi or hotspot.'; draw(); connect().catch(() => {}); } }); } } })]))
+        : [E('p', { text: 'Nobody yet. Be on the same WiFi or hotspot as your friend. ' + (LAN() ? 'One of you creates a match and it shows up here by itself. No internet needed.' : 'One of you creates a match and turns on Same WiFi, and it shows up here.'), style: 'margin:0' })]));
   }
-  const look = () => { if (pm.style.display !== 'none' && !M.room && M.ws && M.ws.readyState === 1) send({ t: 'nearby' }); };
-  setInterval(look, 3000);
+  const look = () => { if (pm.style.display !== 'none' && !M.room) { if (LAN()) APP.scan(); else if (M.ws && M.ws.readyState === 1) send({ t: 'nearby' }); } };
+  setInterval(look, 3000); if (APP) APP.onList = (l) => { if (!M.room && LAN()) onMsg({ t: 'nearby', list: l }); };
 
   function onMsg(m) {
     switch (m.t) {
@@ -135,7 +139,7 @@
       case 'pong': { const now = Date.now(), rtt = now - m.c; if (rtt < M.rtt) { M.rtt = rtt; M.offset = m.s - (m.c + rtt / 2); } break; }
       case 'error': M.err = m.error; draw(); break;
       case 'room':
-        M.room = m.room; M.err = '';
+        M.room = m.room; M.err = ''; if (APP) { APP.room(m.room); if (!m.room && APP.target) { redial(true); connect().catch(() => {}); } }
         if (!m.room) { M.screen = 'home'; endMatch(); }
         else if (M.screen !== 'race' && M.screen !== 'result') M.screen = 'lobby';
         draw(); break;
@@ -143,13 +147,13 @@
       case 's': onState(m); break;
       case 'e': if (m.d && m.d.k === 'look') { gotLook(m.id, m.d); break; } if (window.arena && window.arena.onNet) window.arena.onNet(m.d); break;
       case 'fin': M.fins.set(m.id, { time: m.time, place: m.place }); if (!(M.battle && M.room && M.room.mode === 'teambattle')) checkOutcome(); break;
-      case 'result': M.result = m.result; if (!M.battle) checkOutcome(true); break;
+      case 'result': if (APP && M.room) { M.room.racing = false; APP.room(M.room); } M.result = m.result; if (!M.battle) checkOutcome(true); break;
       case 'left': { if (M.battle && window.arena) window.arena.onNet({ k: 'gone', key: m.id }); const n = M.net.get(m.id); if (n) n.gone = true; if (n && n.b) { n.b.g.visible = false; n.b.p = -1e9; n.b.g.position.set(1e5, -500, 1e5); } if (M.active) toast(`${(n && n.name) || 'Your friend'} left the match.`); break; }
     }
   }
 
   // ---------------------------------------------------------------- screens
-  function open(code) { pm.style.display = 'flex'; if (code) { M.pendingJoin = code; } draw(); connect().then(() => { if (M.pendingJoin) { send({ t: 'join', code: M.pendingJoin }); M.pendingJoin = null; } }).catch(() => {}); }
+  function open(code) { pm.style.display = 'flex'; if (code) { M.pendingJoin = code; if (LAN()) redial(false); } draw(); connect().then(() => { if (M.pendingJoin) { send({ t: 'join', code: M.pendingJoin }); M.pendingJoin = null; } }).catch(() => {}); }
   function close() { pm.style.display = 'none'; }
   function draw() {
     if (pm.style.display === 'none') return;
@@ -167,8 +171,9 @@
       name.addEventListener('keydown', (e) => e.stopPropagation());
       box.append(
         E('h2', { text: 'PRIVATE MATCH' }),
-        E('div', { class: 'sub', text: 'Race a friend. Create a match, send them the code, and start when they join.' }),
+        E('div', { class: 'sub', text: LAN() ? 'Race a friend next to you. Create a match, and start when they join.' : 'Race a friend. Create a match, send them the code, and start when they join.' }),
         E('div', { class: 'row', style: 'align-items:center;margin-bottom:14px' }, [E('span', { text: 'Your name', style: 'opacity:.7;font-size:13px' }), name]),
+        APP ? E('div', { class: 'row', style: 'align-items:center;margin-bottom:14px' }, [E('div', { class: 'seg' }, [[true, 'WiFi or hotspot'], [false, 'Online']].map(([v, t]) => E('button', { text: t, class: LAN() === v ? 'on' : '', on: { click: () => { if (LAN() === v) return; M.err = ''; redial(v); draw(); connect().catch(() => {}); } } }))), E('span', { text: LAN() ? 'No internet needed' : 'Play anyone with a code', style: 'opacity:.7;font-size:13px' })]) : '',
         nearE,
         E('div', { class: 'row' }, [
           E('div', { class: 'card' }, [E('b', { text: 'VERSUS' }), E('p', { text: 'You against your friend. First across the line takes it.' }), E('button', { text: 'Create versus match', on: { click: mk('versus') } })]),
@@ -176,7 +181,7 @@
           E('div', { class: 'card' }, [E('b', { text: 'BATTLE', style: 'color:#fff' }), E('p', { text: 'Stadium Battle with your friends: weapons, special skills, three minutes, most knockouts wins. Rivals fill the arena to six cars.' }), E('button', { text: 'Create battle', on: { click: mk('battle') } })]),
           E('div', { class: 'card' }, [E('b', { text: 'TEAM BATTLE', style: 'color:#4dd8ff' }), E('p', { text: 'You and your friends on one team in the arena, with AI allies to make it three, against the rivals. No friendly fire. Most team knockouts wins.' }), E('button', { text: 'Create team battle', on: { click: mk('teambattle') } })]),
         ]),
-        E('div', { class: 'card', style: 'margin-top:14px' }, [E('b', { text: 'HAVE A CODE?' }), E('div', { class: 'row', style: 'align-items:center' }, [code, E('button', { text: 'Join match', on: { click: join } })])]),
+        LAN() ? '' : E('div', { class: 'card', style: 'margin-top:14px' }, [E('b', { text: 'HAVE A CODE?' }), E('div', { class: 'row', style: 'align-items:center' }, [code, E('button', { text: 'Join match', on: { click: join } })])]),
         repCard(), err,
         E('div', { style: 'margin-top:12px' }, [E('button', { class: 'ghost', text: 'Close', on: { click: close } })]),
       );
@@ -184,7 +189,7 @@
     }
     const r = M.room, host = r.host === M.id;
     if (M.screen === 'result') return drawResult(box);
-    const link = location.origin + location.pathname + '?join=' + r.code;
+    const link = HOME + '?join=' + r.code;
     const copy = (txt, label) => (e) => { const b = e.target; (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => { b.textContent = 'Copied'; setTimeout(() => b.textContent = label, 1200); }).catch(() => { prompt('Copy this:', txt); }); };
     const share = () => { if (navigator.share) navigator.share({ title: 'Apex Run', text: `Race me in Apex Run. Code ${r.code}`, url: link }).catch(() => {}); else copy(link, 'Share link')({ target: shareB }); };
     const shareB = E('button', { class: 'ghost', text: 'Share link', on: { click: share } });
@@ -194,7 +199,7 @@
     box.append(
       E('h2', { text: r.mode === 'teambattle' ? 'TEAM BATTLE' : isBattle(r.mode) ? 'STADIUM BATTLE' : r.mode === 'team' ? 'TEAM MATCH' : 'VERSUS MATCH' }),
       E('div', { class: 'sub', text: r.mode === 'teambattle' ? `Your team: ${r.players.length} of you${r.players.length < 3 ? ` and ${3 - r.players.length} AI ${3 - r.players.length > 1 ? 'allies' : 'ally'}` : ''}, against ${6 - Math.max(3, r.players.length)} rivals. No friendly fire, most team knockouts wins.` : isBattle(r.mode) ? `You and your friends in the arena with ${Math.max(0, 6 - r.players.length)} rivals. Three minutes, most knockouts wins. Each of you brings your car's special skill.` : r.mode === 'team' ? `You and your friends against ${Math.max(1, 6 - r.players.length)} rivals. Any of you wins, the team wins. A rival wins, the team loses.` : 'Head to head. First across the line wins.' }),
-      E('div', { class: 'row', style: 'align-items:center;margin-bottom:14px' }, [
+      LAN() ? E('div', { class: 'card', style: 'margin-bottom:14px;border-color:#4dd8ff66' }, [E('b', { text: host ? 'YOUR MATCH IS OPEN' : 'CONNECTED' }), E('p', { text: host ? 'Your friend joins your WiFi or hotspot, opens Play with a Friend and taps Join next to your name. No code, no internet.' : 'You are connected over WiFi. The host starts the race.', style: 'margin:0' })]) : E('div', { class: 'row', style: 'align-items:center;margin-bottom:14px' }, [
         E('div', { class: 'code', text: r.code }),
         E('div', {}, [E('div', { text: 'Send this code to your friend', style: 'font-size:13px;opacity:.75;margin-bottom:8px' }),
           E('div', { class: 'row', style: 'gap:8px' }, [E('button', { class: 'ghost', text: 'Copy code', on: { click: copy(r.code, 'Copy code') } }), shareB])]),

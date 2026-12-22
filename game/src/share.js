@@ -28,8 +28,8 @@
     const { c, says } = draw(res, place, laps); c.toBlob((blob) => {
       if (!blob) return; if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(blob); const file = new File([blob], 'apex-run.jpg', { type: 'image/jpeg' }), can = !!(navigator.canShare && navigator.canShare({ files: [file] }));
       pg.open(`<div style="display:flex;gap:14px;align-items:center"><img src="${url}" alt="Your race picture" style="height:min(300px,72vh);max-width:55%;object-fit:contain;border-radius:8px;flex:none"><div style="flex:1;display:flex;flex-direction:column;gap:8px"><b style="font-size:17px">Your picture</b><p style="margin:0">${can ? 'Post it, or keep it on your phone.' : 'Save it, then post it anywhere.'}</p>${can ? '<button class="on" data-go>Share</button>' : ''}<button data-save${can ? '' : ' class="on"'}>Save</button><button data-x>Close</button></div></div>`);
-      const s = pg.el.querySelector('[data-go]'); if (s) s.onclick = () => navigator.share({ files: [file], text: `${says}. Apex Run, ${location.origin}` }).catch(() => {});
-      pg.el.querySelector('[data-save]').onclick = () => { const l = document.createElement('a'); l.href = url; l.download = 'apex-run.jpg'; l.click(); };
+      const s = pg.el.querySelector('[data-go]'); if (s) s.onclick = () => navigator.share({ files: [file], text: `${says}. Apex Run, ${window.APEXAPP ? APEXAPP.site : location.origin}` }).catch(() => {});
+      pg.el.querySelector('[data-save]').onclick = () => { if (window.APEXAPP) return APEXAPP.save(blob); const l = document.createElement('a'); l.href = url; l.download = 'apex-run.jpg'; l.click(); };
     }, 'image/jpeg', .9);
   }
   window.SHARE = { open, draw, call };

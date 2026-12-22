@@ -1,0 +1,21 @@
+plugins { id 'com.android.application' }
+
+// The signing key is never in the repository: APEX_KEYSTORE is its path, APEX_KEYSTORE_PASS its password.
+// An update only installs over an app signed with the same key.
+def key = System.getenv('APEX_KEYSTORE')
+
+android {
+    namespace 'run.apex.callout'
+    compileSdk 35
+    defaultConfig { applicationId 'run.apex.callout'; minSdk 26; targetSdk 35; versionCode 1; versionName '1.0' }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_11; targetCompatibility JavaVersion.VERSION_11 }
+    signingConfigs { if (key) release { storeFile file(key); storePassword System.getenv('APEX_KEYSTORE_PASS'); keyAlias 'apex'; keyPassword System.getenv('APEX_KEYSTORE_PASS') } }
+    testOptions { unitTests { includeAndroidResources = true } }
+    buildTypes { release { minifyEnabled false; if (key) signingConfig signingConfigs.release } }
+}
+
+dependencies { testImplementation 'junit:junit:4.13.2'; testImplementation 'org.robolectric:robolectric:4.14.1' }
+
+// The game itself: node build.js, then android/prepare.js copies it into the app.
+tasks.register('game', Exec) { workingDir rootProject.file('..'); commandLine 'sh', '-c', 'node build.js && node android/prepare.js' }
+preBuild.dependsOn 'game'

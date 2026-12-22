@@ -255,7 +255,7 @@ function attachMatches(server, { store = new MemoryStore(), log = console, metri
       if (silent.length) quietly(rooms.away(h.code, silent.map((x) => [x.id, x.sid])).then((c) => { if (c.out.away) return announce(h, c); }));
       if (r.players.some((x) => rooms.expired(r, x))) quietly(rooms.expire(h.code).then((c) => { if ((c.out.left || []).length) return announce(h, c); }));
     }
-  }, Math.min(BEAT, rooms.raceGraceMs / 2)); beat.unref();
+  }, Math.min(BEAT, rooms.raceGraceMs / 2)); if (beat.unref) beat.unref();
   server.on('close', () => { closing = true; clearInterval(beat); });
   /** Before this instance stops: send every game to another one. */
   function drain() { closing = true; for (const h of hubs.values()) for (const c of h.conns.values()) raw(c.ws, '{"t":"move"}'); }

@@ -73,7 +73,7 @@
   });
 
   async function share(text) {
-    const g = G.decode(text); if (!g) return; const url = location.origin + location.pathname + '#g=' + G.encode(Object.assign(g, { name: myName() }));
+    const g = G.decode(text); if (!g) return; const url = (window.APEXAPP ? APEXAPP.site : location.origin + location.pathname) + '#g=' + G.encode(Object.assign(g, { name: myName() }));
     const m = await MODES.send(`My lap at ${G.TRACKS[g.map].n}: ${G.clock(g.ms)}. Race my ghost.`, url); if (m) note2(m);
   }
   const note2 = MODES.toast;
