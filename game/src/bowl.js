@@ -73,14 +73,14 @@
       const m = new X.ShaderMaterial({ transparent: true, depthWrite: false, blending: X.AdditiveBlending, uniforms: { uT: U.t, uJoy: U.joy }, vertexShader: 'attribute float sd;uniform float uT,uJoy;varying float a;void main(){float c=fract(uT*(.13+uJoy*.5)+sd);a=smoothstep(.985,.99,c)*(1.-smoothstep(.993,1.,c));vec4 v=modelViewMatrix*vec4(position,1.);gl_PointSize=a>0.?clamp(900./-v.z,3.,26.):0.;gl_Position=projectionMatrix*v;}', fragmentShader: 'varying float a;void main(){float d=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(vec3(1.),a*(exp(-d*d*9.)+.25*exp(-d*d*2.)*(1.-d)));}' }); const o = new X.Points(g, m); o.frustumCulled = false; root.add(o); }
 
     // Banners from the roof edge.
-    const banT = cv(256, 512, (c) => { const g = c.createLinearGradient(0, 0, 0, 512); g.addColorStop(0, '#f6f8fb'); g.addColorStop(1, '#cfd6e2'); c.fillStyle = g; c.beginPath(); c.moveTo(0, 0); c.lineTo(256, 0); c.lineTo(256, 440); c.lineTo(128, 512); c.lineTo(0, 440); c.fill(); c.fillStyle = '#12203a'; c.fillRect(0, 0, 256, 34); c.fillRect(0, 300, 256, 12); c.textAlign = 'center'; c.font = 'italic 900 84px Inter,Arial,sans-serif'; c.fillText('APEX', 122, 160); c.fillText('RUN', 122, 244); c.font = '800 26px Inter,Arial,sans-serif'; c.fillText('STADIUM BATTLE', 128, 360, 220); });
+    const banT = cv(256, 512, (c) => { const g = c.createLinearGradient(0, 0, 0, 512); g.addColorStop(0, '#f6f8fb'); g.addColorStop(1, '#cfd6e2'); c.fillStyle = g; c.beginPath(); c.moveTo(0, 0); c.lineTo(256, 0); c.lineTo(256, 440); c.lineTo(128, 512); c.lineTo(0, 440); c.fill(); c.fillStyle = '#12203a'; c.fillRect(0, 0, 256, 34); c.fillRect(0, 300, 256, 12); c.textAlign = 'center'; c.font = 'italic 900 84px Inter,Arial,sans-serif'; c.fillText('RIFT', 122, 160); c.fillText('3', 122, 244); c.font = '800 26px Inter,Arial,sans-serif'; c.fillText('STADIUM BATTLE', 128, 360, 220); });
     const bans = []; for (let k = 0; k < 12; k++) { const a = (k + .5) / 12 * 2 * PI; bans.push([Math.sin(a) * (RW + 13.8), 26.4, Math.cos(a) * (RW + 13.8), a + PI]); } put(new X.PlaneGeometry(4, 8), new X.MeshBasicMaterial({ map: banT, transparent: true, alphaTest: .5, side: X.DoubleSide, color: 0xb9bdc6 }), bans);
 
     // Flame jets on the wall.
     const fT = cv(64, 256, (c) => { for (let i = 0; i < 60; i++) { const y = 250 - rnd() * 215, k = (250 - y) / 215, x = 32 + (rnd() - .5) * 20 * (1 - k * .4), r = 5 + 14 * Math.sin(Math.min(1, k * 1.6 + .25) * PI * .75) * (1 - k * .55), g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, k < .4 ? 'rgba(255,244,214,.95)' : 'rgba(255,170,70,.8)'); g.addColorStop(1, 'rgba(255,90,20,0)'); c.fillStyle = g; c.fillRect(x - r, y - r, 2 * r, 2 * r); } });
     const fM = new X.SpriteMaterial({ map: fT, blending: X.AdditiveBlending, depthWrite: false, toneMapped: false }), jets = []; for (let k = 0; k < 12; k++) { const a = (k + .25) / 12 * 2 * PI, s = new X.Sprite(fM); s.center.set(.5, 0); s.position.set(Math.sin(a) * (RW + 2.2), 2.2, Math.cos(a) * (RW + 2.2)); s.visible = false; root.add(s); jets.push(s); }
     let fire = 0, joy = 0;
-    ribbon('APEX RUN|VIRT TECHNOLOGIES|STADIUM BATTLE|MAKE SOME NOISE');
+    ribbon('RIFT3|VIRT TECHNOLOGIES|STADIUM BATTLE|MAKE SOME NOISE');
     return {
       ribbon, pop(p) { fire = Math.max(fire, .9 * p); joy = Math.max(joy, 2.6 * p); },
       tick(t, dt) {

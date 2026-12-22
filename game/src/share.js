@@ -17,7 +17,7 @@
     const fade = (y0, y1, a0, a1) => { const f = g.createLinearGradient(0, y0, 0, y1); f.addColorStop(0, `rgba(8,13,22,${a0})`); f.addColorStop(1, `rgba(8,13,22,${a1})`); g.fillStyle = f; g.fillRect(0, y0, W, y1 - y0); };
     g.fillStyle = '#080d16'; g.fillRect(0, 0, W, 150); g.fillRect(0, 1008, W, H - 1008); fade(149, 330, 1, 0); fade(760, 1010, 0, 1);
     const F = (w, s, i) => `${i ? 'italic ' : ''}${w} ${s}px Inter,system-ui,sans-serif`, fit = (t, w, s, i, x0, y0, max) => { g.font = F(w, s, i); while (g.measureText(t).width > max && s > 20) g.font = F(w, s -= 3, i); g.fillText(t, x0, y0); };
-    g.textBaseline = 'alphabetic'; g.fillStyle = '#fff'; g.font = F(900, 54, 1); g.fillText('APEX RUN', 60, 100); g.textAlign = 'right'; g.font = F(700, 28); g.fillStyle = '#ffffffb0'; g.fillText(((MODES.on && MODES.on.name) || (duel ? 'Two-Car Duel' : 'Circuit Race')).toUpperCase(), W - 60, 96); g.textAlign = 'left';
+    g.textBaseline = 'alphabetic'; g.fillStyle = '#fff'; g.font = F(900, 54, 1); g.fillText('RIFT3', 60, 100); g.textAlign = 'right'; g.font = F(700, 28); g.fillStyle = '#ffffffb0'; g.fillText(((MODES.on && MODES.on.name) || (duel ? 'Two-Car Duel' : 'Circuit Race')).toUpperCase(), W - 60, 96); g.textAlign = 'left';
     const big = res && res.badge || NTH[place] || 'P' + place, says = call(), track = (MAPS[MODES.mapNow()] || MAPS[0]).n;
     g.fillStyle = '#fff'; fit(big, 900, 190, 1, 56, 1010, 620); g.textAlign = 'right'; g.font = F(900, 46, 1); g.fillText(CN[curCar].toUpperCase(), W - 60, 950); g.font = F(600, 32); g.fillStyle = '#ffffffc0'; g.fillText(track, W - 60, 1000); g.textAlign = 'left';
     const clock = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, '0')}`, info = res && res.line || `Time ${clock(time)}` + (laps && laps.length > 1 ? `   Best lap ${clock(Math.min(...laps))}` : '');
@@ -26,10 +26,10 @@
   }
   function open(res, place, laps) {
     const { c, says } = draw(res, place, laps); c.toBlob((blob) => {
-      if (!blob) return; if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(blob); const file = new File([blob], 'apex-run.jpg', { type: 'image/jpeg' }), can = !!(navigator.canShare && navigator.canShare({ files: [file] }));
+      if (!blob) return; if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(blob); const file = new File([blob], 'rift3.jpg', { type: 'image/jpeg' }), can = !!(navigator.canShare && navigator.canShare({ files: [file] }));
       pg.open(`<div style="display:flex;gap:14px;align-items:center"><img src="${url}" alt="Your race picture" style="height:min(300px,72vh);max-width:55%;object-fit:contain;border-radius:8px;flex:none"><div style="flex:1;display:flex;flex-direction:column;gap:8px"><b style="font-size:17px">Your picture</b><p style="margin:0">${can ? 'Post it, or keep it on your phone.' : 'Save it, then post it anywhere.'}</p>${can ? '<button class="on" data-go>Share</button>' : ''}<button data-save${can ? '' : ' class="on"'}>Save</button><button data-x>Close</button></div></div>`);
-      const s = pg.el.querySelector('[data-go]'); if (s) s.onclick = () => navigator.share({ files: [file], text: `${says}. Apex Run, ${window.APEXAPP ? APEXAPP.site : location.origin}` }).catch(() => {});
-      pg.el.querySelector('[data-save]').onclick = () => { if (window.APEXAPP) return APEXAPP.save(blob); const l = document.createElement('a'); l.href = url; l.download = 'apex-run.jpg'; l.click(); };
+      const s = pg.el.querySelector('[data-go]'); if (s) s.onclick = () => navigator.share({ files: [file], text: `${says}. RIFT3, ${window.APEXAPP ? APEXAPP.site : location.origin}` }).catch(() => {});
+      pg.el.querySelector('[data-save]').onclick = () => { if (window.APEXAPP) return APEXAPP.save(blob); const l = document.createElement('a'); l.href = url; l.download = 'rift3.jpg'; l.click(); };
     }, 'image/jpeg', .9);
   }
   window.SHARE = { open, draw, call };

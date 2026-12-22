@@ -169,7 +169,7 @@ The bodies, heads and hands start from [MakeHuman](http://www.makehumancommunity
 
 ## Layout
 
-- `game/src/index.html`: Apex Run game source. Asset slots are `@ASSET_n@` placeholders.
+- `game/src/index.html`: RIFT3 game source. Asset slots are `@ASSET_n@` placeholders.
 - `game/assets/`: the binary assets (HDR sky, textures, car GLB, engine/SFX WAVs, car thumbnails). `build.js` names and packs them. `game/vendor/`: three.js r128 (MIT).
 - `game/src/callout.js`: the in-game side of rival calls (phone card, trigger, effects, on-screen phone).
 - `game/src/gun.js`: the car gun for the arena and the Gun Race: turret model, auto aim, bullets, brass, and the gun and metal sounds.

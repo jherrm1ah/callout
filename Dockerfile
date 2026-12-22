@@ -1,4 +1,4 @@
-# Callout: the Apex Run game plus the rival-call server.
+# Callout: the RIFT3 game plus the rival-call server.
 FROM node:22-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./

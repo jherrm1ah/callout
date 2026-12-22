@@ -134,15 +134,15 @@ public final class MainActivity extends Activity {
             if (tts.speak(text, TextToSpeech.QUEUE_ADD, o, String.valueOf(id)) != TextToSpeech.SUCCESS) tell("said-it", id, "");
         }
         @JavascriptInterface public void hush() { if (canTalk) tts.stop(); }
-        @JavascriptInterface public void copy(String t) { ui.post(() -> { ClipboardManager c = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE); if (c != null) c.setPrimaryClip(ClipData.newPlainText("Apex Run", t)); }); }
+        @JavascriptInterface public void copy(String t) { ui.post(() -> { ClipboardManager c = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE); if (c != null) c.setPrimaryClip(ClipData.newPlainText("RIFT3", t)); }); }
         @JavascriptInterface public void share(String t) { send(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, t)); }
         @JavascriptInterface public void picture(String data, String text, boolean share) {
             if (Build.VERSION.SDK_INT < 29) { toast("Pictures need Android 10 or newer."); return; }
-            ContentValues v = new ContentValues(); v.put(MediaStore.Images.Media.DISPLAY_NAME, "apex-run-" + System.currentTimeMillis() + ".jpg"); v.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg"); v.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Apex Run");
+            ContentValues v = new ContentValues(); v.put(MediaStore.Images.Media.DISPLAY_NAME, "rift3-" + System.currentTimeMillis() + ".jpg"); v.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg"); v.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/RIFT3");
             try {
                 Uri u = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v); if (u == null) throw new IOException("no place");
                 try (OutputStream o = getContentResolver().openOutputStream(u)) { if (o == null) throw new IOException("no place"); o.write(Base64.decode(data, Base64.DEFAULT)); }
-                if (share) { Intent i = new Intent(Intent.ACTION_SEND).setType("image/jpeg").putExtra(Intent.EXTRA_STREAM, u).putExtra(Intent.EXTRA_TEXT, text).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION); i.setClipData(ClipData.newRawUri("", u)); send(i); } else toast("Saved in Pictures, Apex Run.");
+                if (share) { Intent i = new Intent(Intent.ACTION_SEND).setType("image/jpeg").putExtra(Intent.EXTRA_STREAM, u).putExtra(Intent.EXTRA_TEXT, text).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION); i.setClipData(ClipData.newRawUri("", u)); send(i); } else toast("Saved in Pictures, RIFT3.");
             } catch (IOException | RuntimeException e) { toast("The picture could not be saved."); }
         }
         private void send(Intent i) { ui.post(() -> startActivity(Intent.createChooser(i, null))); }
@@ -190,7 +190,7 @@ public final class MainActivity extends Activity {
     @Override protected void onPause() { super.onPause(); if (web != null) web.onPause(); if (canTalk) tts.stop(); }
     @Override protected void onResume() { super.onResume(); if (web != null) web.onResume(); immersive(); }
     @SuppressWarnings("deprecation") @Override public void onBackPressed() {
-        web.evaluateJavascript("!!(window.APEXAPP&&APEXAPP.back())", r -> { if ("true".equals(r) || isFinishing()) return; new AlertDialog.Builder(this).setTitle("Leave Apex Run?").setPositiveButton("Leave", (d, w) -> finish()).setNegativeButton("Stay", null).show(); });
+        web.evaluateJavascript("!!(window.APEXAPP&&APEXAPP.back())", r -> { if ("true".equals(r) || isFinishing()) return; new AlertDialog.Builder(this).setTitle("Leave RIFT3?").setPositiveButton("Leave", (d, w) -> finish()).setNegativeButton("Stay", null).show(); });
     }
     @Override protected void onDestroy() { hold(false); lan.stop(); if (tts != null) tts.shutdown(); if (web != null) { WebView w = web; web = null; w.destroy(); } super.onDestroy(); }
 }

@@ -54,7 +54,7 @@
       for (let x = 0; x <= w; x += 204.8) { g.fillStyle = '#08090b'; g.fillRect(x - 2, 0, 4, h); g.fillStyle = '#ffffff10'; g.fillRect(x + 2, 0, 1.5, h); } g.fillStyle = '#08090b'; g.fillRect(0, 232, w, 4);
       for (let x = 102; x < w; x += 204.8) pool(g, x, 0, 120, 330, '255,240,215', .30); pool(g, w / 2, 130, 620, 200, '190,212,255', .22);
     }); panel(lamp(basic({ map: back })), W * 2, H, 0, H / 2, -D);
-    const sign = canvas(1024, 220, (g, w, h) => { g.font = 'italic 900 150px "Arial Black",Arial,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; for (const [b, c, l] of [[46, '#5f8dff', 6], [18, '#cfe0ff', 6], [0, '#ffffff', 5]]) { g.shadowBlur = b; g.shadowColor = '#8fb2ff'; g.strokeStyle = c; g.lineWidth = l; g.strokeText('APEX RUN', w / 2, h / 2, w - 90); } });
+    const sign = canvas(1024, 220, (g, w, h) => { g.font = 'italic 900 150px "Arial Black",Arial,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; for (const [b, c, l] of [[46, '#5f8dff', 6], [18, '#cfe0ff', 6], [0, '#ffffff', 5]]) { g.shadowBlur = b; g.shadowColor = '#8fb2ff'; g.strokeStyle = c; g.lineWidth = l; g.strokeText('RIFT3', w / 2, h / 2, w - 90); } });
     panel(lamp(basic({ map: sign, transparent: true, blending: X.AdditiveBlending, depthWrite: false, toneMapped: false }), 'sign'), 7.4, 1.6, 0, 3.55, -D + .08);
     for (const x of [-4.6, 4.6]) { box('amber', .05, 2.4, .05, x, 3.55, -D + .06); box('dark', .14, 2.6, .05, x, 3.55, -D + .03); }
     // tool chests and a wooden bench

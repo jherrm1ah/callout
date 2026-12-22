@@ -289,7 +289,7 @@
     if (by && by !== f) by.ko++;
     // A duel from a phone call: knocking out your caller within 20 seconds counts double.
     if (!AR.net && by && by !== f && (by.me || f.me) && by.duel > performance.now() && f.duel > performance.now()) { by.ko++; by.duel = f.duel = 0; feed(`${by.name} wins the duel: double knockout`, '#3aa0ff'); if (by.me) banner('DUEL WON', '#3aa0ff', 'Knockout counts double'); }
-    explode(f.x, f.z, 1.6, 'big'); if (AR.bowl) { AR.bowl.pop(.8); AR.bowl.ribbon(by && by !== f ? `KNOCKOUT|${by.name}|KNOCKOUT|${by.name}` : 'KNOCKOUT|WRECKED'); clearTimeout(AR.ribT); AR.ribT = setTimeout(() => AR.bowl.ribbon('APEX RUN|VIRT TECHNOLOGIES|STADIUM BATTLE|MAKE SOME NOISE'), 5000); } g('cheer', 0); try { cheer = 1; } catch (e) {}
+    explode(f.x, f.z, 1.6, 'big'); if (AR.bowl) { AR.bowl.pop(.8); AR.bowl.ribbon(by && by !== f ? `KNOCKOUT|${by.name}|KNOCKOUT|${by.name}` : 'KNOCKOUT|WRECKED'); clearTimeout(AR.ribT); AR.ribT = setTimeout(() => AR.bowl.ribbon('RIFT3|VIRT TECHNOLOGIES|STADIUM BATTLE|MAKE SOME NOISE'), 5000); } g('cheer', 0); try { cheer = 1; } catch (e) {}
     const how = f.last && f.last.why ? f.last.why : 'a wreck';
     feed(by && by !== f ? `${by.name} wrecked ${f.name}` : `${f.name} wrecked`, by && by.me ? '#ffd23a' : f.me || (AR.team && f.side === 'H') ? '#ff5d5d' : AR.team && by && by.side === 'H' ? '#4dd8ff' : '#fff');
     if (f.me) { banner('WRECKED', '#ff4a3a', AR.team ? 'A teammate can revive you' : 'Back in 3'); say(by && by !== f ? 'ar_dead_by' : AR.team ? 'ar_dead_team' : 'ar_dead', 3, { a: by ? by.name : '' }); if (by && by.ai) phoneLater(by, 'wrecked', 2.2); }

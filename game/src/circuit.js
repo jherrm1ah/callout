@@ -36,7 +36,7 @@
     g.fillStyle = '#05070b'; g.fillRect(0, 0, 256, 768);
     g.fillStyle = '#e8761f'; g.fillRect(0, 0, 256, 92);
     g.fillStyle = '#fff'; g.textAlign = 'center';
-    g.font = 'italic 900 40px sans-serif'; g.fillText('APEX', 128, 56);
+    g.font = 'italic 900 40px sans-serif'; g.fillText('RIFT3', 128, 56);
     g.font = '700 16px sans-serif'; g.fillText('LIVE TIMING', 128, 80);
     const lap = Math.max(1, Math.min(LAPS, typeof lapN === 'number' ? lapN : 1));
     g.fillStyle = done ? '#fff' : lap === LAPS ? '#ffd23a' : '#9fd0ff';

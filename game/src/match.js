@@ -191,7 +191,7 @@
     if (M.screen === 'result') return drawResult(box);
     const link = HOME + '?join=' + r.code;
     const copy = (txt, label) => (e) => { const b = e.target; (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => { b.textContent = 'Copied'; setTimeout(() => b.textContent = label, 1200); }).catch(() => { prompt('Copy this:', txt); }); };
-    const share = () => { if (navigator.share) navigator.share({ title: 'Apex Run', text: `Race me in Apex Run. Code ${r.code}`, url: link }).catch(() => {}); else copy(link, 'Share link')({ target: shareB }); };
+    const share = () => { if (navigator.share) navigator.share({ title: 'RIFT3', text: `Race me in RIFT3. Code ${r.code}`, url: link }).catch(() => {}); else copy(link, 'Share link')({ target: shareB }); };
     const shareB = E('button', { class: 'ghost', text: 'Share link', on: { click: share } });
     const seg = (on, items, pickF) => E('div', { class: 'seg' }, items.map(([v, label]) => E('button', { text: label, class: v === on ? 'on' : '', on: { click: () => pickF(v) } })));
     const players = r.players.map((p) => E('div', { class: 'pl', html: `<b>${esc(p.name)}</b> <small>${esc(carName(p.car))}</small>${REP.pill(p.rep)}${p.id === M.id ? ' <small>(you)</small>' : ''}${p.off ? ' <small>reconnecting…</small>' : ''}${p.id === r.host ? '<span class="tag2">HOST</span>' : ''}` }));

@@ -105,7 +105,7 @@
   }
   // The wall: padded boards with the sponsors on every other one, seams, a worn lower edge and tyre marks.
   const barrier = (m, { cv, X }) => { const t = cv(2048, 128, (c, W, H) => {
-    const dark = (h) => { const n = parseInt(h.slice(1), 16); return ((n >> 16) * .3 + (n >> 8 & 255) * .59 + (n & 255) * .11) < 140; }, ad = ['APEX RUN', 'VIRT TECHNOLOGIES', 'STADIUM BATTLE', 'APEX RUN'];
+    const dark = (h) => { const n = parseInt(h.slice(1), 16); return ((n >> 16) * .3 + (n >> 8 & 255) * .59 + (n & 255) * .11) < 140; }, ad = ['RIFT3', 'VIRT TECHNOLOGIES', 'STADIUM BATTLE', 'RIFT3'];
     for (let k = 0; k < 8; k++) { const x = k * 256, col = m.wall[k % 2]; c.fillStyle = col; c.fillRect(x, 0, 256, H); const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(255,255,255,.22)'); g.addColorStop(.12, 'rgba(255,255,255,0)'); g.addColorStop(.7, 'rgba(0,0,0,.05)'); g.addColorStop(1, 'rgba(0,0,0,.5)'); c.fillStyle = g; c.fillRect(x, 0, 256, H);
       if (k % 2) { c.fillStyle = dark(col) ? '#fff' : '#10192c'; c.font = 'italic 900 46px Inter,Arial,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(ad[k >> 1], x + 128, 60, 226); }
       c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(x, 0, 3, H); for (const y of [16, 108]) for (const u of [14, 242]) { c.beginPath(); c.arc(x + u, y, 3.5, 0, 7); c.fill(); } }
@@ -125,7 +125,7 @@
       c.fillStyle = '#74767b'; c.fillRect(0, 0, W, H); for (let i = 0; i < 5000; i++) { const v = 90 + Math.random() * 60 | 0; c.fillStyle = `rgba(${v},${v},${v + 3},.35)`; c.fillRect(Math.random() * W, Math.random() * H, 3, 3); }
       for (let i = 0; i < 26; i++) { const x = Math.random() * W, g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(25,25,28,.4)'); g.addColorStop(1, 'rgba(25,25,28,0)'); c.fillStyle = g; c.fillRect(x, 0, 4 + Math.random() * 16, H * (.3 + Math.random() * .6)); }
       c.fillStyle = 'rgba(0,0,0,.4)'; for (const x of [0, 256, 512, 768]) c.fillRect(x, 0, 3, H); for (const y of [90, 395]) { c.fillRect(0, y, W, 2); for (let x = 40; x < W; x += 128) { c.beginPath(); c.arc(x, y - 22, 5, 0, 7); c.fill(); } }
-      c.fillStyle = '#0f1a30'; c.fillRect(0, 170, W, 150); c.fillStyle = '#fff'; c.fillRect(0, 170, W, 8); c.fillRect(0, 312, W, 8); c.font = 'italic 900 92px Inter,Arial,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; for (const x of [256, 768]) c.fillText('APEX RUN', x, 248, 460);
+      c.fillStyle = '#0f1a30'; c.fillRect(0, 170, W, 150); c.fillStyle = '#fff'; c.fillRect(0, 170, W, 8); c.fillRect(0, 312, W, 8); c.font = 'italic 900 92px Inter,Arial,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; for (const x of [256, 768]) c.fillText('RIFT3', x, 248, 460);
       for (let i = 0; i < 22; i++) { c.strokeStyle = `rgba(12,12,14,${.15 + Math.random() * .35})`; c.lineWidth = 2 + Math.random() * 6; const x = Math.random() * W, y = 330 + Math.random() * 150; c.beginPath(); c.moveTo(x, y); c.lineTo(x + 50 + Math.random() * 130, y + (Math.random() - .5) * 26); c.stroke(); }
     }) });
     for (const o of m.solids) {
