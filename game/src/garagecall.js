@@ -62,7 +62,7 @@
       ${Object.keys(RV.RIVALS).filter(n => names.includes(n)).map(n => `<div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid #ffffff14">
         <span style="width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:900;background:${FACE[n] || '#555'}">${CO.esc(n[0])}</span>
         <span style="flex:1;line-height:1.25"><b>${CO.esc(n)}</b><br><span style="font-size:11px;opacity:.7">${CO.esc(RV.GARAGE[n].car)}${score(n) ? ' · ' + score(n) : ''}</span></span>
-        <button data-r="${CO.esc(n)}" ${off ? 'disabled' : ''} style="padding:9px 18px;border-radius:9px;background:#1f9d55;border-color:#1f9d55;${off ? 'opacity:.4' : ''}">📞 Call</button></div>`).join('')}</div>`;
+        <button class="phi" data-r="${CO.esc(n)}" ${off ? 'disabled' : ''} style="padding:9px 18px;border-radius:9px;background:#1f9d55;border-color:#1f9d55;${off ? 'opacity:.4' : ''}">Call</button></div>`).join('')}</div>`;
     book2.style.display = 'flex';
     book2.querySelector('[data-x]').onclick = shut;
     book2.querySelectorAll('[data-r]').forEach(b => { b.onclick = e => {

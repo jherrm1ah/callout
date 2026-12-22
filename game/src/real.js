@@ -11,7 +11,7 @@
 #spd{opacity:0!important;pointer-events:none!important}
 body.fine #cl,body.fine #cr{display:none!important}
 #gauge{position:absolute;right:calc(16px + var(--r));bottom:calc(10px + var(--b));width:236px;height:236px;pointer-events:none;z-index:5}
-body.touchui #gauge{right:auto;left:50%;transform:translateX(-50%);width:170px;height:170px;bottom:calc(2px + var(--b))}
+body.touchui #gauge{right:calc(150px + var(--r));width:136px;height:136px;bottom:calc(8px + var(--b))}
 `;
   document.head.appendChild(css);
   document.body.classList.add(coarse ? 'touchui' : 'fine');

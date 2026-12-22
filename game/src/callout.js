@@ -214,7 +214,7 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const AV = { NEONDAY: '#d6249f', FRACTAL: '#2a7de1', KADA: '#e8761f', ORBIT: '#6b4de6', VOLT: '#1fa37a' };
   const who = (c, st) => c.garage ? `<div class="who"><span class="av" style="background:${AV[c.rival] || '#555'}">${esc(c.rival[0])}</span>
-    <div><b>${esc(c.rival)}</b><div class="st">${esc(st)}</div></div></div>` : `<div class="who"><span class="ico">📞</span><b>${esc(c.rival)}</b></div><div class="st">${esc(st)}</div>`;
+    <div><b>${esc(c.rival)}</b><div class="st">${esc(st)}</div></div></div>` : `<div class="who"><span class="ico phi"></span><b>${esc(c.rival)}</b></div><div class="st">${esc(st)}</div>`;
   const COLORS = { busted: '#52d273', duel: '#3aa0ff', burned: '#ff5a4a', fooled: '#ffb02e', missed: '#9aa4b2' };
 
   // ---- trigger ----------------------------------------------------------------------
@@ -251,7 +251,8 @@
     const c = S.active = { botIndex: r.i, rival: r.name, context: r.context, status: 'dialing', t0: performance.now(), round: 1, out: true };
     if (mode === 'phone') phoneCall(c); else browserCall(c);
   }
-  const callBtn = el('button', 'position:absolute;top:calc(96px + var(--t));left:calc(116px + var(--l));padding:10px 14px;border-radius:8px;background:#1f9d55d9;border-color:#7be39a88;display:none;z-index:5', stage, '📞 Call rival');
+  const callBtn = el('button', 'position:absolute;top:calc(96px + var(--t));left:calc(116px + var(--l));padding:10px 14px;border-radius:8px;background:#1f9d55d9;border-color:#7be39a88;display:none;z-index:5', stage, 'Call rival');
+  callBtn.className = 'phi';
   callBtn.id = 'coCall'; callBtn.onclick = e => { e.stopPropagation(); callRival(); callBtn.blur(); };
 
   // Stadium Battle: a rival rings right after a wreck. hooks.state() gives live battle telemetry,
@@ -404,7 +405,7 @@
     if (!c.arena && !c.garage) sign(o.title);
     const truth = v && v.bluff != null ? (v.bluff ? 'They were bluffing.' : 'They were telling the truth.') : '';
     const heard = v && v.heard ? `You said “${esc(v.heard)}”. ` : '';
-    showCard('', `${c.garage ? who(c, 'Call ended') : `<div class="who"><span class="ico">📞</span><b>${esc(c.rival)}</b></div>`}
+    showCard('', `${c.garage ? who(c, 'Call ended') : `<div class="who"><span class="ico phi"></span><b>${esc(c.rival)}</b></div>`}
       <div class="ttl" style="color:${COLORS[o.key]}">${esc(o.title)}</div>
       <div class="tx">${heard}${esc(truth)} ${esc(o.text)}${o.credits ? ` +${o.credits} credits.` : ''}</div>
       ${rec && rec.calls ? `<div class="rec">Your reads on ${esc(c.rival)}: ${rec.right} of ${rec.calls}</div>` : ''}`, 6);
