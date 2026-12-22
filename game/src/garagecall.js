@@ -109,7 +109,7 @@
     startRace();
   }
   /** Straight to a race against this rival, no call first (the Gun Race uses it). */
-  function race1(rival, o) { if (!garage || run || D || CO.state.active) return false; if (offer) drop(); due = 0; offer = Object.assign({ rival, win: 1500, pace: 0 }, o); go(); return !!D; }
+  function race1(rival, o) { if (!garage || run || D || CO.state.active) return false; if (offer) drop(); due = 0; offer = Object.assign({ rival, win: 200, pace: 0 }, o); go(); return !!D; }
   function settle() {
     const won = !(bots[0].p > prog), b = book[D.rival] = book[D.rival] || { w: 0, l: 0 };
     D.won = won; b[won ? 'w' : 'l']++; b.last = won ? 'won' : 'lost'; save('apex-duels', JSON.stringify(book));

@@ -100,8 +100,8 @@
     hud: () => 'POLICE CHASE', sub: () => `Wanted level ${st.level}  ·  ${Math.max(0, (2 * N - prog) * T.m1() / 1000).toFixed(1)} km to go`,
     info: () => ({ won: !M.busted, escaped: !M.busted, level: M.level }), extras: () => cops.map((c) => c.g),
     pay() {
-      hush(); CO.card.style.display = 'none'; M.level = st.level; if (M.busted) return 300 + Math.round(1200 * clamp(prog / (2 * N), 0, 1));
-      const n = 1800 + st.level * 700 + (M.spiked ? 0 : 500); st.escapes++; st.level = Math.min(5, st.level + 1); save('apex-chase', JSON.stringify(st)); return n;
+      hush(); CO.card.style.display = 'none'; M.level = st.level; if (M.busted) return 100 + Math.round(300 * clamp(prog / (2 * N), 0, 1));
+      const n = 450 + st.level * 80 + (M.spiked ? 0 : 90); st.escapes++; st.level = Math.min(5, st.level + 1); save('apex-chase', JSON.stringify(st)); return n;
     },
     result() {
       const read = strips.filter((s) => s.done).length - M.spiked;

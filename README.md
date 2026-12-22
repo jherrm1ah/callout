@@ -11,7 +11,7 @@ In racing it's a challenge, in the game your rival literally calls you, and you 
 
 | You say | They were | Result |
 |---|---|---|
-| Bluff | bluffing | **BUSTED**: full nitro for you, they lose pace for 9 s, +500 credits |
+| Bluff | bluffing | **BUSTED**: full nitro for you, they lose pace for 9 s, +100 credits |
 | Bluff | honest | **WRONG CALL**: they surge for 9 s, your nitro is emptied |
 | Bring it | honest | **DUEL**: both get full boost |
 | Bring it | bluffing | **FOOLED**: they pull away |
@@ -35,10 +35,10 @@ Pick a car in the garage and, a few seconds later, a rival may ring to mock **th
 
 | You say | They were | The duel |
 |---|---|---|
-| Bluff | bluffing | +500 credits now, their car is slower, prize 2,500 |
-| Bring it | honest | an even race, prize 2,000 |
-| Bluff | honest | their car is faster, prize 1,500 |
-| Bring it | bluffing | an even race, prize only 1,000 |
+| Bluff | bluffing | +100 credits now, their car is slower, prize 400 |
+| Bring it | honest | an even race, prize under 500 |
+| Bluff | honest | their car is faster, prize under 500 |
+| Bring it | bluffing | an even race, prize only 150 |
 
 "Bring it" starts the race after six seconds, or press **Not now**. The prize is on top of the normal race winnings, and losing costs nothing. Rivals remember the last duel and open the next call with it. They ring by themselves at most once every three minutes; to be called straight away (handy for a demo), press **P** in the garage or use **Settings > Rival calls > Call me now**. With Twilio set up it is your real phone that rings, and with the live rival you can argue about the car before you answer.
 
@@ -72,7 +72,10 @@ Without Twilio keys, or when the page is opened without the server, the call hap
 - **Rivals remember** (`memoryLine` and `heat` in `shared/rivals.js`, `game/src/grudge.js`): call a rival's bluff and they bring it up on the next call and drive harder against you for a while. What they say about the past never hints at whether this call is a bluff.
 - **Race picture** (`game/src/share.js`): after a race, **Picture** makes a portrait image of your car with the result and what happened on the phone. It is made on the device and goes nowhere until you share or save it.
 - **Career** (`game/src/career.js`): the five rivals in turn, each on their home track. First an event to earn the duel (a quick race, a lap time, a drag race, a highway score, a police escape), then a two-lap duel, and OMEN at the end.
-- **Daily missions** (`shared/daily.js`, `game/src/missions.js`): three small goals a day on the home screen, the same for everyone on that date, paid as soon as they are done, with a bonus for all three. Kept on the device.
+- **Challenges** (`game/src/challenges.js`): the second tab of the Career page. The race of the week, today's three missions (`shared/daily.js`, `game/src/missions.js`) and six challenges with a twist: Freight Run, Loop the Mesa, High Road, One Tank, Clean Lines and Last Car Out.
+- **Stunts** (`game/src/stunts.js`): ramps on Coastline, Mesa and Redwood, a loop on Mesa, tunnels on Coastline, Alpine and Tokyo, and in Tokyo a split: a skyway over the street that ends in a drop, or the street below. In VOLT's career duel and in Freight Run a freight train stands across the road and the ramp in front of it is the only way on. Rivals and friends' cars are lifted the same way, worked out from where they are on the road, so nothing extra is sent.
+- **Tokyo's back alley** (`game/src/railyard.js`): a second shortcut, short and narrow, between the towers.
+- **Rewards**: no race pays 1,000 credits or more (`index.html` caps it at 990).
 - **Police Chase** (`game/src/police.js`): two laps of Tokyo Streets through traffic with patrol cars behind you. The dispatcher rings about a spike strip ahead and says which side is safe; some calls are lies, and lies have a tell. Being slow near a patrol car fills the busted meter. Each escape raises the wanted level, up to five.
 - **Drag Race** (`game/src/drag.js`): 402 m on the Mesa straight. Hold the revs on the line, then change gear yourself in the green. The rival's time is worked out from what your own car can do, so every car gets a fair race.
 - **Replay** (`game/src/replay.js`): after a race, **Replay** shows the last 15 seconds from trackside cameras, with the finish in slow motion.
@@ -97,7 +100,7 @@ Without Twilio keys, or when the page is opened without the server, the call hap
 - **Five arenas**, picked on the entry screen (or by the host in a private battle): **Apex Arena**, the open original; **Thunder Ring**, a speed lane round an infield, with eight boost pads; **The Foundry**, with four pools of molten metal that burn and drag (Auron's Inferno Ram drives over them); **The Dockyard**, a container maze in the rain; and **Frost Bowl**, where everything slides. The rivals find their way round the walls and pools.
 - **Trash talk in the arena**: wreck a rival, or get wrecked by one, and they may phone you a few seconds later: "Saw that wreck? My skill's charged, you're next." Same tells as the race calls, same choice: **Bluff!** or **Bring it**. Bust a bluff and your skill fills while theirs empties and they slow down; call a true threat a bluff and their skill fills and they hunt you; take an honest threat on and you both get full skills and a 20-second grudge where a knockout counts double. With Twilio set up it rings your real phone (the live rival hears the battle state: knockouts, health, distance); otherwise it rings on screen. At most three calls a battle, 30 s apart.
 - **Instruments**: a tachometer with redline, gear, speed, boost and tyre temperature in chase view. In cockpit view you look out of a helmet: a visor display with gear, speed, revs and shift lights, live screens on the dash and the wheel, and gloved hands in the driver's own suit. **H** (or the Visor button) switches the display between full, speed only and off.
-- **Drivers**: six characters on the Drivers screen. Ace is free; the others are hired with credits earned in races. Each has one perk: Ace earns 10% more credits, Nova 400 more for a right answer on a rival call, Blaze takes 10% less arena damage, Yuki fills nitro 25% faster by drifting, Bear rams 15% harder, Zuri shifts 20% faster.
+- **Drivers**: six characters on the Drivers screen. Ace is free; the others are hired with credits earned in races. Each has one perk: Ace earns 10% more credits, Nova 100 more for a right answer on a rival call, Blaze takes 10% less arena damage, Yuki fills nitro 25% faster by drifting, Bear rams 15% harder, Zuri shifts 20% faster.
 - **Helmets**: four levels (Street, Pro, Elite, Oracle). Each adds to the visor: nitro, tyre heat and the next corner; then a live map and gaps; then rival lock-on, side warnings and a braking marker. Display and shell colours are free.
 
 ## Consent and privacy

@@ -23,7 +23,7 @@
   const RAIL_Z = 405, RAIL_X0 = -400, RAIL_X1 = 850, DECK_Y = 8.6;
   const SE = 1.5;   // the shortcut is narrower than the circuit: 8.5 m either side
 
-  const SC = { built: false, curve: null, a: 0, b: 0, P2: [], D2: [], samples: [], piers: [], onShort: false, swapped: false, keepP: [], keepD: [], train: null };
+  const SC = { built: false, curve: null, a: 0, b: 0, P2: [], D2: [], samples: [], piers: [], onShort: false, swapped: false, keepP: [], keepD: [], train: null, def: null, cap: 31 };
 
   // ------------------------------------------------------------------ helpers
   let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -47,7 +47,7 @@
   // ------------------------------------------------------------------ build
   function build() {
     seed = 11;
-    SC.curve = g('curve'); SC.built = true; SC.onShort = false; SC.swapped = false;
+    SC.def = DEF; SC.cap = 31; SC.curve = g('curve'); SC.built = true; SC.onShort = false; SC.swapped = false;
     // Where the shortcut leaves and rejoins the main road.
     const a = nearestIdx(P, 0, N - 1, 470, 343), b = nearestIdx(P, 0, N - 1, 470, 467);
     SC.a = a; SC.b = b;
@@ -166,8 +166,28 @@
   const DEF = { n: 'Railyard', tm: 1, fog: [0xc9c2b4, 0xc08a6a, 0x121624], pts: PTS, build };
   MAPS.push(DEF);
 
+  // Tokyo's back alley: off the side street, between the towers and out on the avenue. Short, narrow and not for the timid.
+  const TOKYO = MAPS[3], tokyo0 = TOKYO.build;
+  TOKYO.build = function () {
+    const a = nearestIdx(P, 0, N - 1, 192.4, 262), b = nearestIdx(P, 0, N - 1, 460, 262), A = P[a], B = P[b], V = (x, z) => new X.Vector3(x, A.y + (B.y - A.y) * Math.max(0, Math.min(1, (x - A.x) / (B.x - A.x))), z);
+    const sc = new X.CatmullRomCurve3([A.clone(), V(A.x + 3, 280), V(A.x + 20, 303), V(A.x + 50, 316), V(A.x + 90, 317), V((A.x + B.x) / 2, 309), V(B.x - 90, 317), V(B.x - 50, 316), V(B.x - 20, 303), V(B.x - 3, 280), B.clone()], false, 'centripetal');
+    Object.assign(SC, { def: TOKYO, cap: 42, curve: g('curve'), built: true, onShort: false, swapped: false, a, b, P2: [], D2: [], piers: [], train: null, len: sc.getLength() });
+    for (let k = 0; k <= b - a; k++) { const t = k / (b - a); SC.P2.push(sc.getPointAt(t)); SC.D2.push(sc.getTangentAt(t).setY(0).normalize()); } SC.samples = SC.P2.filter((_, k) => k % 2 === 0);
+    tokyo0.apply(this, arguments);
+    const fp = [], fd = []; for (let i = 0; i <= N; i++) { fp.push(sc.getPointAt(i / N)); fd.push(sc.getTangentAt(i / N).setY(0).normalize()); }
+    withPath(fp, fd, SC.len, () => { strip([-7, 7], (i) => P[i].y + .015, M({ map: asphalt(7 + SE), roughness: .3, metalness: .3, color: 0x8d8fa0 }), 14); });
+    const bar = [[], []], arch = []; for (let k = 0; k < SC.P2.length - 2; k += 2) { const p = SC.P2[k], d = SC.D2[k], n = SC.P2[k + 2]; for (const s of [-1, 1]) { const w = 8.7 + SE, x = p.x + d.z * s * w, z = p.z - d.x * s * w; if (!nearRoad(x, z, 8.2 + EDGE, false, true)) bar[s < 0 ? 0 : 1].push({ x, y: p.y, z, r: Math.atan2(d.x, d.z), l: Math.hypot(n.x - p.x, n.z - p.z) + .4 }); } if (k > 34 && k < SC.P2.length - 34 && k % 12 === 0) arch.push({ p, r: Math.atan2(d.x, d.z) }); }
+    const q = new X.Object3D(), many = (geo, mat, L, f) => { const m = new X.InstancedMesh(geo, mat, L.length); L.forEach((o, k) => { q.rotation.set(0, 0, 0); q.scale.set(1, 1, 1); f(o); q.updateMatrix(); m.setMatrixAt(k, q.matrix); }); S.add(m); };
+    const con = M({ color: 0x3a3d49, roughness: .9 }), neon = [0xff2fa8, 0x2fe0ff];
+    bar.forEach((L, k) => { many(new X.BoxGeometry(.5, 3, 1), con, L, (o) => { q.position.set(o.x, o.y + 1.5, o.z); q.rotation.y = o.r; q.scale.z = o.l; }); many(new X.BoxGeometry(.56, .16, 1), new X.MeshBasicMaterial({ color: neon[k], toneMapped: false }), L, (o) => { q.position.set(o.x, o.y + 2.2, o.z); q.rotation.y = o.r; q.scale.z = o.l; }); });
+    many(new X.BoxGeometry(2 * (8.7 + SE), .3, .3), new X.MeshBasicMaterial({ color: 0xffc82f, toneMapped: false }), arch, (o) => { q.position.set(o.p.x, o.p.y + 6.4, o.p.z); q.rotation.y = o.r; });
+    for (const s of [-1, 1]) many(new X.BoxGeometry(.35, 6.4, .35), con, arch, (o) => { q.position.set(o.p.x + Math.cos(o.r) * s * (8.7 + SE), o.p.y + 3.2, o.p.z - Math.sin(o.r) * s * (8.7 + SE)); });
+    const t = paint(512, 128, (c) => { c.fillStyle = '#10131c'; c.fillRect(0, 0, 512, 128); c.strokeStyle = '#ffc82f'; c.lineWidth = 6; c.strokeRect(6, 6, 500, 116); c.fillStyle = '#ffc82f'; c.font = '900 60px Inter,system-ui,sans-serif'; c.textAlign = 'center'; c.fillText('BACK ALLEY', 256, 70); c.font = '600 28px Inter,system-ui,sans-serif'; c.fillStyle = '#fff'; c.fillText('SHORT AND NARROW', 256, 106); });
+    const e = SC.P2[26], ed = SC.D2[26], sg = new X.Mesh(new X.PlaneGeometry(10, 2.5), new X.MeshBasicMaterial({ map: t, toneMapped: false, side: X.DoubleSide })); sg.position.set(e.x, e.y + 7.4, e.z); sg.rotation.y = Math.atan2(ed.x, ed.z) + Math.PI; S.add(sg);
+  };
+
   // ------------------------------------------------------------------ the shortcut, while driving
-  const active = () => window.MAPTH === DEF && SC.built && SC.curve === g('curve') && !(window.arena && window.arena.on);
+  const active = () => window.MAPTH === SC.def && SC.built && SC.curve === g('curve') && !(window.arena && window.arena.on);
   function swapIn() {
     if (SC.swapped) return; const { a, b, P2, D2 } = SC;
     for (let i = a; i <= b; i++) { SC.keepP[i - a] = P[i]; SC.keepD[i - a] = D[i]; P[i] = P2[i - a]; D[i] = D2[i - a]; }
@@ -203,7 +223,7 @@
   let lastCall = 0;
   function onEnter() {
     const now = performance.now(); if (now - lastCall < 8000) return; lastCall = now;
-    try { vsay('ann', 'sc_me', 2); } catch (e) {}
+    try { vsay('ann', SC.def === DEF ? 'sc_me' : 'cut_me', 2); } catch (e) {}
   }
 
   // How far from the centre line the car may go: the wall, except where the two roads overlap and there is none.
@@ -220,7 +240,7 @@
   function pierHit(dt) {
     if (!active() || !SC.onShort) return;
     // Broken service road: the car can't carry full speed through here.
-    const cap = 31; if (Math.abs(v) > cap) v -= Math.sign(v) * (Math.abs(v) - cap) * Math.min(1, 2.5 * dt);
+    const cap = SC.cap; if (Math.abs(v) > cap) v -= Math.sign(v) * (Math.abs(v) - cap) * Math.min(1, 2.5 * dt);
     for (const p of SC.piers) {
       const dx = x - p.x, dz = z - p.z, ox = p.hx + 1.05 - Math.abs(dx), oz = p.hz + 1.05 - Math.abs(dz);
       if (ox <= 0 || oz <= 0) continue;
@@ -304,6 +324,7 @@
 
   // Announcer lines for the shortcut and the train.
   const LINES = {
+    cut_me: ['Down the back alley! That is tight!', 'Between the towers! What a line!'],
     sc_me: ['You dive into the railway shortcut! Pick an arch!', 'Into the shortcut, under the railway!', 'The railway cut! Thread it cleanly.'],
     sc_rival: ['{a} takes the railway shortcut!', '{a} dives under the railway!'],
     sc_pier: ['Into the pier! That will cost time.', 'Straight into the arch pier!'],
@@ -313,6 +334,9 @@
 
   window.trackAlt = {
     get on() { return active(); }, get onShort() { return SC.onShort && active(); }, pose: altPose, limit,
+    // For the map being built: is this spot in the mouth of the side road, or too near it for a building?
+    gap: (i, o) => window.MAPTH !== DEF && SC.built && SC.curve === g('curve') && SC.def === TOKYO && SC.samples.some((s, k) => k > 3 && k < SC.samples.length - 4 && (s.x - P[i].x - D[i].z * o) ** 2 + (s.z - P[i].z + D[i].x * o) ** 2 < (8.6 + SE) ** 2),
+    near: (x, z, d) => SC.def === TOKYO && SC.built && SC.curve === g('curve') && SC.samples.some((s) => (s.x - x) ** 2 + (s.z - z) ** 2 < d * d),
     samplesFor: (c) => (SC.built && SC.curve === c ? SC.samples : []), state: SC, def: DEF,
   };
 })();

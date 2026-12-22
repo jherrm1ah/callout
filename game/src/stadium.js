@@ -1115,7 +1115,7 @@ body.arena-on.arena-tch #coCard .ch{margin-top:6px}body.arena-on.arena-tch #coCa
   function finish() {
     if (AR.over) return; AR.over = true;
     if (AR.team) return finishTeam();
-    const st = standings(), place = st.indexOf(AR.F[0]) + 1, won = [3000, 2200, 1600, 1100, 800, 500][place - 1] || 0;
+    const st = standings(), place = st.indexOf(AR.F[0]) + 1, won = [900, 700, 550, 400, 300, 200][place - 1] || 0;
     try { credits += won; localStorage.setItem('apex-credits', credits); } catch (e) {}
     if (place === 1) say('ar_win', 4); else say('ar_lose', 4, { a: st[0].name, p: ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'][place - 1] });
     try { cheer = 1; } catch (e) {}
@@ -1135,7 +1135,7 @@ ${AR.net ? '' : '<button style="background:#fff;color:#0b1220" data-again>Battle
     const st = standings(), me = AR.F[0], h = teamKO('H'), r = teamKO('R');
     // More team knockouts wins; level on knockouts, fewer wrecks wins; level on both, a draw.
     const res = h !== r ? (h > r ? 1 : -1) : teamDeaths('H') !== teamDeaths('R') ? (teamDeaths('H') < teamDeaths('R') ? 1 : -1) : 0;
-    const won = (res > 0 ? 2500 : res === 0 ? 1400 : 700) + me.ko * 150 + me.revs * 100;
+    const won = Math.min(950, (res > 0 ? 600 : res === 0 ? 350 : 200) + me.ko * 40 + me.revs * 30);
     try { credits += won; localStorage.setItem('apex-credits', credits); } catch (e) {}
     say(res > 0 ? 'ar_team_win' : 'ar_team_lose', 4);
     try { cheer = 1; } catch (e) {}

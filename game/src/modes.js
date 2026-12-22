@@ -64,7 +64,7 @@ body.res-on #mtoast{bottom:auto!important;top:calc(14px + var(--t))}body.solo #h
       const b = bots[0], gap = (b.p - prog) * len / N; b.gr = Math.max(-9, Math.min(15, -gap * .16));      // stays in sight either way, so the lap is a race
     },
     end() { ALL.forEach((b) => { b.gr = 0; }); },
-    pay: (won, place) => place === 1 ? 1000 : 500,
+    pay: (won, place) => place === 1 ? 500 : 250,
     sub: () => 'One lap against ORBIT',
     result: (place) => ({ title: place === 1 ? 'You beat ORBIT' : 'ORBIT got there first' }),
   };
@@ -76,7 +76,7 @@ body.res-on #mtoast{bottom:auto!important;top:calc(14px + var(--t))}body.solo #h
   function cards(base) {
     const all = new Map(base.map((c) => [c[0], c])); all.set('Quick Race', ['Quick Race', 'One lap, one rival, about a minute. The phone rings halfway.', '1 VS 1  |  1 LAP', () => start(FIRST)]);
     for (const f of extra) { const c = f(); all.set(c[0], c); }
-    const order = ['Career', 'Circuit Race', 'Police Chase', 'Drag Race', 'Highway Battle', 'Time Trial', 'Weekly Challenge', 'Stadium Battle', 'Gun Race', 'Boss: OMEN', 'Play with a Friend', 'Quick Race', 'Call a Rival', 'Two-Car Duel'];
+    const order = ['Career', 'Circuit Race', 'Police Chase', 'Drag Race', 'Highway Battle', 'Time Trial', 'Stadium Battle', 'Gun Race', 'Boss: OMEN', 'Play with a Friend', 'Quick Race', 'Call a Rival', 'Two-Car Duel'];
     return order.filter((n) => all.has(n)).map((n) => all.get(n));
   }
 

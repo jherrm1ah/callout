@@ -104,8 +104,8 @@
     end() { kit.close(); M = null; }, info: () => ({ score: Math.floor(M.score), won: M.won }),
     hud: () => 'HIGHWAY BATTLE', sub: () => M ? `${Math.ceil(M.left)} seconds left  ·  ${Math.floor(M.score).toLocaleString()} points` : '',
     pay() {
-      const s = Math.floor(M.score); let n = Math.min(3000, Math.round(s / 10)); M.record = s > st.best; if (M.record) st.best = s; M.won = false;
-      if (M.goal && s >= M.goal[1]) { M.won = true; while (TARGETS[st.beat] && s >= TARGETS[st.beat][1]) { st.beat++; n += 1000; } } save('apex-highway', JSON.stringify(st)); return n;
+      const s = Math.floor(M.score); let n = Math.min(600, Math.round(s / 25)); M.record = s > st.best; if (M.record) st.best = s; M.won = false;
+      if (M.goal && s >= M.goal[1]) { M.won = true; while (TARGETS[st.beat] && s >= TARGETS[st.beat][1]) { st.beat++; n = Math.min(950, n + 300); } } save('apex-highway', JSON.stringify(st)); return n;
     },
     result() {
       const s = Math.floor(M.score).toLocaleString(), g = M.goal, nx = TARGETS[st.beat];

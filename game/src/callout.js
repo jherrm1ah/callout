@@ -413,7 +413,7 @@
     }
     const rec = recordFor()[c.rival];
     if (o.nitro === 'full') nitro = 1; else if (o.nitro === 'empty') nitro = 0;
-    if (o.credits && window.DRIVERS && window.DRIVERS.perk('nova')) o.credits += 400;
+    if (o.credits && window.DRIVERS && window.DRIVERS.perk('nova')) o.credits += 100;
     if (o.credits) { credits += o.credits; store.set('apex-credits', credits); }
     if (!c.arena && !c.garage) sign(o.title);
     const truth = v && v.bluff != null ? (v.bluff ? 'They were bluffing.' : 'They were telling the truth.') : '';

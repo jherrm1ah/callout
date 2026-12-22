@@ -28,10 +28,10 @@ body.cash-run #pmx{display:none!important}`; document.head.appendChild(css);
     const root = new X.Group(), list = [], box = new X.BoxGeometry(1, .55, .65), m1 = new X.MeshBasicMaterial({ map: sign('$100', '#1c8a47', 128, 72) }), m3 = new X.MeshBasicMaterial({ map: sign('$300', '#c0901c', 128, 72) });
     const at = (i, o, y) => new X.Vector3(P[i].x + D[i].z * o, P[i].y + y, P[i].z - D[i].x * o);
     for (let r = 0; r < 10; r++) for (const [o, n] of [[[-7.5, 300], [1.5, 100]], [[-3, 100], [3, 100]], [[7.5, 300], [-1.5, 100]]][r % 3]) {
-      const i = wrap(L0 + Math.round((r + .6) / 10 * N)), b = new X.Mesh(box, n > 100 ? m3 : m1); b.position.copy(at(i, o, .75)); if (n > 100) b.scale.setScalar(1.35); b.rotation.y = Math.atan2(D[i].x, D[i].z); root.add(b); list.push({ b, n, t: 0 });
+      const i = wrap(L0 + Math.round((window.STUNT ? STUNT.free((r + .6) / 10) : (r + .6) / 10) * N)), b = new X.Mesh(box, n > 100 ? m3 : m1); b.position.copy(at(i, o, .75)); if (n > 100) b.scale.setScalar(1.35); b.rotation.y = Math.atan2(D[i].x, D[i].z); root.add(b); list.push({ b, n, t: 0 });
     }
     const green = new X.MeshBasicMaterial({ color: 0x22e07a, transparent: true, opacity: .42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, side: X.DoubleSide }), board = new X.MeshBasicMaterial({ map: sign('BANK', '#0f7a3c', 256, 72), side: X.DoubleSide }), post = new X.MeshBasicMaterial({ color: 0xdfe6ee });
-    const banks = BANKS.map(([u, s]) => {
+    const banks = BANKS.map(([u0, s]) => { const u = window.STUNT ? STUNT.free(u0, ZONE) : u0;
       const a = Math.round(u * N), k = Math.max(2, Math.round(ZONE * N / len)), o = s * (HW - WIDE - .6), pos = [], ix = [];
       for (let j = 0; j <= k; j++) { const i = wrap(L0 + a + j); for (const e of [-WIDE, WIDE]) pos.push(...at(i, o + e, .05).toArray()); if (j) { const n = j * 2; ix.push(n - 2, n - 1, n, n, n - 1, n + 1); } }
       const g = new X.BufferGeometry(); g.setAttribute('position', new X.Float32BufferAttribute(pos, 3)); g.setIndex(ix); root.add(new X.Mesh(g, green));

@@ -37,7 +37,7 @@ body.gun-race.touchui #gauge{right:calc(236px + var(--r));width:112px;height:112
     const m = new X.MeshStandardMaterial({ map: new X.CanvasTexture(c), roughness: .6, metalness: .3 }), d = new X.MeshStandardMaterial({ color: 0x23291f, roughness: .5, metalness: .6 }), w = new X.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .8 });
     [.12, .34, .56, .78].forEach((u, k) => { for (const o of [-4.5, 4.5]) {   // the armour changes sides from stop to stop
       const arm = (o > 0) === (k % 2 === 0);
-      const i = wrap(L0 + u * N), b = new X.Group(), h = new X.Mesh(halo, arm ? w2 : w), up = new X.Group(); up.add(new X.Mesh(crate, arm ? m2 : m)); const l = new X.Mesh(lid, d); l.position.y = .33; up.add(l); up.position.y = .75; h.position.y = .12; b.add(up, h);
+      const i = wrap(L0 + (window.STUNT ? STUNT.free(u) : u) * N), b = new X.Group(), h = new X.Mesh(halo, arm ? w2 : w), up = new X.Group(); up.add(new X.Mesh(crate, arm ? m2 : m)); const l = new X.Mesh(lid, d); l.position.y = .33; up.add(l); up.position.y = .75; h.position.y = .12; b.add(up, h);
       b.position.set(P[i].x + D[i].z * o, P[i].y, P[i].z - D[i].x * o); b.rotation.y = Math.atan2(D[i].x, D[i].z); grp.add(b); list.push({ b, up, t: 0, arm, p: ((i - L0) % N + N) % N, o });
     } });
     S.add(grp); return { grp, list };
@@ -87,7 +87,7 @@ body.gun-race.touchui #gauge{right:calc(236px + var(--r));width:112px;height:112
       M.ko.set(id, (M.ko.get(id) || 0) + 1); privateMatch.send({ t: 'e', d: { k: 'gw', by: id } });
     } else if (d.k === 'gw') {                                              // by is out of action: who did it?
       const mineK = d.by === M.id, o = foe(d.by); if (!mineK && !o) return; M.ko.set(d.by, (M.ko.get(d.by) || 0) + 1); by.hp = 0; by.dead = .6;
-      if (mineK) { G.wrecks[0]++; credits += 100; save('apex-credits', credits); GU.own('slam', .5); msg(`${esc(by.name)} IS OUT OF ACTION`, '+100 credits. Go!'); } else msg(`${esc(by.name)} IS OUT OF ACTION`, `${esc(o.name)} got them`);
+      if (mineK) { G.wrecks[0]++; credits += 30; save('apex-credits', credits); GU.own('slam', .5); msg(`${esc(by.name)} IS OUT OF ACTION`, '+30 credits. Go!'); } else msg(`${esc(by.name)} IS OUT OF ACTION`, `${esc(o.name)} got them`);
     }
   }
   const esc = (s) => String(s).replace(/[&<>"]/g, '');
@@ -99,7 +99,7 @@ body.gun-race.touchui #gauge{right:calc(236px + var(--r));width:112px;height:112
     else { f.sting = Math.min(1, f.sting + (mine ? .14 : .05)); if (mine) { f.hit = performance.now(); G.seen = f; } if (time - f.last > 1.2) { f.run = 0; f.side = f.b.off > 0 ? -1 : 1; } f.last = time; f.run++; if (f.run % 9 === 0) f.side = -f.side; }
     if (f.hp > 0) return; f.hp = 0; f.cap = Math.abs(f.v); f.dead = DEAD; if (mine || me) G.wrecks[mine ? 0 : 1]++; f.out = G.mode !== 'duel';
     if (me) { GU.own('slam', .8); shake = .6; if (f.out) { msg('WRECKED', `${by.name} got you`, '#ff5a4a'); G.over = time + 1.7; } else msg('ENGINE HIT', 'Repairing. Green boxes give armour', '#ff5a4a'); return; }
-    const n = alive(), money = f.out ? 200 : 100; if (mine) { credits += money; save('apex-credits', credits); GU.own('slam', .5); msg(`${f.name} IS OUT${f.out ? '' : ' OF ACTION'}`, `+${money} credits. ${f.out ? n ? n + ' left' : 'That was the last one' : 'Go!'}`, '#fff'); } else msg(`${f.name} IS OUT`, `${by.name} got them. ${n} left`, '#fff');
+    const n = alive(), money = f.out ? 50 : 30; if (mine) { credits += money; save('apex-credits', credits); GU.own('slam', .5); msg(`${f.name} IS OUT${f.out ? '' : ' OF ACTION'}`, `+${money} credits. ${f.out ? n ? n + ' left' : 'That was the last one' : 'Go!'}`, '#fff'); } else msg(`${f.name} IS OUT`, `${by.name} got them. ${n} left`, '#fff');
     if (f.out && !n) G.over = time + 1.6;
   }
   /** Who a gun holds on to. Rivals look ahead; in the big fights yours looks ahead first and then all round. */
@@ -182,7 +182,7 @@ body.gun-race.touchui #gauge{right:calc(236px + var(--r));width:112px;height:112
     },
     end, sub: () => mode === 'hunt' ? `Stay alive  ·  Lap ${Math.min(lapN, LAPS2)} of ${LAPS2}` : `${alive()} rivals left  ·  Lap ${Math.min(lapN, LAPS2)} of ${LAPS2}`,
     info: () => ({ won: won2(), place: place2(), alive: !G.me.out }),
-    pay() { const w = won2(); return mode === 'hunt' ? (w ? 2500 + Math.round(G.me.hp) * 5 : 300 + Math.round(900 * Math.max(0, Math.min(1, prog / (LAPS2 * N))))) : w ? 2500 : G.me.out ? 300 : [0, 0, 1500, 1200, 1000, 800, 700][place2()]; },
+    pay() { const w = won2(); return mode === 'hunt' ? (w ? 600 + Math.round(G.me.hp * 1.5) : 100 + Math.round(300 * Math.max(0, Math.min(1, prog / (LAPS2 * N))))) : w ? 700 : G.me.out ? 100 : [0, 0, 500, 400, 350, 300, 250][place2()]; },
     result() {
       const w = won2(), p = place2(), out = G.foes.filter((f) => f.out).length, rows = [['·', 'Cars you took out', G.wrecks[0]], ['·', 'Rivals wrecked', `${out} of 5`], ['·', 'Your armour', Math.round(G.me.hp) + '%']];
       if (mode === 'hunt') return { badge: w ? 'ALIVE' : 'WRECKED', title: w ? 'You escaped' : 'They got you', sub: w ? (out === 5 ? 'Nobody left to chase you' : 'Five against one, and you made it') : 'Grab the green boxes and shoot back', line: w ? 'I escaped five hunters' : 'Five hunters were too many', rows };
@@ -210,7 +210,7 @@ body.gun-race.touchui #gauge{right:calc(236px + var(--r));width:112px;height:112
   })();
 
   // ------------------------------------------------------------------ choosing who to race
-  function go(rival) { if (!garage || run || garageCall.duel) return false; wanted = rival; if (!garageCall.race(rival, { win: 1500, pace: 0, label: 'Mode: Gun Race' })) { wanted = null; return false; } return true; }
+  function go(rival) { if (!garage || run || garageCall.duel) return false; wanted = rival; if (!garageCall.race(rival, { win: 200, pace: 0, label: 'Mode: Gun Race' })) { wanted = null; return false; } return true; }
   const FACE = { NEONDAY: '#d6249f', FRACTAL: '#2a7de1', KADA: '#e8761f', ORBIT: '#6b4de6', VOLT: '#1fa37a' };
   const pg = $e('div', 'position:absolute;inset:0;z-index:38;display:none;align-items:center;justify-content:center;background:#050a14d9;pointer-events:auto', st); pg.id = 'grPick'; pg.onclick = (e) => { if (e.target === pg) pg.style.display = 'none'; };
   function pick() {
@@ -218,8 +218,8 @@ body.gun-race.touchui #gauge{right:calc(236px + var(--r));width:112px;height:112
     pg.innerHTML = `<div style="width:min(560px,calc(100% - 28px));max-height:calc(100% - 20px);overflow:auto;touch-action:pan-y;box-sizing:border-box;background:#0f1a2c;border:1px solid #ffffff22;border-radius:16px;padding:12px 14px">
       <div style="display:flex;align-items:center;justify-content:space-between"><b style="font-size:18px">Gun Race</b><button data-x style="padding:6px 14px;border-radius:8px">Close</button></div>
       <div style="font-size:12px;opacity:.8;margin:2px 0 8px">The gun aims by itself. Every hit slows a car down. Bullets run out: drive through the boxes on the road for more. Green boxes give armour back.</div>
-      <div style="display:flex;gap:10px">${[['hunt', 'Hunted', 'Five rivals chase you and shoot. Stay alive for two laps and you win. Your gun can shoot behind you.', 'up to 3,000'], ['all', 'Free for all', 'Six cars, everyone shoots everyone. A wrecked car is out. First home or last one running wins.', '2,500']].map(([k, n, t, c]) => `<div style="flex:1;border:1px solid #ffffff22;border-radius:12px;padding:10px 12px;background:#16233a;display:flex;flex-direction:column;gap:6px"><b style="font-size:15px">${n}</b><span style="font-size:11.5px;opacity:.85;line-height:1.35;flex:1">${t}</span><span style="font-size:11px;font-weight:700">Win ${c} credits</span><button data-m="${k}" style="padding:9px 18px;border-radius:9px;background:#fff;color:#0b1220;font-weight:800">Start</button></div>`).join('')}</div>
-      <div style="margin:12px 0 4px"><b style="font-size:15px">1 vs 1</b> <span style="font-size:11.5px;opacity:.8">Three laps. Empty armour stops a car for three seconds. Win 1,500 credits.</span></div>
+      <div style="display:flex;gap:10px">${[['hunt', 'Hunted', 'Five rivals chase you and shoot. Stay alive for two laps and you win. Your gun can shoot behind you.', 'up to 750'], ['all', 'Free for all', 'Six cars, everyone shoots everyone. A wrecked car is out. First home or last one running wins.', '700']].map(([k, n, t, c]) => `<div style="flex:1;border:1px solid #ffffff22;border-radius:12px;padding:10px 12px;background:#16233a;display:flex;flex-direction:column;gap:6px"><b style="font-size:15px">${n}</b><span style="font-size:11.5px;opacity:.85;line-height:1.35;flex:1">${t}</span><span style="font-size:11px;font-weight:700">Win ${c} credits</span><button data-m="${k}" style="padding:9px 18px;border-radius:9px;background:#fff;color:#0b1220;font-weight:800">Start</button></div>`).join('')}</div>
+      <div style="margin:12px 0 4px"><b style="font-size:15px">1 vs 1</b> <span style="font-size:11.5px;opacity:.8">Three laps. Empty armour stops a car for three seconds. Win 700 credits.</span></div>
       ${Object.keys(RV.RIVALS).filter((n) => names.includes(n)).map((n) => `<div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid #ffffff14"><span style="width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:900;background:${FACE[n] || '#555'}">${n[0]}</span><span style="flex:1;line-height:1.25"><b>${n}</b><br><span style="font-size:11px;opacity:.7">${RV.GARAGE[n].car}</span></span><button data-r="${n}" style="padding:9px 18px;border-radius:9px;background:#fff;color:#0b1220;font-weight:800">Race</button></div>`).join('')}</div>`;
     pg.style.display = 'flex'; pg.querySelector('[data-x]').onclick = () => { pg.style.display = 'none'; };
     pg.querySelectorAll('[data-m]').forEach((b) => { b.onclick = () => { pg.style.display = 'none'; (b.dataset.m === 'hunt' ? hunt : brawl)(); }; });

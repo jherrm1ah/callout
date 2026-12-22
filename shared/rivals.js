@@ -256,8 +256,8 @@
   };
   // The duel that follows each answer: prize for beating them, and how their car runs (m/s on its top speed).
   const GARAGE_STAKES = {
-    busted: { win: 2500, pace: -2.5 }, duel: { win: 2000, pace: 0 },
-    burned: { win: 1500, pace: 1.5 }, fooled: { win: 1000, pace: 0 }, missed: null
+    busted: { win: 400, pace: -2.5 }, duel: { win: 350, pace: 0 },
+    burned: { win: 300, pace: 1.5 }, fooled: { win: 150, pace: 0 }, missed: null
   };
   const GARAGE_TEXT = {
     busted: 'Good read. They turn up rattled, and their car is slower for this duel.',
@@ -278,7 +278,7 @@
     // you called the bluff and they were bluffing
     busted:  { title: 'BUSTED', text: 'You called it. Full nitro, and they lose pace.',
                reply: "What? Fine. You got me. Enjoy it while it lasts.",
-               rivalDelta: -14, seconds: 9, nitro: 'full', credits: 500 },
+               rivalDelta: -14, seconds: 9, nitro: 'full', credits: 100 },
     // you called the bluff but they were telling the truth
     burned:  { title: 'WRONG CALL', text: 'They surge, and your nitro is gone.',
                reply: "Bluffing? Watch this.",

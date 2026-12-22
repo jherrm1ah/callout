@@ -176,7 +176,7 @@
       g.putImageData(im, 0, 0); soft = new X.InstancedMesh(new X.PlaneGeometry(2.7, 5.5).rotateX(-Math.PI / 2), new X.MeshBasicMaterial({ map: new X.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), 12); soft.frustumCulled = false; soft.renderOrder = 1; S.add(soft);
     }
     soft.visible = on; if (!on) return; let n = 0;
-    const put1 = (o) => { if (n < 12) { spot.set(0, .035, 0).applyQuaternion(o.quaternion).add(o.position); flat.compose(spot, o.quaternion, one); soft.setMatrixAt(n++, flat); } };
+    const put1 = (o) => { if (n < 12) { spot.set(0, .035 - (o.userData.lift || 0), 0).applyQuaternion(o.quaternion).add(o.position); flat.compose(spot, o.quaternion, one); soft.setMatrixAt(n++, flat); } };
     if (car.visible) put1(car); for (const b of bots) if (b.g.visible && b.g.position.distanceToSquared(cam.position) < 6400) put1(b.g);
     soft.count = n; soft.instanceMatrix.needsUpdate = true;
   }

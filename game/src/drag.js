@@ -66,7 +66,7 @@ body.drag-on #dgb,body.drag-on #dgs{display:block}body.drag-on #mpop{top:calc(15
     end() { document.body.classList.remove('drag-on'); manual = this.man; S.remove(set); const b = ALL.find((q) => q.g.visible); if (b && b.rc) b.rc.vy = 0; M = null; },
     hud: () => 'DRAG RACE', sub: () => `Quarter mile against ${rival}`, info: () => ({ won: M.win, perfect: M.perfect, clean: M.shifts > 2 && M.perfect === M.shifts, rival }),
     pay() {
-      const old = +st.best[curCar] || 0; M.record = M.me < 99 && (!old || M.me < old); if (M.record) st.best[curCar] = +M.me.toFixed(3); let n = 300 + M.perfect * 100; if (M.win) { n += 700; if (st.beat < 5 && NAMES5[st.beat] === rival) { st.beat++; n += 1000; } } save('apex-drag', JSON.stringify(st)); return n;
+      const old = +st.best[curCar] || 0; M.record = M.me < 99 && (!old || M.me < old); if (M.record) st.best[curCar] = +M.me.toFixed(3); let n = 100 + M.perfect * 30; if (M.win) { n += 300; if (st.beat < 5 && NAMES5[st.beat] === rival) { st.beat++; n += 300; } } save('apex-drag', JSON.stringify(st)); return n;
     },
     result() {
       const nx = NAMES5[st.beat]; return { badge: M.me < 99 ? M.me.toFixed(2) : '--', title: M.win ? `You beat ${rival}` : `${rival} by ${(M.me - M.you).toFixed(2)} s`, sub: M.record ? 'Your best run in this car' : 'Best in this car: ' + (+st.best[curCar] || 0).toFixed(2) + ' s', line: `Quarter mile in ${M.me.toFixed(2)} s`,
