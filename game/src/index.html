@@ -619,7 +619,7 @@ window.mirrorFx=o=>{on=o;if(!o||!bodyM)return;let M=bodyM.userData.mir;
 if(!M){M=[null,null];bodyM.updateMatrixWorld(true);bodyM.traverse(x=>{if(x.isMesh&&x.material&&/Mirror/.test(x.material.name||'')){const p=bodyM.worldToLocal(new T.Box3().setFromObject(x).getCenter(new V));M[p.x>0?0:1]=p}});M[0]=M[0]||new V(.98,1.05,.12);M[1]=M[1]||new V(-.98,1.05,.12);bodyM.userData.mir=M}
 const i=fr++%2,p=M[i],sg=i?-1:1,wt=bodyM.localToWorld(p.clone().add(new V(sg*.4,-.04,-1).normalize().multiplyScalar(20)));mc.position.copy(bodyM.localToWorld(p.clone()));mc.lookAt(wt);
 const old=R.getRenderTarget(),au=R.shadowMap.autoUpdate;R.shadowMap.autoUpdate=false;R.setRenderTarget(rts[i]);R.render(S,mc);R.setRenderTarget(old);R.shadowMap.autoUpdate=au};
-window.mirrorOverlay=()=>{if(!on)return;const sz=R.getSize(new T.Vector2()),w=sz.x*.145,h=w*H/W,y=sz.y*.30,ac=R.autoClear;R.autoClear=false;R.setScissorTest(true);
+window.mirrorOverlay=()=>{if(!on)return;const sz=R.getSize(new T.Vector2()),w=sz.x*.12,h=w*H/W,y=sz.y*.25,ac=R.autoClear;R.autoClear=false;R.setScissorTest(true);
 [[sz.x*.05,0],[sz.x*.95-w,1]].forEach(([x,i])=>{bg.visible=true;mp[0].visible=mp[1].visible=false;R.setViewport(x-3,y-3,w+6,h+6);R.setScissor(x-3,y-3,w+6,h+6);R.clearDepth();R.render(sc2,oc);
 bg.visible=false;mp[i].visible=true;R.setViewport(x,y,w,h);R.setScissor(x,y,w,h);R.render(sc2,oc)});
 R.setScissorTest(false);R.setViewport(0,0,sz.x,sz.y);R.autoClear=ac};
