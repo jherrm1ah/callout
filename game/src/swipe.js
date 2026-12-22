@@ -2,7 +2,7 @@
 // its side when the phone is upright (the browser then expects the swipe along the wrong axis), and a swipe that
 // starts on a button is ignored. So the browser's is switched off and each list follows the finger here.
 (() => {
-  const css = document.createElement('style'); css.textContent = '#stage,#stage *{touch-action:none!important}'; document.head.appendChild(css);
+  const css = document.createElement('style'); css.textContent = '#stage,#stage *{touch-action:none!important;-webkit-tap-highlight-color:transparent}#stage button:active{filter:brightness(1.4) contrast(1.05)}'; document.head.appendChild(css);
   const stage = document.getElementById('stage'), START = 9; let s = null, glide = 0, eat = 0;
   const local = (e) => stage.classList.contains('rot') ? [e.clientY, -e.clientX] : [e.clientX, e.clientY];   // page to stage axes
   const roll = (el, h) => { const c = getComputedStyle(el); return h ? /auto|scroll/.test(c.overflowX) && el.scrollWidth > el.clientWidth + 2 : /auto|scroll/.test(c.overflowY) && el.scrollHeight > el.clientHeight + 2; };

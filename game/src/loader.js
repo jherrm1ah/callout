@@ -57,7 +57,7 @@ window.ASSETS = (() => {
     /** The game is built: draw it behind the screen, finish the drive, lift the screen, then fetch what can wait (sounds). */
     ready() {
       if (over) return; over = true; this.loading = false; bar(.95, 'Rolling out'); const l = el('ld'), frame = () => new Promise(requestAnimationFrame);
-      const lift = () => { bar(1, 'Ready'); setTimeout(() => { l.classList.add('out'); setTimeout(() => l.remove(), 450); for (const k in M) get(k).catch(() => {}); }, 450); };
+      if (window.LOCKER) setTimeout(() => LOCKER.prep(), 0); const lift = () => { bar(1, 'Ready'); setTimeout(() => { l.classList.add('out'); setTimeout(() => l.remove(), 450); for (const k in M) get(k).catch(() => {}); }, 450); };
       Promise.race([frame().then(frame).then(frame), wait(8000)]).then(lift);     // a tab in the background gets no frames
     },
     failed(e) {

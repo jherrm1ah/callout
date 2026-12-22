@@ -23,6 +23,8 @@
     }
     plinth.visible = tab === 'helmet';
   }
+  /** Behind the loading screen: the driver in use, so the first visit opens at once. */
+  const prep = () => { try { pose(); } catch (e) { console.warn('driver', e); } };
   const on = () => garage && lscr === 'drivers', gc = garageCam;
   garageCam = function (dt) {
     gc(dt); const a = on(); if (stage.visible !== a) { stage.visible = a; if (!a) { pv = null; lvl = null; msg = ''; } }
@@ -41,7 +43,7 @@
     const pan = E('div', A + 'touch-action:pan-y;position:absolute;left:calc(14px + var(--l));top:calc(56px + var(--t));bottom:calc(' + (tab === 'driver' ? 142 : 56) + 'px + var(--b));width:min(300px,42%);overflow-y:auto;text-shadow:0 1px 6px #000', null, GU);
     const tabs = E('div', 'display:flex;gap:6px;margin-bottom:8px', null, pan);
     for (const [q, n] of [['driver', 'DRIVER'], ['helmet', 'HELMET']]) { const b = E('button', A + BT('font-weight:800;' + (tab === q ? `background:#fff;color:#0b1220;border-color:#fff` : '')), n, tabs); b.dataset.lk = 'tab-' + q; b.onclick = () => { tab = q; lvl = null; rot = 0; msg = ''; redraw(); }; }
-    const act = (txt, bg, fn, key) => { const b = E('button', A + `border:0;border-radius:8px;padding:10px 18px;margin-top:8px;font-weight:900;font-size:13px;letter-spacing:.5px;color:#fff;background:${bg}`, txt, pan); b.dataset.lk = key; if (fn) b.onclick = fn; else b.disabled = true; return b; };
+    const act = (txt, bg, fn, key) => { const b = E('button', A + `border:0;border-radius:8px;padding:10px 18px;margin-top:8px;font-weight:900;font-size:13px;letter-spacing:.5px;color:#fff;${tab === 'driver' ? 'position:absolute;right:calc(14px + var(--r));bottom:calc(146px + var(--b));' : ''}background:${bg}`, txt, tab === 'driver' ? GU : pan); b.dataset.lk = key; if (fn) b.onclick = fn; else b.disabled = true; return b; };
     if (tab === 'driver') {
       E('div', 'font-size:11px;letter-spacing:2px;opacity:.85', d.tag.toUpperCase(), pan); E('div', 'font-size:28px;font-weight:900;font-style:italic;line-height:1.05', d.full, pan);
       E('div', 'font-size:12px;opacity:.85;margin:4px 0 8px', d.line, pan);
@@ -75,5 +77,5 @@
     const h = D.HELM[me.lvl + 1]; if (h) card('HELMET', h.n, h.d, h.price, '', () => { tab = 'helmet'; lvl = me.lvl + 1; msg = ''; go2('drivers'); });
     for (const d of D.CAST) if (!me.own.includes(d.id)) card('DRIVER', d.name, d.does, d.price, FACES[d.id], () => { tab = 'driver'; pv = d.id; msg = ''; go2('drivers'); });
   }
-  window.LOCKER = { draw, shop, FACES, get tab() { return tab; } };
+  window.LOCKER = { prep, draw, shop, FACES, get tab() { return tab; } };
 })();

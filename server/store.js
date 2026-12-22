@@ -6,7 +6,7 @@ class MemoryStore {
   constructor() {
     this.m = new Map(); this.subs = new Map();
     this.timer = setInterval(() => { const t = Date.now(); for (const [k, v] of this.m) if (v.exp <= t) this.m.delete(k); }, 30000);
-    this.timer.unref();
+    if (this.timer.unref) this.timer.unref();
   }
   _get(k) { const v = this.m.get(k); if (!v) return null; if (v.exp <= Date.now()) { this.m.delete(k); return null; } return v; }
   async get(k) { const v = this._get(k); return v ? JSON.parse(v.val) : null; }

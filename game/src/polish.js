@@ -66,7 +66,7 @@ body.res-on #stage>:not(.gl):not(#rs):not(#coCard):not(.keep){visibility:hidden}
     const g = el('button', D ? 'go' : '', bt, D ? 'Continue' : 'Garage'); g.onclick = () => { shut(); home(); };
   }
   function shut() { on = false; rs.className = ''; document.body.classList.remove('res-on'); }
-  function home() { lscr = 'home'; garage = true; tab = 'Studio'; note = ''; show(); ui(); }
+  function home() { lscr = 'home'; garage = true; run = false; tab = 'Studio'; note = ''; show(); ui(); }
 
   // ---- pause --------------------------------------------------------------------------------
   const h1 = $m.querySelector('h1'), sub = el('div', 'pzs'); h1.after(sub);
@@ -85,7 +85,7 @@ body.res-on #stage>:not(.gl):not(#rs):not(#coCard):not(.keep){visibility:hidden}
   }
 
   // ---- Settings in groups -------------------------------------------------------------------
-  const GROUPS = [['DRIVING', /^(Controls|Gearbox|Assists|Start cer)/], ['PICTURE', /^(Graphics|Effects|Car entrance)/], ['SOUND AND VOICES', /^(Sound:|Voice|Announcer|Coach|Commentary|Subtitles|Sound|Music|Engine)/], ['PHONE', /^Rival calls/], ['MORE', /./]];
+  const GROUPS = [['DRIVING', /^(Controls|Gearbox|Assists|Start cer)/], ['PICTURE', /^(Graphics|Frame rate|Effects|Car entrance)/], ['SOUND AND VOICES', /^(Sound:|Voice|Announcer|Coach|Commentary|Subtitles|Sound|Music|Engine)/], ['PHONE', /^Rival calls/], ['MORE', /./]];
   let sorted = 0, slid = null;
   function slider() {
     const C = window.CONTROLS && CONTROLS.cfg; if (!C) return null;
@@ -122,5 +122,17 @@ body.res-on #stage>:not(.gl):not(#rs):not(#coCard):not(.keep){visibility:hidden}
     if (!garage && !on && $m.style.display === 'flex' && !done) menu(); else if ($m.classList.contains('pz') && (garage || $m.style.display === 'none')) { $m.classList.remove('pz'); if (!garage) $m.classList.remove('set'); }
     if ($m.classList.contains('set')) { sort(); if (slid) slider(); }
   }
-  window.polish = { frame, leave() { shut(); home(); }, get results() { return on; } };
+  // ---- the phone's back button: one step back, wherever the player is. False when there is nowhere left to go.
+  const seen = (e) => !!e && getComputedStyle(e).display !== 'none' && e.getClientRects().length > 0;
+  const WAY = /^(close|back|done|cancel|hide|not now|\u2715|\u00d7)$/i;
+  function back() {
+    const pages = [...stage.querySelectorAll('.mpage,#coSet,#ctl,#pm,#grPick,#coBook,#arintro,#rep,#entry')].filter(seen).sort((a, b) => (+getComputedStyle(b).zIndex || 0) - (+getComputedStyle(a).zIndex || 0));
+    if (pages.length) { const p = pages[0], b = [...p.querySelectorAll('button')].find((q) => seen(q) && (WAY.test(q.textContent.trim()) || WAY.test(q.getAttribute('aria-label') || ''))); if (b) b.click(); else if (p.id === 'pm') { const l = [...p.querySelectorAll('button')].find((q) => /^Leave match$/.test(q.textContent)); if (l) l.click(); else privateMatch.close(); } else p.style.display = 'none'; return true; }
+    if (on) { shut(); home(); return true; }
+    if (garage) { if (lscr === 'home') return false; go2('home'); return true; }
+    if ($m.style.display === 'flex') { if ($m.classList.contains('set')) $m.classList.remove('set'); else document.getElementById('go').click(); return true; }
+    if (run) { pause(); return true; }
+    return false;
+  }
+  window.polish = { frame, back, leave() { shut(); home(); }, get results() { return on; } };
 })();

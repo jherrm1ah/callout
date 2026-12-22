@@ -48,7 +48,7 @@ body.res-on #mtoast{bottom:auto!important;top:calc(14px + var(--t))}body.solo #h
   function page() { const d = document.createElement('div'); d.className = 'mpage keep'; stage.appendChild(d); const shut = () => { d.style.display = 'none'; }; d.onclick = (e) => { if (e.target === d || e.target.closest('[data-x]')) shut(); }; return { el: d, shut, open: (html) => { d.innerHTML = `<div>${html}</div>`; d.style.display = 'flex'; } }; }
   /** Send a link: the phone's own share sheet if it has one, else the clipboard. Resolves to what happened. */
   async function send(text, url) {
-    if (navigator.share) try { await navigator.share({ title: 'Apex Run', text, url }); return 'Sent'; } catch (e) { if (e.name === 'AbortError') return ''; }
+    if (navigator.share) try { await navigator.share({ title: 'RIFT3', text, url }); return 'Sent'; } catch (e) { if (e.name === 'AbortError') return ''; }
     try { await navigator.clipboard.writeText(text + ' ' + url); return 'Link copied'; } catch (e) { prompt('Copy this link:', url); return ''; }
   }
   const money = (n) => { credits += n; save('apex-credits', credits); };

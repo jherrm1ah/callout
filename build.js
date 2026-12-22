@@ -27,8 +27,18 @@ const m = /<script>\n([\s\S]*?)<\/script>\s*/.exec(html); if (!m || !html.includ
 const images = {}; for (const f of ['grass', 'water', 'b8v', 'b8k', 'b8z']) images[`@${f}.jpg@`] = emit(f, 'jpg', A(f + '.jpg'));
 const main = put(m[1], images);
 const parts = ['shared/rivals.js', 'shared/ghost.js', 'shared/daily.js', ...['callout', 'fx', 'entry', 'cars', 'looks', 'gear', 'gun', 'drivers', 'circuit', 'real', 'engine', 'commentary', 'rep', 'match', 'railyard', 'racecraft', 'arenas', 'bowl', 'stadium', 'controls', 'cockpit', 'garage', 'marshal', 'locker', 'garagecall', 'gunrace', 'smooth', 'polish', 'swipe', 'modes', 'grudge', 'trial', 'highway', 'boss', 'police', 'drag', 'career', 'missions', 'replay', 'share'].map((f) => `game/src/${f}.js`)];
+// three.js stops the page to wait for each shader. Here it asks the graphics chip for all of them and goes on:
+// while R.lazy is set, a thing whose shader is not ready yet is left out of the picture for those frames.
+const three = (() => {
+  let t = src('game/vendor/three.min.js'); const swap = (a, b) => { if (t.split(a).length !== 2) throw new Error('three.min.js has changed: ' + a); t = t.replace(a, () => b); };
+  swap('const p=h.getUniforms(),m=Cr.seqWithValue(p.seq,u);return i.currentProgram=h,i.uniformsList=m,h}', 'return i.currentProgram=h,i.uniformsList=null,h}');
+  swap('const y=p.getUniforms(),x=c.uniforms;', 'if(f.lazy&&!p.ready())return null;const y=p.getUniforms(),x=c.uniforms;c.uniformsList||(c.uniformsList=Cr.seqWithValue(y.seq,x));');
+  swap('o=It(t,e,i,r);q.setMaterial(i,a);', 'o=It(t,e,i,r);if(null===o)return;q.setMaterial(i,a);');
+  swap('return a.deleteShader(S),a.deleteShader(T),this.getUniforms=', 'const born=performance.now();let set=!1,seen=-1;return a.deleteShader(S),a.deleteShader(T),this.ready=function(){if(set)return!0;if(void 0===t.par&&(t.par=!!a.getExtension("KHR_parallel_shader_compile")),!t.par||performance.now()-born>6e3)return set=!0;const e=t.info.render.frame;return e!==seen&&(seen=e,set=!!a.getProgramParameter(x,37297)),set},this.getUniforms=');
+  return t;
+})();
 const scripts = [
-  emit('three', 'js', ['three.min.js', 'GLTFLoader.js', 'BufferGeometryUtils.js'].map((f) => src('game/vendor/' + f)).join('\n;\n')),
+  emit('three', 'js', [three, ...['GLTFLoader.js', 'BufferGeometryUtils.js'].map((f) => src('game/vendor/' + f))].join('\n;\n')),
   emit('main', 'js', main),
   emit('game', 'js', `window.DRV={index:${A('drivers.json')},faces:${JSON.stringify(faces)}};\n` + parts.map((f) => `// ${f}\n${src(f)}`).join('\n;\n')),
 ];

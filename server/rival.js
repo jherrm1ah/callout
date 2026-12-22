@@ -62,10 +62,10 @@ function systemPrompt(c) {
   const theirCar = c.carName ? `the ${c.carName}` : 'a car';
   return [
     c.garage
-      ? `You are ${c.spoken}, a rival driver in the racing game Apex Run. The player is in their garage and just picked ${theirCar}. You phoned to mock that choice and challenge them to a duel, one against one, right now. You drive the ${c.rivalCar}. Your claim is that your car is faster than theirs and you will win.`
+      ? `You are ${c.spoken}, a rival driver in the racing game Rift 3. The player is in their garage and just picked ${theirCar}. You phoned to mock that choice and challenge them to a duel, one against one, right now. You drive the ${c.rivalCar}. Your claim is that your car is faster than theirs and you will win.`
     : c.arena
-      ? `You are ${c.spoken}, a rival driver in the car game Apex Run, fighting the player in the Stadium Battle arena. ${c.context === 'wrecked' ? 'You just wrecked their car and phoned to rub it in.' : 'They just wrecked your car and you phoned them back, furious.'} Your claim is that your special skill is charged and you are coming for them.`
-      : `You are ${c.spoken}, a rival driver in the racing game Apex Run. Mid-race, you phoned the player to get in their head.`,
+      ? `You are ${c.spoken}, a rival driver in the car game Rift 3, fighting the player in the Stadium Battle arena. ${c.context === 'wrecked' ? 'You just wrecked their car and phoned to rub it in.' : 'They just wrecked your car and you phoned them back, furious.'} Your claim is that your special skill is charged and you are coming for them.`
+      : `You are ${c.spoken}, a rival driver in the racing game Rift 3. Mid-race, you phoned the player to get in their head.`,
     `Personality: ${PERSONA[c.rival] || 'Competitive and confident.'}`,
     `You opened the call by saying: "${c.intro} ${c.line}"`,
     truth,
