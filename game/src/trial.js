@@ -63,6 +63,7 @@
     hud: () => `${o.weekly ? 'WEEKLY CHALLENGE' : 'TIME TRIAL'}<br>Lap ${Math.max(1, Math.min(LAPS, lapN))} of ${LAPS}`,
     sub: () => (o.weekly ? 'This week\'s track: ' : '') + G.TRACKS[o.map].n,
     pay() { closeLap(); const b = Math.min(...T.laps.map((l) => l.ms), 1e9); T.beat = T.from !== 'best' && T.ghost && b < T.ghost.ms; let n = 300 + (T.fresh ? 700 : 0); if (T.beat && !(T.sent && T.sent.beat)) { n += 1000; if (T.sent) { T.sent.beat = true; save('apex-sent', JSON.stringify(sent)); } } return n; },
+    info: () => ({ best: Math.min(...T.laps.map((l) => l.ms), 1e9) }), extras: () => T && T.R ? [T.R.obj] : [],
     result() {
       const L = T.laps, k = L.length ? L.reduce((a, l, i) => l.ms < L[a].ms ? i : a, 0) : -1, rows = L.map((l, i) => [i + 1, 'Lap ' + (i + 1), G.clock(l.ms), i === k]);
       if (T.ghost && T.from !== 'best') rows.push(['·', T.ghost.name + (T.from === 'lead' ? ', fastest this week' : ''), G.clock(T.ghost.ms)]);
@@ -75,8 +76,7 @@
     const g = G.decode(text); if (!g) return; const url = location.origin + location.pathname + '#g=' + G.encode(Object.assign(g, { name: myName() }));
     const m = await MODES.send(`My lap at ${G.TRACKS[g.map].n}: ${G.clock(g.ms)}. Race my ghost.`, url); if (m) note2(m);
   }
-  const toast = document.createElement('div'); toast.className = 'keep'; toast.style.cssText = 'position:absolute;left:50%;bottom:calc(22px + var(--b));transform:translateX(-50%);background:#fff;color:#0b1220;border-radius:10px;padding:9px 16px;font-weight:800;font-size:13px;z-index:90;display:none;pointer-events:none'; $('stage').appendChild(toast);
-  let tt = 0; const note2 = (t) => { toast.textContent = t; toast.style.display = 'block'; clearTimeout(tt); tt = setTimeout(() => { toast.style.display = 'none'; }, 2600); };
+  const note2 = MODES.toast;
 
   // ------------------------------------------------------------------ choosing a track and a ghost
   const pg = MODES.page(), nameBox = () => `<span style="flex:none;font-size:11px;opacity:.8">Your name</span><input data-n maxlength="12" value="${esc(myName())}" aria-label="Your name">`;

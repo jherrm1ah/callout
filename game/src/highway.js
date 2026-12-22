@@ -13,7 +13,7 @@
     { l: 5.2, w: 2.0, h: 2.2, side: [[-2.6, .4], [-2.6, 2.02], [-2.46, 2.16], [.9, 2.2], [1.3, 2.08], [1.98, 1.22], [2.52, 1.04], [2.62, .8], [2.62, .36], [-2.6, .34]], cab: [[.55, 1.3], [.62, 2.0], [1.26, 2.02], [1.93, 1.27]], wz: [-1.7, 1.72], r: .36 },
     { l: 8.6, w: 2.45, h: 3.3, side: [[-4.3, .92], [-4.3, 3.3], [2.05, 3.3], [2.05, .92]], cab: [[2.98, 1.5], [3.0, 2.36], [3.7, 2.36], [4.24, 1.5]], nose: [[2.2, .55], [2.2, 2.62], [3.72, 2.62], [4.26, 1.52], [4.3, .5]], wz: [-3.1, -1.9, 3.1], r: .5 }];
   const PAINT = [0xd7dade, 0xf1f2f2, 0x2b2f36, 0x8d949c, 0x14161a, 0x243b63, 0x7d1b1b, 0x3c5a48, 0xb59b6a, 0x4d6f94];
-  let fleet = null, cars = [], q = null, M = null;
+  let fleet = null, cars = [], q = null, M = null, meP = 0, hold = false;
   function build() {
     const prof = (pts, w, bv) => { const s = new X.Shape(); pts.forEach(([a, b], i) => i ? s.lineTo(a, b) : s.moveTo(a, b)); const g = new X.ExtrudeGeometry(s, { depth: w - 2 * bv, bevelEnabled: true, bevelSize: bv * .6, bevelThickness: bv, bevelSegments: 3, steps: 1 }); g.translate(0, 0, -(w - 2 * bv) / 2); g.rotateY(-Math.PI / 2); return g; };
     const box2 = (w, h2, l, px, py, pz) => new X.BoxGeometry(w, h2, l).translate(px, py, pz), join = (list) => X.BufferGeometryUtils.mergeBufferGeometries(list.map((g) => { const n = g.index ? g.toNonIndexed() : g; n.deleteAttribute('uv'); return n; }));
@@ -51,46 +51,57 @@
       if (c.hit > 0) c.hit -= dt;
     }
   }
-  function paintCars() {
+  function paintCars(list = cars, me = meP) {
     if (!fleet || !fleet.root.visible) return; const n = [0, 0, 0], col = new X.Color(), blink = performance.now() % 500 < 250;
-    for (const c of cars) if (c.on) { const p = L0 + c.p, i = wrap(p), j = wrap(p + 1), f = p - Math.floor(p), dx = D[i].x, dz = D[i].z; if (Math.abs(c.p - M.me) * m1() > AHEAD) continue;
+    for (const c of list) if (c.on) { const p = L0 + c.p, i = wrap(p), j = wrap(p + 1), f = p - Math.floor(p), dx = D[i].x, dz = D[i].z; if (Math.abs(c.p - me) * m1() > AHEAD) continue;
       q.position.set(P[i].x + (P[j].x - P[i].x) * f + dz * c.off, P[i].y + (P[j].y - P[i].y) * f, P[i].z + (P[j].z - P[i].z) * f - dx * c.off); q.rotation.set(-Math.atan((P[j].y - P[i].y) * N / len), Math.atan2(dx, dz) + Math.atan2(c.vy, Math.max(8, c.v)), c.blink > 0 && blink ? .006 : 0); q.updateMatrix();
       const K2 = fleet.kinds[c.k]; for (const o of K2) o.setMatrixAt(n[c.k], q.matrix); K2[0].setColorAt(n[c.k]++, col.set(c.col)); }
     fleet.kinds.forEach((K2, k) => K2.forEach((o, u) => { o.count = n[k]; o.instanceMatrix.needsUpdate = true; if (!u && o.instanceColor) o.instanceColor.needsUpdate = true; }));
   }
 
   // ------------------------------------------------------------------ points and crashes
-  function crash(c, dl, dw) {
+  function crash(c, dl, dw, on) {
     const rear = Math.abs(dl) - (KINDS[c.k].l + 4.5) / 2 > Math.abs(dw) - (KINDS[c.k].w + 1.95) / 2, now = performance.now();
     if (rear) { if (dl > 0) { v = Math.min(v, c.v * .72); c.v = Math.max(c.v, c.v + 5); c.p += .8 / m1(); } else { v += 2; c.v *= .7; } } else { const i = wrap(idx), s = Math.sign(-dw) || 1; x += D[i].z * s * .35; z -= D[i].x * s * .35; v *= .93; c.off -= s * .25; }
     if (c.hit > 0) return; c.hit = 1.6; carT = now; shake = Math.max(shake, rear ? .6 : .3); try { if (snd) snd.thud(rear ? 1 : .5); } catch (e) {}
-    M.combo = 0; M.hits++; if (rear && dl > 0) MODES.say('CRASH', 'Combo lost', '#ff7a6a', 1100);
+    on.crash(rear && dl > 0);
   }
-  function tick(dt) {
-    if (M.over) return; const me = M.me = fr(), off = side(), m = m1(); traffic(dt, me, off);
-    M.left = TIME - time; M.comboT -= dt; if (M.comboT < 0) M.combo = 0;
-    if (v > 55) M.score += (v - 55) * 3.2 * dt;                                  // holding real speed counts too
+  /** One step of traffic round the player. on.near(tight) for a close pass, on.crash(head on) for a hit. */
+  function roll(dt, on) {
+    const me = meP = fr(), off = side(), m = m1(); traffic(dt, me, off);
     for (const c of cars) if (c.on) {
       const K2 = KINDS[c.k], dl = (c.p - me) * m, dw = c.off - off, was = c.dl; c.dl = dl;
-      if (Math.abs(dl) < (K2.l + 4.4) / 2 && Math.abs(dw) < (K2.w + 1.9) / 2) { crash(c, dl, dw); continue; }
+      if (Math.abs(dl) < (K2.l + 4.4) / 2 && Math.abs(dw) < (K2.w + 1.9) / 2) { crash(c, dl, dw, on); continue; }
       if (was > 0 && dl <= 0 && was < 20 && c.hit <= 0 && v - c.v > 9) {
-        const gap = Math.abs(dw) - (K2.w + 1.95) / 2; if (gap > 1.25) continue; const tight = gap < .55; M.combo = Math.min(10, M.combo + 1); M.comboT = 4; M.near++; M.top = Math.max(M.top, M.combo);
-        const pts = Math.round((tight ? 160 : 100) * (1 + (M.combo - 1) * .25)); M.score += pts; nitro = Math.min(1, nitro + .05); MODES.say(`+${pts}`, (tight ? 'So close' : 'Near miss') + (M.combo > 1 ? `  x${M.combo}` : ''), tight ? '#4dd8ff' : '#fff', 900); try { if (snd) shot('wind', .5); } catch (e) {}
+        const gap = Math.abs(dw) - (K2.w + 1.95) / 2; if (gap > 1.25) continue; MODES.count('near'); on.near(gap < .55);
       }
     }
+  }
+  // Traffic for other events (police.js) and for the replay.
+  const kit = { LANES, KINDS, fr, side, m1, roll, get cars() { return cars; },
+    open() { if (!fleet) build(); S.add(fleet.root); fleet.root.visible = true; return fleet; }, close() { if (fleet) { fleet.root.visible = false; S.remove(fleet.root); } cars = []; },
+    fill(n) { cars = Array.from({ length: n }, () => ({ on: false, dl: 0 })); meP = prog; cars.forEach((c, i) => put(c, 70 + i * (AHEAD - 40) / n, true)); paintCars(); },
+    snap: () => cars.filter((c) => c.on).map((c) => ({ on: true, p: c.p, off: c.off, v: c.v, vy: c.vy, k: c.k, col: c.col, blink: c.blink })), show(list, me) { hold = !!list; if (list) paintCars(list, me); } };
+
+  function tick(dt) {
+    if (M.over) return; M.left = TIME - time; M.comboT -= dt; if (M.comboT < 0) M.combo = 0;
+    if (v > 55) M.score += (v - 55) * 3.2 * dt;                                  // holding real speed counts too
+    roll(dt, { crash(head) { M.combo = 0; M.hits++; if (head) MODES.say('CRASH', 'Combo lost', '#ff7a6a', 1100); }, near(tight) {
+        M.combo = Math.min(10, M.combo + 1); M.comboT = 4; M.near++; M.top = Math.max(M.top, M.combo);
+        const pts = Math.round((tight ? 160 : 100) * (1 + (M.combo - 1) * .25)); M.score += pts; nitro = Math.min(1, nitro + .05); MODES.say(`+${pts}`, (tight ? 'So close' : 'Near miss') + (M.combo > 1 ? `  x${M.combo}` : ''), tight ? '#4dd8ff' : '#fff', 900); try { if (snd) shot('wind', .5); } catch (e) {}
+      } });
     if (M.goal && !M.passed && M.score >= M.goal[1]) { M.passed = true; MODES.say(`You passed ${M.goal[0]}`, 'Keep going', '#6dff8a', 2200); }
     MODES.strip([[Math.max(0, M.left).toFixed(1), 'SECONDS', M.left < 10 ? '#ff7a6a' : ''], [Math.floor(M.score).toLocaleString(), 'SCORE', M.passed ? '#6dff8a' : ''], M.goal ? [M.goal[1].toLocaleString(), M.goal[0]] : [st.best.toLocaleString(), 'YOUR BEST'], ['x' + Math.max(1, M.combo), 'COMBO', M.combo > 1 ? '#4dd8ff' : '']]);
     if (M.left <= 0) { M.over = true; MODES.finish(); }
   }
   const DEF = {
     id: 'highway', name: 'Highway Battle', laps: 99, map: MAP, bots: [], quiet: true,
-    begin() { if (!fleet) build(); S.add(fleet.root); fleet.root.visible = true; },
+    begin() { kit.open(); },
     reset() {
-      M = { score: 0, combo: 0, comboT: 0, near: 0, hits: 0, top: 0, left: TIME, goal: TARGETS[st.beat] || null, passed: false, over: false, me: 0, spoke: false }; cars = Array.from({ length: COUNT }, () => ({ on: false, dl: 0 }));
-      M.me = prog; cars.forEach((c, i) => put(c, 70 + i * (AHEAD - 40) / COUNT, true)); paintCars();
+      M = { score: 0, combo: 0, comboT: 0, near: 0, hits: 0, top: 0, left: TIME, goal: TARGETS[st.beat] || null, passed: false, over: false, spoke: false }; kit.fill(COUNT);
     },
     tick(dt) { if (!M.spoke && time > .5) { M.spoke = true; if (M.goal) { MODES.say(`Beat ${M.goal[0]}`, M.goal[1].toLocaleString() + ' points. Squeeze past the traffic', '#fff', 3000); if (CO.mode() !== 'off') CO.speak(LINES[M.goal[0]], M.goal[0]); } } tick(dt); },
-    end() { fleet.root.visible = false; S.remove(fleet.root); cars = []; M = null; },
+    end() { kit.close(); M = null; }, info: () => ({ score: Math.floor(M.score), won: M.won }),
     hud: () => 'HIGHWAY BATTLE', sub: () => M ? `${Math.ceil(M.left)} seconds left  ·  ${Math.floor(M.score).toLocaleString()} points` : '',
     pay() {
       const s = Math.floor(M.score); let n = Math.min(3000, Math.round(s / 10)); M.record = s > st.best; if (M.record) st.best = s; M.won = false;
@@ -102,7 +113,7 @@
         rows: [['·', 'Near misses', M.near], ['·', 'Best combo', 'x' + Math.max(1, M.top)], ['·', 'Crashes', M.hits]].concat(g ? [['·', g[0] + ' to beat', g[1].toLocaleString()]] : []), line: `${s} points, ${M.near} near misses` };
     },
   };
-  (function frame() { if (M && MODES.on === DEF && !garage) paintCars(); requestAnimationFrame(frame); })();
+  (function frame() { if (!garage && !hold) paintCars(); requestAnimationFrame(frame); })();
   MODES.extra.push(() => ['Highway Battle', TARGETS[st.beat] ? `Weave through traffic. Beat ${TARGETS[st.beat][0]}: ${TARGETS[st.beat][1].toLocaleString()} points.` : `Weave through traffic. Your best: ${st.best.toLocaleString()}.`, '75 SECONDS  |  TRAFFIC', () => MODES.start(DEF)]);
-  window.highway = { start: () => MODES.start(DEF), get state() { return M; }, get cars() { return cars; }, st, TARGETS };
+  window.highway = { kit, start: () => MODES.start(DEF), get state() { return M; }, get cars() { return cars; }, st, TARGETS };
 })();
