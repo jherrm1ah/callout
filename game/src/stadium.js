@@ -161,10 +161,24 @@
     if (!q.grp.parent) { q.grp.position.set(AX, 0, AZ); G0.add(q.grp); }
     for (const k in made) made[k].grp.visible = made[k] === q; AR.scene = q;
     const f = AR.floor.material, w = AR.wall.material; f.map = q.floor; w.map = q.wall; f.roughness = m.ice ? .16 : m.wx ? .3 : .75; f.metalness = m.ice ? .1 : .05; f.envMapIntensity = m.ice ? .7 : m.wx ? .8 : .35; f.needsUpdate = w.needsUpdate = true;
-    for (const l of AR.lamps) l.color.set(m.lamp);
+    // Every lamp is worked out for every pixel, so phones get two brighter ones in place of four and no explosion light.
+    const few = g('touch', false); AR.lamps.forEach((l, k) => { l.color.set(m.lamp); l.visible = !few || k % 2 === 0; l.intensity = few ? 2 : 1.1; }); AR.flash.visible = !few;
+    if (!q.ready) { q.ready = true; warm(); }
     PADS.splice(0, PADS.length, ...m.pads.map((o) => ({ x: AX + o.x, z: AZ + o.z, h: o.h })));
     AR.boxes.forEach((b) => { b.visible = false; });
     CRATES.splice(0, CRATES.length, ...m.crates.map(([a, b], k) => { const mesh = AR.boxes[k]; mesh.position.set(AX + a, 1.3, AZ + b); return { x: AX + a, z: AZ + b, on: true, t: 0, mesh }; }));
+  }
+
+  // Build the shaders for the skills now, while the gates are shut, so none is built in the middle of the fight.
+  let warmed = null;
+  function warm() {
+    if (warmed) return; warmed = new X.Group(); const vis = G0.visible; G0.visible = true;
+    try {
+      warmed.add(mechKit(), swordMesh(), new X.Mesh(AR.missileG, AR.missileM), new X.Mesh(AR.mineG, AR.mineM), new X.Mesh(AR.mineG, AR.mineL), new X.Mesh(AR.shieldG, AR.shieldM));
+      warmed.add(new X.Mesh(AR.mineG, new X.MeshBasicMaterial({ transparent: true, toneMapped: false, blending: X.AdditiveBlending, side: X.DoubleSide })), new X.Mesh(AR.mineG, new X.MeshBasicMaterial({ transparent: true, toneMapped: false })));
+      G0.add(warmed); R.compile(S, cam);
+    } catch (e) { console.warn('warm', e); }
+    G0.remove(warmed); G0.visible = vis;
   }
 
   // ------------------------------------------------------------------ sound
@@ -919,12 +933,14 @@ body.arena-on #coCard{top:calc(290px + var(--t,0px))!important}
     if (AR.team && me.alive) for (const f of AR.F) { if (f.alive || f.gone || !mate(f, me)) continue; v3.set(f.x, 2.4, f.z).project(cam); if (v3.z > 1 || Math.abs(v3.x) > 1.1) continue; const on = f.revBy === me; html += `<div class="tag rv" style="left:${(v3.x + 1) / 2 * W}px;top:${(1 - v3.y) / 2 * H}px">${on ? 'REVIVING' : f.revT > 0 ? 'BEING REVIVED' : 'STOP HERE TO REVIVE'} ${f.name}<i><u style="width:${f.revT / REVIVE_T * 100}%;background:#4dff88"></u></i></div>`; }
     $h('.tags').innerHTML = html;
     if (!me.alive && me.revBy) $h('.hpn').textContent = `${me.revBy.name} IS REVIVING YOU`;
-    radar();
+    if (hudN % 2 === 0) radar();
     try { for (const t of g('tags', [])) t.style.display = 'none'; } catch (e) {}
   }
+  const radarBg = document.createElement('canvas');
   function radar() {
     const c = $h('canvas').getContext('2d'), S0 = 300 / (RW * 2 + 8), m = (px, pz) => [150 - (px - AX) * S0, 150 - (pz - AZ) * S0];
-    c.clearRect(0, 0, 300, 300); AS.plan(c, MAP, 300);
+    if (radarBg.map !== MAP) { radarBg.map = MAP; radarBg.width = radarBg.height = 300; AS.plan(radarBg.getContext('2d'), MAP, 300); }
+    c.clearRect(0, 0, 300, 300); c.drawImage(radarBg, 0, 0);
     for (const k of CRATES) if (k.on) { const [a, b] = m(k.x, k.z); c.fillStyle = '#ff8a2a'; c.fillRect(a - 6, b - 6, 12, 12); }
     for (const f of AR.F) { if (!f.alive) { if (!f.gone && mate(f, AR.F[0])) { const [a, b] = m(f.x, f.z); c.fillStyle = '#4dff88'; c.fillRect(a - 3, b - 10, 6, 20); c.fillRect(a - 10, b - 3, 20, 6); } continue; } const [a, b] = m(f.x, f.z); c.save(); c.translate(a, b); c.rotate(-f.h + PI); c.fillStyle = f.me ? '#ffd23a' : mate(f, AR.F[0]) ? '#4dd8ff' : '#ff4a3a'; c.beginPath(); c.moveTo(0, 12); c.lineTo(8, -8); c.lineTo(-8, -8); c.fill(); c.restore(); }
   }

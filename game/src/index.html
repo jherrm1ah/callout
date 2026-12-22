@@ -751,8 +751,8 @@ $('spd').style.display=(inside&&curCar!='concept')?'none':'';
 if(inside&&!garage){car.updateMatrixWorld(true);cam.position.copy(eye).applyMatrix4(car.matrixWorld);look.set(eye.x*.5,eye.y-1.35,eye.z+12).applyMatrix4(car.matrixWorld);cam.lookAt(look);cam.fov=70+Math.abs(v)*.12;cam.updateProjectionMatrix();if(window.headCam)headCam();
 for(let k=0;k<40;k++){const i=wrap(idx+5+k),o=-1.6;for(let j=0;j<2;j++){const w=o+j*.3;la.set([P[i].x+D[i].z*w,P[i].y+.06,P[i].z-D[i].x*w],k*6+j*3)}}lg.attributes.position.needsUpdate=true;
 const sp=Math.abs(v),gr=G;$('vh').innerHTML=`<div style="font-size:54px">${v<-.5?'R':gr+1}</div><div style="font-size:34px">${Math.round(sp*3.6)}</div><small>km/h</small>`}
-fpsN++;fpsT+=dt;if(fpsT>2){const f=fpsN/fpsT;fpsN=fpsT=0;if(run){if(f<45&&res>.65)res-=.25;else if(f>57&&res<cap)res+=.25;R.setPixelRatio(res)}fpsEl.textContent=Math.round(f)+' fps'}
-for(const b of bots)b.g.visible=b.g.position.distanceToSquared(car.position)<90000;
+fpsN++;fpsT+=dt;if(fpsT>2){const f=fpsN/fpsT;fpsN=fpsT=0;fpsEl.textContent=Math.round(f)+' fps'}
+for(const b of bots)b.g.visible=b.g.position.distanceToSquared(car.position)<90000;if(window.smooth)smooth.frame();
 rainTick(dt);if(!(window.fxRender&&fxRender()))R.render(S,cam);if(window.mirrorOverlay)mirrorOverlay();requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
 </script>

@@ -1,7 +1,7 @@
 /* Photographic post-processing: bloom, speed blur, colour grade per time of day, vignette and film grain.
    Runs after the main game script and uses its globals: R (renderer), S (scene), cam, v (speed, m/s),
    tm (0 day, 1 dusk, 2 night), gfx (0 low, 1 medium, 2 high), garage, run, done.
-   On by default at Graphics: High with WebGL2. Turns itself off if the frame rate collapses.
+   On by default at Graphics: High with WebGL2. smooth.js turns it off when the device cannot keep up.
    ?fx=1 / ?fx=0 in the URL forces it on or off (and disables the automatic switch-off). */
 (function () {
   const X = THREE;
@@ -87,7 +87,7 @@
     const now = performance.now(), dt = Math.min(.25, (now - lastT) / 1000); lastT = now;
     if (!active()) return false;
     // Automatic switch-off: below ~22 fps for 4 s while racing.
-    if (!FX.forced && run && !done) {
+    if (!FX.forced && !window.smooth && run && !done) {    // smooth.js steps the quality down instead
       slowFor = dt > .045 ? slowFor + dt : Math.max(0, slowFor - dt * 2);
       if (slowFor > 4) { FX.slow = true; label(); return false; }
     }
@@ -125,7 +125,7 @@
   btn.style.cssText = 'padding:10px 18px;border-radius:8px;margin:10px 6px 0';
   btn.onclick = () => { FX.user = !FX.user; FX.slow = false; slowFor = 0; store.set('apex-fx', FX.user ? '1' : '0'); label(); };
   function label() {
-    btn.textContent = 'Effects: ' + (!gl2 ? 'Unsupported' : !FX.user ? 'Off' : FX.slow ? 'Off (too slow)' : gfx !== 2 ? 'On at High' : 'On');
+    btn.textContent = 'Effects: ' + (!gl2 ? 'Unsupported' : !FX.user ? 'Off' : FX.slow ? 'Auto (off for speed)' : gfx !== 2 ? 'On at High' : 'On');
   }
   const m = document.getElementById('m'); if (m) m.appendChild(btn);
   label(); setInterval(label, 1000);
