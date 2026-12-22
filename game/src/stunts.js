@@ -11,18 +11,18 @@
   const LR = 8, LZ = 30, LO = 6, LW = 3.1;                                  // the loop: radius, how far forward it goes, the lane it starts in, half its width
   // Where on the lap (0 to 1 from the start line). Lanes: + is left. A `train` site is a plain jump until a career race puts the train there.
   const SITES = {
-    0: [{ k: 'jump', u: .945, o: 5.6, w: 3.4 }, { k: 'tunnel', u: .5, u2: .6, look: 'coast' }],
-    1: [{ k: 'loop', u: .46 }, { k: 'jump', u: .7, o: -5.6, w: 3.4 }],
+    0: [{ k: 'jump', u: .945, o: 7.4, w: 2.8 }, { k: 'tunnel', u: .5, u2: .6, look: 'coast' }],
+    1: [{ k: 'loop', u: .46 }, { k: 'jump', u: .7, o: -7.4, w: 2.8 }],
     2: [{ k: 'tunnel', u: .6, u2: .705, look: 'alp' }],
     3: [{ k: 'sky', u: .485 }, { k: 'tunnel', u: .685, u2: .785, look: 'neon' }],
-    4: [{ k: 'jump', u: .605, o: 5.6, w: 3.4, train: 1 }],
+    4: [{ k: 'jump', u: .605, o: 7.4, w: 2.8, train: 1 }],
     5: [{ k: 'train', u: .745 }],
   };
   const trainOn = () => !!(window.MODES && MODES.on && MODES.on.train), map = () => MAPS.indexOf(window.MAPTH) < 0 ? 0 : MAPS.indexOf(window.MAPTH);
   const off = () => garage || (window.arena && arena.on) || (window.MODES && MODES.on && /^(drag|highway|police)$/.test(MODES.on.id));
 
   let W = null, key = '';                                                  // what is built: {root, list, cars}
-  const me = { H: 0, vy: 0, air: false, t: 0, pitch: 0, loop: null, sky: null, rel: 0, u: 0, skip: null, told: new Set(), lap: 0, on: null, dark: 1 };
+  const me = { roll: 0, spin: null, up: 0, from: null, H: 0, vy: 0, air: false, t: 0, pitch: 0, loop: null, sky: null, rel: 0, u: 0, skip: null, told: new Set(), lap: 0, on: null, dark: 1 };
   const metre = () => len / N, dist = (p, i) => { const d = (((p - i) % N) + N * 1.5) % N - N / 2; return d * metre(); };
   const at = (p) => { const i = wrap(p), f = p - Math.floor(p), j = i + 1; return { x: P[i].x + (P[j].x - P[i].x) * f, y: P[i].y + (P[j].y - P[i].y) * f, z: P[i].z + (P[j].z - P[i].z) * f, dx: D[i].x, dz: D[i].z }; };
   const spot = (p, o, y) => { const a = at(p); return new X.Vector3(a.x + a.dz * o, a.y + (y || 0), a.z - a.dx * o); };
@@ -43,12 +43,24 @@
     const g = new X.BufferGeometry(); g.setAttribute('position', new X.Float32BufferAttribute(v, 3)); g.setAttribute('uv', new X.Float32BufferAttribute(t, 2)); g.setIndex(ix); g.computeVertexNormals(); return new X.Mesh(g, mat);
   }
   const ramp = (s, d) => d < -s.L || d > 0 ? 0 : s.h * Math.pow((d + s.L) / s.L, 1.5);          // d: metres past the lip
+  // A jump is twisted: its outer edge is the high one, and that throws the car into a barrel roll.
+  const rise = (s, d, o) => ramp(s, d) * (1 + (s.tw || 0) * s.side * clamp((o - s.o) / s.w, -1, 1)), lean = (s, d) => s.side * Math.atan(ramp(s, d) * (s.tw || 0) / s.w);
+  const airTime = (y, vy) => (vy + Math.sqrt(vy * vy + 2 * GR * Math.max(0, y))) / GR, spinAt = (r0, side, t, T) => { const u = clamp(t / T, 0, 1); return T > .95 ? r0 + (side * TAU - r0) * sm(u) : r0 * (1 - sm(u)); };
+  /** Roll a car about its middle, not about the road under it. + lifts the left side. Returns how much higher that puts it. */
+  function rollBy(o, r) { o.rotation.z = r; if (!r) return 0; const a = .6 * Math.sin(r), up = .6 * (1 - Math.cos(r)), y = o.rotation.y; o.position.x += Math.cos(y) * a; o.position.z -= Math.sin(y) * a; o.position.y += up; return up; }
   function addJump(root, s, train) {
     s.i = L0 + s.u * N; s.L = train ? 22 : 15; s.h = train ? 2.9 : 1.7; s.o = train ? 0 : s.o || 0; s.w = train ? HW - .3 : s.w || 3.4; s.slope = 1.5 * s.h / s.L; s.gap = train ? 18 : 0;
-    const top = std({ map: pic(256, 256, (g) => { g.fillStyle = '#2d3138'; g.fillRect(0, 0, 256, 256); g.fillStyle = '#ffffff'; for (let k = 0; k < 2; k++) for (let c = 0; c < (train ? 3 : 1); c++) { const cx = train ? 43 + c * 85 : 128, y = 128 * k, w = train ? 34 : 88; g.beginPath(); g.moveTo(cx - w, y + 20); g.lineTo(cx, y + 84); g.lineTo(cx + w, y + 20); g.lineTo(cx + w, y + 52); g.lineTo(cx, y + 116); g.lineTo(cx - w, y + 52); g.fill(); } g.fillStyle = '#4dd8ff'; g.fillRect(0, 0, 9, 256); g.fillRect(247, 0, 9, 256); }, 1, 1), roughness: .7 }), side = std({ color: 0x3f7fa8, metalness: .5, roughness: .5 }), n = 14, f = (k) => -s.L + s.L * k / n;
-    root.add(sheet(s.i, n, (k) => [[s.o - s.w, ramp(s, f(k)) + .06, f(k)], [s.o + s.w, ramp(s, f(k)) + .06, f(k)]], top, (k, j) => [j, k / n * (train ? 2.5 : 2)]));
-    for (const e of [-1, 1]) root.add(sheet(s.i, n, (k) => [[s.o + e * s.w, 0, f(k)], [s.o + e * s.w, ramp(s, f(k)) + .06, f(k)]], side)); root.add(sheet(s.i, 1, (k) => [[s.o - s.w, k * (s.h + .06), 0], [s.o + s.w, k * (s.h + .06), 0]], side));
-    if (!train) board(root, s.i - 70 / metre(), s.o > 0 ? HW + 4 : -HW - 4, 'JUMP', s.o > 0 ? 'KEEP LEFT' : 'KEEP RIGHT', '#14608a');
+    s.tw = train ? 0 : .75; s.side = Math.sign(s.o) || 1; const n = 14, C = train ? 12 : 6, f = (k) => -s.L + s.L * k / n, Y = (k, e) => ramp(s, f(k)) * (1 + s.tw * e * s.side) + .06, across = (fn) => Array.from({ length: C + 1 }, (_, j) => fn(j / C * 2 - 1));
+    // A light box: panels of glass in a white frame, brighter ones running up it. The picture only ever moves by whole panels.
+    const rows = 7, cols = 5, tex = pic(320, 448, (g) => { g.fillStyle = '#3a0c33'; g.fillRect(0, 0, 320, 448); for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const hot = [.45, 1, .7, .34, .5, .9, .34][r], x0 = c * 64 + 4, y0 = r * 64 + 4, q = g.createLinearGradient(0, y0, 0, y0 + 56), mixc = (t) => `rgb(${130 + 125 * t | 0},${12 + 225 * t * t | 0},${95 + 155 * t | 0})`; q.addColorStop(0, mixc(hot)); q.addColorStop(1, mixc(hot * .55)); g.fillStyle = q; g.fillRect(x0, y0, 56, 56); } }, train ? 4 : 1, 1); tex.anisotropy = 4;
+    root.add(sheet(s.i, n, (k) => across((e) => [s.o + e * s.w, Y(k, e), f(k)]), new X.MeshBasicMaterial({ map: tex, side: X.DoubleSide, toneMapped: false }), (k, j) => [j / C, k / n])); W.glow.push([tex, rows]);
+    const side = std({ color: 0xe9e4ee, metalness: .3, roughness: .4, emissive: 0x9a4a86, emissiveIntensity: .35 }), rim = std({ color: 0xffffff, metalness: .2, roughness: .35, emissive: 0xffffff, emissiveIntensity: .25 });
+    for (const e of [-1, 1]) { root.add(sheet(s.i, n, (k) => [[s.o + e * s.w, 0, f(k)], [s.o + e * s.w, Y(k, e), f(k)]], side)); root.add(sheet(s.i, n, (k) => [[s.o + e * (s.w - .16), Y(k, e) + .03, f(k)], [s.o + e * (s.w + .12), Y(k, e) + .03, f(k)]], rim)); }
+    root.add(sheet(s.i, 1, (k) => across((e) => [s.o + e * s.w, k * Y(n, e), 0]), side)); root.add(sheet(s.i, 1, (k) => across((e) => [s.o + e * s.w, Y(n, e) + .04, k * .22 - .2]), rim));
+    // Its light on the road around it.
+    const pool = pic(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 6, 32, 32, 32); r.addColorStop(0, 'rgba(255,70,190,.6)'); r.addColorStop(1, 'rgba(255,70,190,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); }); const pw = Math.min(s.w + 3.4, HW);
+    root.add(sheet(s.i, 6, (k) => [[s.o - pw, .045, -s.L - 5 + (s.L + 10) * k / 6], [s.o + pw, .045, -s.L - 5 + (s.L + 10) * k / 6]], new X.MeshBasicMaterial({ map: pool, transparent: true, depthWrite: false, blending: X.AdditiveBlending, side: X.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), (k, j) => [j, k / 6]));
+    if (!train) board(root, s.i - 70 / metre(), s.o > 0 ? HW + 4 : -HW - 4, 'JUMP', s.o > 0 ? 'KEEP LEFT' : 'KEEP RIGHT', '#a01a72');
   }
   function addTrain(root, s) {
     addJump(root, s, true); const a = at(s.i + s.gap / metre()), yaw = Math.atan2(a.dx, a.dz), rail = new X.Group(); rail.position.set(a.x, a.y, a.z); rail.rotation.y = yaw; root.add(rail);
@@ -99,14 +111,14 @@
   }
   function build() {
     if (W) { S.remove(W.root); const seen = new Set(); W.root.traverse((o) => { if (!o.isMesh) return; o.geometry.dispose(); if (!seen.has(o.material)) { seen.add(o.material); if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); }
-    W = { root: new X.Group(), list: [], cars: [], blink: [], steel: std({ color: 0xc8ccd0, metalness: .8, roughness: .4 }) }; const t = trainOn();
+    W = { root: new X.Group(), list: [], cars: [], blink: [], glow: [], steel: std({ color: 0xc8ccd0, metalness: .8, roughness: .4 }) }; const t = trainOn();
     for (const q of SITES[map()] || []) { const s = Object.assign({}, q); if (s.k === 'train' || s.train && t) { if (!t) continue; s.k = 'train'; } W.list.push(s); (s.k === 'jump' ? addJump : s.k === 'train' ? addTrain : s.k === 'loop' ? addLoop : s.k === 'sky' ? addSky : addTunnel)(W.root, s); }
     // Posts and rails standing where a road crosses would show through; everything here is one group, so a map change takes it all.
     S.add(W.root); if (typeof track !== 'undefined') track = null;
   }
   const want = () => map() + (trainOn() ? 't' : '') + len.toFixed(1);
   const lm0 = loadMap; window.loadMap = function (i) { const r = lm0.apply(this, arguments); key = want(); build(); return r; };
-  const clear = () => { Object.assign(me, { H: 0, vy: 0, air: false, t: 0, pitch: 0, loop: null, sky: null, skip: null, on: null, lap: 0 }); me.told.clear(); cam.up.set(0, 1, 0); };
+  const clear = () => { Object.assign(me, { H: 0, vy: 0, air: false, t: 0, pitch: 0, loop: null, sky: null, skip: null, on: null, from: null, spin: null, roll: 0, up: 0, lap: 0 }); me.told.clear(); cam.up.set(0, 1, 0); };
   const reset0 = reset; reset = function () { const r = reset0.apply(this, arguments); clear(); if (key !== want()) { key = want(); build(); } return r; };
 
   // ------------------------------------------------------------------ driving
@@ -144,7 +156,7 @@
         if (d >= 0 && d < 6 && me.skip !== s && o > 1.4 && !me.air) { if (v < 15) { me.skip = s; say('TOO SLOW', 'Take more speed into the loop', '#ff5a4a'); } else { me.loop = s; me.rel = clamp(o - LO, -1.7, 1.7); me.u = 0; sound('thud', .3); return; } }
         if (d > -4 && !me.air && o > -4.6) push(-Math.min(o + 4.6, 9 * dt)); continue;                           // past it on the right
       }
-      if (d >= -s.L - 1 && d <= 0 && Math.abs(o - s.o) <= s.w + .7) { const g = ramp(s, d); if (g - me.H > .55 && !me.air) { push(Math.sign(o - s.o || 1) * 6 * dt); v *= 1 - 1.5 * dt; } else { g0 = Math.max(g0, g); on = s; } }
+      if (d >= -s.L - 1 && d <= 0 && Math.abs(o - s.o) <= s.w + .7) { const g = rise(s, d, o); if (g - me.H > .55 && !me.air) { push(Math.sign(o - s.o || 1) * 6 * dt); v *= 1 - 1.5 * dt; } else { g0 = Math.max(g0, g); on = s; } }
       if (s.k === 'train' && Math.abs(d - s.gap) < 3.4 && me.H < 2.05) {                                        // into the side of the train
         sound('slam', 1); shake = 1; wallT = performance.now(); say('INTO THE TRAIN', 'Back up. You need more speed', '#ff5a4a'); const q = at(s.i - (s.L + 75) / m), i = wrap(s.i - (s.L + 75) / m); prog -= Math.round(((p - (s.i - (s.L + 75) / m)) % N + N) % N); idx = i; x = q.x; z = q.z; h = va = Math.atan2(D[i].x, D[i].z); v = 12; first = true; me.H = me.vy = 0; me.air = false; me.on = null; return;
       }
@@ -152,23 +164,24 @@
     // ---- up the ramp, off the end, down again
     if (!me.air) {
       if (on) { me.H = g0; me.vy = Math.min(8, on.slope * 1 * sp * Math.sqrt(clamp((dist(p, on.i) + on.L) / on.L, 0, 1))); me.on = on; }
-      else if (me.H > .15) { me.air = true; me.t = 0; me.from = me.on; me.on = null; } else { me.H = 0; me.vy = 0; me.on = null; }
+      else if (me.H > .15) { me.air = true; me.t = 0; me.from = me.on; me.on = null; if (me.from && me.from.tw) me.spin = [me.roll, me.from.side, airTime(me.H, me.vy)]; } else { me.H = 0; me.vy = 0; me.on = null; }
     }
     if (me.air) {
-      me.t += dt; me.vy -= GR * dt; me.H += me.vy * dt; if (me.H > g0) return; const hard = -me.vy; me.air = false; me.H = g0; me.vy = 0; shake = Math.max(shake, Math.min(.7, hard * .07)); sound('thud', Math.min(1, hard / 9)); pv += hard * .02;
-      if (me.t > .45) { const tr = me.from && me.from.k === 'train'; nitro = Math.min(1, nitro + (tr ? .6 : .35)); say(tr ? 'OVER THE TRAIN!' : `${me.t.toFixed(1)} s OF AIR`, tr ? 'Nitro up' : 'Nitro up', '#4dff88'); if (window.MODES) { MODES.count('jump'); if (tr) MODES.count('train'); } } me.from = null;
+      me.t += dt; me.vy -= GR * dt; me.H += me.vy * dt; if (me.H > g0) return; const hard = -me.vy, rolled = me.spin && me.spin[2] > .95; me.spin = null; me.roll = 0; me.air = false; me.H = g0; me.vy = 0; shake = Math.max(shake, Math.min(.7, hard * .07)); sound('thud', Math.min(1, hard / 9)); pv += hard * .02;
+      if (me.t > .45) { const tr = me.from && me.from.k === 'train'; nitro = Math.min(1, nitro + (tr ? .6 : .35)); say(tr ? 'OVER THE TRAIN!' : rolled ? 'BARREL ROLL!' : `${me.t.toFixed(1)} s OF AIR`, rolled ? `${me.t.toFixed(1)} s of air. Nitro up` : 'Nitro up', '#4dff88'); if (window.MODES) { MODES.count('jump'); if (tr) MODES.count('train'); } } me.from = null;
     }
   }
-  const step0 = step; step = function (dt) { step0.apply(this, arguments); if (playing()) drive(dt); else if (me.loop || me.sky || me.H) { me.loop = me.sky = null; me.H = 0; me.air = false; } };
+  const step0 = step; step = function (dt) { step0.apply(this, arguments); if (playing()) drive(dt); else if (me.loop || me.sky || me.H) { me.loop = me.sky = me.spin = null; me.H = me.roll = 0; me.air = false; } };
   const pace = () => me.loop ? ring(me.u).pace : 1;
   let lifted = 0; const lift = () => { lifted = me.loop ? 0 : me.H; return lifted; }, fw = new X.Vector3(), upv = new X.Vector3();
   function pose1() {                                                       // after the game has put the car on the road
     car.userData.lift = me.air ? me.H : 0;
     if (me.loop) { const r = ring(me.u), a = LR * Math.sin(TAU * me.u); car.position.x += Math.sin(h) * a; car.position.z += Math.cos(h) * a; car.position.y += r.y; car.rotation.x = -r.tilt; me.pitch = 0; return; }
     const t = me.on || me.sky ? -Math.atan(me.vy / Math.max(6, Math.abs(v))) : me.air ? -Math.atan(me.vy / Math.max(12, Math.abs(v))) * .7 : 0; me.pitch += (t - me.pitch) * .3; car.rotation.x += me.pitch;
+    me.roll = me.spin ? spinAt(me.spin[0], me.spin[1], me.t, me.spin[2]) : me.on && me.on.tw ? lean(me.on, Math.min(0, dist(here(), me.on.i))) : 0; const up = rollBy(car, me.roll); if (me.air) car.userData.lift += up;
   }
   function eye2(in1) {
-    if (!me.loop) { if (cam.up.y !== 1) cam.up.set(0, 1, 0); return; }
+    if (!me.loop && !(in1 && me.spin)) { if (cam.up.y !== 1) cam.up.set(0, 1, 0); return; }
     upv.set(0, 1, 0).applyQuaternion(car.quaternion); fw.set(0, 0, 1).applyQuaternion(car.quaternion); cam.up.copy(upv);
     if (in1) { cam.lookAt(look); return; } cam.position.copy(car.position).addScaledVector(fw, -6).addScaledVector(upv, 2.2); look.copy(car.position).addScaledVector(fw, 6).addScaledVector(upv, .9); cam.lookAt(look);
   }
@@ -186,8 +199,8 @@
         const t = (d - SK.L) / (q.v || 40), vy = Math.min(6, .1 * (q.v || 40)), y = skyY(SK.L) + vy * t - GR / 2 * t * t; if (y <= 0) { q.sky = false; continue; } o.position.y += y; o.userData.lift = o.userData.high = y; continue;
       }
       if (d < -s.L || d > 140) { if (q.jump === s) q.jump = null; continue; }
-      if (d <= 0) { if (Math.abs(w - s.o) > s.w + .6) continue; q.jump = s; q.v = Math.max(8, b.v); o.position.y += ramp(s, d); o.rotation.x -= Math.atan(s.slope * Math.sqrt((d + s.L) / s.L)); continue; }
-      if (q.jump !== s) { if (s.k !== 'train' || d > s.gap + 6) continue; q.jump = s; q.v = Math.max(28, b.v); } const sp = s.k === 'train' ? Math.max(28, q.v) : q.v, t = d / sp, vy = Math.min(8, s.slope * sp), y = s.h + vy * t - GR / 2 * t * t; if (y <= 0) { q.jump = null; continue; } o.position.y += y; o.userData.lift = o.userData.high = y; o.rotation.x -= Math.atan((vy - GR * t) / sp) * .7;
+      if (d <= 0) { if (Math.abs(w - s.o) > s.w + .6) continue; q.jump = s; q.v = Math.max(8, b.v); o.position.y += rise(s, d, w); rollBy(o, q.r = lean(s, d)); o.rotation.x -= Math.atan(s.slope * Math.sqrt((d + s.L) / s.L)); continue; }
+      if (q.jump !== s) { if (s.k !== 'train' || d > s.gap + 6) continue; q.jump = s; q.r = 0; q.v = Math.max(28, b.v); } const sp = s.k === 'train' ? Math.max(28, q.v) : q.v, t = d / sp, vy = Math.min(8, s.slope * sp), y0 = rise(s, 0, w), y = y0 + vy * t - GR / 2 * t * t; if (y <= 0) { q.jump = null; continue; } o.position.y += y; o.userData.high = y; o.userData.lift = y + (s.tw ? rollBy(o, spinAt(q.r || 0, s.side, t, airTime(y0, vy))) : 0); o.rotation.x -= Math.atan((vy - GR * t) / sp) * .7;
     }
   };
   // Rivals go round the loop on the right. At the split each of them picks a road, a different one from lap to lap.
@@ -203,6 +216,8 @@
     requestAnimationFrame(frame); if (!W) { if (typeof ALL !== 'undefined' && ALL.length && typeof curve !== 'undefined') { key = want(); build(); } return; }
     const no = !!off(); W.root.visible = !no; let k = 1; if (!no) { const p = idx; for (const s of W.list) if (s.k === 'tunnel' && dist(p, s.i) > -2 && dist(p, s.j) < 2) { k = .22; if (run) { nitro = Math.min(1, nitro + .0012); if (me.tun !== s) { me.tun = s; if (window.MODES) MODES.count('tunnel'); } } } if (k === 1) me.tun = null; } shade(k); if (no) return;
     for (const t of W.cars) for (const c of t.cars) { const q = ((run ? time : now / 1000) * 15 + c.userData.k * 15.4) % t.L; c.position.x = q - t.L / 2; }
+    for (const [t, r] of W.glow) t.offset.y = -(Math.floor(now / 90) % r) / r;
+    me.up += ((me.air && me.from ? 1 : 0) - me.up) * .08;
     for (const [l, e] of W.blink) l.visible = (Math.floor(now / 450) % 2 ? 1 : -1) === e;
     if (track && !track._st) { const t = track.getContext('2d'); track._st = true; const dot = (p, c, r) => { const q = P[wrap(p)]; t.fillStyle = c; t.beginPath(); t.arc(mx(q), mz(q), r, 0, 7); t.fill(); }; for (const s of W.list) if (s.k === 'tunnel') { t.strokeStyle = '#7d8797'; t.lineWidth = 9; t.beginPath(); for (let i = Math.floor(s.i); i <= s.j; i += 3) t.lineTo(mx(P[wrap(i)]), mz(P[wrap(i)])); t.stroke(); } else dot(s.i, s.k === 'sky' ? '#ff7be5' : s.k === 'train' ? '#ff3b30' : s.k === 'loop' ? '#b07bff' : '#4dd8ff', 9); }
   })(0);
@@ -211,9 +226,11 @@
   function free(u, long) { for (let n = 0; n < 40; n++, u += .01) { const a = (((u % 1) + 1) % 1) * len; if (!(SITES[map()] || []).some((s) => { if (!LONG[s.k]) return false; const d = ((s.u * len - a + len * 1.5) % len) - len / 2; return d - LONG[s.k][0] < (long || 3) && d + LONG[s.k][1] > -3; })) break; } return ((u % 1) + 1) % 1; }
   /** Where the steering help should take the car: the middle of the road, or the ramp the driver is already heading for. */
   function aim() {
-    if (!playing()) return 0; if (me.sky) return side(); if (me.air) return clamp(side(), -7, 7); const p = here(), o = side();
-    for (const s of W.list) { const d = dist(p, s.i); if (s.k === 'tunnel' || s.k === 'train') continue; if (s.k === 'loop' ? d > 0 && d < 40 : d > 0 && d < 55 && s.k === 'sky') return clamp(o, -6, 6); if (d < -170 || d > 0) continue; const lane = s.k === 'jump' ? s.o : 6; if (Math.sign(o) === Math.sign(lane) && Math.abs(o) > 2.2) return lane; }
+    if (!playing()) return 0; if (me.sky) return side(); if (me.air) return clamp(side(), -7.6, 7.6); const p = here(), o = side();
+    for (const s of W.list) { const d = dist(p, s.i); if (s.k === 'tunnel' || s.k === 'train') continue; if (s.k === 'loop' ? d > 0 && d < 40 : d > 0 && d < 55 && s.k === 'sky') return clamp(o, -6, 6); if (d < -170 || d > 0) continue; const lane = s.k === 'jump' ? s.o : 6; if (Math.sign(o) === Math.sign(lane) && Math.abs(o) > (s.k === 'jump' ? 3.6 : 2.2)) return lane; }
     return 0;
   }
-  window.STUNT = { root: () => W.root, free, aim, pace, lift, pose: pose1, eye: eye2, build, sites: SITES, me, ring, off, get list() { return W ? W.list : []; } };
+  /** Flames out of the back: when the car leaves a ramp. */
+  const flame = () => me.air && !!me.from && me.t < .9;
+  window.STUNT = { flame, root: () => W.root, free, aim, pace, lift, pose: pose1, eye: eye2, build, sites: SITES, me, ring, off, get list() { return W ? W.list : []; } };
 })();

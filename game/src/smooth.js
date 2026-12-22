@@ -169,6 +169,7 @@
 
   // ---- soft shadows under the cars when the real ones are off
   let soft = null; const flat = X.Matrix4 && new X.Matrix4(), one = new X.Vector3(1, 1, 1), spot = new X.Vector3();
+  let level = null, Y1 = null;
   function ground() {
     const on = !garage && !sun.castShadow; if (!soft) {
       if (!on) return; const c = document.createElement('canvas'); c.width = 64; c.height = 128; const g = c.getContext('2d'), im = g.createImageData(64, 128);
@@ -176,7 +177,7 @@
       g.putImageData(im, 0, 0); soft = new X.InstancedMesh(new X.PlaneGeometry(2.7, 5.5).rotateX(-Math.PI / 2), new X.MeshBasicMaterial({ map: new X.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), 12); soft.frustumCulled = false; soft.renderOrder = 1; S.add(soft);
     }
     soft.visible = on; if (!on) return; let n = 0;
-    const put1 = (o) => { if (n < 12) { spot.set(0, .035 - (o.userData.lift || 0), 0).applyQuaternion(o.quaternion).add(o.position); flat.compose(spot, o.quaternion, one); soft.setMatrixAt(n++, flat); } };
+    const put1 = (o) => { if (n < 12) { const up = o.userData.lift || 0, q = up ? (level = level || new X.Quaternion()).setFromAxisAngle(Y1 = Y1 || new X.Vector3(0, 1, 0), o.rotation.y) : o.quaternion; spot.set(0, .035 - up, 0).applyQuaternion(q).add(o.position); flat.compose(spot, q, one); soft.setMatrixAt(n++, flat); } };
     if (car.visible) put1(car); for (const b of bots) if (b.g.visible && b.g.position.distanceToSquared(cam.position) < 6400) put1(b.g);
     soft.count = n; soft.instanceMatrix.needsUpdate = true;
   }

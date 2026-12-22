@@ -598,15 +598,15 @@ function rear(x,y){car.updateMatrixWorld(true);rc.set(car.localToWorld(new V(x,y
 const h=rc.intersectObjects(bodyM.children,true).filter(t=>t.object.material&&!t.object.userData.add&&!t.object.material.transparent);return h.length?car.worldToLocal(h[0].point.clone()).z:-2.25}
 function mk(id){const g=new T.Group(),pts=[];g.userData.f=[];
 if(id=='b8k')for(const x of[-.3,-.15,.15,.3])pts.push([x,.42,-2.42]);else for(const x of[-.4,.4])pts.push([x,.5,rear(x,.5)-.03]);
-for(const [x,y,z] of pts){const f=new T.Group();f.position.set(x,y,z);const o=new T.Mesh(cone(.1,1.9),am()),m=new T.Mesh(cone(.062,1.3),am()),c=new T.Mesh(cone(.028,.55),am()),s=new T.Sprite(new T.SpriteMaterial({map:gl,blending:T.AdditiveBlending,transparent:true,depthWrite:false}));
+for(const [x,y,z] of pts){const f=new T.Group();f.position.set(x,y,z);const o=new T.Mesh(cone(.15,1.9),am()),m=new T.Mesh(cone(.095,1.35),am()),c=new T.Mesh(cone(.045,.7),am()),s=new T.Sprite(new T.SpriteMaterial({map:gl,blending:T.AdditiveBlending,transparent:true,depthWrite:false}));
 f.add(o,m,c,s);f.userData.p=[o,m,c,s];g.add(f);g.userData.f.push(f)}g.visible=false;g.userData.tier='';car.add(g);return g}
 const FX={};let k=0,t0=performance.now();
-window.nitroFx=()=>{const now=performance.now(),dt=Math.min(.05,(now-t0)/1000);t0=now;const on=!!(K.nitro&&nitro>0);k+=((on?1:0)-k)*Math.min(1,dt*(on?14:6));
+window.nitroFx=()=>{const now=performance.now(),dt=Math.min(.05,(now-t0)/1000);t0=now;const on=!!(K.nitro&&nitro>0||window.STUNT&&STUNT.flame());k+=((on?1:0)-k)*Math.min(1,dt*(on?14:6));
 const key=curCar+'|'+(bodyM?bodyM.uuid:'');if(!FX[key]&&bodyM){for(const q in FX){car.remove(FX[q]);delete FX[q]}FX[key]=mk(curCar)}
 const g=FX[key];if(!g)return;g.visible=k>.03;if(k<.03)return;
 const tier=UP.nitro>0?'blue':'fire';if(g.userData.tier!=tier){g.userData.tier=tier;for(const f of g.userData.f){const p=f.userData.p,c=PAL[tier];for(let i=0;i<3;i++)p[i].material.color.setHex(c[i]);p[3].material.color.setHex(c[3])}}
-const ps=Math.min(2,.9+.22*UP.nitro),R=Math.random;for(const f of g.userData.f){const p=f.userData.p,a=.8+R()*.4;p[0].scale.set(a,a,k*ps*(.8+R()*.5));p[1].scale.set(a,a,k*ps*(.75+R()*.5));p[2].scale.set(a,a,k*ps*(.7+R()*.6));
-const s=(.35+R()*.15)*(.5+k)*ps;p[3].scale.set(s,s,1);p[3].position.z=.05;p.forEach((m,i)=>{m.material.opacity=Math.min(1,k*1.1)*OP[g.userData.tier][i]})}};
+const ps=Math.min(2,.9+.22*UP.nitro),R=Math.random;for(const f of g.userData.f){const p=f.userData.p,a=.8+R()*.4;const w1=a*1.35,L=k*ps*.72;p[0].scale.set(w1,w1,L*(.8+R()*.5));p[1].scale.set(w1,w1,L*(.75+R()*.5));p[2].scale.set(w1,w1,L*(.7+R()*.6));
+const s=(.5+R()*.2)*(.5+k)*ps;p[3].scale.set(s,s,1);p[3].position.z=.05;p.forEach((m,i)=>{m.material.opacity=Math.min(1,k*1.1)*OP[g.userData.tier][i]})}};
 })();
 
 /* ===== Working side mirrors: live rear-view images shown as mirror inserts at the screen edges (cockpit view only) ===== */
@@ -734,7 +734,7 @@ const fi=(idx+ahead+N)%N,i0=fi|0;y=P[i0].y+(P[i0+1].y-P[i0].y)*(fi-i0);if(window
 car.position.set(x,y+.02,z);if(bodyM){bodyM.rotation.z=roll;bodyM.rotation.x=pitch}for(const w of wheels)if(w.position.z>0){w.rotation.order='YXZ';w.rotation.y=steer*.42}for(const q of brakeM)q.emissiveIntensity=K.down||ab?6:1;car.rotation.set(-Math.atan((P[b].y-P[a].y)/(2*len/N))*Math.cos(h-Math.atan2(D[idx].x,D[idx].z)),h,0);if(window.STUNT)STUNT.pose();
 for(const w of wheels)w.rotation.x+=run?v*dt/.36:0;
 for(const s of puffs){s.material.opacity*=1-2.5*dt;s.scale.addScalar(5*dt)}
-const c0=h*.3+va*.7;if(first||window._cy==null)window._cy=c0;else{const e=Math.atan2(Math.sin(c0-_cy),Math.cos(c0-_cy));_cy+=e*(1-Math.exp(-6.5*dt))}const c=_cy,bk=5.7+Math.min(Math.abs(v),85)*.012;want.set(x-Math.sin(c)*bk,y+1.95,z-Math.cos(c)*bk);if(first){cam.position.copy(want);first=false}else cam.position.lerp(want,1-Math.exp(-28*dt));
+const c0=h*.3+va*.7;if(first||window._cy==null)window._cy=c0;else{const e=Math.atan2(Math.sin(c0-_cy),Math.cos(c0-_cy));_cy+=e*(1-Math.exp(-6.5*dt))}const c=_cy,bk=5.7+Math.min(Math.abs(v),85)*.012+(window.STUNT?STUNT.me.up*1.3:0);want.set(x-Math.sin(c)*bk,y+1.95+(window.STUNT?STUNT.me.up*1.5:0),z-Math.cos(c)*bk);if(first){cam.position.copy(want);first=false}else cam.position.lerp(want,1-Math.exp(-28*dt));
 shake*=Math.exp(-6*dt);{const q=run?shake+(K.nitro&&nitro>0?.035:0)+Math.max(0,Math.abs(v)-40)*.0012:0;const tq=now*.001;cam.position.x+=(Math.sin(tq*31.7)+.6*Math.sin(tq*19.3+1.3)+.3*Math.sin(tq*53.1))*q*.32;cam.position.y+=(Math.sin(tq*37.9+2.1)+.5*Math.sin(tq*23.3)+.3*Math.sin(tq*61.7+.4))*q*.3}
 for(const p of sparks){const u=p.userData;p.visible=u.t>0;if(u.t>0&&run){u.t-=dt;u.y-=18*dt;p.position.x+=u.x*dt;p.position.y+=u.y*dt;p.position.z+=u.z*dt}}look.set(x+Math.sin(c)*5,y+1,z+Math.cos(c)*5);cam.lookAt(look);if(cer&&cer.cam)cinCam(dt);cam.fov+=((60+Math.abs(v)*.2+(K.nitro&&nitro>0?8:0))-cam.fov)*Math.min(1,dt*5);cam.updateProjectionMatrix();if(window.STUNT)STUNT.eye();
 sky.position.copy(cam.position);sun.position.set(x-21,y+12,z+19);sun.target.position.set(x,y,z);water.offset.x+=dt*.02;water.offset.y+=dt*.013;
