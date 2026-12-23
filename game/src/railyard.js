@@ -56,10 +56,9 @@
     SC.samples = SC.P2.filter((_, k) => k % 2 === 0);
     SC.len = scLen;
 
-    // Ground: yard gravel, verges, roads.
-    const yard = tex(256, 256, (c) => { c.fillStyle = '#5d5b55'; c.fillRect(0, 0, 256, 256); for (let i = 0; i < 9000; i++) { const v = 60 + rnd() * 70 | 0; c.fillStyle = `rgba(${v},${v - 3},${v - 8},.55)`; c.fillRect(rnd() * 256, rnd() * 256, 2, 2); } for (let i = 0; i < 40; i++) { c.fillStyle = 'rgba(30,26,20,.18)'; c.beginPath(); c.ellipse(rnd() * 256, rnd() * 256, 10 + rnd() * 30, 6 + rnd() * 16, rnd() * 3, 0, 7); c.fill(); } }, 160, 160);
-    const ground = new X.Mesh(new X.PlaneGeometry(4000, 4000), M({ map: yard, roughness: 1 })); ground.rotation.x = -Math.PI / 2; ground.position.y = -.3; ground.receiveShadow = true; S.add(ground);
-    const verge = tex(128, 128, (c) => { c.fillStyle = '#4d5a3a'; c.fillRect(0, 0, 128, 128); for (let i = 0; i < 3000; i++) { const v = 50 + rnd() * 50 | 0; c.fillStyle = `rgba(${v},${v + 18},${v - 12},.6)`; c.fillRect(rnd() * 128, rnd() * 128, 1, 2); } }, 3, 1);
+    // The port around the circuit (port.js), and a concrete edge along the road.
+    PORT.scene((x, z, r) => nearRoad(x, z, r), RAIL_Z);
+    const verge = tex(256, 64, (c) => { c.fillStyle = '#6a6a6c'; c.fillRect(0, 0, 256, 64); for (let i = 0; i < 5000; i++) { const v = 60 + rnd() * 90 | 0; c.fillStyle = `rgba(${v},${v},${v + 2},.4)`; c.fillRect(rnd() * 256, rnd() * 64, 2, 1); } c.fillStyle = 'rgba(10,10,12,.5)'; c.fillRect(0, 0, 256, 2); c.fillStyle = '#d8d6cf'; c.fillRect(150, 0, 14, 64); }, 1, 1);
     const asp = M({ map: asphalt(), roughness: .7 });
     strip([-7, 7], (i) => P[i].y, asp, 14);
     for (const o of [-7.9, 7]) strip([o, o + .9], (i) => P[i].y + .03, M({ map: kt }), 5);
@@ -118,45 +117,14 @@
       for (const s2 of [-1, 1]) { const c = new X.Mesh(new X.PlaneGeometry(1.25, 1.25), cm); c.position.set(mid.p.x + s2 * .64, 2.4, RAIL_Z - 3.75); c.rotation.y = Math.PI; c.scale.x = -s2; S.add(c); }
     }
 
-    // Freight yard: container stacks and sheds.
-    const ccol = [0xa33b2c, 0x2b5b8c, 0x3d6b3a, 0xc4862a, 0x6f747b, 0x7a3a2c, 0x1f3f5e, 0xb5b0a4];
-    const ctex = tex(128, 64, (c) => { c.fillStyle = '#fff'; c.fillRect(0, 0, 128, 64); for (let x = 0; x < 128; x += 6) { c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(x, 0, 2, 64); } c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(0, 0, 128, 3); c.fillRect(0, 61, 128, 3); for (let i = 0; i < 200; i++) { c.fillStyle = 'rgba(90,50,20,.12)'; c.fillRect(rnd() * 128, rnd() * 64, 3, 2); } }, 1, 1);
-    const spots = [];
-    // Stacks hug the circuit: pick a road sample, step out 22-90 m to one side.
-    for (let t = 0; t < 6000 && spots.length < 520; t++) {
-      const i = (rnd() * N) | 0, side = rnd() < .5 ? -1 : 1, o = side * (22 + EDGE + rnd() * 70);
-      const x = P[i].x + D[i].z * o + (rnd() - .5) * 10, z = P[i].z - D[i].x * o + (rnd() - .5) * 10;
-      if (Math.abs(z - RAIL_Z) < 12 || (Math.abs(x) < 60 && z > -120 && z < 140) || nearRoad(x, z, 20 + EDGE)) continue;
-      if (spots.some((s) => Math.abs(s.x - x) < 13 && Math.abs(s.z - z) < 13)) continue;
-      const rot = rnd() < .5 ? 0 : Math.PI / 2, hgt = 1 + (rnd() * 3 | 0);
-      for (let l = 0; l < hgt; l++) spots.push({ x, z, y: l * 2.6 + 1.3, rot, c: ccol[(rnd() * ccol.length) | 0] });
-    }
-    const cmesh = new X.InstancedMesh(new X.BoxGeometry(12.2, 2.6, 2.44), M({ map: ctex, roughness: .55, metalness: .35 }), spots.length);
-    spots.forEach((s, k) => { q.position.set(s.x, s.y - .3, s.z); q.rotation.set(0, s.rot, 0); q.scale.set(1, 1, 1); q.updateMatrix(); cmesh.setMatrixAt(k, q.matrix); cmesh.setColorAt(k, new X.Color(s.c)); });
-    cmesh.castShadow = cmesh.receiveShadow = true; S.add(cmesh);
-    const shed = M({ color: 0x8b8f93, roughness: .7, metalness: .4 }), roof = M({ color: 0x3b4048, roughness: .6, metalness: .5 });
-    for (let t = 0, n = 0; t < 900 && n < 16; t++) {
-      const i = (rnd() * N) | 0, o = (rnd() < .5 ? -1 : 1) * (70 + rnd() * 90);
-      const x = P[i].x + D[i].z * o, z = P[i].z - D[i].x * o;
-      if (Math.abs(z - RAIL_Z) < 40 || (Math.abs(x) < 80 && Math.abs(z) < 140) || nearRoad(x, z, 45)) continue;
-      const w = 40 + rnd() * 40, d = 24 + rnd() * 20, h = 10 + rnd() * 8;
-      box(w, h, d, shed, x, h / 2 - .3, z); const r = box(w + 1, 1, d + 1, roof, x, h + .2, z); r.castShadow = true; n++;
-    }
-
-    // Yard light towers.
-    const lt = M({ color: 0x9aa0a6, metalness: .7, roughness: .4 }), lampM = new X.MeshBasicMaterial({ color: 0xfff2cf, toneMapped: false });
-    for (let i = 8; i < N; i += 55) for (const sd of [-1, 1]) {
-      const o = sd * (16 + EDGE), x = P[i].x + D[i].z * o, z = P[i].z - D[i].x * o; if (nearRoad(x, z, 12 + EDGE) || Math.abs(z - RAIL_Z) < 8) continue;
-      box(.5, 22, .5, lt, x, 10.7, z); const hd = box(3.2, 1.1, .5, lampM, x, 22, z); hd.rotation.y = Math.atan2(D[i].x, D[i].z) + Math.PI / 2;
-    }
     // The train.
-    const tr = new X.Group(), cars = [];
-    const loco = new X.Mesh(new X.BoxGeometry(18, 4, 3.1), M({ color: 0xd8a326, roughness: .5, metalness: .3 }));
-    const cab = new X.Mesh(new X.BoxGeometry(4, 1.2, 3.12), M({ color: 0x9e2a22, roughness: .5 })); cab.position.set(6, 1.1, 0); loco.add(cab);
-    const lamp = new X.Mesh(new X.BoxGeometry(.2, .6, 1.8), new X.MeshBasicMaterial({ color: 0xfff1c8, toneMapped: false })); lamp.position.set(9.05, .6, 0); loco.add(lamp);
+    const tr = new X.Group(), cars = [], bogies = (l) => [-1, 1].flatMap((s) => [l - 3.4, l - 1.4].map((x) => [new X.CylinderGeometry(.5, .5, 2.1, 10).rotateX(Math.PI / 2).translate(s * x, -1.75, 0), 0x33363a])), vm = new X.MeshLambertMaterial({ vertexColors: true });
+    const B1 = PORT.box1, loco = new X.Mesh(PORT.model([[B1(18, .7, 3, 0, -1.1, 0), 0x1b1d20], [B1(9.5, 2.7, 2.4, -3.6, .5, 0), 0xb3201b], [B1(9.6, .5, 2.44, -3.6, -.1, 0), 0xf0efec], [B1(3.6, 3.4, 3.06, 3.6, .9, 0), 0xb3201b], [B1(3.7, 1, 3.1, 3.6, 1.5, 0), 0x12161b], [B1(3.8, .3, 3.2, 3.6, 2.7, 0), 0x2b2f35], [B1(3.2, 1.7, 2.6, 7, 0, 0), 0xf0efec], [new X.CylinderGeometry(.3, .3, .8, 8).translate(-5, 2.1, 0), 0x1b1d20], ...bogies(9)]), vm);
+    const lamp = new X.Mesh(new X.BoxGeometry(.2, .5, 1.8), new X.MeshBasicMaterial({ color: 0xfff1c8, toneMapped: false })); lamp.position.set(8.7, .4, 0); loco.add(lamp);
     loco.userData.off = 0; cars.push(loco);
-    for (let k = 0; k < 7; k++) { const c = new X.Mesh(new X.BoxGeometry(19, 3.6, 3), M({ map: ctex, color: ccol[k % ccol.length], roughness: .6, metalness: .3 })); c.userData.off = 19.5 + k * 20; cars.push(c); }
-    for (const c of cars) { c.castShadow = true; c.position.set(0, DECK_Y + .6 + 2, RAIL_Z); tr.add(c); }
+    const flat = PORT.model([[B1(19, .5, 2.9, 0, -1.2, 0), 0x2a2c30], ...bogies(9.5)]), boxes = PORT.boxMat();
+    for (let k = 0; k < 14; k++) { const c = new X.Group(); if (k % 2 === 0) c.add(new X.Mesh(flat, vm)); for (const [y, on] of [[.36, 1], [2.96, k % 5 !== 2]]) if (on) { const g = PORT.boxGeo(18.4, 2.6, 2.6), n = g.attributes.position.count; g.setAttribute('row', new X.BufferAttribute(new Float32Array(n).fill((k * 3 + (y > 1 ? 5 : 0)) % 8), 1)); if (k % 2 === 0) c.add(new X.Mesh(g, boxes)); } if (k % 2) continue; c.userData.off = 19.5 + (k / 2) * 20; cars.push(c); }
+    for (const c of cars) { c.traverse((o) => { o.castShadow = true; }); c.position.set(0, DECK_Y + .6 + 2, RAIL_Z); tr.add(c); }
     S.add(tr); SC.train = { group: tr, cars, pass: -1 };
   }
 
