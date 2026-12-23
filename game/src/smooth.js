@@ -227,7 +227,7 @@
   const PAGES = ['pm', 'grPick', 'arintro', 'ctl', 'coSet'], up = (k) => { const e = document.getElementById(k); return !!e && !!e.style.display && e.style.display !== 'none'; };
   let cover = '', since = 0, last2 = 0; document.addEventListener && document.addEventListener('visibilitychange', () => { cover = ''; });
   function covered() {
-    const pg = garage && !document.getElementById('ld') ? (/^(events|store|settings)$/.test(lscr) ? lscr : PAGES.find(up) || '') : ''; if (!pg) { cover = ''; return false; }
+    const pg = garage && !document.getElementById('ld') ? (/^(events|settings)$/.test(lscr) ? lscr : PAGES.find(up) || '') : ''; if (!pg) { cover = ''; return false; }
     const k = pg + innerWidth + 'x' + innerHeight + R.getPixelRatio(), T = now(); if (k !== cover) { cover = k; since = 0; } if (since++ < 2 || T - last2 > 1500) { last2 = T; return false; } return true;
   }
 

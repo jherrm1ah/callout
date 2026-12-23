@@ -21,7 +21,7 @@
   const shown = id => { const e = document.getElementById(id); return !!e && getComputedStyle(e).display !== 'none'; };
   const free = () => garage && !run && !D && !offer && !CO.state.active && !document.hidden &&
     (lscr === 'home' || lscr === 'garage') && !(window.arena && window.arena.on) &&
-    !(window.GARAGE && GARAGE.playing) && !['pm', 'entry', 'arintro', 'arres', 'coSet', 'coBook', 'grPick'].some(shown);
+    !(window.GARAGE && GARAGE.playing) && !['pm', 'entry', 'arintro', 'arres', 'coSet', 'coBook', 'grPick'].some(shown) && ![...document.querySelectorAll('.mpage')].some((e) => e.style.display === 'flex');
 
   const swap0 = swapCar;
   swapCar = function () {

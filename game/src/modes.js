@@ -86,7 +86,7 @@ body.res-on #mtoast{bottom:auto!important;top:calc(14px + var(--t))}body.solo #h
   }
 
   const toastE = document.createElement('div'); toastE.className = 'keep'; toastE.id = 'mtoast'; toastE.style.cssText = 'position:absolute;left:50%;bottom:calc(22px + var(--b));transform:translateX(-50%);background:#fff;color:#121314;border-radius:10px;padding:9px 16px;font-weight:800;font-size:13px;z-index:96;display:none;pointer-events:none;white-space:nowrap'; stage.appendChild(toastE);
-  let toastT = 0; const toast = (t, ms) => { toastE.textContent = t; toastE.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => { toastE.style.display = 'none'; }, ms || 2600); };
+  let toastT = 0; const toast = (t, ms) => { toastE.style.bottom = garage ? 'calc(58px + var(--b))' : 'calc(22px + var(--b))'; toastE.textContent = t; toastE.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => { toastE.style.display = 'none'; }, ms || 2600); };
   // What happened, for whoever keeps score (missions.js, career.js). count('near') while driving; 'finish' once per race.
   const ears = []; const count1 = (what, info) => { for (const f of ears) try { f(what, info || {}); } catch (e) { console.warn('listener', e); } };
   function pay(won, place) {

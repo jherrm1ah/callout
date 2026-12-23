@@ -4,6 +4,28 @@ window.ASSETS = (() => {
   const M = '@MANIFEST@', got = {}, done = {}, seen = {};          // M: name -> [url, bytes unpacked, packed, on the loading bar]
   const el = (i) => document.getElementById(i), total = Object.values(M).reduce((s, m) => s + (m[3] ? m[1] : 0), 0);
   let shown = 0, over = false;
+
+  // ---- the picture and the tips: another car each time, the next one fetched while you play
+  const PICS = '@SHOTS@', TIPS = [
+    ['CALLS', 'Every rival has a habit that slips out when they bluff. Learn it, and call it.'], ['CALLS', 'Catch a bluff and your nitro fills to the top. Doubt an honest rival and it is gone.'], ['CALLS', 'You can ring them first: once in every race.'],
+    ['DRIVING', 'Brake in a straight line, turn, then go. Trying all three at once is how walls happen.'], ['DRIVING', 'Tuck in behind the car ahead: the air pulls you along.'], ['DRIVING', 'Save some nitro for the last straight. Everybody else forgets to.'], ['DRIVING', 'The glowing ramps beside the road fill your nitro while you are in the air.'],
+    ['POLICE CHASE', 'The stars fill up on their own. At four, look for the truck, and do not be late.'], ['GUN RACE', 'Five hunters and one of you. Reaching the line alive is the win.'], ['STADIUM', 'Out of armour? Some crates carry it.'],
+    ['VAULT', 'A skin you own fits every car in your Vault.'], ['MARKET', 'One skin is 30% off every day. It changes at midnight.'], ['REWARDS', 'Log in on seven days and the First Light skin is yours.'], ['FRIENDS', 'On the same WiFi or hotspot, two phones with the app can race with no internet at all.'],
+  ];
+  const keep = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) {} return null; };
+  let turn = parseInt(keep('apex-load'), 10); turn = turn >= 0 ? turn : Math.floor(Math.random() * PICS.length); keep('apex-load', (turn + 1) % PICS.length);
+  let tip = Math.floor(Math.random() * TIPS.length); const say = () => { const e = el('ld-tip'); if (!e) return; const [k, t] = TIPS[tip++ % TIPS.length]; e.innerHTML = '<b>' + k + '</b>' + t; };
+  { const im = new Image(), src = PICS[turn % PICS.length]; im.onload = () => { const e = el('ld-p'); if (e) { e.style.backgroundImage = 'url(' + src + ')'; e.classList.add('on'); } }; im.src = src; }
+  const tipT = setInterval(() => { if (over) return clearInterval(tipT); say(); }, 5200);
+  /** Fetches every file of the game afresh, past anything the phone has kept, and starts again. Cars and credits are not files. */
+  async function fix(tell) {
+    const all = [...new Set([location.pathname, ...Object.values(M).map((m) => m[0]), ...PICS, ...[...document.scripts].map((s) => s.src).filter(Boolean)])]; let n = 0;
+    for (const u of all) { try { const r = await fetch(u, { cache: 'reload' }); if (r.ok) await r.arrayBuffer(); } catch (e) {} n++; if (tell) tell(n / all.length); }
+    location.reload();
+  }
+  /** Called by the loading screen's own markup, which comes after this script. */
+  function here() { say(); const b = el('ld-fix'); b.onclick = (e) => { e.stopPropagation(); b.disabled = true; clearInterval(tipT); fix((p) => { b.textContent = 'Fixing ' + Math.round(p * 100) + '%'; }); }; setTimeout(() => { if (!over && el('ld')) el('ld').classList.add('slow'); }, 14000); }
+
   function bar(p, text) {
     shown = Math.max(shown, Math.min(1, p)); const c = el('ld-run'); if (!c) return;
     c.style.transform = 'translateX(' + (shown * 100 - 100) + '%)'; el('ld-pct').textContent = Math.round(shown * 100) + '%'; if (text) el('ld-t').textContent = text;
@@ -53,15 +75,15 @@ window.ASSETS = (() => {
   }
 
   return {
-    get, glb, hdr, page, loading: true, now: (k) => done[k], bar,
+    get, glb, hdr, page, fix, here, loading: true, now: (k) => done[k], bar,
     /** The game is built: draw it behind the screen, finish the drive, lift the screen, then fetch what can wait (sounds). */
     ready() {
       if (over) return; over = true; this.loading = false; bar(.95, 'Rolling out'); const l = el('ld'), frame = () => new Promise(requestAnimationFrame);
-      if (window.LOCKER) setTimeout(() => LOCKER.prep(), 0); const lift = () => { bar(1, 'Ready'); setTimeout(() => { l.classList.add('out'); setTimeout(() => l.remove(), 450); for (const k in M) get(k).catch(() => {}); }, 450); };
+      if (window.LOCKER) setTimeout(() => LOCKER.prep(), 0); const lift = () => { bar(1, 'Ready'); setTimeout(() => { l.classList.add('out'); setTimeout(() => l.remove(), 450); for (const k in M) get(k).catch(() => {}); setTimeout(() => { new Image().src = PICS[(turn + 1) % PICS.length]; }, 6000); }, 450); };
       Promise.race([frame().then(frame).then(frame), wait(8000)]).then(lift);     // a tab in the background gets no frames
     },
     failed(e) {
-      if (over) return; console.error('[load]', e); el('ld').classList.add('bad'); el('ld-t').textContent = 'Could not load the game. Check your connection, then tap to try again.';
+      if (over) return; console.error('[load]', e); el('ld').classList.add('bad'); el('ld-t').textContent = 'Could not load the game. Check your connection and tap to try again, or fix the game.';
       el('ld').onclick = () => location.reload();
     },
   };

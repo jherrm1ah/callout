@@ -20,15 +20,15 @@
 
   // ---- the Car Concept is a scanned model: give its paint the same livery shader as the others
   function ownPaint(P) {
-    const U = { liv: { value: 1 }, livC: { value: new X.Color(.42, .008, .006) } }; P.m.updateMatrixWorld(true); P.m.userData.U = U;
+    const U = { liv: { value: 1 }, livC: { value: new X.Color(.42, .008, .006) }, ...LAB.skinU() }; P.m.updateMatrixWorld(true); P.m.userData.U = U;
     const par = P.m.parent ? P.m.parent.matrixWorld.clone().invert() : new X.Matrix4();
     P.m.traverse((o) => {
       if (!o.isMesh || !o.material || !/^Paint 1/.test(o.material.name)) return;
       const m = o.material = o.material.clone(), rel = new X.Matrix4().multiplyMatrices(par, o.matrixWorld); m.userData = { mine: true };
       m.onBeforeCompile = (sh) => {
-        sh.uniforms.uLiv = U.liv; sh.uniforms.uLivC = U.livC; sh.uniforms.uRel = { value: rel };
-        sh.vertexShader = 'varying vec3 vP;uniform mat4 uRel;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvP=(uRel*vec4(position,1.)).xyz;');
-        sh.fragmentShader = 'varying vec3 vP;uniform float uLiv;uniform vec3 uLivC;\nfloat ed(float d){float w=max(fwidth(d),.0008);return 1.-smoothstep(-w,w,d);}\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nfloat ax=abs(vP.x);\n' + LAB.LIVERY);
+        sh.uniforms.uLiv = U.liv; sh.uniforms.uLivC = U.livC; sh.uniforms.uRel = { value: rel }; sh.uniforms.uSk = U.sk; sh.uniforms.uSkS = U.skS; sh.uniforms.uSkM = U.skM; sh.uniforms.uSkT = LAB.SKT;
+        sh.vertexShader = 'varying vec3 vP,vN;uniform mat4 uRel;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvP=(uRel*vec4(position,1.)).xyz;vN=normalize(mat3(uRel)*normal);');
+        sh.fragmentShader = LAB.SKINHEAD + 'varying vec3 vP;uniform float uLiv;uniform vec3 uLivC;\nfloat ed(float d){float w=max(fwidth(d),.0008);return 1.-smoothstep(-w,w,d);}\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nfloat ax=abs(vP.x),skK=1.;\n' + LAB.LIVERY).replace('#include <lights_physical_fragment>', LAB.SKINFX);
       };
       m.needsUpdate = true;
     });
@@ -67,25 +67,28 @@
   const KEY = { Paint: /^Paint 1/, Finish: /^Paint 1/, Rims: /^Rim1/, Calipers: /^Brake(?!light)/ }, PROPS = { Paint: ['color', 'map'], Finish: ['roughness', 'metalness', 'clearcoat', 'roughnessMap', 'metalnessMap'], Rims: ['color', 'map'], Calipers: ['color', 'map'], Tint: ['opacity'] };
   const tintU = (m, i) => { if (m.userData.U && m.userData.U.tint) m.userData.U.tint.value = i == null ? 1 : [5, 1, .15][i]; };
   const _apply = apply;
+  const SKINNED = ['Paint', 'Finish', 'Livery', 'LiveryCol'];
   apply = function (k) {
-    if (!bodyM) return;
+    if (!bodyM) return; if (k !== 'Skin') part(k); if ((k === 'Skin' || SKINNED.includes(k)) && window.SKINS) SKINS.put(bodyM.userData.U, SKINS.shown(), true, (f) => tint((m, n) => { if (KEY.Paint.test(n)) { keep(m); f(m); } }));
+  };
+  function part(k) {
     if (k === 'Paint') OPT.Paint[CUSTOM][1] = cfg.hex != null ? cfg.hex : 0x38f2c8;
-    if (EXTRA.includes(k)) { extra(mine(), k, cfg); if (k === 'Wheels') { apply('Rims'); apply('Calipers'); } return; }
+    if (EXTRA.includes(k)) { extra(mine(), k, cfg); if (k === 'Wheels') { part('Rims'); part('Calipers'); } return; }
     if (cfg[k] != null && !OPT[k][cfg[k]]) delete cfg[k];
     tint((m, n, mesh) => { keep(m); if (cfg[k] == null && (KEY[k] ? KEY[k].test(n) : glass.includes(mesh))) { for (const p of PROPS[k]) if (p === 'color') m.color.copy(m.userData.f0.color); else m[p] = m.userData.f0[p]; m.needsUpdate = true; } });
     _apply(k); if (k === 'Tint') tintU(bodyM, cfg.Tint);
-  };
+  }
   const plate = () => { if (bodyM && bodyM.userData.plate) bodyM.userData.plate(cfg.plate || ''); };
   const _swap = swapCar; swapCar = function (id) { const r = _swap(id); plate(); return r; };
 
   // ---- looks over the network
   const N1 = { Paint: 1, Finish: 1, Rims: 1, Calipers: 1, Tint: 1, Livery: 1, LiveryCol: 1, Wheels: 1, Aero: 1, Glow: 1 };
   const txt = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9 ]/g, '').slice(0, 8);
-  function look() { const o = { car: curCar }; for (const k in N1) if (cfg[k] != null) o[k] = cfg[k]; if (cfg.hex != null) o.hex = cfg.hex; if (cfg.plate) o.plate = txt(cfg.plate); if (cfg.gear) o.gear = Object.assign({}, cfg.gear); return o; }
+  function look() { const o = { car: curCar }; for (const k in N1) if (cfg[k] != null) o[k] = cfg[k]; if (cfg.hex != null) o.hex = cfg.hex; if (window.SKINS && SKINS.worn()) o.Skin = SKINS.worn(); if (cfg.plate) o.plate = txt(cfg.plate); if (cfg.gear) o.gear = Object.assign({}, cfg.gear); return o; }
   function clean(d) {
     const o = {}; if (!d || typeof d !== 'object') return o; if (d.car === 'concept' || LAB.SPEC[d.car]) o.car = d.car;
     for (const k in N1) if (Number.isInteger(d[k]) && OPT[k][d[k]]) o[k] = d[k];
-    if (Number.isInteger(d.hex) && d.hex >= 0 && d.hex <= 0xffffff) o.hex = d.hex; o.plate = txt(d.plate);
+    if (Number.isInteger(d.hex) && d.hex >= 0 && d.hex <= 0xffffff) o.hex = d.hex; o.plate = txt(d.plate); if (typeof d.Skin === 'string' && window.SKINS && SKINS.of(d.Skin)) o.Skin = d.Skin;
     o.gear = {}; for (const k of ['shield', 'armour', 'ram', 'rack']) o.gear[k] = Math.max(0, Math.min(3, (d.gear || {})[k] | 0)); return o;
   }
   // Rebuild a rival's car as `id` and give it a look (already cleaned).
@@ -98,17 +101,13 @@
     if (L.Finish != null) { const f = OPT.Finish[L.Finish]; each(KEY.Finish, (m) => { m.roughness = f[1]; m.metalness = f[2]; m.clearcoat = f[3]; m.roughnessMap = m.metalnessMap = null; }); }
     if (L.Rims != null) each(KEY.Rims, (m) => { m.map = null; m.color.set(OPT.Rims[L.Rims][1]); });
     if (L.Calipers != null) each(KEY.Calipers, (m) => { m.map = null; m.color.set(OPT.Calipers[L.Calipers][1]); });
+    if (L.Skin && window.SKINS) SKINS.put(P.m.userData.U, L.Skin, false, (f) => each(KEY.Paint, f));
     tintU(P.m, L.Tint); if (P.m.userData.plate && L.plate) P.m.userData.plate(L.plate);
   }
 
   // ---- garage extras that are not swatches: called by gDraw with its element helpers
   function panel(tab, E, R0, BT, lab) {
     const inp = 'box-sizing:border-box;background:#121314;border:1px solid #fff4;border-radius:6px;color:#fff;';
-    if (tab === 'Paint') {
-      const r = E('div', 'display:flex;gap:6px;align-items:center;margin-top:8px', null, R0), c = E('input', inp + 'width:44px;height:26px;padding:2px', null, r); c.type = 'color'; c.value = '#' + (cfg.hex != null ? cfg.hex : 0x38f2c8).toString(16).padStart(6, '0'); c.title = 'Pick any colour';
-      E('span', 'font-size:11px;opacity:.8;flex:1', 'Any colour', r); c.oninput = () => { cfg.hex = parseInt(c.value.slice(1), 16); cfg.Paint = CUSTOM; apply('Paint'); store(); }; c.onchange = () => gDraw();
-      E('button', BT('padding:4px 8px'), 'Factory', r).onclick = () => { for (const k of ['Paint', 'Finish', 'Tint', 'hex', 'Livery', 'LiveryCol']) delete cfg[k]; for (const k of ['Paint', 'Finish', 'Tint', 'Livery']) apply(k); store(); gDraw(); };
-    }
     if (tab === 'Body' && curCar !== 'concept') {
       lab('Number plate'); const p = E('input', inp + 'width:100%;padding:6px 8px;font:800 14px Inter,system-ui,sans-serif;letter-spacing:2px;text-transform:uppercase', null, R0); p.maxLength = 8; p.placeholder = LAB.SPEC[curCar].badge; p.value = cfg.plate || '';
       p.oninput = () => { cfg.plate = txt(p.value); plate(); store(); };

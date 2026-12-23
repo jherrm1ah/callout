@@ -1,0 +1,39 @@
+// Car skins: what there is, what each one costs, the offer of the day, and the daily login rewards. Plain data and dates
+// only, so the tests can read it. The artwork is in game/src/skins.js.
+(function (root, factory) { const api = factory(); if (typeof module === 'object' && module.exports) module.exports = api; else root.SKINDATA = api; })(typeof self !== 'undefined' ? self : this, function () {
+  const TIERS = { common: ['Common', '#b9bcc1', 700], rare: ['Rare', '#ffffff', 1600], epic: ['Epic', '#ffc94d', 3200], ultra: ['Ultra', '#ff4a3d', 6500] };
+  // id, name, tier, price, one line, [roughness, metalness, clear coat], and for the top ones [glow, colour shift, the colour it shifts to]
+  const LIST = [
+    ['trackday', 'Track Day', 'common', 600, 'White, twin red stripes and a race number on the doors.', [.2, .1, 1]],
+    ['stealth', 'Stealth', 'common', 600, 'Folded graphite panels with one thin red line.', [.46, .5, .3]],
+    ['redline', 'Redline', 'common', 700, 'Red over white, split by a line that climbs to the tail.', [.2, .2, 1]],
+    ['chequer', 'Chequer', 'common', 900, 'The flag, breaking up along the car.', [.22, .1, 1]],
+    ['dazzle', 'Dazzle', 'rare', 1400, 'Black and white angles. Hard to tell how fast it is coming.', [.3, .1, .8]],
+    ['tiger', 'White Tiger', 'rare', 1600, 'Black stripes on white, from the spine to the sills.', [.24, .15, 1]],
+    ['nightcamo', 'Night Camo', 'rare', 1300, 'Sharp grey camouflage with red chips.', [.6, .2, .1]],
+    ['hotrod', 'Hot Rod', 'rare', 1800, 'Flames off the nose, over deep black.', [.14, .3, 1]],
+    ['maple', 'Red Maple', 'rare', 1700, 'Leaves blowing back over pearl white.', [.2, .3, 1]],
+    ['shatter', 'Shatter', 'epic', 2800, 'Red glass breaking into graphite.', [.14, .55, 1]],
+    ['ink', 'Ink', 'epic', 3000, 'One brush, one stroke, no second try.', [.3, .05, .8]],
+    ['kintsugi', 'Kintsugi', 'epic', 3600, 'Broken black, mended with gold.', [.22, .45, 1]],
+    ['carbon', 'Carbon Hex', 'epic', 3200, 'Red cells burning away to carbon.', [.28, .6, 1]],
+    ['mercury', 'Mercury', 'ultra', 5000, 'Liquid chrome. It wears whatever is around it.', [.05, 1, 1], [0, .55, 0x4a0a08]],
+    ['mantle', 'Mantle', 'ultra', 6500, 'Black crust over live lava. It breathes.', [.62, .1, .2], [1.7, 0, 0]],
+    ['openline', 'Open Line', 'ultra', 6500, 'A voice on the line, lit down both sides.', [.3, .5, 1], [1.5, 0, 0]],
+    ['shift', 'Colour Shift', 'ultra', 5500, 'Green from the front, gold along the edges.', [.16, .85, 1], [0, 1, 0xe8a020]],
+    ['firstlight', 'First Light', 'ultra', 0, 'Not for sale. Only from seven days of logging in.', [.24, .45, 1], [1.2, 0, 0]],
+  ].map(([id, name, tier, price, line, fin, fx]) => ({ id, name, tier, price, line, fin, fx: fx || [0, 0, 0] }));
+  const of = (id) => LIST.find((s) => s.id === id) || null, SALE = LIST.filter((s) => s.price > 0);
+  const num = (day) => Math.floor(Date.parse(day + 'T00:00:00Z') / 864e5) || 0;
+  /** The skin that is 30% off on a day: the same for everybody, and over time every one of them. */
+  function deal(day) { const s = SALE[((num(day) * 5) % SALE.length + SALE.length) % SALE.length]; return { id: s.id, price: Math.round(s.price * .7 / 50) * 50, was: s.price }; }
+  const price = (id, day) => { const s = of(id), d = day && deal(day); return !s ? 0 : d && d.id === id ? d.price : s.price; };
+
+  // Seven days of logging in. A missed day costs nothing: the next one is simply still waiting.
+  const WEEK = [{ cr: 300 }, { cr: 400 }, { skin: 'chequer', cr: 500 }, { cr: 500 }, { cr: 600 }, { cr: 800 }, { skin: 'firstlight', cr: 1500 }];
+  /** st: {d: the last day claimed, n: rewards taken so far}. The reward waiting today, or null when it is taken. */
+  function waiting(st, day) { if (st && st.d === day) return null; const n = (st && st.n | 0) || 0; return { i: n % 7, n }; }
+  /** What a day pays: its skin the first time, credits (`cr`) when that skin is already owned. */
+  const pays = (i, own) => { const w = WEEK[i]; return w.skin && !own.includes(w.skin) ? { skin: w.skin } : { cr: w.cr }; };
+  return { TIERS, LIST, SALE, WEEK, of, deal, price, waiting, pays };
+});

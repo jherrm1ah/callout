@@ -60,7 +60,11 @@
   // ------------------------------------------------------------------ shader zones
   // A zone is a polygon seen from the side (z, y), from above (x, z) or from the front (x, y).
   const f1 = (v) => { const s = (+v).toFixed(4); return s; };
-  const HEAD = `varying vec3 vP;uniform float uCp,uLiv,uTint;uniform vec3 uLivC;
+  // Skins: one picture wraps the car like a sheet folded over it: left side, top, right side. uSk is (on, glow, colour shift).
+  const SKINHEAD = 'varying vec3 vN;uniform vec3 uSk,uSkS;uniform sampler2D uSkM;uniform float uSkT;\n', SKT = { value: 1 };
+  const skinU = () => ({ sk: { value: new X.Vector3() }, skS: { value: new X.Color(0) }, skM: { value: null } });
+  const SKINFX = `totalEmissiveRadiance+=skE;if(uSk.z>0.)diffuseColor.rgb=mix(diffuseColor.rgb,uSkS,uSk.z*skK*pow(max(0.,1.-abs(dot(normal,normalize(vViewPosition)))),1.6));\n#include <lights_physical_fragment>`;
+  const HEAD = SKINHEAD + `varying vec3 vP;uniform float uCp,uLiv,uTint;uniform vec3 uLivC;
 float sg2(vec2 p,vec2 a,vec2 b){vec2 q=p-a,e=b-a;return length(q-e*clamp(dot(q,e)/dot(e,e),0.,1.));}
 float ed(float d){float w=max(fwidth(d),.0008);return 1.-smoothstep(-w,w,d);}
 float ew(float d,float w){return 1.-smoothstep(-w,w,d);}
@@ -78,14 +82,14 @@ float ew(float d,float w){return 1.-smoothstep(-w,w,d);}
     (z.lines || []).forEach((l) => { for (let i = 0; i < l.p.length - 1; i++) main += `if(${l.if || 'true'})gap=max(gap,ed(sg2(${VIEW[l.v]},vec2(${l.p[i].map(f1)}),vec2(${l.p[i + 1].map(f1)}))-.0035));`; });
     main += (z.glsl || '') + 'blk=max(blk,hol);';
     const cut = (z.arch || []).map((a) => `if((abs(vP.x)>.79||(abs(vP.x)>.45&&vP.y<.6))&&distance(vP.zy,vec2(${f1(a[0])},${f1(WR + .01)}))<${f1(a[1])})discard;`).join('');
-    const src = `sh.uniforms.uCp=U.cp;sh.uniforms.uLiv=U.liv;sh.uniforms.uLivC=U.livC;sh.uniforms.uTint=U.tint;
-sh.vertexShader='varying vec3 vP;\\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\\nvP=position;');
+    const src = `sh.uniforms.uCp=U.cp;sh.uniforms.uLiv=U.liv;sh.uniforms.uLivC=U.livC;sh.uniforms.uTint=U.tint;sh.uniforms.uSk=U.sk;sh.uniforms.uSkS=U.skS;sh.uniforms.uSkM=U.skM;sh.uniforms.uSkT=T;
+sh.vertexShader='varying vec3 vP,vN;\\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\\nvP=position;vN=normal;');
 sh.fragmentShader=${JSON.stringify(HEAD + fn)}+sh.fragmentShader.replace('void main() {',${JSON.stringify('void main() {\n' + cut + (z.cab ? 'if(uCp>.5)discard;' : 'if(uCp>.5&&vP.z<.98&&vP.z>-1.3)discard;'))})
-.replace('#include <color_fragment>',${JSON.stringify('#include <color_fragment>\n' + main + LIVERY + `diffuseColor.rgb=mix(diffuseColor.rgb,vec3(${new X.Color(o.c2 != null ? o.c2 : 0x0b0b0d).toArray().map(f1)}),two);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.006),blk);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.012,.016,.02)*uTint,gls);diffuseColor.rgb*=1.-.93*gap;`)})
-.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\\nroughnessFactor=mix(mix(mix(roughnessFactor,.36,blk),.95,hol),.05,gls);').replace('#include <lights_physical_fragment>','#include <lights_physical_fragment>\\n#ifdef CLEARCOAT\\nmaterial.clearcoat*=1.-hol;\\n#endif\\nmaterial.specularColor*=1.-hol;')
+.replace('#include <color_fragment>',${JSON.stringify('#include <color_fragment>\n' + main + LIVERY + `float skK=1.-max(blk,gls);skE*=skK*(1.-gap);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(${new X.Color(o.c2 != null ? o.c2 : 0x0b0b0d).toArray().map(f1)}),two*(1.-uSk.x));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.006),blk);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.012,.016,.02)*uTint,gls);diffuseColor.rgb*=1.-.93*gap;`)})
+.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\\nroughnessFactor=mix(mix(mix(roughnessFactor,.36,blk),.95,hol),.05,gls);').replace('#include <lights_physical_fragment>',${JSON.stringify(SKINFX)}+'\\n#ifdef CLEARCOAT\\nmaterial.clearcoat*=1.-hol;\\n#endif\\nmaterial.specularColor*=1.-hol;')
 .replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\\nmetalnessFactor=mix(metalnessFactor,.1,max(blk,gls));');`;
     // The source text differs for each car, so three.js never shares one car's program with another.
-    m.onBeforeCompile = new Function('U', `return function(sh){${src}}`)(U);
+    m.onBeforeCompile = new Function('U', 'T', `return function(sh){${src}}`)(U, SKT);
     // `mine` stops the garage from cloning the material, `cp`/`u` hand it the cockpit cut-away switch.
     m.userData = { mine: true, cp: 1, u: U.cp, U }; return m;
   }
@@ -96,7 +100,10 @@ else if(uLiv>1.5&&uLiv<2.5)lv=ax>.55?ed(abs(vP.y-.46-.09*vP.z)-.035-.03*smoothst
 else if(uLiv>2.5&&uLiv<3.5)lv=ed(vP.y-.47-.06*sin(vP.z*1.3+.6));
 else if(uLiv>3.5&&uLiv<4.5)lv=ed(abs(abs(vP.x+.42)-.0)-.085);
 else if(uLiv>4.5){vec2 c=floor(vP.zy*9.+vec2(0.,vP.x*3.));float n=fract(sin(dot(c,vec2(12.9,78.2)))*43758.5);lv=step(1.-smoothstep(1.2,-2.2,vP.z)*.8,n);}
-diffuseColor.rgb=mix(diffuseColor.rgb,uLivC,lv);`;
+diffuseColor.rgb=mix(diffuseColor.rgb,uLivC,lv);vec3 skE=vec3(0.);
+if(uSk.x>.5){vec3 sn=abs(vN);float su=vP.z/4.8+.5;
+vec3 sc=mix(texture2D(uSkM,vec2(su,.5+vP.x/3.8)).rgb,texture2D(uSkM,vec2(su,.5+(vP.x>0.?1.:-1.)*(1.9-vP.y)/3.8)).rgb,smoothstep(-.06,.06,sn.x-max(sn.y,sn.z)));
+diffuseColor.rgb=sc*sc*(sc*.305+.682)+sc*.0125;float sh=max(sc.r,max(sc.g,sc.b));skE=diffuseColor.rgb*(uSk.y*uSkT*sh*sh*sh);}`;
 
   // ------------------------------------------------------------------ the cars
   const flat = (v) => [[-3, v], [3, v]];
@@ -368,7 +375,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uLivC,lv);`;
   }
   function build(id) {
     const q = Object.assign({ id }, SPEC[id]); q.xf = .85; q.xr = .875; mats();
-    const U = { cp: { value: 0 }, liv: { value: 0 }, livC: { value: new X.Color(0x0b0b0d) }, tint: { value: 1 } };
+    const U = { cp: { value: 0 }, liv: { value: 0 }, livC: { value: new X.Color(0x0b0b0d) }, tint: { value: 1 }, ...skinU() };
     const G = geoCache[id] || (geoCache[id] = { body: bodyGeo(q), cab: cabGeo(q) }), root = new X.Group(), C = shared.carbon;
     const paint = zoneMat(q, zones(q), U), body = new X.Mesh(G.body, paint); body.castShadow = body.receiveShadow = true; root.add(body);
     const cabM = zoneMat(q.roof === 'black' ? Object.assign({}, q, { name: 'Roof', c: 0x08090b, met: .2, rou: .16, cc: 1 }) : q, cabZones(q), U), cab = new X.Mesh(G.cab, cabM); cab.castShadow = true; root.add(cab);
@@ -456,7 +463,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uLivC,lv);`;
     return { m: root, w, g: [cab], b: [tail], s: st, e: new V3(.3, .96, -.02) };
   }
 
-  const ids = Object.keys(SPEC); window.CARLAB = { build, SPEC, WHEELS, wheelSet, plateTex, mergeParts, addAero, LIVERY, geoCache, bodyGeo: (id) => geoCache[id] || (build(id), geoCache[id]) };
+  const ids = Object.keys(SPEC); window.CARLAB = { SKINHEAD, SKINFX, SKT, skinU, build, SPEC, WHEELS, wheelSet, plateTex, mergeParts, addAero, LIVERY, geoCache, bodyGeo: (id) => geoCache[id] || (build(id), geoCache[id]) };
   for (const id of ids) B8[id] = () => build(id);
   // Rivals: MERCER, BRANDT, COLE, HARLOW, ROURKE drive the car whose skill they use in the arena.
   const RIVALS = ['b8k', 'auron', 'b8v', 'veyronis', 'b8z'];

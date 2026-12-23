@@ -26,7 +26,7 @@ let html = src('game/src/index.html');
 const m = /<script>\n([\s\S]*?)<\/script>\s*/.exec(html); if (!m || !html.includes('<!--@CALLOUT@-->')) throw new Error('index.html has changed shape');
 const images = {}; for (const f of ['grass', 'water', 'b8v', 'b8k', 'b8z']) images[`@${f}.jpg@`] = emit(f, 'jpg', A(f + '.jpg'));
 const main = put(m[1], images);
-const parts = ['shared/rivals.js', 'shared/ghost.js', 'shared/daily.js', ...['callout', 'fx', 'entry', 'cars', 'looks', 'gear', 'gun', 'drivers', 'circuit', 'real', 'engine', 'commentary', 'rep', 'match', 'railyard', 'desert', 'racecraft', 'arenas', 'bowl', 'stadium', 'controls', 'cockpit', 'garage', 'marshal', 'locker', 'garagecall', 'gunrace', 'cashrun', 'smooth', 'lamps', 'polish', 'swipe', 'modes', 'grudge', 'stunts', 'trial', 'highway', 'boss', 'nightcity', 'chasekit', 'police', 'duo', 'drag', 'career', 'missions', 'challenges', 'grandprix', 'replay', 'share', 'demo', 'update'].map((f) => `game/src/${f}.js`)];
+const parts = ['shared/rivals.js', 'shared/ghost.js', 'shared/daily.js', 'shared/skins.js', ...['callout', 'fx', 'entry', 'cars', 'looks', 'skins', 'gear', 'gun', 'drivers', 'circuit', 'real', 'engine', 'commentary', 'rep', 'match', 'railyard', 'desert', 'racecraft', 'arenas', 'bowl', 'stadium', 'controls', 'cockpit', 'garage', 'vault', 'marshal', 'locker', 'garagecall', 'gunrace', 'cashrun', 'smooth', 'lamps', 'polish', 'swipe', 'modes', 'grudge', 'stunts', 'trial', 'highway', 'boss', 'nightcity', 'chasekit', 'police', 'duo', 'drag', 'career', 'missions', 'challenges', 'welcome', 'grandprix', 'replay', 'share', 'demo', 'update'].map((f) => `game/src/${f}.js`)];
 // three.js stops the page to wait for each shader. Here it asks the graphics chip for all of them and goes on:
 // while R.lazy is set, a thing whose shader is not ready yet is left out of the picture for those frames.
 const three = (() => {
@@ -40,9 +40,11 @@ const three = (() => {
 const scripts = [
   emit('three', 'js', [three, ...['GLTFLoader.js', 'BufferGeometryUtils.js'].map((f) => src('game/vendor/' + f))].join('\n;\n')),
   emit('main', 'js', main),
-  emit('game', 'js', `window.DRV={index:${A('drivers.json')},faces:${JSON.stringify(faces)}};\n` + parts.map((f) => `// ${f}\n${src(f)}`).join('\n;\n')),
+  emit('game', 'js', `window.DRV={index:${A('drivers.json')},faces:${JSON.stringify(faces)}};window.PICS={skins:'${emit('skins', 'jpg', A('skins.jpg'))}'};\n` + parts.map((f) => `// ${f}\n${src(f)}`).join('\n;\n')),
 ];
-const loader = put(src('game/src/loader.js'), { "'@MANIFEST@'": JSON.stringify(manifest) }); if (/<\/script/i.test(loader)) throw new Error('loader.js contains </script');
+// The loading screens (made by tools/shots.js). A visit shows one of them; the next one is fetched while the game is played.
+const SHOTS = ['razor', 'fiend', 'vanta', 'lineup', 'veyronis', 'kestrel'].map((n) => emit('load-' + n, 'jpg', A(`load-${n}.jpg`)));
+const loader = put(src('game/src/loader.js'), { "'@MANIFEST@'": JSON.stringify(manifest), "'@SHOTS@'": JSON.stringify(SHOTS) }); if (/<\/script/i.test(loader)) throw new Error('loader.js contains </script');
 html = html.replace(m[0], '').replace('<!--@CALLOUT@-->', '').replace('<!--@LOADER@-->', () => `<script>\n${loader}</script>\n` + scripts.map((f) => `<script defer src="${f}"></script>`).join('\n'))
   .replace('<!--@LOADING@-->', () => src('game/src/loading.html'));
 fs.writeFileSync(path.join(OUT, 'index.html'), html);
@@ -54,5 +56,5 @@ const mine = [['app.js', `app/app.${V.n}.js`, own.app], ['index.html', `app/page
 fs.rmSync(path.join(OUT, 'rift3.apk'), { force: true }); if (fs.existsSync(apk)) fs.copyFileSync(apk, path.join(OUT, 'rift3.apk'));
 fs.writeFileSync(path.join(OUT, 'app.json'), JSON.stringify({ ...V, apk: fs.existsSync(apk), files: mine.concat(fs.readdirSync(path.join(OUT, 'a')).sort().map((f) => { const b = fs.readFileSync(path.join(OUT, 'a', f)); return ['a/' + f, 'a/' + f, b.length, sum(b)]; })) }));
 
-const zip = (f) => gz(fs.readFileSync(path.join(OUT, f))).length, first = zip('index.html') + scripts.reduce((s, f) => s + zip(f), 0) + sizes.car + sizes.sky + sizes.drivers + A('grass.jpg').length + A('water.jpg').length;
+const zip = (f) => gz(fs.readFileSync(path.join(OUT, f))).length, first = zip('index.html') + scripts.reduce((s, f) => s + zip(f), 0) + sizes.car + sizes.sky + sizes.drivers + A('grass.jpg').length + A('water.jpg').length + A('load-razor.jpg').length;
 console.log(`dist/index.html ${(html.length / 1e3).toFixed(0)} KB; first visit downloads about ${(first / 1e6).toFixed(2)} MB`, sizes);

@@ -159,7 +159,7 @@
   // ---- the entrance show --------------------------------------------------------------------
   // First time you pick a car: lights out, headlights, the engine cranks and fires, the car rolls in while the ceiling
   // comes on row by row, then a rev. After that the same car gets a short light sweep. Tap the room to skip.
-  let lit = 1, show = null; const seen = new Set(), API = { playing: false, fire: false, revs: 0 }, Z0 = -4.4, STOP = 2.7, END = 3.7;
+  const ROOMS = /^(home|garage|market)$/; let lit = 1, show = null; const seen = new Set(), API = { playing: false, fire: false, revs: 0 }, Z0 = -4.4, STOP = 2.7, END = 3.7;
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; let want = load('apex-show') !== '0';
   const ease = (a, b, t) => { const q = Math.max(0, Math.min(1, (t - a) / (b - a))); return q * q * (3 - 2 * q); };
   const flick = (t) => t < 0 ? 0 : t < .05 ? .9 : t < .11 ? .12 : t < .16 ? .7 : t < .20 ? .3 : 1; // a tube striking
@@ -170,13 +170,13 @@
   function start(id, tap) {
     if (!want || calm || !built) return; const full = !seen.has(id); seen.add(id); if (tap) try { audio(); } catch (e) {}
     show = { t: 0, full, id, done: {} }; API.playing = full; API.fire = false; API.revs = 0; idle = 0;
-    if (full && !view2 && (lscr !== 'garage' || gtab === 'Paint')) { aim = null; spin = .62; }
+    if (full && !view2 && (lscr !== 'garage' || gtab === 'Cars')) { aim = null; spin = .62; }
   }
   function stop() { show = null; lit = 1; API.playing = API.fire = false; API.revs = 0; GU.style.opacity = ''; if (beamsM) beamsM.visible = false; if (under) under.position.z = 0; paintLights(() => 1); }
   function paintLights(f) { HEX.forEach((m, i) => m.color.setScalar(f('hex', i))); for (const [m, c, g] of dim) m.color.copy(c).multiplyScalar(f(g)); }
   function once(k, at, fn) { if (show.t >= at && !show.done[k]) { show.done[k] = 1; fn(); } }
   function play(dt) {
-    if (!show) return; if (lscr !== 'home' && lscr !== 'garage' || view2 === 4) return stop();
+    if (!show) return; if (!ROOMS.test(lscr) || view2 === 4) return stop();
     show.t += dt; const t = show.t, full = show.full; if (t > (full ? END : 1.1)) return stop();
     const at = (i) => full ? 1.15 + i * .2 : .08 + i * .09, hex = (i) => flick(t - at(i)), base = full ? .035 : .30, sum = [0, 1, 2, 3, 4, 5, 6].reduce((a, i) => a + hex(i), 0) / 7; lit = base + (1 - base) * sum;
     const sign = full ? flick((t - 2.35) * .55) : 1, strip = full ? flick(t - 1.75) : lit, ring = full ? ease(STOP - .1, STOP + .25, t) : 1;
@@ -190,7 +190,7 @@
     if (bodyM) { const a = t - STOP; bodyM.rotation.x = a < 0 ? -.008 * Math.sin(go * PI) : .016 * Math.exp(-5 * a) * Math.cos(a * 11); if (API.revs > .3) bodyM.rotation.z = .0035 * Math.sin(t * 60) * API.revs; }
     const q = window.CARLAB && CARLAB.SPEC[show.id], zf = q ? q.zF : 2.2, on = t < .35 ? 0 : t < .40 ? .8 : t < .45 ? .2 : 1; beamsM.visible = true; beamsM.position.z = z + zf + 3.0; beamsM.material.color.setScalar(on * (1 - .9 * lit) * (1 - ease(STOP, END, t)));
   }
-  const swap0 = swapCar; swapCar = function (id) { const was = curCar, o = swap0.apply(this, arguments); if (garage && curCar !== was && (lscr === 'home' || lscr === 'garage')) start(curCar, true); return o; };
+  const swap0 = swapCar; swapCar = function (id) { const was = curCar, o = swap0.apply(this, arguments); if (garage && curCar !== was && ROOMS.test(lscr)) start(curCar, true); return o; };
   R.domElement.addEventListener('pointerdown', () => { if (show && show.full && show.t > .3) stop(); });
   { const lab = () => 'Car entrance: ' + (want ? 'On' : 'Off'), b = btn(lab(), $('m'), () => { want = !want; save('apex-show', want ? '1' : '0'); b.textContent = lab(); if (!want && show) stop(); }); }
   const keep = new Set([room, car, sky]); let back = null;
@@ -203,7 +203,7 @@
 
   // ---- camera: glides to what you are changing, zooms with the wheel or a pinch ---------------
   const SHOT = { // a: angle, r: distance, y: height, t: point looked at (car frame), fov
-    home: { r: 6.8, y: .95, t: [0, .62, 0], fov: 42, dx: -.5, dy: .48 }, Paint: { r: 6.9, y: 1.45, t: [0, .55, 0], fov: 41, dx: 1.0, dy: -.42 }, Body: { a: 2.55, r: 6.2, y: 1.55, t: [0, .65, -.3], fov: 41, dx: .95, dy: -.36 },
+    home: { r: 6.8, y: .95, t: [0, .62, 0], fov: 42, dx: -.5, dy: .48 }, Cars: { r: 7.2, y: 1.45, t: [0, .55, 0], fov: 41, dx: .85, dy: -.42 }, Skins: { r: 6.4, y: 1.5, t: [0, .55, 0], fov: 41, dx: .5, dy: -.42 }, Market: { r: 7.6, y: 1.5, t: [0, .55, 0], fov: 41, dx: 2.7, dy: -.62 }, Body: { a: 2.55, r: 6.2, y: 1.55, t: [0, .65, -.3], fov: 41, dx: .95, dy: -.36 },
     Wheels: { a: 1.12, r: 4.3, y: .80, t: [.75, .42, 1.1], fov: 40, dx: .72, dy: -.20 }, Upgrades: { a: .35, r: 6.0, y: 2.3, t: [0, .5, .3], fov: 41, dx: .95, dy: -.36 } };
   const cur = {}; let shot = '', aim = null, zoom = 1, wasDrag = null, pinch = 0, built = false; const touches = new Map(), RT = new X.Vector3(), UPV = new X.Vector3(), PP = new X.Vector3(), TT = new X.Vector3();
   const setZoom = (z) => { zoom = Math.max(.55, Math.min(1.18, z)); };
@@ -217,14 +217,14 @@
   garageCam = function (dt) {
     const first = !built; if (first) { build(); built = true; for (const o of S.children) if (o === car.parent) keep.add(o); }
     if (!cars) { peers = []; const src = (ALL.length ? ALL : bots).filter((b) => b.g); cars = PARK.map(([x, z, r, up], i) => { const b = src[[0, 2, 3][i] % src.length]; if (!b) return null; const c = b.g.clone(true); c.visible = true; c.position.set(x, Y + up, z); c.rotation.set(0, r, 0); room.add(c); return c; }); }
-    if (show && !garage) stop(); if (first && (lscr === 'home' || lscr === 'garage')) start(curCar); const s0 = spin; gc(dt); play(dt);
+    if (show && !garage) stop(); if (first && ROOMS.test(lscr)) start(curCar); const s0 = spin; gc(dt); play(dt);
     if (lscr === 'drivers' || view2 === 4) { shot = ''; mirror(); return; }
-    const name = lscr === 'garage' ? gtab : 'home', q = SHOT[name] || SHOT.home, k = shot ? 1 - Math.exp(-dt * 5) : 1;
+    const name = lscr === 'garage' ? gtab : lscr === 'market' ? 'Market' : 'home', q = SHOT[name] || SHOT.home, k = shot ? 1 - Math.exp(-dt * 5) : 1;
     if (name !== shot) { if (shot && q.a != null) aim = q.a; else if (!shot && q.a != null) spin = q.a; zoom = 1; shot = name; if (view2 && q.a != null) aim = null; }
     if (drag && drag !== wasDrag) aim = null; wasDrag = drag;
     if (aim != null) { let d = (aim - s0) % (2 * PI); if (d > PI) d -= 2 * PI; if (d < -PI) d += 2 * PI; spin = s0 + d * k; if (Math.abs(d) < .004) aim = null; }
     if (name === 'Wheels' || name === 'Body') idle = Math.min(idle, 1); // hold still while you choose
-    const st = view2 ? SHOT.Paint : q, small = lscr === 'garage' && Math.min(innerWidth, innerHeight) < 430 ? 1.3 : 1, tx = { r: Math.min(8.8, st.r * small) * zoom, y: st.y * (.55 + .45 * zoom), x: st.t[0], h: st.t[1], z: st.t[2], fov: st.fov, dx: lscr === 'garage' || lscr === 'home' ? st.dx * zoom * (small > 1 ? .55 : 1) : 0, dy: st.dy * zoom };
+    const st = view2 ? SHOT.Cars : q, small = lscr === 'garage' && Math.min(innerWidth, innerHeight) < 430 ? 1.3 : 1, tx = { r: Math.min(8.8, st.r * small) * zoom, y: st.y * (.55 + .45 * zoom), x: st.t[0], h: st.t[1], z: st.t[2], fov: st.fov, dx: ROOMS.test(lscr) ? st.dx * zoom * (small > 1 ? .55 : 1) : 0, dy: st.dy * zoom };
     if (show && show.full && !view2) { const o = 1 - ease(.9, STOP + .5, show.t); tx.r *= 1 - .10 * o; tx.y *= 1 - .45 * o; tx.z += show.z * .45 || 0; idle = 0; if (show.t < .2) for (const i in tx) cur[i] = tx[i]; }
     for (const i in tx) cur[i] = cur[i] == null ? tx[i] : cur[i] + (tx[i] - cur[i]) * k;
     const a = view2 ? [0, 0, PI / 2, PI][view2] : spin, side = Math.sin(a) < 0 && name === 'Wheels' ? -1 : 1; TT.set(cur.x * side, Y + cur.h, cur.z); PP.set(TT.x + Math.sin(a) * cur.r, Y + cur.y, TT.z + Math.cos(a) * cur.r);
@@ -232,5 +232,5 @@
     RT.set(Math.cos(a), 0, -Math.sin(a)).multiplyScalar(cur.dx * Math.min(1.2, cam.aspect / 1.78)); UPV.set(0, cur.dy, 0); PP.add(RT); TT.add(RT); TT.add(UPV); PP.x = Math.max(-W + .4, Math.min(W - .4, PP.x)); PP.z = Math.max(-D + .4, Math.min(D - .4, PP.z));
     cam.position.copy(PP); cam.lookAt(TT); cam.fov = cur.fov; cam.near = .05; cam.updateProjectionMatrix(); sky.position.copy(cam.position); mirror();
   };
-  window.GARAGE = Object.assign(API, { SHOT, env, room, start, stop, seen }); Object.defineProperty(API, 'show', { get: () => show });
+  window.GARAGE = Object.assign(API, { face: (a) => { aim = a == null ? .82 : a; idle = 0; }, SHOT, env, room, start, stop, seen }); Object.defineProperty(API, 'show', { get: () => show });
 })();
