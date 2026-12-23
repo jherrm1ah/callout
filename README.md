@@ -17,6 +17,8 @@ In racing it's a challenge, in the game your rival literally calls you, and you 
 | Bring it | bluffing | **FOOLED**: they pull away |
 | No answer | either | **MISSED CALL**: they push harder |
 
+The rivals are Jade Mercer, Elias Brandt, Sienna Cole, Owen Harlow, Dex Rourke and the boss, Silas Kane. They are invented people; names, colours and cars live in one place, `shared/rivals.js`.
+
 Each rival has a tell when bluffing (a word they use, a habit of speech). The game never says what it is; you learn it race by race.
 
 **Rivals remember you.** The server keeps a short record of your calls (keyed by a keyed hash of your number, for 60 days). The live rival brings it up ("you got lucky last time"), and every rival hears how well you read the others.
