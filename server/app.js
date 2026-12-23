@@ -12,13 +12,15 @@ const { attachRelay } = require('./relay');
 const { attachMatches } = require('./match');
 const { voiceFor } = require('./rival');
 const { Weekly } = require('./weekly');
+const { Accounts, Rest, cleanCode, hash } = require('./accounts');
 const R = require('../shared/rivals');
 
 const E164 = /^\+[1-9]\d{7,14}$/;
 const cleanPhone = p => String(p || '').replace(/[\s().-]/g, '');
 
-function createApp({ cfg, store, makeClient, log = console, metrics = new Metrics() }) {
+function createApp({ cfg, store, makeClient, db, log = console, metrics = new Metrics() }) {
   const callouts = new Callouts(store, cfg.secret), weekly = new Weekly(store, cfg.secret);
+  const base = db || (cfg.db && cfg.db.url && cfg.db.key ? new Rest(cfg.db.url, cfg.db.key) : null), accounts = base && new Accounts(base, { log });
   const tw = Object.assign({}, cfg.twilio);
   const mode = cfg.twilio.enabled ? 'twilio' : 'browser';
 
@@ -33,7 +35,7 @@ function createApp({ cfg, store, makeClient, log = console, metrics = new Metric
     req.on('data', d => { s += d; if (s.length > limit) { fail(Object.assign(new Error('body too large'), { status: 413 })); req.destroy(); } });
     req.on('end', () => ok(s)); req.on('error', fail);
   });
-  const json = async req => { try { return JSON.parse(await readBody(req) || '{}'); } catch (e) { throw Object.assign(new Error('bad json'), { status: e.status || 400 }); } };
+  const json = async (req, max) => { try { return JSON.parse(await readBody(req, max) || '{}'); } catch (e) { throw Object.assign(new Error('bad json'), { status: e.status || 400 }); } };
   const baseUrl = req => {
     if (cfg.publicUrl) return cfg.publicUrl;
     const proto = (req.headers['x-forwarded-proto'] || 'http').split(',')[0].trim();
@@ -238,6 +240,21 @@ function createApp({ cfg, store, makeClient, log = console, metrics = new Metric
     send(res, 404, { error: 'not found' });
   }
 
+  // ---- accounts --------------------------------------------------------------------------
+  // The app's page has an address of its own, so these answer to any page. That is safe: they use no cookies, only the
+  // save code that the player's own game sends along.
+  async function account(req, res, what) {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    if (req.method === 'OPTIONS') { res.writeHead(204, { 'Access-Control-Allow-Methods': 'GET, POST', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Max-Age': '86400' }); return res.end(); }
+    if (req.method === 'GET') return what ? send(res, 404, { error: 'not found' }) : send(res, 200, { on: !!accounts });
+    if (!accounts) return send(res, 503, { error: 'Saving online is not switched on yet' });
+    if (what === 'open') { if (!await limit('acc:' + ip(req), 60, 3600)) return send(res, 429, { error: 'Too many new accounts from this network. Try again in an hour.' }); return send(res, 200, await accounts.open(await json(req, 400000))); }
+    const m = /^Bearer (.+)$/.exec(req.headers.authorization || ''), code = m && cleanCode(m[1]), body = await json(req, 400000); if (!code) return send(res, 401, { error: 'That is not a save code' });
+    if (!await limit('acs:' + hash(code).slice(0, 24), 60, 60)) return send(res, 429, { error: 'Too fast. Try again in a minute.' });
+    const r = what === 'sync' ? await accounts.sync(code, body) : what === 'code' ? await accounts.renew(code) : what === 'close' ? await accounts.close(code) : undefined;
+    return r === undefined ? send(res, 404, { error: 'not found' }) : r ? send(res, 200, r) : send(res, 401, { error: 'No game is saved under that code' });
+  }
+
   // ---- router ---------------------------------------------------------------------------
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x');
@@ -250,6 +267,7 @@ function createApp({ cfg, store, makeClient, log = console, metrics = new Metric
         return send(res, 200, metrics.text(), 'text/plain; version=0.0.4');
       }
       if ((m === 'GET' || m === 'POST') && p === '/api/weekly') return await board(req, res);
+      { const a = p.match(/^\/api\/account(?:\/(\w+))?$/); if (a) return await account(req, res, a[1]); }
       if (m === 'GET' && p === '/api/me') return await me(req, res);
       if (m === 'GET' && p === '/healthz') return send(res, 200, { ok: true });
       if (m === 'GET' && p === '/api/config') return send(res, 200, { mode, engine: cfg.engine, verify: cfg.requireVerify });

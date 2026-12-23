@@ -149,7 +149,7 @@
       case 'start': begin(m); break;
       case 's': onState(m); break;
       case 'e': if (m.d && m.d.k === 'look') { gotLook(m.id, m.d); break; } if (m.d && m.d.k === 'hit') { if (M.active && window.CRASH) CRASH.heard(m.id, m.d); break; } if (m.d && isGun()) { if (M.active && window.gunRace) gunRace.heard(m.id, m.d); break; } if (m.d && isCash()) { if (M.active) cashRun.heard(m.id, m.d); break; } if (m.d && isChase()) { if (M.active) duo.heard(m.id, m.d); break; } if (window.arena && window.arena.onNet) window.arena.onNet(m.d); break;
-      case 'fin': if (isChase()) { if (m.id !== M.runner) break; duo.over(+m.score > 0); } M.fins.set(m.id, { time: m.time, place: m.place, score: +m.score || 0 }); if (!(M.battle && M.room && M.room.mode === 'teambattle')) checkOutcome(); break;
+      case 'fin': if (isChase()) { if (m.id !== M.runner) break; duo.over(+m.score > 0); } M.fins.set(m.id, { time: m.time, place: m.place, score: +m.score || 0 }); if (window.MYTHIC && !M.battle && !isChase() && M.fins.size === 1) { const n = M.net.get(m.id); if (n) MYTHIC.win(n.b.g); } if (!(M.battle && M.room && M.room.mode === 'teambattle')) checkOutcome(); break;
       case 'result': if (APP && M.room) { M.room.racing = false; APP.room(M.room); } M.result = m.result; if (isChase()) duo.over(!!m.result.free); if (!M.battle) checkOutcome(true); break;
       case 'left': { if (M.battle && window.arena) window.arena.onNet({ k: 'gone', key: m.id }); const n = M.net.get(m.id); if (n) n.gone = true; if (n && n.b) { n.b.g.visible = false; n.b.p = -1e9; n.b.g.position.set(1e5, -500, 1e5); } if (M.active) { toast(`${(n && n.name) || 'Your friend'} left the match.`); if (isChase()) duo.left(m.id); } break; }
     }
@@ -433,7 +433,7 @@
       try { if (typeof vspeak === 'function' && g('VS', {}).an) vspeak('ann', team ? (o.good ? 'Team win! ' + o.line : 'A rival takes it. Team loss.') : (o.good == null ? o.title.toLowerCase() : o.good ? 'You win the match!' : o.title.toLowerCase().replace(/^./, (c) => c.toUpperCase()) + '!'), 3); } catch (e) {}
     }
     // Show the result once we have finished, or when the server settles it.
-    if (M.wasDone || final) setTimeout(() => { if (M.room) { M.screen = 'result'; open(); } }, final ? 600 : 2500);
+    if (M.wasDone || final) setTimeout(() => { if (M.room) { M.screen = 'result'; open(); } }, window.MYTHIC && MYTHIC.star() ? 3600 : final ? 600 : 2500);
     if (final) { REP.drop(); M.active = false; bar.style.display = 'none'; }
   }
 

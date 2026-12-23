@@ -45,6 +45,8 @@ function load(env = process.env) {
       voices: env.RIVAL_VOICES ? JSON.parse(env.RIVAL_VOICES) : null,
       maxSeconds: num(env.RIVAL_MAX_SECONDS, 60)
     },
+    // Accounts and saves. The secret key may do everything in the database, so it lives here and never in the game.
+    db: { url: env.SUPABASE_URL || '', key: env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY || '' },
     redisUrl: env.REDIS_URL || env.KV_URL || '',
     // Hosts that cut websockets after a time limit (Vercel): ask games to move to a new one before that. 0 = no limit.
     wsMaxSeconds: num(env.WS_MAX_SECONDS, env.VERCEL ? 240 : 0),

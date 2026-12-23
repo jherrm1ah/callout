@@ -18,7 +18,7 @@
   /** A skin from the wheel: one the player does not have, never one of the dearest. */
   const skin = () => { const L = SKINS.D.SALE.filter((s) => !SKINS.own(s.id) && s.price <= 2500); return L.length ? { skin: L[Math.floor(Math.random() * L.length)].id } : { coins: M.INSTEAD.skin }; };
   function spin() {
-    if (busy || !free()) return; busy = true; try { audio(); } catch (e) {} const i = M.land(Math.random()), r = M.SPIN[i].skin ? skin() : M.SPIN[i], q = mids[i]; st.d = today(); st.n++; keep(); const text = GIFT.give(r, 'daily spin'); // safe already, whatever happens to the picture
+    if (busy || !free()) return; busy = true; try { audio(); } catch (e) {} const i = M.land(Math.random()), r = M.SPIN[i].skin ? skin() : M.SPIN[i], q = mids[i]; st.d = today(); st.n++; keep(); const text = GIFT.give(r, 'daily spin', 'spin-' + st.d) || 'You had today\'s prize already'; // safe already, whatever happens to the picture
     const to = -(q.m + (Math.random() - .5) * q.w * .7) * 180 / Math.PI, w = pg.el.querySelector('[data-w]'), b = pg.el.querySelector('[data-spin]'), calm = matchMedia('(prefers-reduced-motion:reduce)').matches, ms = calm ? 300 : 4200, a0 = turned; b.disabled = true; b.textContent = 'Good luck'; turned = to; const full = a0 + ((to - a0) % 360 + 360) % 360 + (calm ? 0 : 1800);
     w.animate([{ transform: `rotate(${a0}deg)` }, { transform: `rotate(${full}deg)` }], { duration: ms, easing: 'cubic-bezier(.12,.7,.12,1)', fill: 'forwards' }); setTimeout(() => { busy = false; VAULT.clunk(); if (garage) gDraw(); if (pg.el.style.display !== 'none') spinPage(`${text}.`); else MODES.toast(`Daily spin: ${text}.`); }, ms + 150); return i;
   }

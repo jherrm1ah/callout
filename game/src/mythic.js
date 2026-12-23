@@ -219,13 +219,13 @@
   const cores = (n) => { st.cores += Math.max(0, n | 0); keep(); };
 
   // ---- every frame
-  let last = performance.now(), was = '', cnt = 0, arenaOn = false, played = false, waits = 0; const S0 = new V3();
+  let last = performance.now(), was = '', cnt = 0, arenaOn = false, played = false, home = true; const S0 = new V3();
   function mine() { const n = now(), k = n && bodyM && ORIG ? `${curCar} ${n} ${bodyM.uuid}` : ''; if (k === was) return; if (n && !(bodyM && applied)) return; was = k; if (n) fit(car, curCar, n[0], n[1]); else drop(car); apply('Wheels'); apply('Aero'); }
   const enter = (root) => { const C = fitted.get(root); if (C && C.l > 4) begin(C, 'enter', 2.9); }, win = (root) => { const C = fitted.get(root || car); if (C && C.l > 4) begin(C, 'win', 9); };
   const star = () => { const C = fitted.get(car); return !!(C && C.show && C.show.kind === 'win'); };
   function frame() {
     requestAnimationFrame(frame); const t = performance.now(), dt = Math.min(.05, (t - last) / 1000); last = t; try { mine(); } catch (e) { was = 'x'; }
-    const c0 = typeof count === 'number' ? count : 0, on = !!(window.arena && arena.on); if (fitted.size) { if (!garage && c0 > 0 && cnt <= 0 || on && !arenaOn) for (const r of fitted.keys()) enter(r); const pl = !!(window.GARAGE && GARAGE.playing); if (played && !pl && garage) enter(car); played = pl; } cnt = c0; arenaOn = on;
+    const c0 = typeof count === 'number' ? count : 0, on = !!(window.arena && arena.on); if (fitted.size) { if (!garage && c0 > 0 && cnt <= 0 || on && !arenaOn) for (const r of fitted.keys()) enter(r); const pl = !!(window.GARAGE && GARAGE.playing); if (played && !pl && garage) enter(car); played = pl; } cnt = c0; arenaOn = on; if (home !== garage) { home = garage; for (const C of fitted.values()) if (C.show && C.show.kind === 'win') endShow(C); }
     let top = 0; for (const C of fitted.values()) {
       if (!C.root.parent) { if (C.root !== car) drop(C.root); continue; } C.t += dt; if (dt > 0) { S0.copy(C.root.position).sub(C.p); const d = S0.length(); C.p.copy(C.root.position); if (d < 8) { const v = d / dt; C.a = (C.a || 0) * .8 + (v - C.v) / dt * .2; C.v += (v - C.v) * Math.min(1, dt * 8); } }
       const me = C.root === car, idle = garage && me, q = C.q || (C.q = {}); if (me) top = C.v; const open = idle ? .5 + .5 * Math.sin(C.t * .55) : cl((C.v - 12) / 38), brake = idle ? 0 : me ? (K.down && C.v > 6 ? 1 : 0) : cl((-(C.a || 0) - 6) / 10), win0 = C.show && C.show.kind === 'win';
