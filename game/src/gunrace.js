@@ -100,7 +100,7 @@ body.gun-race.touchui #gauge{right:calc(236px + var(--r));width:112px;height:112
   /** n: how hard, in bullets of the machine gun. */
   function hurt(f, by, n = 1) {
     if (G.mode === 'net') { if (f !== G.me && by === G.me && live(f)) { f.pend += n; f.hit = performance.now(); G.seen = f; } return; }     // their phone takes it from here
-    if (!live(f) || f.safe > 0 || done) return; const me = f === G.me, mine = by === G.me; f.hp -= n * (me ? TAKEN[G.mode] * (EVEN[by.rig.arm.id] || 1) : mine ? HIT[G.mode] : 1.3); if (me) shake = Math.max(shake, Math.min(.4, .05 + n * .02));
+    if (!live(f) || f.safe > 0 || done) return; const me = f === G.me, mine = by === G.me; f.hp -= n * (me ? TAKEN[G.mode] * (EVEN[by.rig.arm.id] || 1) * (window.LEVEL ? LEVEL.hard().harm : 1) : mine ? HIT[G.mode] : 1.3); if (me) shake = Math.max(shake, Math.min(.4, .05 + n * .02));
     else { f.sting = Math.min(1, f.sting + (mine ? .14 : .05) * Math.min(5, n)); if (mine) { f.hit = performance.now(); G.seen = f; } if (time - f.last > 1.2) { f.run = 0; f.side = f.b.off > 0 ? -1 : 1; } f.last = time; f.run++; if (f.run % 9 === 0) f.side = -f.side; }
     if (f.hp > 0) return; f.hp = 0; f.cap = Math.abs(f.v); f.dead = DEAD; if (mine || me) G.wrecks[mine ? 0 : 1]++; f.out = G.mode !== 'duel';
     if (me) { GU.own('slam', .8); shake = .6; if (f.out) { msg('WRECKED', `${by.name} got you`, '#ff5a4a'); G.over = time + 1.7; } else msg('ENGINE HIT', 'Repairing. Green boxes give armour', '#ff5a4a'); return; }
@@ -125,7 +125,7 @@ body.gun-race.touchui #gauge{right:calc(236px + var(--r));width:112px;height:112
     }
     const mine = f === G.me, rig = f.rig, w = rig.arm, ok = live(f) && f.rds >= w.use, o = rig.lock = ok ? target(f) : null;
     if (mine) { if (K.fire && ok) f.t = Math.max(f.t, .1); }
-    else if (o && o.safe <= 0 && (G.mode === 'duel' || time > 4)) { f.rest -= dt; if (f.rest <= 0) { if (G.mode === 'hunt' && G.foes.filter((q) => q !== f && q.t > 0).length > 1) f.rest = .4; else { f.t = .7 + Math.random() * .5; f.rest = f.t + (1.4 + Math.random() * 1.8) * (G.mode === 'hunt' ? 2.2 : 1); } } }
+    else if (o && o.safe <= 0 && (G.mode === 'duel' || time > 4)) { f.rest -= dt; if (f.rest <= 0) { if (G.mode === 'hunt' && G.foes.filter((q) => q !== f && q.t > 0).length > 1) f.rest = .4; else { f.t = .7 + Math.random() * .5; f.rest = f.t + (1.4 + Math.random() * 1.8) * (window.LEVEL ? LEVEL.hard().think : 1) * (G.mode === 'hunt' ? 2.2 : 1); } } }
     let yaw = 0, pit = 0; const vx = Math.sin(f.h) * f.v, vz = Math.cos(f.h) * f.v;
     if (o) { const p = GU.lead(f.x, f.z, o.x, o.z, Math.sin(o.h) * o.v - vx, Math.cos(o.h) * o.v - vz, SPEED * w.speed); yaw = ang(Math.atan2(p[0] - f.x, p[1] - f.z) - f.h); pit = Math.atan2(o.y + .75 - f.y - rig.y - .37, Math.max(4, Math.hypot(o.x - f.x, o.z - f.z) - 1)); }
     const firing = ok && f.t > 0 && rig.up >= 1 && (G.mode === 'duel' || Math.abs(ang(yaw - rig.yaw)) < .3);

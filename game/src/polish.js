@@ -58,7 +58,7 @@ body.res-on #stage>:not(.gl):not(#rs):not(#coCard):not(.keep){visibility:hidden}
       const w = el('div', 'rw' + (r.me ? ' me' : ''), list), d = Math.round((r.p - prog) * len / N); w.style.animationDelay = .2 + i * .07 + 's';
       el('b', '', w, i + 1); el('span', '', w, r.n); el('i', '', w, r.me ? clock(time) : Math.abs(d) + (d >= 0 ? ' m ahead' : ' m behind'));
     });
-    const cr = el('div', 'cr', box), c = el('b', '', cr, '+0'), say = el('span', '', cr, 'credits'); count2(c, window.lastWon || 0, 900); rs.pay = { c, say, D };
+    const cr = el('div', 'cr', box), c = el('b', '', cr, '+0'), say = el('span', '', cr, 'credits' + (window.LEVEL && LEVEL.last && Date.now() - LEVEL.last.t < 9000 ? `  ·  +${LEVEL.last.got} XP` : '')); count2(c, window.lastWon || 0, 900); rs.pay = { c, say, D };
     const bt = el('div', 'bt', box); bt.style.cssText = `flex-wrap:wrap;width:max-content;max-width:${stage.clientWidth - 52}px`;
     if (!D) { const a = el('button', 'go', bt, 'Race again'); a.onclick = () => { shut(); document.getElementById('go').click(); }; }
     if (window.CAREER) for (const [t, f] of CAREER.after(() => { shut(); home(); })) el('button', 'go2', bt, t).onclick = f;

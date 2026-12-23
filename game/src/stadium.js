@@ -290,6 +290,7 @@
     }
     if (f.shield > 0) { f.shield = Math.max(0, f.shield - amt / 25); puff(f.x, 1.2, f.z, 4, .25, 'glow'); sfx('hit', f.x, f.z, .6); return 0; }
     amt *= PACE; if (f.titan > 0) amt *= .4;
+    if (f.me && by && by !== f && !by.net) amt *= easy().harm;
     if (f.gear) amt *= 1 - .08 * f.gear.armour;
     if (f.me && window.DRIVERS && window.DRIVERS.perk('blaze')) amt *= .9;
     // In a private match each game only applies damage to the cars it drives.
@@ -700,10 +701,12 @@
   function emp(f) { const R1 = 26 + 2 * f.slv; sfx('emp', f.x, f.z, 1.2); ring(f.x, f.z, R1, 0x38f2c8, .6); puff(f.x, 1.5, f.z, 14, .4, 'glow'); for (const o of enemies(f)) { const d = Math.hypot(o.x - f.x, o.z - f.z); if (d < R1) { damage(o, 12, f, 'the EMP'); o.emp = 5 + .6 * f.slv; o.slow = 2.2; o.gunT = 0; } } }
 
   // ------------------------------------------------------------------ AI
+  /** How good the rivals are: it follows the player's level, and stays even when friends are in the arena. */
+  const easy = () => window.LEVEL && !AR.net ? LEVEL.hard() : window.LEVELDATA.EVEN;
   function aiTick(f, dt) {
     const t = f.ai; t.re -= dt; t.fd -= dt;
     if (t.re <= 0) {
-      t.re = .35 + Math.random() * .3;
+      const wit = f.ally ? 1 : easy().think; t.re = (.35 + Math.random() * .3) * wit;
       const hurt = f.hp < 45, near = (q) => CRATES.filter((c) => c.on && q(c)).map((c) => [c, Math.hypot(c.x - f.x, c.z - f.z)]).sort((a, b) => a[1] - b[1])[0];
       const plate = hurt && near((c) => c.arm), fix = plate && plate[1] < 110, crate = fix ? plate : near((c) => !c.arm);   // badly hit: go for armour first
       t.tgt = pickTarget(f, 400, (o) => 55 * AR.F.reduce((n, q) => n + (q !== f && q.alive && q.ai && q.ai.tgt === o ? 1 : 0), 0));   // rather someone nobody else is after
@@ -743,7 +746,7 @@
     const tg = t.tgt; const d = tg ? Math.hypot(tg.x - f.x, tg.z - f.z) : 999, a = tg ? Math.abs(ang(Math.atan2(tg.x - f.x, tg.z - f.z) - f.h)) : 9;
     let act = false;
     if (f.w === 'missile' && tg && d < 80 && a < .5 && !blocked(f.x, f.z, tg.x, tg.z)) { fire(f); act = true; }
-    else if (f.w === 'gun' && f.gunT <= 0 && f.rig && f.rig.lock && Math.hypot(f.rig.lock.x - f.x, f.rig.lock.z - f.z) < f.rig.arm.near && performance.now() > (t.gunAt || 0)) { t.gunAt = performance.now() + 1500 + Math.random() * 1500; fire(f); act = true; }
+    else if (f.w === 'gun' && f.gunT <= 0 && f.rig && f.rig.lock && Math.hypot(f.rig.lock.x - f.x, f.rig.lock.z - f.z) < f.rig.arm.near && performance.now() > (t.gunAt || 0)) { t.gunAt = performance.now() + (1500 + Math.random() * 1500) * (f.ally ? 1 : easy().think); fire(f); act = true; }
     else if (f.w === 'mines' && tg && d < 25 && a > 2.3) { fire(f); act = true; }
     else if (f.w === 'shield' && (f.hp < 55 && tg && d < 20 || AR.proj.some((p) => p.tg === f && Math.hypot(p.x - f.x, p.z - f.z) < 15))) { fire(f); act = true; }
     else if (f.w === 'shock' && enemies(f).some((o) => Math.hypot(o.x - f.x, o.z - f.z) < 10)) { fire(f); act = true; }
@@ -756,7 +759,7 @@
       const wait = !cue && t.hold && performance.now() - t.hold < 8000;
       if (cue ? !!pickTarget(f, 70) : go && !wait) { skill(f); t.hold = 0; act = true; }
     }
-    if (act) t.fd = .5 + Math.random() * .8;
+    if (act) t.fd = (.5 + Math.random() * .8) * (f.ally ? 1 : easy().think);
   }
 
   // ------------------------------------------------------------------ the frame
@@ -1203,6 +1206,7 @@ ${choose('Weapon', A1.W.map((w) => w.id), A1.gun(), 'Weapons')}${choose('Skill',
     if (AR.team) return finishTeam();
     const st = standings(), place = st.indexOf(AR.F[0]) + 1, won = [900, 700, 550, 400, 300, 200][place - 1] || 0;
     try { credits += won; localStorage.setItem('apex-credits', credits); } catch (e) {}
+    if (window.LEVEL) LEVEL.earn({ rivals: st.length - 1, place, ko: AR.F[0].ko });
     if (place === 1) say('ar_win', 4); else say('ar_lose', 4, { a: st[0].name, p: ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'][place - 1] });
     try { cheer = 1; } catch (e) {}
     setTimeout(() => {
@@ -1223,6 +1227,7 @@ ${AR.net ? '' : '<button style="background:#fff;color:#121314" data-again>Battle
     const res = h !== r ? (h > r ? 1 : -1) : teamDeaths('H') !== teamDeaths('R') ? (teamDeaths('H') < teamDeaths('R') ? 1 : -1) : 0;
     const won = Math.min(950, (res > 0 ? 600 : res === 0 ? 350 : 200) + me.ko * 40 + me.revs * 30);
     try { credits += won; localStorage.setItem('apex-credits', credits); } catch (e) {}
+    if (window.LEVEL) LEVEL.earn({ rivals: 3, place: res > 0 ? 1 : res === 0 ? 2 : 3, ko: me.ko });
     say(res > 0 ? 'ar_team_win' : 'ar_team_lose', 4);
     try { cheer = 1; } catch (e) {}
     const row = (f) => `<tr class="${f.me ? 'me' : ''}"><td><i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${f.side === 'H' ? '#7dff9a' : '#ff6a4a'}"></i></td><td><b>${f.name}</b>${f.ally ? ' <small style="opacity:.55">AI</small>' : ''}</td><td style="color:${SK[f.skl].col}">${SK[f.skl].n}</td><td><b>${f.ko}</b></td><td>${f.deaths}</td><td>${f.revs}</td><td>${Math.round(f.dmg)}</td></tr>`;
