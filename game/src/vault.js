@@ -82,7 +82,7 @@
   }
   /** Which one is open: the one tapped, else what the car has, or in the Market the first one you do not own. */
   const pickOf = (gun) => sel && AR.isGun(sel) === gun && (gun || AR.D.isSkill(sel)) ? sel : lscr === 'market' && known(gun).find((q) => !AR.own(q)) || (gun ? AR.gun() : AR.skill());
-  const known = (gun) => { const L = gun ? GUNS.map((w) => w.id) : Object.keys(AR.SKILLS).sort((a, b) => AR.price(a) - AR.price(b)); return lscr === 'market' ? L.slice().sort((a, b) => AR.own(a) - AR.own(b)) : L.slice().sort((a, b) => AR.own(b) - AR.own(a)); };
+  const known = (gun) => { const L = (gun ? GUNS.map((w) => w.id) : Object.keys(AR.SKILLS)).sort((a, b) => AR.price(a) - AR.price(b)); return lscr === 'market' ? L.slice().sort((a, b) => AR.own(a) - AR.own(b)) : L.slice().sort((a, b) => AR.own(b) - AR.own(a)); };
 
   // ---- the Vault
   function vault(GU, E, BT) {
