@@ -2,7 +2,7 @@
 // and what to say at the end. This file starts them, keeps the normal game out of their way and puts everything back
 // afterwards. Also holds the first race for new players. The others live in trial.js, highway.js,
 // police.js, drag.js, boss.js and career.js.
-//   MODES.start({ id, name, laps, map?, bots: [indexes] (none = alone), duel?, quiet?, callAt?, begin(), reset(), tick(dt), end(),
+//   MODES.start({ id, name, laps, map? (a number, or a track of its own), join? (adds cars of its own to the field), bots: [indexes] (none = alone), duel?, quiet?, callAt?, begin(), reset(), tick(dt), end(),
 //                 hud(), sub(), pay(won, place), result(place, laps) })
 (() => {
   if (typeof setMode !== 'function' || typeof race !== 'function' || !window.callout) return;
@@ -14,9 +14,10 @@
     if (busy()) return false; if (CO.state.active || CO.card.style.display !== 'none') CO.hangUp();
     keep = { all: ALL.slice(), names: names.slice(), tops: ALL.map((b) => b.top), duel, label: mb.textContent, laps: LAPS };
     if (def.map != null && def.map !== mapNow()) loadMap(def.map);
+    if (def.join) def.join(); const all = ALL.slice(), nm = names.slice();
     // Whoever is in this race moves to the front: the game's lists always race the first few.
     const on = (def.bots || []).filter((k) => ALL[k]); const order = on.concat(ALL.map((_, k) => k).filter((k) => !on.includes(k)));
-    ALL.splice(0, ALL.length, ...order.map((k) => keep.all[k])); order.forEach((k, i) => { names[i] = keep.names[k]; });
+    ALL.splice(0, ALL.length, ...order.map((k) => all[k])); order.forEach((k, i) => { names[i] = nm[k]; });
     M = def; LAPS = def.laps || 3; if (def.begin) def.begin(); setMode(!!def.duel);
     if (!def.duel) { bots.splice(0, bots.length, ...ALL.slice(0, on.length)); ALL.forEach((b) => { b.g.visible = bots.includes(b); }); tags.forEach((e, i) => { if (i >= bots.length) e.style.display = 'none'; }); }
     if (def.tops) bots.forEach((b, i) => { b.top = def.tops[i] || b.top; });
@@ -24,7 +25,8 @@
   }
   function end() {
     const m = M, k = keep; M = keep = null; try { if (m.end) m.end(); } catch (e) { console.warn('mode end', e); }
-    LAPS = k.laps; ALL.splice(0, ALL.length, ...k.all); k.names.forEach((n, i) => { names[i] = n; }); setMode(k.duel); ALL.forEach((b, i) => { b.top = k.tops[i]; }); mb.textContent = k.label; document.body.classList.remove('solo');
+    LAPS = k.laps; ALL.splice(0, ALL.length, ...k.all); names.splice(0, names.length, ...k.names); setMode(k.duel); ALL.forEach((b, i) => { b.top = k.tops[i]; }); mb.textContent = k.label; document.body.classList.remove('solo');
+    if (m.map && typeof m.map === 'object') loadMap(mapNow());
   }
   /** Finish now, wherever the car is (for races against the clock). */
   function finish() { LAPS = 0; lapN = 0; prog = Math.max(prog, 0); }
@@ -73,7 +75,7 @@ body.res-on #mtoast{bottom:auto!important;top:calc(14px + var(--t))}body.solo #h
   // ---- events page --------------------------------------------------------------------------
   const extra = [];
   /** The tabs of the Events page, and the cards on each in the order they are shown. f == null shows a locked card. */
-  const groups = { Races: ['Career', 'Circuit Race', 'Time Trial', 'Quick Race'], Rivals: ['Call a Rival', 'Two-Car Duel', 'Drag Race', 'Boss: OMEN'], Action: ['Gun Race', 'Stadium Battle', 'Police Chase', 'Highway Battle'] };
+  const groups = { Races: ['Career', 'Circuit Race', 'Grand Prix', 'Time Trial', 'Quick Race'], Rivals: ['Call a Rival', 'Two-Car Duel', 'Drag Race', 'Boss: OMEN'], Action: ['Gun Race', 'Stadium Battle', 'Police Chase', 'Highway Battle'] };
   function cards(base, tab) {
     const all = new Map(base.map((c) => [c[0], c])); all.set('Quick Race', ['Quick Race', 'One lap, one rival, about a minute. The phone rings halfway.', '1 VS 1  |  1 LAP', () => start(FIRST)]);
     for (const f of extra) { const c = f(); all.set(c[0], c); }

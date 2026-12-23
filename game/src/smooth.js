@@ -129,6 +129,12 @@
     if (b.far.geometry !== g) b.far.geometry = g; if (b.far.parent !== b.g) b.g.add(b.far); return b.far;
   }
 
+  /** Make a car's lighter versions now, before a race that will show many of them. */
+  function ready(b) {
+    const all = (it) => { while (!it.next().done); }, L = parts(b); for (const q of L) if (q.big && !lows.has(q.full)) all(simplify(q.full));
+    b.sigT = L; b.sig = sig(b, L); if (!made.has(b.sig)) { let g = null; try { const it = build(b, L); let r; do r = it.next(); while (!r.done); g = r.value; } catch (e) {} made.set(b.sig, g); } if (PLAINCAR) farMesh(b, L);
+  }
+
   // ---- parts of one material joined, for cars seen from outside. The parts stay where they are, on no layer.
   const joins = new Map(), usual = X.Material ? X.Material.prototype.onBeforeCompile : null;
   const local = (o, m) => { const M = new X.Matrix4(); for (let q = o; q && q !== m; q = q.parent) { q.updateMatrix(); M.premultiply(q.matrix); } return M; };
@@ -174,10 +180,10 @@
     const on = !garage && !sun.castShadow; if (!soft) {
       if (!on) return; const c = document.createElement('canvas'); c.width = 64; c.height = 128; const g = c.getContext('2d'), im = g.createImageData(64, 128);
       for (let y0 = 0; y0 < 128; y0++) for (let x0 = 0; x0 < 64; x0++) { const u = Math.abs(x0 - 31.5) / 32, w = Math.abs(y0 - 63.5) / 64, d = Math.pow(Math.pow(u, 4) + Math.pow(w, 5), .22), a = Math.max(0, Math.min(1, (1 - d) / .42)); im.data[(y0 * 64 + x0) * 4 + 3] = 175 * a * a * (3 - 2 * a); }
-      g.putImageData(im, 0, 0); soft = new X.InstancedMesh(new X.PlaneGeometry(2.7, 5.5).rotateX(-Math.PI / 2), new X.MeshBasicMaterial({ map: new X.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), 12); soft.frustumCulled = false; soft.renderOrder = 1; S.add(soft);
+      g.putImageData(im, 0, 0); soft = new X.InstancedMesh(new X.PlaneGeometry(2.7, 5.5).rotateX(-Math.PI / 2), new X.MeshBasicMaterial({ map: new X.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), 17); soft.frustumCulled = false; soft.renderOrder = 1; S.add(soft);
     }
     soft.visible = on; if (!on) return; let n = 0;
-    const put1 = (o) => { if (n < 12) { const up = o.userData.lift || 0, q = up ? (level = level || new X.Quaternion()).setFromAxisAngle(Y1 = Y1 || new X.Vector3(0, 1, 0), o.rotation.y) : o.quaternion; spot.set(0, .035 - up, 0).applyQuaternion(q).add(o.position); flat.compose(spot, q, one); soft.setMatrixAt(n++, flat); } };
+    const put1 = (o) => { if (n < 17) { const up = o.userData.lift || 0, q = up ? (level = level || new X.Quaternion()).setFromAxisAngle(Y1 = Y1 || new X.Vector3(0, 1, 0), o.rotation.y) : o.quaternion; spot.set(0, .035 - up, 0).applyQuaternion(q).add(o.position); flat.compose(spot, q, one); soft.setMatrixAt(n++, flat); } };
     if (car.visible) put1(car); for (const b of bots) if (b.g.visible && b.g.position.distanceToSquared(cam.position) < 6400) put1(b.g);
     soft.count = n; soft.instanceMatrix.needsUpdate = true;
   }
@@ -189,7 +195,7 @@
     const part = Object.create(S); let one = null; part.traverse = (f) => f(one);
     for (const o of list) { yield; while (run && !garage) yield 1; one = o; R.compile(part, cam); }
     // Then look each one up, one a frame: where the phone cannot say whether a shader is ready, this is where it waits.
-    for (const p of [...R.info.programs]) { for (let i = 0; i < 200 && !p.ready(); i++) yield 1; p.getUniforms(); p.getAttributes(); yield 1; }
+    for (const p of [...R.info.programs]) { for (let i = 0; i < 200 && R.info.programs.includes(p) && !p.ready(); i++) yield 1; if (!R.info.programs.includes(p)) continue; p.getUniforms(); p.getAttributes(); yield 1; }
     // And draw each once, very small, just before the real picture is drawn over it: that sends its shape and
     // pictures to the graphics chip and readies it for this exact kind of drawing.
     part.autoUpdate = false; part.background = null; part.onBeforeRender = part.onAfterRender = () => {};
@@ -211,7 +217,7 @@
     const seenM = new Set(), list = []; S.traverse((o) => { for (const m of o.material ? [].concat(o.material) : []) { const k = m.uuid + (o.isInstancedMesh ? 'i' : '') + (o.isSkinnedMesh ? 's' : ''); if (!seenM.has(k)) { seenM.add(k); list.push(o); } } });
     const part = Object.create(S); let one = null; part.traverse = (f) => f(one);
     for (const o of list) { yield; if (!garage) return; const v = G0.visible; one = o; G0.visible = true; try { R.compile(part, cam); } finally { G0.visible = v; } }
-    for (const p of [...R.info.programs]) { for (let i = 0; i < 200 && !p.ready(); i++) yield 1; p.getUniforms(); p.getAttributes(); yield 1; }
+    for (const p of [...R.info.programs]) { for (let i = 0; i < 200 && R.info.programs.includes(p) && !p.ready(); i++) yield 1; if (!R.info.programs.includes(p)) continue; p.getUniforms(); p.getAttributes(); yield 1; }
   }
   let warmed = 0;
 
@@ -230,8 +236,10 @@
   }
 
   let tick = 0;
-  function cars() {
-    const k = bots.length && tick % bots.length, b = bots[k]; if (!b || !b.g.visible) return;
+  /** One rival a frame, two when the field is big. */
+  function cars() { one2(tick); if (bots.length > 6) one2(tick + (bots.length >> 1)); }
+  function one2(t) {
+    const k = bots.length && t % bots.length, b = bots[k]; if (!b || !b.g.visible) return;
     const d = b.g.position.distanceTo(cam.position) * (cam.fov ? cam.fov / 60 : 1), near = garage || (typeof cer !== 'undefined' && cer);
     const L = parts(b), F = PLAINCAR && farMesh(b, L), rank2 = bots.reduce((n, o) => n + (o !== b && o.g.visible && o.g.position.distanceToSquared(cam.position) < b.g.position.distanceToSquared(cam.position) ? 1 : 0), 0),
       // In a bunch only the nearest rivals are worth all their parts; the picture would stutter exactly when it is busiest.
@@ -254,5 +262,5 @@
     if (tick % 45 === 0) shade();
   }
   if (typeof btn === 'function' && typeof $ === 'function' && $('m')) { const name = () => 'Frame rate: ' + (only30 ? 'Steady 30' : 'Auto'), q = btn('Frame rate', $('m'), () => { only30 = !only30; put('apex-rate', only30 ? '30' : 'auto'); if (!only30) { half = false; put('apex-half', 0); } best = -1; lock = 0; clear(); q.textContent = name(); }); q.textContent = name(); }
-  window.smooth = { frame: each, skip, covered, get warm() { return warmed === 2; }, arena(G0) { slices.push(warmArena(G0)); }, thin, judge, get steady() { return slowly(); }, get refresh() { return refresh; }, get level() { return at; }, get levels() { return list; }, get base() { return base; }, get waiting() { return asked.size; } };
+  window.smooth = { frame: each, ready, skip, covered, get warm() { return warmed === 2; }, arena(G0) { slices.push(warmArena(G0)); }, thin, judge, get steady() { return slowly(); }, get refresh() { return refresh; }, get level() { return at; }, get levels() { return list; }, get base() { return base; }, get waiting() { return asked.size; } };
 })();

@@ -76,6 +76,14 @@
     #coCard .tr div{font-size:12px;line-height:1.3}
     #coCard .tr .me{color:#9fd0ff;text-align:right}
     #coCard .rec{font-size:11px;opacity:.7;margin-top:6px}
+    /* In a race on a phone: a flat strip, words on the left and answers on the right. fit() finds it a place. */
+    #coCard.slim{right:auto;transform:none!important;box-sizing:border-box;width:max-content;max-width:min(370px,46%);padding:6px 8px 6px 11px;border-radius:12px;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;align-items:center}
+    #coCard.slim>*{grid-column:1/-1;margin-top:0!important}#coCard.slim .who{font-size:13px;gap:6px}#coCard.slim .ico{font-size:14px}
+    #coCard.slim .st{font-size:11px}#coCard.slim .ln{font-size:12px;line-height:1.25}#coCard.slim .tr div{font-size:12px}#coCard.slim .tr div:not(:nth-last-child(-n+2)){display:none}
+    #coCard.slim.ask .who,#coCard.slim.ask .ln{grid-column:1}#coCard.slim.ask .st,#coCard.slim.ask .memo,#coCard.slim .rec{display:none}
+    #coCard.slim .ch{grid-column:2;grid-row:1/span 2;gap:6px}#coCard.slim .ch button{flex:none;min-width:72px;min-height:48px;padding:4px 8px;font-size:13px;font-weight:700}
+    body.arena-on.arena-tch #coCard.slim{width:max-content;right:auto;max-height:none;overflow:visible}
+    #coCard.slim .ttl{font-size:16px}#coCard.slim .tx{font-size:11.5px;line-height:1.25}
     #coSet .recs{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:10px 0 2px}
     #coSet .recs div{background:#0a1220;border:1px solid #ffffff1a;border-radius:8px;padding:6px 4px;text-align:center;font-size:10px;letter-spacing:.3px}
     #coSet .recs b{display:block;font-size:15px;margin-top:2px}`;
@@ -207,10 +215,34 @@
   label();
 
   // ---- card states ------------------------------------------------------------
+  let demoOn = false; const spot = () => window.CONTROLS && CONTROLS.place.card;      // [x, y, size]: where the player put the card's middle, as shares of the screen
   function showCard(cls, html, holdSec) {
-    card.className = (cls || '') + (inGarage() ? ' gar' : ''); card.innerHTML = html; card.style.display = 'block';
+    card.className = (cls || '') + (inGarage() ? ' gar' : ''); card.innerHTML = html; const slim = touch && !inGarage() && (demoOn || !!spot() || !document.body.classList.contains('arena-on'));
+    card.classList.toggle('slim', slim); card.classList.toggle('ask', !!card.querySelector('.ch')); card.style.display = slim ? 'grid' : 'block'; card.style.left = card.style.top = card.style.scale = ''; if (slim) fit();
     S.hideAt = holdSec ? performance.now() + holdSec * 1000 : 0;
   }
+  /** The adjuster shows a full-size sample to move about, unless a call is up already. */
+  function demo(on) {
+    if (on) { demoOn = card.style.display === 'none' || !card.style.display; if (demoOn) showCard('', `${who({ rival: 'VOLT' }, '')}<div class="ln">“This is where your rivals talk to you. Put it wherever suits your hands.”</div><div class="ch"><button>1 · Bluff!</button><button>2 · Bring it</button></div>`); else if (touch && !inGarage()) { card.classList.add('slim'); card.style.display = 'grid'; } fit(); }
+    else if (demoOn) { demoOn = false; card.style.display = 'none'; card.innerHTML = ''; }
+  }
+  /** The player's own place for the strip if they chose one. Otherwise put it where it covers no button or read-out: under the pause button if that is free, else the nearest place, never over the car. */
+  function fit() {
+    if (!card.classList.contains('slim') || card.style.display === 'none' || !window.CONTROLS) return;
+    const W = stage.clientWidth, H = stage.clientHeight, w = card.offsetWidth, h = card.offsetHeight, my = spot();
+    if (my) {
+      const s = Math.min(my[2], (W - 8) / w, (H - 8) / h), at = (c, all, half) => Math.max(half + 4, Math.min(all - half - 4, c * all));
+      card.style.scale = s === 1 ? '' : s; card.style.left = at(my[0], W, w * s / 2) - w / 2 + 'px'; card.style.setProperty('top', at(my[1], H, h * s / 2) - h / 2 + 'px', 'important'); return;
+    }
+    card.style.scale = ''; const bs = CONTROLS.boxes(); let best = null;
+    for (let y = 6; y + h <= H * .5; y += 4) for (let x = 6; x + w <= W - 6; x += 8) {
+      let n = Math.hypot(x + w / 2 - W * .74, (y + h / 2 - H * .27) * 1.5);
+      for (const b of bs) n += 40 * Math.sqrt(Math.max(0, Math.min(b[0] + b[2] + 5, x + w) - Math.max(b[0] - 5, x)) * Math.max(0, Math.min(b[1] + b[3] + 5, y + h) - Math.max(b[1] - 5, y)));
+      if (!best || n < best[0]) best = [n, x, y];
+    }
+    if (best) { card.style.left = best[1] + 'px'; card.style.setProperty('top', best[2] + 'px', 'important'); }
+  }
+  addEventListener('resize', () => setTimeout(fit, 60)); setInterval(fit, 400);      // the view, the map or the buttons may have moved
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const AV = { NEONDAY: '#d6249f', FRACTAL: '#2a7de1', KADA: '#e8761f', ORBIT: '#6b4de6', VOLT: '#1fa37a', OMEN: '#b0121b' };
   const who = (c, st) => c.garage ? `<div class="who"><span class="av" style="background:${AV[c.rival] || '#555'}">${esc(c.rival[0])}</span>
@@ -220,7 +252,8 @@
   // ---- trigger ----------------------------------------------------------------------
   function pickRival() {
     let best = 0, bd = 1e9;
-    bots.forEach((b, i) => { const d = Math.abs(b.p - prog); if (d < bd) { bd = d; best = i; } });
+    // Only drivers with a character ring; a big field has others in it.
+    bots.forEach((b, i) => { const d = Math.abs(b.p - prog); if (d < bd && !b.extra) { bd = d; best = i; } });
     if (typeof duel !== 'undefined' && duel) best = 0;
     return { i: best, name: names[best], context: bots[best].p > prog ? 'ahead' : 'behind' };
   }
@@ -350,7 +383,7 @@
       if (S.active !== c || c.status !== 'ringing') return;
       if (onHold(c)) { c.waiting = talk; return; }          // paused: the rival waits for the player to come back
       c.status = 'talking'; hush();
-      showCard('', who(c, 'On the line' + (c.sub ? ' · ' + c.sub : '')) + (c.memo ? `<div class="ln" style="opacity:.75">“${esc(c.memo)}”</div>` : '') + `<div class="ln">“${esc(m.line)}”</div>
+      showCard('', who(c, 'On the line' + (c.sub ? ' · ' + c.sub : '')) + (c.memo ? `<div class="ln memo" style="opacity:.75">“${esc(c.memo)}”</div>` : '') + `<div class="ln">“${esc(m.line)}”</div>
         <div class="ch"><button data-c="bluff">1 · Bluff!</button><button data-c="accept">2 · Bring it</button></div>`);
       card.querySelectorAll('[data-c]').forEach(b => b.onpointerdown = e => { e.stopPropagation(); answer(c, b.dataset.c); });
       c.say = () => { speak(`${m.intro} ${m.line}`, m.rival); c.deadline = performance.now() + 9000 + (m.line.length + (c.memo || '').length) * 45; };
@@ -483,5 +516,5 @@
     requestAnimationFrame(tick);
   }
   requestAnimationFrame(tick);
-  window.callout = { fire, callRival, arenaCall, garageCall, hangUp, showCard, speak, card, who, esc, state: S, mode: effectiveMode };
+  window.callout = { fire, callRival, arenaCall, garageCall, hangUp, showCard, demo, fit, speak, card, who, esc, state: S, mode: effectiveMode };
 })();

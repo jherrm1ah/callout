@@ -18,6 +18,7 @@
     4: [{ k: 'jump', u: .605, o: 7.4, w: 2.8, train: 1 }],
     5: [{ k: 'train', u: .745 }],
   };
+  const sites = () => (window.MAPTH && MAPTH.sites) || SITES[map()] || [];
   const trainOn = () => !!(window.MODES && MODES.on && MODES.on.train), map = () => MAPS.indexOf(window.MAPTH) < 0 ? 0 : MAPS.indexOf(window.MAPTH);
   const off = () => garage || (window.arena && arena.on) || (window.MODES && MODES.on && /^(drag|highway|police)$/.test(MODES.on.id));
 
@@ -112,11 +113,11 @@
   function build() {
     if (W) { S.remove(W.root); const seen = new Set(); W.root.traverse((o) => { if (!o.isMesh) return; o.geometry.dispose(); if (!seen.has(o.material)) { seen.add(o.material); if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); }
     W = { root: new X.Group(), list: [], cars: [], blink: [], glow: [], steel: std({ color: 0xc8ccd0, metalness: .8, roughness: .4 }) }; const t = trainOn();
-    for (const q of SITES[map()] || []) { const s = Object.assign({}, q); if (s.k === 'train' || s.train && t) { if (!t) continue; s.k = 'train'; } W.list.push(s); (s.k === 'jump' ? addJump : s.k === 'train' ? addTrain : s.k === 'loop' ? addLoop : s.k === 'sky' ? addSky : addTunnel)(W.root, s); }
+    for (const q of sites()) { const s = Object.assign({}, q); if (s.k === 'train' || s.train && t) { if (!t) continue; s.k = 'train'; } W.list.push(s); (s.k === 'jump' ? addJump : s.k === 'train' ? addTrain : s.k === 'loop' ? addLoop : s.k === 'sky' ? addSky : addTunnel)(W.root, s); }
     // Posts and rails standing where a road crosses would show through; everything here is one group, so a map change takes it all.
     S.add(W.root); if (typeof track !== 'undefined') track = null;
   }
-  const want = () => map() + (trainOn() ? 't' : '') + len.toFixed(1);
+  const want = () => (window.MAPTH && MAPTH.sites ? MAPTH.n : map()) + (trainOn() ? 't' : '') + len.toFixed(1);
   const lm0 = loadMap; window.loadMap = function (i) { const r = lm0.apply(this, arguments); key = want(); build(); return r; };
   const clear = () => { Object.assign(me, { H: 0, vy: 0, air: false, t: 0, pitch: 0, loop: null, sky: null, skip: null, on: null, from: null, spin: null, roll: 0, up: 0, lap: 0 }); me.told.clear(); cam.up.set(0, 1, 0); };
   const reset0 = reset; reset = function () { const r = reset0.apply(this, arguments); clear(); if (key !== want()) { key = want(); build(); } return r; };
@@ -223,7 +224,7 @@
   })(0);
   /** Where to put something on the road: the first place from u on with no ramp, loop or deck over the next `long` metres. */
   const LONG = { jump: [25, 12], train: [28, 40], loop: [12, 42], sky: [15, 245] };
-  function free(u, long) { for (let n = 0; n < 40; n++, u += .01) { const a = (((u % 1) + 1) % 1) * len; if (!(SITES[map()] || []).some((s) => { if (!LONG[s.k]) return false; const d = ((s.u * len - a + len * 1.5) % len) - len / 2; return d - LONG[s.k][0] < (long || 3) && d + LONG[s.k][1] > -3; })) break; } return ((u % 1) + 1) % 1; }
+  function free(u, long) { for (let n = 0; n < 40; n++, u += .01) { const a = (((u % 1) + 1) % 1) * len; if (!sites().some((s) => { if (!LONG[s.k]) return false; const d = ((s.u * len - a + len * 1.5) % len) - len / 2; return d - LONG[s.k][0] < (long || 3) && d + LONG[s.k][1] > -3; })) break; } return ((u % 1) + 1) % 1; }
   /** Where the steering help should take the car: the middle of the road, or the ramp the driver is already heading for. */
   function aim() {
     if (!playing()) return 0; if (me.sky) return side(); if (me.air) return clamp(side(), -7.6, 7.6); const p = here(), o = side();

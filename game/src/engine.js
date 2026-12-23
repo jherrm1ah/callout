@@ -245,15 +245,17 @@
         L.upX.value = up.x; L.upY.value = up.y; L.upZ.value = up.z; }
       else { L.setPosition(pos.x, pos.y, pos.z); L.setOrientation(fw.x, fw.y, fw.z, up.x, up.y, up.z); }
     }
-    for (const b of bots) {
+    // In a big field only the nearest are given a voice; a phone cannot sing them all.
+    const near = cam && bots.length > 6 ? bots.slice().sort((a, b) => a.g.position.distanceToSquared(cam.position) - b.g.position.distanceToSquared(cam.position)).slice(0, 5) : bots;
+    for (const b of near) {
       if (!b || !b.g) continue;
       live.add(b);
-      let r = rv.get(b);
+      let r = rv.get(b); if (r) r.gone = 0;
       const bi = Math.max(0, all.indexOf(b));
       if (r && r.key !== rivalKey(b, bi)) { dropVoice(r); r = null; } // a friend took this car over, or handed it back
       if (!r) { r = rivalVoice(b, bi); rv.set(b, r); }
       const o = b.g.position;
-      if (r.prev) { const k = Math.min(1, dt * 8); r.vel.x += ((o.x - r.prev.x) / dt - r.vel.x) * k; r.vel.y += ((o.y - r.prev.y) / dt - r.vel.y) * k; r.vel.z += ((o.z - r.prev.z) / dt - r.vel.z) * k; }
+      if (r.prev && dt > 0) { const k = Math.min(1, dt * 8); r.vel.x += ((o.x - r.prev.x) / dt - r.vel.x) * k; r.vel.y += ((o.y - r.prev.y) / dt - r.vel.y) * k; r.vel.z += ((o.z - r.prev.z) / dt - r.vel.z) * k; }
       r.prev = { x: o.x, y: o.y, z: o.z };
       if (r.pan.positionX) { r.pan.positionX.setTargetAtTime(o.x, t, .02); r.pan.positionY.setTargetAtTime(o.y + .5, t, .02); r.pan.positionZ.setTargetAtTime(o.z, t, .02); }
       else r.pan.setPosition(o.x, o.y + .5, o.z);
@@ -268,7 +270,7 @@
       }
       r.dop += (dop - r.dop) * Math.min(1, dt * 10);
       // Engine state from its speed: gear bands and throttle from acceleration.
-      const sp = Math.abs(b.v || 0), acc = (sp - r.sp) / dt; r.sp = sp;
+      const sp = Math.abs(b.v || 0), acc = dt > 0 ? (sp - r.sp) / dt : 0; r.sp = sp;
       r.thr = acc > -1.5;
       let gi = 1; while (sp > SHIFT[gi] && gi < SHIFT.length - 1) gi++;
       const band = (sp - SHIFT[gi - 1]) / (SHIFT[gi] - SHIFT[gi - 1]), rpm = r.p.electric ? Math.min(1, sp / 85) : Math.min(1, .3 + band * .65 + (gi === 1 ? 0 : .05));
@@ -287,7 +289,7 @@
       }
     }
     // Cars removed from the race (duel mode) fall silent.
-    for (const [b, r] of rv) if (!live.has(b)) { r.out.gain.setTargetAtTime(0, t, .05); r.rushG.gain.setTargetAtTime(0, t, .05); }
+    for (const [b, r] of rv) if (!all.includes(b)) { dropVoice(r); rv.delete(b); } else if (!live.has(b)) { r.gone = (r.gone || 0) + dt; if (bots.length > 6 && r.gone > .4) { dropVoice(r); rv.delete(b); continue; } r.out.gain.setTargetAtTime(0, t, .05); r.rushG.gain.setTargetAtTime(0, t, .05); }
   }
 
   const orig = sound;
