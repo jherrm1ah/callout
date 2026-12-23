@@ -448,7 +448,7 @@ const T=THREE,V=T.Vector3;
 const gl=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.35,'rgba(255,255,255,.5)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,64,64);const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;return t})();
 const am=()=>new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.8,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide});
 const cone=(r,h)=>{const ge=new T.ConeGeometry(r,h,14,1,true);ge.translate(0,h/2,0);ge.rotateX(-Math.PI/2);return ge};
-const PAL={fire:[0xe02a00,0xff8a14,0xffe9b0,0xff6a20],blue:[0x0a24ff,0x1760ff,0x7fc0ff,0x2470ff]},OP={fire:[.8,.72,.5,.85],blue:[.95,.6,.34,.75]},rc=new T.Raycaster();
+const PAL={fire:[0xe02a00,0xff8a14,0xffe9b0,0xff6a20],blue:[0x0a24ff,0x1760ff,0x7fc0ff,0x2470ff],wyrm:[0xc01000,0xff5a0a,0xffd08a,0xff4010],tempest:[0x8fa4bc,0xdfeeff,0xffffff,0xcfe4ff],ronin:[0x8a0008,0xff1a10,0xffb0a0,0xff2a18]},OP={wyrm:[.9,.75,.5,.9],tempest:[.7,.6,.5,.8],ronin:[.95,.75,.45,.9],fire:[.8,.72,.5,.85],blue:[.95,.6,.34,.75]},rc=new T.Raycaster();
 function rear(x,y){car.updateMatrixWorld(true);rc.set(car.localToWorld(new V(x,y,-7)),new V(0,0,1).transformDirection(car.matrixWorld));
 const h=rc.intersectObjects(bodyM.children,true).filter(t=>t.object.material&&!t.object.userData.add&&!t.object.material.transparent);return h.length?car.worldToLocal(h[0].point.clone()).z:-2.25}
 function mk(id){const g=new T.Group(),pts=[];g.userData.f=[];
@@ -459,7 +459,7 @@ const FX={};let k=0,t0=performance.now();
 window.nitroFx=()=>{const now=performance.now(),dt=Math.min(.05,(now-t0)/1000);t0=now;const on=!!(K.nitro&&nitro>0||window.STUNT&&STUNT.flame());k+=((on?1:0)-k)*Math.min(1,dt*(on?14:6));
 const key=curCar+'|'+(bodyM?bodyM.uuid:'');if(!FX[key]&&bodyM){for(const q in FX){car.remove(FX[q]);delete FX[q]}FX[key]=mk(curCar)}
 const g=FX[key];if(!g)return;g.visible=k>.03;if(k<.03)return;
-const tier=UP.nitro>0?'blue':'fire';if(g.userData.tier!=tier){g.userData.tier=tier;for(const f of g.userData.f){const p=f.userData.p,c=PAL[tier];for(let i=0;i<3;i++)p[i].material.color.setHex(c[i]);p[3].material.color.setHex(c[3])}}
+const tier=window.MYTHIC&&MYTHIC.flame()||(UP.nitro>0?'blue':'fire');if(g.userData.tier!=tier){g.userData.tier=tier;for(const f of g.userData.f){const p=f.userData.p,c=PAL[tier];for(let i=0;i<3;i++)p[i].material.color.setHex(c[i]);p[3].material.color.setHex(c[3])}}
 const ps=Math.min(2,.9+.22*UP.nitro),R=Math.random;for(const f of g.userData.f){const p=f.userData.p,a=.8+R()*.4;const w1=a*1.35,L=k*ps*.72;p[0].scale.set(w1,w1,L*(.8+R()*.5));p[1].scale.set(w1,w1,L*(.75+R()*.5));p[2].scale.set(w1,w1,L*(.7+R()*.6));
 const s=(.5+R()*.2)*(.5+k)*ps;p[3].scale.set(s,s,1);p[3].position.z=.05;p.forEach((m,i)=>{m.material.opacity=Math.min(1,k*1.1)*OP[g.userData.tier][i]})}};
 })();

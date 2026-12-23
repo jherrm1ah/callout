@@ -4,7 +4,7 @@
 // Exposes window.SKINS.
 (() => {
   if (!window.SKINDATA || !window.CARLAB || !window.LOOKS || typeof load !== 'function') return;
-  const D = window.SKINDATA, X = THREE, LAB = window.CARLAB, RED = '#d6201f', DEEP = '#8f0d0c', WHITE = '#f1f2f3', INK = '#0b0b0d', GRAPH = '#26282c', STEEL = '#8d9096', PI2 = Math.PI * 2;
+  const D = window.SKINDATA, MY = window.MYTHICDATA, any = (id) => D.of(id) || MY.of(id), X = THREE, LAB = window.CARLAB, RED = '#d6201f', DEEP = '#8f0d0c', WHITE = '#f1f2f3', INK = '#0b0b0d', GRAPH = '#26282c', STEEL = '#8d9096', PI2 = Math.PI * 2;
 
   // ---- artwork, in metres: x -2.4 (tail) to 2.4 (nose), y -1.9 to 1.9. The top is |y| < 1, the sides hang from |y| = 1
   // down to the sills at 1.9; wheels sit at x = +-1.36, |y| = 1.54.
@@ -118,8 +118,9 @@
     return t; }
 
   /** Skin on (or, with no id, off) for one car. U: its paint's switches; paints(f): calls f with each paint material. */
-  function put(U, id, full, paints) {
-    if (!U || !U.sk) return; const s = id && ART[id] && D.of(id); if (!s) { U.sk.value.set(0, 0, 0); return; }
+  function put(U, id, full, paints, lvl) {
+    if (!U || !U.sk) return; U.my.value.set(0, 0, 0, 0); if (!MY.of(id)) U.myC.value.setRGB(0, 0, 0); const s = id && ART[id] && any(id); if (!s) { U.sk.value.set(0, 0, 0); return; }
+    if (MY.of(id)) { lvl = lvl || MYTHIC.level(id); s.fx = [lvl > 4 ? .35 : 0, 0, 0]; if (lvl > 1) { const q = id + (lvl > 4 ? '5' : '') + '~'; U.myM.value = tex(q, full); U.my.value.set(...MYTHIC.beat(id, lvl)); } U.myC.value.setRGB(...s.hue); if (lvl > 4) id += '5'; }
     U.skM.value = tex(id, full); U.sk.value.set(1, s.fx[0], s.fx[1]); U.skS.value.set(s.fx[2] || 0); if (U.liv) U.liv.value = 0;
     if (paints) paints((m) => { [m.roughness, m.metalness, m.clearcoat] = s.fin; if (m.roughnessMap || m.metalnessMap) { m.roughnessMap = m.metalnessMap = null; } m.needsUpdate = true; });
   }
@@ -128,16 +129,16 @@
 
   // ---- what the player owns
   const st = (() => { try { const s = JSON.parse(load('apex-skins') || '{}'); return { own: Array.isArray(s.own) ? s.own.filter((i) => D.of(i)) : [], fresh: Array.isArray(s.fresh) ? s.fresh.filter((i) => D.of(i)) : [] }; } catch (e) { return { own: [], fresh: [] }; } })();
-  const keep = () => save('apex-skins', JSON.stringify(st)), own = (id) => st.own.includes(id), today = () => window.DAILY ? DAILY.dayOf(new Date()) : '';
+  const keep = () => save('apex-skins', JSON.stringify(st)), own = (id) => MY.of(id) ? MYTHIC.lv(id) > 0 : st.own.includes(id), today = () => window.DAILY ? DAILY.dayOf(new Date()) : '';
   function add(id) { if (!D.of(id) || own(id)) return false; st.own.push(id); st.fresh.push(id); keep(); return true; }
   const seen = (id) => { if (!st.fresh.includes(id)) return; st.fresh = st.fresh.filter((i) => i !== id); keep(); };
   /** Pays for a skin. Says how many coins are missing, 0 when it is bought. */
   function buy(id) { const p = D.price(id, today()); if (!D.of(id) || own(id) || !D.of(id).price) return -1; if (credits < p) return p - credits; WALLET.take('coins', p, 'skin ' + id); add(id); return 0; }
 
   // ---- on the player's car. trying: a skin that is only being looked at; it never leaves the Vault or the Market
-  let trying = null; const worn = () => D.of(cfg.Skin) ? cfg.Skin : '', shown = () => trying == null ? worn() : trying;
+  let trying = null; const worn = () => any(cfg.Skin) && (D.of(cfg.Skin) || own(cfg.Skin)) ? cfg.Skin : '', shown = () => trying == null ? worn() : trying;
   const redo = () => { for (const k of ['Paint', 'Finish', 'Livery']) apply(k); };
   function look(id) { if (trying === id) return; trying = id; redo(); }
   function wear(id) { trying = null; if (id) cfg.Skin = id; else delete cfg.Skin; seen(id); redo(); store(); }
-  window.SKINS = { D, LIST: D.LIST, of: D.of, own, add, buy, put, sheet, tex, seen, look, wear, worn, shown, today, st, get trying() { return trying; }, price: (id) => D.price(id, today()), deal: () => D.deal(today()) };
+  window.SKINS = { D, LIST: D.LIST, of: any, redo, ART, pen: { RED, WHITE, INK, rng, bg, grad, poly, line, both, decal, brush, spots, leaf }, own, add, buy, put, sheet, tex, seen, look, wear, worn, shown, today, st, get trying() { return trying; }, price: (id) => D.price(id, today()), deal: () => D.deal(today()) };
 })();

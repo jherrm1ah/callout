@@ -45,7 +45,7 @@ body.res-on #stage>:not(.gl):not(#rs):not(#coCard):not(.keep){visibility:hidden}
   function results() {
     const X = window.MODES && MODES.result ? MODES.result(rank(), laps) : null;
     on = true; settled = 0; const place = rank(), D = window.garageCall && garageCall.duel, two = bots.length === 1;
-    rs.innerHTML = ''; rs.className = 'on' + (place === 1 ? ' win' : ''); document.body.classList.add('res-on');
+    rs.innerHTML = ''; rs.className = 'on' + (place === 1 ? ' win' : ''); if (window.MYTHIC && MYTHIC.star()) rs.animate([{ opacity: 0 }, { opacity: 0, offset: .8 }, { opacity: 1 }], 3000); // a Mythic win is seen first document.body.classList.add('res-on');
     const box = el('div', 'in', rs), hd = el('div', 'hd', box); hd.style.cssText = `width:max-content;max-width:${Math.round(stage.clientWidth * .66)}px`; const pl = X && X.badge ? el('div', 'pl', hd, X.badge) : el('div', 'pl', hd, 'P' + place); if (!(X && X.badge)) el('small', '', pl, '/' + (bots.length + 1));
     const tx = el('div', '', hd); el('div', 'tt', tx, X ? X.title : two ? (place === 1 ? 'Duel won' : 'Duel lost') : TITLES[place - 1] || 'Finished');
     const record = !X && !two && time > 10 && best0 != null && time < best0;

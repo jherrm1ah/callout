@@ -42,7 +42,7 @@
   // The car keeps its own bent copy of each panel that was hit, until the next race.
   const bent = new Map(), V = new X.Vector3(), W3 = new X.Vector3(), Mi = new X.Matrix4(), M1 = new X.Matrix4(), LIM = fewer ? 3 : 5;
   const inRoot = (o, root) => { M1.identity(); for (let q = o; q && q !== root; q = q.parent) { q.updateMatrix(); M1.premultiply(q.matrix); } return M1; };
-  const skip = (o, root, ws) => { for (let q = o; q && q !== root; q = q.parent) if (/^(gearkit|cargun)$/.test(q.name) || ws.includes(q) || !q.visible) return true; return false; };
+  const skip = (o, root, ws) => { for (let q = o; q && q !== root; q = q.parent) if (/^(gearkit|cargun|myth.*)$/.test(q.name) || ws.includes(q) || !q.visible) return true; return false; };
   // Metal folds rather than flows: ridges with a sharp top, running across each other.
   const fold = (u) => 1 - Math.abs(Math.sin(u)), crease = (a, b, c) => .5 + .42 * fold(a * 6.3 + b * 2.7 + c * 1.9) + .3 * fold(b * 7.1 - c * 5.2 - a * 2.3) + .14 * fold(c * 13 + a * 9);
   /** A panel's points as plain numbers: the car's own file packs some of them tightly. */

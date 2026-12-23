@@ -26,7 +26,7 @@
       if (!o.isMesh || !o.material || !/^Paint 1/.test(o.material.name)) return;
       const m = o.material = o.material.clone(), rel = new X.Matrix4().multiplyMatrices(par, o.matrixWorld); m.userData = { mine: true };
       m.onBeforeCompile = (sh) => {
-        sh.uniforms.uLiv = U.liv; sh.uniforms.uLivC = U.livC; sh.uniforms.uRel = { value: rel }; sh.uniforms.uSk = U.sk; sh.uniforms.uSkS = U.skS; sh.uniforms.uSkM = U.skM; sh.uniforms.uSkT = LAB.SKT;
+        sh.uniforms.uLiv = U.liv; sh.uniforms.uLivC = U.livC; sh.uniforms.uRel = { value: rel }; LAB.bindSkin(sh, U);
         sh.vertexShader = 'varying vec3 vP,vN;uniform mat4 uRel;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvP=(uRel*vec4(position,1.)).xyz;vN=normalize(mat3(uRel)*normal);');
         sh.fragmentShader = LAB.SKINHEAD + 'varying vec3 vP;uniform float uLiv;uniform vec3 uLivC;\nfloat ed(float d){float w=max(fwidth(d),.0008);return 1.-smoothstep(-w,w,d);}\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nfloat ax=abs(vP.x),skK=1.;\n' + LAB.LIVERY).replace('#include <lights_physical_fragment>', LAB.SKINFX);
       };
@@ -48,9 +48,12 @@
       if (!U) return; const l = L.Livery | 0; U.liv.value = l === 0 ? (con ? 1 : 0) : l - 1;
       if (con && l === 0) U.livC.value.setRGB(.42, .008, .006); else U.livC.value.set((OPT.LiveryCol[L.LiveryCol | 0] || OPT.LiveryCol[0])[1]);
     }
-    if (k === 'Aero') { if (con && i && t.m.userData.lateAero) t.m.userData.lateAero(); const f = t.m.userData.aero; if (f && t.m.userData.aeroK !== i) { t.m.userData.aeroK = i; f(AEROS[i]); } }
-    if (k === 'Wheels' && t.m.userData.whK !== i && (i || t.m.userData.whK)) {
-      t.m.userData.whK = i; const q = base0(t), kind = i ? KINDS[i] : con ? null : LAB.SPEC[t.id].wheel;
+    // A Mythic skin brings its own wheels at level 3 and its own wing at level 4.
+    const my = window.MYTHIC && (k === 'Aero' || k === 'Wheels') ? t.root === car ? MYTHIC.now() : MYTHICDATA.of(L.Skin) ? [L.Skin, L.My | 0] : null : null;
+    if (k === 'Aero') { const n = my && my[1] > 3 ? 1 : i; if (con && n && t.m.userData.lateAero) t.m.userData.lateAero(); const f = t.m.userData.aero; if (f && t.m.userData.aeroK !== n) { t.m.userData.aeroK = n; f(AEROS[n]); } }
+    const wh = my && my[1] > 2 ? my[0] : i;
+    if (k === 'Wheels' && t.m.userData.whK !== wh && (wh || t.m.userData.whK)) {
+      t.m.userData.whK = wh; const q = base0(t), kind = wh !== i ? wh : i ? KINDS[i] : con ? null : LAB.SPEC[t.id].wheel;
       t.wheels(LAB.wheelSet(kind, q));
     }
     if (k === 'Glow') {
@@ -84,11 +87,11 @@
   // ---- looks over the network
   const N1 = { Paint: 1, Finish: 1, Rims: 1, Calipers: 1, Tint: 1, Livery: 1, LiveryCol: 1, Wheels: 1, Aero: 1, Glow: 1 };
   const txt = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9 ]/g, '').slice(0, 8);
-  function look() { const o = { car: curCar }; for (const k in N1) if (cfg[k] != null) o[k] = cfg[k]; if (cfg.hex != null) o.hex = cfg.hex; if (window.SKINS && SKINS.worn()) o.Skin = SKINS.worn(); if (cfg.plate) o.plate = txt(cfg.plate); if (cfg.gear) o.gear = Object.assign({}, cfg.gear); if (window.ARMS) { o.gun = ARMS.gun(); o.skl = ARMS.skill(); } return o; }
+  function look() { const o = { car: curCar }; for (const k in N1) if (cfg[k] != null) o[k] = cfg[k]; if (cfg.hex != null) o.hex = cfg.hex; if (window.SKINS && SKINS.worn()) { o.Skin = SKINS.worn(); if (MYTHICDATA.of(o.Skin)) o.My = MYTHIC.shown(o.Skin); } if (cfg.plate) o.plate = txt(cfg.plate); if (cfg.gear) o.gear = Object.assign({}, cfg.gear); if (window.ARMS) { o.gun = ARMS.gun(); o.skl = ARMS.skill(); } return o; }
   function clean(d) {
     const o = {}; if (!d || typeof d !== 'object') return o; if (d.car === 'concept' || LAB.SPEC[d.car]) o.car = d.car;
     for (const k in N1) if (Number.isInteger(d[k]) && OPT[k][d[k]]) o[k] = d[k];
-    if (Number.isInteger(d.hex) && d.hex >= 0 && d.hex <= 0xffffff) o.hex = d.hex; o.plate = txt(d.plate); if (typeof d.Skin === 'string' && window.SKINS && SKINS.of(d.Skin)) o.Skin = d.Skin;
+    if (Number.isInteger(d.hex) && d.hex >= 0 && d.hex <= 0xffffff) o.hex = d.hex; o.plate = txt(d.plate); if (typeof d.Skin === 'string' && window.SKINS && SKINS.of(d.Skin)) { o.Skin = d.Skin; if (MYTHICDATA.of(d.Skin)) o.My = Math.max(1, MYTHICDATA.level(d.My)); }
     o.gear = {}; for (const k of ['shield', 'armour', 'ram', 'rack']) o.gear[k] = Math.max(0, Math.min(3, (d.gear || {})[k] | 0)); if (window.ARMS) { if (ARMS.isGun(d.gun)) o.gun = d.gun; if (ARMS.D.isSkill(d.skl)) o.skl = d.skl; } return o;
   }
   // Rebuild a rival's car as `id` and give it a look (already cleaned).
@@ -101,7 +104,7 @@
     if (L.Finish != null) { const f = OPT.Finish[L.Finish]; each(KEY.Finish, (m) => { m.roughness = f[1]; m.metalness = f[2]; m.clearcoat = f[3]; m.roughnessMap = m.metalnessMap = null; }); }
     if (L.Rims != null) each(KEY.Rims, (m) => { m.map = null; m.color.set(OPT.Rims[L.Rims][1]); });
     if (L.Calipers != null) each(KEY.Calipers, (m) => { m.map = null; m.color.set(OPT.Calipers[L.Calipers][1]); });
-    if (L.Skin && window.SKINS) SKINS.put(P.m.userData.U, L.Skin, false, (f) => each(KEY.Paint, f));
+    if (L.Skin && window.SKINS) SKINS.put(P.m.userData.U, L.Skin, false, (f) => each(KEY.Paint, f), L.My); if (window.MYTHIC) MYTHIC.fit(b.g, id, L.Skin, L.My);
     tintU(P.m, L.Tint); if (P.m.userData.plate && L.plate) P.m.userData.plate(L.plate);
   }
 

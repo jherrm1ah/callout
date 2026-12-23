@@ -1205,7 +1205,7 @@ ${choose('Weapon', A1.W.map((w) => w.id), A1.gun(), 'Weapons')}${choose('Skill',
     if (AR.over) return; AR.over = true;
     if (AR.team) return finishTeam();
     const st = standings(), place = st.indexOf(AR.F[0]) + 1, won = [900, 700, 550, 400, 300, 200][place - 1] || 0;
-    WALLET.give('coins', won, 'arena');
+    WALLET.give('coins', won, 'arena'); if (window.MYTHIC) MYTHIC.win(st[0].g || car);
     if (window.LEVEL) LEVEL.earn({ rivals: st.length - 1, place, ko: AR.F[0].ko });
     if (place === 1) say('ar_win', 4); else say('ar_lose', 4, { a: st[0].name, p: ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'][place - 1] });
     try { cheer = 1; } catch (e) {}
@@ -1226,7 +1226,7 @@ ${AR.net ? '' : '<button style="background:#fff;color:#121314" data-again>Battle
     // More team knockouts wins; level on knockouts, fewer wrecks wins; level on both, a draw.
     const res = h !== r ? (h > r ? 1 : -1) : teamDeaths('H') !== teamDeaths('R') ? (teamDeaths('H') < teamDeaths('R') ? 1 : -1) : 0;
     const won = Math.min(950, (res > 0 ? 600 : res === 0 ? 350 : 200) + me.ko * 40 + me.revs * 30);
-    WALLET.give('coins', won, 'arena');
+    WALLET.give('coins', won, 'arena'); if (window.MYTHIC && res) for (const f of st) if ((f.side === 'H') === (res > 0)) MYTHIC.win(f.g || car);
     if (window.LEVEL) LEVEL.earn({ rivals: 3, place: res > 0 ? 1 : res === 0 ? 2 : 3, ko: me.ko });
     say(res > 0 ? 'ar_team_win' : 'ar_team_lose', 4);
     try { cheer = 1; } catch (e) {}

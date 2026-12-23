@@ -205,7 +205,7 @@
   const SHOT = { // a: angle, r: distance, y: height, t: point looked at (car frame), fov
     home: { r: 6.8, y: .95, t: [0, .62, 0], fov: 42, dx: -.5, dy: .48 }, Cars: { r: 7.2, y: 1.45, t: [0, .55, 0], fov: 41, dx: .85, dy: -.42 }, Skins: { r: 6.4, y: 1.5, t: [0, .55, 0], fov: 41, dx: .5, dy: -.42 }, Body: { a: 2.55, r: 6.2, y: 1.55, t: [0, .65, -.3], fov: 41, dx: .95, dy: -.36 },
     Wheels: { a: 1.12, r: 4.3, y: .80, t: [.75, .42, 1.1], fov: 40, dx: .72, dy: -.20 }, Weapons: { a: .62, r: 4.7, y: 2.25, t: [0, 1.05, 0], fov: 40, dx: .45, dy: -.28 }, Skills: { r: 6.8, y: 1.45, t: [0, .55, 0], fov: 41, dx: .5, dy: -.42 },
-    Market: { r: 8.8, y: 1.6, t: [0, .55, 0], fov: 41, dx: 1.35, dy: -.12 }, Guns: { a: .62, r: 6.2, y: 2.5, t: [0, 1.0, 0], fov: 40, dx: .95, dy: -.05 }, Parts: { a: .45, r: 8.2, y: 2.3, t: [0, .5, .3], fov: 41, dx: 1.3, dy: -.1 } };
+    Mythic: { a: .82, r: 8.8, y: 1.9, t: [0, .7, 0], fov: 43, dx: 1.95, dy: -.12 }, Market: { r: 8.8, y: 1.6, t: [0, .55, 0], fov: 41, dx: 1.35, dy: -.12 }, Guns: { a: .62, r: 6.2, y: 2.5, t: [0, 1.0, 0], fov: 40, dx: .95, dy: -.05 }, Parts: { a: .45, r: 8.2, y: 2.3, t: [0, .5, .3], fov: 41, dx: 1.3, dy: -.1 } };
   const cur = {}; let shot = '', aim = null, zoom = 1, wasDrag = null, pinch = 0, built = false; const touches = new Map(), RT = new X.Vector3(), UPV = new X.Vector3(), PP = new X.Vector3(), TT = new X.Vector3();
   const setZoom = (z) => { zoom = Math.max(.55, Math.min(1.18, z)); };
   R.domElement.addEventListener('wheel', (e) => { if (garage) { e.preventDefault(); setZoom(zoom * Math.exp(e.deltaY * .0012)); idle = 0; } }, { passive: false });
