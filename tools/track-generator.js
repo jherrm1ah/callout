@@ -1,4 +1,4 @@
-const THREE=require('../node_modules/three');
+const THREE=require('../game/vendor/three.min.js');
 function run(spec,S0,unk){ // spec segments; unk=[i,j] indices of two straights to solve
  const pts=[];let x=0,z=-S0,h=0,dist=0;const add=()=>pts.push([x,z,dist]);add();
  for(const sg of spec){

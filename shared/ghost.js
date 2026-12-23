@@ -8,7 +8,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   const HZ = 5, U = .2, MAX_S = 400, MAX_LEN = 6000;
   // In the order of the game's maps, with each lap's length in metres.
-  const TRACKS = [['Coastline', 1675], ['Mesa Speedway', 3090], ['Alpine Switchbacks', 1815], ['Tokyo Streets', 2194], ['Redwood Rally', 2467], ['Railyard', 2939]].map(([n, len]) => ({ n, len }));
+  const TRACKS = [['Coastline', 1675], ['Mesa Speedway', 3090], ['Alpine Switchbacks', 1815], ['Tokyo Streets', 2194], ['Redwood Rally', 2467], ['Railyard', 2939], ['Pyramid Run', 3731]].map(([n, len]) => ({ n, len }));
   const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_', AT = {}; for (let i = 0; i < 64; i++) AT[ABC[i]] = i;
   const b64 = (a) => { let s = ''; for (let i = 0; i < a.length; i += 3) { const n = a[i] << 16 | (a[i + 1] || 0) << 8 | (a[i + 2] || 0); s += ABC[n >> 18] + ABC[n >> 12 & 63] + (i + 1 < a.length ? ABC[n >> 6 & 63] : '') + (i + 2 < a.length ? ABC[n & 63] : ''); } return s; };
   const un64 = (s) => { const a = []; for (let i = 0; i < s.length; i += 4) { const c = [0, 1, 2, 3].map((k) => AT[s[i + k]]); if (c[0] == null || c[1] == null) return null; a.push(c[0] << 2 | c[1] >> 4); if (c[2] != null) a.push((c[1] & 15) << 4 | c[2] >> 2); if (c[3] != null) a.push((c[2] & 3) << 6 | c[3]); } return a; };
@@ -34,9 +34,9 @@
     if (sec > MAX_S || Math.abs((pts.length - 1) / HZ - sec) > .5 || dist < T.len * .75 || dist > T.len * 2 || dist / sec > 105 || open > 60) return null;
     return { map, ms, car: cleanCar(q[3]), name: cleanName(q[4].replace(/~/g, ' ')), pts };
   }
-  /** Weeks start on Monday, 00:00 UTC. Every week has one track. */
+  /** Weeks start on Monday, 00:00 UTC. Every week has one track, out of the first six: an older app has no other. */
   const week = (now = Date.now()) => Math.floor((now / 864e5 - 4) / 7);
-  const weekMap = (w) => ((w % TRACKS.length) + TRACKS.length) % TRACKS.length;
+  const weekMap = (w) => ((w % 6) + 6) % 6;
   const weekEnds = (w) => ((w + 1) * 7 + 4) * 864e5;
   const clock = (ms) => `${Math.floor(ms / 60000)}:${(ms % 60000 / 1000).toFixed(3).padStart(6, '0')}`;
   return { HZ, TRACKS, encode, decode, cleanName, cleanCar, week, weekMap, weekEnds, clock };

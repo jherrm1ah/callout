@@ -104,7 +104,7 @@
   function applyTime() {
     const t = typeof tm === 'number' ? tm : 0;
     fl.lamp.material.color.setScalar(t === 2 ? 3 : t === 1 ? 1.4 : .35);
-    fl.cone.visible = t > 0 && gfx > 0; fl.cone.material.opacity = t === 2 ? .085 : .035;
+    fl.cone.visible = t > (window.MAPTH && MAPTH.walls ? 1 : 0) && gfx > 0; fl.cone.material.opacity = t === 2 ? .085 : .035;
     tower.children[2].material.color.setScalar(t === 2 ? 1.3 : 1);
   }
   if (typeof setTime === 'function') {

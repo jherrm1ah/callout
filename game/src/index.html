@@ -382,7 +382,7 @@ if(Math.abs(v)>8){shake=Math.max(shake,.05+into*.3);for(let k=0;k<3;k++){const p
 if(slide>.1&&Math.abs(v)>6){const s=puffs[pi++%30];s.position.set(x-Math.sin(h)*1.6+(Math.random()-.5)*1.8,y+.08,z-Math.cos(h)*1.6);s.scale.setScalar(.8);s.material.opacity=.7;s.material.color.setScalar(tm===2?.4:1)}}
 const save=(k,val)=>{try{localStorage.setItem(k,val)}catch(e){}},load=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
 const LV=['Low','Medium','High'];let gfx=+(load('apex-gfx')??(matchMedia('(pointer:coarse)').matches?1:2)),gfxBtn,asBtn;assist=load('apex-assist')!='0';
-function applyGfx(){cap=Math.min(devicePixelRatio,[.8,1.15,1.5][gfx]);res=cap;R.setPixelRatio(res);sun.castShadow=gfx==2;S.traverse(o=>{if(o.isInstancedMesh&&o.material.map===leaf)o.visible=gfx>0;if(o.isMesh&&people.includes(o.material))o.visible=gfx>0});size();gfxBtn.textContent='Graphics: '+LV[gfx]}
+function applyGfx(){cap=Math.min(devicePixelRatio,[.8,1.15,1.5][gfx]);res=cap;R.setPixelRatio(res);sun.castShadow=gfx==2;S.traverse(o=>{if(o.isInstancedMesh&&o.material.map===leaf)o.visible=gfx>0&&!window.MAPTH;if(o.isMesh&&people.includes(o.material))o.visible=gfx>0});size();gfxBtn.textContent='Graphics: '+LV[gfx]}
 gfxBtn=btn('Graphics',$('m'),()=>{gfx=(gfx+1)%3;save('apex-gfx',gfx);applyGfx()});
 asBtn=btn('',$('m'),()=>{assist=!assist;save('apex-assist',assist?'1':'0');asBtn.textContent='Assists: '+(assist?'On':'Off')});asBtn.textContent='Assists: '+(assist?'On':'Off');applyGfx();
 const panel=document.createElement('div');panel.style.cssText='visibility:hidden;display:none;position:absolute;top:calc(10px + var(--t));left:calc(12px + var(--l));background:#0b1220c8;border-radius:10px;padding:8px 14px;font-size:13px;line-height:1.5';$('stage').appendChild(panel);
@@ -517,11 +517,11 @@ function ring(col,snow,hmax,rb){let cx=0,cz=0;for(const p of P){cx+=p.x;cz+=p.z}
 for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),a=Math.atan2(z,x),t=(p.getY(i)+75)/150,n=Math.abs(Math.sin(a*11))*.5+Math.abs(Math.sin(a*27+1))*.3+Math.sin(a*61+t*9)*.08,h=t*(hmax*n+hmax*.2),r=rb-t*rb*.3+Math.sin(a*47+t*13)*14;p.setXYZ(i,cx+Math.cos(a)*r,h-10,cz+Math.sin(a)*r);c.set(col);if(snow&&h>hmax*.45)c.lerp(new X.Color(0xf4f8ff),Math.min(1,(h-hmax*.45)/(hmax*.2)));else c.multiplyScalar(.7+n*.5);cl.push(c.r,c.g,c.b)}
 g.setAttribute('color',new X.Float32BufferAttribute(cl,3));g.computeVertexNormals();S.add(new X.Mesh(g,new X.MeshLambertMaterial({vertexColors:true,side:X.DoubleSide})))}
 function common(d){const[ymin]=sampleY();
-strip([-7,7],i=>P[i].y,M({map:asphalt(),roughness:d.rough||.7,metalness:d.metal||0}),14);
+strip([-7,7],i=>P[i].y,M({map:asphalt(),color:d.dust||0xffffff,roughness:d.rough||.7,metalness:d.metal||0}),14);
 for(const o of[-7.9,7])strip([o,o+.9],i=>P[i].y+.03,M({map:kt}),5);
-const gm=M({map:cvt(256,256,d.gtex,6,1),color:d.gcol||0xffffff});hills(d.hf);const lh=(i,o,x,z)=>land(d.hf,i,o,x,z);strip([7,10,16,25,40,60,90,130],lh,gm,24,reach);strip([-130,-90,-60,-40,-25,-16,-10,-7],lh,gm,24,reach);
-const gp=new X.Mesh(new X.PlaneGeometry(6000,6000),M({color:d.plane,roughness:1}));gp.rotation.x=-Math.PI/2;gp.position.y=ymin+d.planeY;S.add(gp);
-for(const o of[-8.6,8.6]){const m=strip([o,o],i=>P[i].y,steel),a=m.geometry.attributes.position;const gap=i=>window.trackAlt&&trackAlt.gap(i%N,ow(o));for(let i=0;i<=N;i++){const e=gap(i)?-6:0;a.setY(i*2,P[i].y+.55+e);a.setY(i*2+1,P[i].y+.9+e)}m.geometry.computeVertexNormals();
+if(d.ground)d.ground();else{const gm=M({map:cvt(256,256,d.gtex,6,1),color:d.gcol||0xffffff});hills(d.hf);const lh=(i,o,x,z)=>land(d.hf,i,o,x,z);strip([7,10,16,25,40,60,90,130],lh,gm,24,reach);strip([-130,-90,-60,-40,-25,-16,-10,-7],lh,gm,24,reach);
+const gp=new X.Mesh(new X.PlaneGeometry(6000,6000),M({color:d.plane,roughness:1}));gp.rotation.x=-Math.PI/2;gp.position.y=ymin+d.planeY;S.add(gp)}
+if(!d.walls)for(const o of[-8.6,8.6]){const m=strip([o,o],i=>P[i].y,steel),a=m.geometry.attributes.position;const gap=i=>window.trackAlt&&trackAlt.gap(i%N,ow(o));for(let i=0;i<=N;i++){const e=gap(i)?-6:0;a.setY(i*2,P[i].y+.55+e);a.setY(i*2+1,P[i].y+.9+e)}m.geometry.computeVertexNormals();
 const posts=new X.InstancedMesh(new X.BoxGeometry(.12,.75,.12),steel,N/3|0),q=new X.Object3D();for(let k=0;k<(N/3|0);k++){const i=k*3;q.position.set(P[i].x+D[i].z*ow(o),P[i].y+.35-(gap(i)?6:0),P[i].z-D[i].x*ow(o));q.updateMatrix();posts.setMatrixAt(k,q.matrix)}S.add(posts)}
 for(const x of[-9.5,9.5])box(.6,9,.6,steel,ow(x),4.5,0);box(20+2*EDGE,.5,.8,steel,0,9.2,0);stand(1,6,10,100);stand(-1,4,30,70);
 if(d.ring)ring(d.ring[0],d.ring[1],d.ring[2],d.ring[3])}
@@ -558,7 +558,7 @@ function init(){if(O)return;O={P:P.map(p=>p.clone()),D:D.map(d=>d.clone()),len,L
 // A map takes its geometry and its pictures with it when it goes; anything shared is simply sent to the graphics chip again.
 const free=m=>{if(m.geometry)m.geometry.dispose();for(const a of[].concat(m.material||[]))for(const k in a){const t=a[k];if(t&&t.isTexture&&!t.isRenderTargetTexture&&t.image)t.dispose()}};
 window.loadMap=i=>{init();for(const o of objs){S.remove(o);o.traverse(free)}objs=[];const own=typeof i=='object',d=own?i:DEFS[i];if(!own)cur=i;HW=d.hw||10.5;EDGE=HW-7;line.scale.x=HW/10.5;
-for(const o of O.objs)o.visible=(i==0)||o===scr||o===line;
+for(const o of O.objs)o.visible=i==0&&!(gfx<1&&o.isInstancedMesh&&o.material.map===leaf)||o===scr||o===line;
 if(i==0){P.length=0;D.length=0;O.P.forEach(p=>P.push(p.clone()));O.D.forEach(p=>D.push(p.clone()));len=O.len;L0=O.L0;curve=O.curve;MM.x0=-160;MM.sx=.5;MM.z0=75;MM.sz=.29;window.MAPTH=null;sign('RIFT3')}
 else{seed=7;curve=new X.CatmullRomCurve3(d.pts.map(p=>new X.Vector3(...p)),true);P.length=0;D.length=0;for(let k=0;k<=N;k++){P.push(curve.getPointAt((k%N)/N));D.push(curve.getTangentAt((k%N)/N).setY(0).normalize())}len=curve.getLength();L0=0;for(let k=1;k<N;k++)if(P[k].x**2+P[k].z**2<P[L0].x**2+P[L0].z**2)L0=k;
 objs=cap(()=>d.build());let a=1e9,b=-1e9,c=1e9,e=-1e9;for(const p of P){a=Math.min(a,p.x);b=Math.max(b,p.x);c=Math.min(c,p.z);e=Math.max(e,p.z)}const sc=Math.min(185/(b-a),185/(e-c));MM.x0=(a+b)/2;MM.z0=(c+e)/2;MM.sx=MM.sz=sc;window.MAPTH=d;sign(d.n.toUpperCase())}
@@ -566,7 +566,7 @@ track=null;if(d.tm!=null&&(own||i>0)){tm=d.tm;tb.textContent='Time: '+TM[tm]}els
 setTime();reset();if(own)return;if(btnM)btnM.textContent='Map: '+d.n;try{localStorage.setItem('apex-map',i)}catch(e){}};
 const _st=setTime;setTime=function(){_st();const t=window.MAPTH;if(t&&t.fog)S.fog.color.set(t.fog[tm])};
 btnM=btn('Map: Coastline',$('m'),()=>{loadMap((cur+1)%DEFS.length)});btnM.classList.add('gbk');
-window.MAPS=DEFS;window.mapInit=()=>{let s=0;try{s=+localStorage.getItem('apex-map')||0}catch(e){}if(s>0&&s<DEFS.length)loadMap(s)};
+window.MAPS=DEFS;window.MAPKIT={common};window.mapInit=()=>{let s=0;try{s=+localStorage.getItem('apex-map')||0}catch(e){}if(s>0&&s<DEFS.length)loadMap(s)};
 })();
 
 

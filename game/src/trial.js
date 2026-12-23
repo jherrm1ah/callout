@@ -117,6 +117,6 @@
   }
   function openWeek() { week(); api().then(() => { if (pg.el.style.display !== 'none' && pg.el.querySelector('[data-w]') && document.activeElement !== pg.el.querySelector('[data-n]')) week(); }).catch((e) => { const n = pg.el.querySelector('[data-wait]'); if (n) n.textContent = 'The board is not answering right now. You can still race: your lap is saved and sent next time.'; }); }
 
-  MODES.extra.push(() => ['Time Trial', 'Alone against your own ghost. Send your lap to a friend and they race it.', '6 TRACKS  |  3 LAPS', open]);
+  MODES.extra.push(() => ['Time Trial', 'Alone against your own ghost. Send your lap to a friend and they race it.', `${G.TRACKS.length} TRACKS  |  3 LAPS`, open]);
   window.trial = { open, openWeek, start: (o) => MODES.start(def(o)), get state() { return T; }, ghosts: mine, sent };
 })();

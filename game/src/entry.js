@@ -16,7 +16,9 @@
     { sky: ['#ffcf8a', '#c4622d', '#2a1208'], acc: '#ffb35c', cls: 'SPEEDWAY', sub: 'Mesa Desert Oval', tag: 'Flat out, banked, unforgiving' },
     { sky: ['#e8f3ff', '#6d93c4', '#14233b'], acc: '#cfe6ff', cls: 'MOUNTAIN', sub: 'Alpine Pass', tag: 'Hairpins, drops and thin air' },
     { sky: ['#ff4fd8', '#3b1a6b', '#07040f'], acc: '#ff7be5', cls: 'STREET', sub: 'Tokyo Night Circuit', tag: 'Walls close, lights brighter' },
-    { sky: ['#b7e08a', '#2f6a3a', '#08170d'], acc: '#a8f08a', cls: 'RALLY', sub: 'Redwood Forest Stage', tag: 'Gravel, roots and tall trees' }
+    { sky: ['#b7e08a', '#2f6a3a', '#08170d'], acc: '#a8f08a', cls: 'RALLY', sub: 'Redwood Forest Stage', tag: 'Gravel, roots and tall trees' },
+    { sky: ['#c9b9a6', '#6b5a57', '#15161f'], acc: '#ffd9a0', cls: 'INDUSTRIAL', sub: 'Freight Yard Circuit', tag: 'A shortcut over the trains' },
+    { sky: ['#ff9a5a', '#a4502f', '#1f0f18'], acc: '#ffd27a', cls: 'DESERT', sub: 'Sunset Desert Circuit', tag: 'Straight through a giant pyramid' }
   ];
   const TIMES = ['Day', 'Dusk', 'Night'];
 
