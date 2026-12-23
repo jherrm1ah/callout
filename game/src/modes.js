@@ -78,7 +78,7 @@ body.res-on #mtoast{bottom:auto!important;top:calc(14px + var(--t))}body.solo #h
   // ---- events page --------------------------------------------------------------------------
   const extra = [];
   /** The tabs of the Events page, and the cards on each in the order they are shown. f == null shows a locked card. */
-  const groups = { Races: ['Career', 'Circuit Race', 'Grand Prix', 'Time Trial', 'Quick Race'], Rivals: ['Call a Rival', 'Two-Car Duel', 'Drag Race', 'Boss: KANE'], Action: ['Gun Race', 'Stadium Battle', 'Police Chase', 'Highway Battle'] };
+  const groups = { Races: ['Career', 'Circuit Race', 'Grand Prix', 'Time Trial', 'Quick Race'], Rivals: ['Call a Rival', 'Drag Race', 'Boss: KANE'], Action: ['Gun Race', 'Stadium Battle', 'Police Chase', 'Highway Battle'] };
   function cards(base, tab) {
     const all = new Map(base.map((c) => [c[0], c])); all.set('Quick Race', ['Quick Race', 'One lap, one rival, about a minute. The phone rings halfway.', '1 VS 1  |  1 LAP', () => start(FIRST)]);
     for (const f of extra) { const c = f(); all.set(c[0], c); }

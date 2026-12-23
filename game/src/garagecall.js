@@ -58,13 +58,15 @@
     const off = CO.mode() === 'off';
     book2.innerHTML = `<div style="width:min(560px,calc(100% - 28px));max-height:calc(100% - 20px);overflow:auto;touch-action:pan-y;box-sizing:border-box;background:#191a1b;border:1px solid #ffffff22;border-radius:16px;padding:12px 14px">
       <div style="display:flex;align-items:center;justify-content:space-between"><b style="font-size:18px">Call a rival</b><button data-x style="padding:6px 14px;border-radius:8px">Close</button></div>
-      <div style="font-size:12px;opacity:.8;margin:2px 0 8px">${off ? 'Rival calls are off. Turn them on in Settings, Rival calls.' : 'Are they as fast as they say? Call their bluff, or bring it and race them.'}</div>
+      <div style="font-size:12px;opacity:.8;margin:2px 0 8px">${off ? 'Rival calls are off, so go straight to the race. Turn calls on in Settings, Rival calls.' : 'Are they as fast as they say? Call first for a bigger prize, or just race them.'}</div>
       ${Object.keys(RV.RIVALS).filter(n => names.includes(n)).map(n => `<div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid #ffffff14">
         ${CO.badge(n)}
         <span style="flex:1;line-height:1.25"><b>${CO.esc(RV.who(n).name)}</b><br><span style="font-size:11px;opacity:.7">${CO.esc(RV.GARAGE[n].car)}${score(n) ? ' · ' + score(n) : ''}${heat(n)}</span></span>
+        <button data-go="${CO.esc(n)}" style="padding:9px 16px;border-radius:9px">Race</button>
         <button class="phi" data-r="${CO.esc(n)}" ${off ? 'disabled' : ''} style="padding:9px 18px;border-radius:9px;background:#1f9d55;border-color:#1f9d55;${off ? 'opacity:.4' : ''}">Call</button></div>`).join('')}</div>`;
     book2.style.display = 'flex';
     book2.querySelector('[data-x]').onclick = shut;
+    book2.querySelectorAll('[data-go]').forEach(b => { b.onclick = e => { e.stopPropagation(); shut(); race1(b.dataset.go); }; });
     book2.querySelectorAll('[data-r]').forEach(b => { b.onclick = e => {
       e.stopPropagation(); shut();
       if (lscr !== 'home' && lscr !== 'garage') go2('home');       // the challenge is answered in the garage
@@ -96,18 +98,18 @@
   });
 
   // ---- the duel ---------------------------------------------------------------------------
-  // Two-car duels race ALL[0], so the caller moves to the front (car, name and all) until we are back in the garage.
+  // A duel races ALL[0], so the caller moves to the front (car, name and all) until we are back in the garage.
   function go() {
     if (!offer || !ALL.length) return;
     const k = names.indexOf(offer.rival), o = offer; offer = null; CO.hangUp();
     if (k < 0 || !ALL[k]) return;
     D = { rival: o.rival, win: o.win, all: ALL.slice(), names: names.slice(), tops: ALL.map(b => b.top), duel, label: mb.textContent, won: null };
     ALL.unshift(ALL.splice(k, 1)[0]); names.unshift(names.splice(k, 1)[0]);
-    setMode(true); mb.textContent = o.label || 'Mode: Two-Car Duel';
+    setMode(true); mb.textContent = o.label || 'Mode: Rival Duel';
     ALL[0].top = BASE_TOP + o.pace;
     startRace();
   }
-  /** Straight to a race against this rival, no call first (the Gun Race uses it). */
+  /** Straight to a race against this rival, no call first (the phone book and the Gun Race). */
   function race1(rival, o) { if (!garage || run || D || CO.state.active) return false; if (offer) drop(); due = 0; offer = Object.assign({ rival, win: 200, pace: 0 }, o); go(); return !!D; }
   function settle() {
     const won = !(bots[0].p > prog), b = book[D.rival] = book[D.rival] || { w: 0, l: 0 };
