@@ -56,7 +56,7 @@ body.res-on #mtoast{bottom:auto!important;top:calc(14px + var(--t))}body.solo #h
     if (navigator.share) try { await navigator.share({ title: 'RIFT3', text, url }); return 'Sent'; } catch (e) { if (e.name === 'AbortError') return ''; }
     try { await navigator.clipboard.writeText(text + ' ' + url); return 'Link copied'; } catch (e) { prompt('Copy this link:', url); return ''; }
   }
-  const money = (n) => { credits += n; save('apex-credits', credits); };
+  const money = (n) => WALLET.give('coins', n, M ? M.id : 'race');
 
   // ---- the first race: one lap, one rival, and they ring you halfway -------------------------
   const TIPS = () => touch ? [[.6, 'Hold GAS to go', 'Steer with « and »'], [7, 'Tap NITRO on the straights', 'Ease off or brake for the bends']] : [[.6, 'Hold W to go', 'Steer with A and D'], [7, 'Hold Shift for nitro', 'Ease off or brake for the bends']];

@@ -14,13 +14,13 @@
   // ---- the seven days
   const what = (i) => D.pays(i, SK.st.own);
   function open(got) {
-    const w = wait(), done = w ? w.i : (st.n % 7 || (st.n ? 7 : 0)), cells = D.WEEK.map((q, i) => { const p = i < done && q.skin && SK.own(q.skin) ? { skin: q.skin } : what(i), s = p.skin && SK.of(p.skin), c = (i < done ? ' got' : w && i === w.i ? ' now' : '') + (i === 6 ? ' big' : '') + (s ? ' pic' : ''); return `<div class="d${c}">${s ? VAULT.pic(p.skin, i === 6 ? '15%' : '-4%') : ''}<small>${w && i === w.i ? 'TODAY' : 'DAY ' + (i + 1)}</small><b>${s ? `${s.name}<br><i>${D.TIERS[s.tier][0]} skin</i>` : `${p.cr.toLocaleString()}<br><i>credits</i>`}</b></div>`; });
+    const w = wait(), done = w ? w.i : (st.n % 7 || (st.n ? 7 : 0)), cells = D.WEEK.map((q, i) => { const p = i < done && q.skin && SK.own(q.skin) ? { skin: q.skin } : what(i), s = p.skin && SK.of(p.skin), c = (i < done ? ' got' : w && i === w.i ? ' now' : '') + (i === 6 ? ' big' : '') + (s ? ' pic' : ''); return `<div class="d${c}">${s ? VAULT.pic(p.skin, i === 6 ? '15%' : '-4%') : ''}<small>${w && i === w.i ? 'TODAY' : 'DAY ' + (i + 1)}</small><b>${s ? `${s.name}<br><i>${D.TIERS[s.tier][0]} skin</i>` : `${p.cr.toLocaleString()}<br><i>coins</i>`}</b></div>`; });
     pg.open(`<div class="top"><h2>DAILY REWARDS</h2><button data-x>Close</button></div><p style="margin:4px 0 0;opacity:.85">Come back on seven days for the First Light skin. A day you miss costs nothing: your next reward waits.</p><div class="g">${cells.join('')}</div><div style="display:flex;justify-content:flex-end;align-items:center;gap:12px"><span style="font-size:12px;opacity:.85">${typeof got === 'string' ? `<b>${got}</b> ` : ''}${w ? '' : 'Come back tomorrow for the next one.'}</span>${w ? '<button class="go" data-take>TAKE TODAY\'S REWARD</button>' : ''}</div>`);
     const b = pg.el.querySelector('[data-take]'); if (b) b.onclick = take;
   }
   function take() {
     const w = wait(); if (!w) return; const p = what(w.i); st.d = SK.today(); st.n = w.n + 1; save('apex-login', JSON.stringify(st));
-    if (p.skin) SK.add(p.skin); else MODES.money(p.cr); try { if (window.GEAR && GEAR.clunk) GEAR.clunk(); } catch (e) {} gDraw(); open(p.skin ? `${SK.of(p.skin).name} is in your Vault.` : `+${p.cr.toLocaleString()} credits.`);
+    if (p.skin) SK.add(p.skin); else MODES.money(p.cr); try { if (window.GEAR && GEAR.clunk) GEAR.clunk(); } catch (e) {} gDraw(); open(p.skin ? `${SK.of(p.skin).name} is in your Vault.` : `+${p.cr.toLocaleString()} coins.`);
   }
 
   // ---- by itself once a day, when Home is quiet
@@ -33,7 +33,7 @@
     () => wait() && { k: 'TODAY', t: 'Daily reward', s: 'Waiting for you', go: () => open() },
     () => { const d = SK.deal(), s = SK.of(d.id); return SK.own(d.id) ? null : { k: 'IN THE MARKET', t: s.name, s: `30% off, ${left(night())}`, pic: VAULT.pic(d.id, '-30%'), go: () => VAULT.open(d.id) }; },
     () => G && window.trial && { k: 'RACE OF THE WEEK', t: G.TRACKS[G.weekMap(G.week())].n, s: left(G.weekEnds(G.week()) - Date.now()), go: () => trial.openWeek() },
-    () => { const C = window.CHALLENGES; if (!C) return null; const n = C.LIST.filter((c) => C.st[c.id]).length; return n < C.LIST.length ? { k: 'CHALLENGES', t: `${n} of ${C.LIST.length} done`, s: '900 credits for each new one', go: () => CAREER.open(false, 'chal') } : null; },
+    () => { const C = window.CHALLENGES; if (!C) return null; const n = C.LIST.filter((c) => C.st[c.id]).length; return n < C.LIST.length ? { k: 'CHALLENGES', t: `${n} of ${C.LIST.length} done`, s: '900 coins for each new one', go: () => CAREER.open(false, 'chal') } : null; },
   ];
   let now = 0; const list = () => NEWS.map((f) => { try { return f(); } catch (e) { return null; } }).filter(Boolean);
   function fill(b) { const L = list(); if (!L.length) { b.style.display = 'none'; return; } now %= L.length; const q = L[now]; b.innerHTML = `<div class="p${q.pic ? '' : ' c'}">${q.pic || ''}</div><div class="t"><small>${q.k}</small><b>${q.t}</b><span>${q.s}</span></div><div class="go">GO</div><div class="o">${L.map((_, i) => `<i class="${i === now ? 'on' : ''}"></i>`).join('')}</div>`; b.onclick = q.go; }

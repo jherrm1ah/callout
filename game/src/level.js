@@ -11,5 +11,8 @@
   function add(n) { n = Math.max(0, Math.round(n) || 0); const a = D.level(st.xp).n; st.xp += n; const b = D.level(st.xp).n; keep(); last = { got: n, from: a, to: b, t: Date.now() }; if (b > a) for (const f of up) try { f(b, a); } catch (e) { console.warn('level', e); } return last; }
   window.LEVEL = { D, add, hard, up, st, earn: (i) => add(D.earn(i)), get n() { return D.level(st.xp).n; }, get xp() { return st.xp; }, get now() { return D.level(st.xp); }, get name() { return D.name(D.level(st.xp).n); }, get last() { return last; } };
   if (window.MODES) MODES.ears.push((w, i) => { if (w === 'finish') LEVEL.earn(i); });
-  up.push((n) => { if (window.MODES) setTimeout(() => MODES.toast(`Level ${n}: ${D.name(n)}. The rivals step up with you.`, 4200), 900); });
+  up.push((n, a) => {
+    let g = 0; if (window.WALLET && window.MARKETDATA) for (let k = a + 1; k <= n; k++) g += WALLET.give('gems', MARKETDATA.levelGems(k), 'level', 'level-' + k);
+    if (window.MODES) setTimeout(() => MODES.toast(`Level ${n}: ${D.name(n)}. ${g ? `+${g} gems, and the` : 'The'} rivals step up with you.`, 4200), 900);
+  });
 })();

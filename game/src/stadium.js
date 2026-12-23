@@ -50,7 +50,7 @@
     b8v: (l) => `lightning hits for ${22 + 3 * l}`, b8k: (l) => `the black hole lasts ${(4.6 + .6 * l).toFixed(1)} s`, b8z: (l) => `the pulse reaches ${26 + 2 * l} m and jams for ${(5 + .6 * l).toFixed(1)} s`,
   };
   window.skillUp = { name: () => SK[window.ARMS.skill()].n, note: (l) => `${SK[window.ARMS.skill()].n} level ${l}: ${SKUP[window.ARMS.skill()](l)}, charges ${15 * l}% faster in Stadium Battle` };
-  // Arena gear: bought with credits on the Gear up screen, kept per car (in its saved config), three levels each.
+  // Arena gear: bought with coins on the Gear up screen, kept per car (in its saved config), three levels each.
   const GEAR = {
     shield: { n: 'SHIELD DEFENCE', col: '#5fb8ff', d: 'A shield that switches on by itself when you drop below 35 health, once per life.', fx: (l) => l ? `${1 + l} s emergency shield` : 'No shield' },
     armour: { n: 'ARMOUR PLATING', col: '#d1d2d4', d: 'Steel plates. Every hit hurts less.', fx: (l) => l ? `${8 * l}% less damage taken` : 'Stock body' },
@@ -1112,7 +1112,7 @@ body.arena-on.arena-tch #coCard .ch{margin-top:6px}body.arena-on.arena-tch #coCa
     introEl.querySelector('[data-team]').onclick = () => { gearUp({ team: true }); };
     introEl.querySelector('[data-x]').onclick = () => { introEl.style.display = 'none'; };
   }
-  // Gear up: spend credits on the car before it goes in. Opens before every solo battle, after a result
+  // Gear up: spend coins on the car before it goes in. Opens before every solo battle, after a result
   // (Battle again), and from the lobby of a private battle (opts.lobby: buy, then back to the lobby).
   function gearUp(opts = {}, again) {
     mount(); const id = g('curCar', 'concept'), A1 = window.ARMS; let msg = '';
@@ -1122,7 +1122,7 @@ body.arena-on.arena-tch #coCard .ch{margin-top:6px}body.arena-on.arena-tch #coCa
       const sk = A1.skill(), S0 = SK[sk];
       const own = gearOf(), UPs = g('UP', {}), money = g('credits', 0), sl = lvl(UPs.skill);
       const row = (k, n, col, d, now, next, l, cost) => `<div class="gr"><div style="flex:1"><b style="color:${col}">${n} <span class="pips">${[1, 2, 3].map((q) => `<i style="background:${q <= l ? col : '#fff2'}"></i>`).join('')}</span></b><span style="opacity:.65">${d}</span><br>${now}${next ? ` <span style="color:#4dff88">→ ${next}</span>` : ''}</div><button data-buy="${k}" ${l >= 3 || money < cost ? 'disabled' : ''}>${l >= 3 ? 'MAX' : cost.toLocaleString('en-US')}</button></div>`;
-      const top0 = introEl.scrollTop; introEl.innerHTML = `<div class="p" style="box-sizing:border-box"><div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px"><div><div style="letter-spacing:4px;font-size:12px;opacity:.6">${opts.lobby ? 'PRIVATE BATTLE' : opts.team ? 'TEAM BATTLE' : 'STADIUM BATTLE'}</div><h2>GEAR UP</h2><div style="opacity:.75;font-size:13px;margin-top:4px">${(g('CN', {}) || {})[id] || id} · gear stays on this car for every battle</div></div><div style="text-align:right"><div style="font-size:11px;letter-spacing:2px;opacity:.6">CREDITS</div><b style="font-size:26px">${money.toLocaleString('en-US')}</b></div></div>
+      const top0 = introEl.scrollTop; introEl.innerHTML = `<div class="p" style="box-sizing:border-box"><div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px"><div><div style="letter-spacing:4px;font-size:12px;opacity:.6">${opts.lobby ? 'PRIVATE BATTLE' : opts.team ? 'TEAM BATTLE' : 'STADIUM BATTLE'}</div><h2>GEAR UP</h2><div style="opacity:.75;font-size:13px;margin-top:4px">${(g('CN', {}) || {})[id] || id} · gear stays on this car for every battle</div></div><div style="text-align:right"><div style="font-size:11px;letter-spacing:2px;opacity:.6">COINS</div><b style="font-size:26px">${money.toLocaleString('en-US')}</b></div></div>
 ${choose('Weapon', A1.W.map((w) => w.id), A1.gun(), 'Weapons')}${choose('Skill', Object.keys(SK), sk, 'Skills')}
 <div class="gears">${Object.entries(GEAR).map(([k, q]) => row(k, q.n, q.col, q.d, q.fx(own[k]), own[k] < 3 ? q.fx(own[k] + 1) : '', own[k], GCOST[own[k]])).join('')}${row('skill', 'SKILL: ' + S0.n, S0.col, `Stronger, and charges 15% faster per level.`, SKUP[sk](sl), sl < 3 ? SKUP[sk](sl + 1) : '', sl, SCOST[sl])}</div>
 <div class="foot"><div style="min-height:18px;font-size:13px;color:#4dff88">${msg}</div>
@@ -1153,7 +1153,7 @@ ${choose('Weapon', A1.W.map((w) => w.id), A1.gun(), 'Weapons')}${choose('Skill',
   function buyGear(k) {
     const sk = k === 'skill', l = sk ? lvl(UP.skill) : gearOf()[k]; if (l == null || l >= 3) return false;
     const cost = (sk ? SCOST : GCOST)[l]; if (credits < cost) return false;
-    credits -= cost; if (sk) UP.skill = l + 1; else cfg.gear = Object.assign(gearOf(), { [k]: l + 1 });
+    WALLET.take('coins', cost, 'gear ' + k); if (sk) UP.skill = l + 1; else cfg.gear = Object.assign(gearOf(), { [k]: l + 1 });
     store(); if (garage) { try { show(); } catch (e) {} try { gDraw(); } catch (e) {} }
     return true;
   }
@@ -1205,13 +1205,13 @@ ${choose('Weapon', A1.W.map((w) => w.id), A1.gun(), 'Weapons')}${choose('Skill',
     if (AR.over) return; AR.over = true;
     if (AR.team) return finishTeam();
     const st = standings(), place = st.indexOf(AR.F[0]) + 1, won = [900, 700, 550, 400, 300, 200][place - 1] || 0;
-    try { credits += won; localStorage.setItem('apex-credits', credits); } catch (e) {}
+    WALLET.give('coins', won, 'arena');
     if (window.LEVEL) LEVEL.earn({ rivals: st.length - 1, place, ko: AR.F[0].ko });
     if (place === 1) say('ar_win', 4); else say('ar_lose', 4, { a: st[0].name, p: ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'][place - 1] });
     try { cheer = 1; } catch (e) {}
     setTimeout(() => {
       resEl.innerHTML = `<div class="p"><div style="letter-spacing:4px;font-size:12px;opacity:.6">STADIUM BATTLE · RESULT</div><h2 style="color:${place === 1 ? '#ffd23a' : '#fff'}">${place === 1 ? 'ARENA CHAMPION' : `${st[0].name} WINS`}</h2>
-<div style="opacity:.8">You finished ${place} of ${st.length} · +${won} credits</div>
+<div style="opacity:.8">You finished ${place} of ${st.length} · +${won} coins</div>
 <table><tr><th>#</th><th>DRIVER</th><th>SKILL</th><th>KO</th><th>WRECKED</th><th>DAMAGE</th></tr>${st.map((f, i) => `<tr class="${f.me ? 'me' : ''}"><td>${i + 1}</td><td><b>${f.name}</b></td><td style="color:${SK[f.skl].col}">${SK[f.skl].n}</td><td><b>${f.ko}</b></td><td>${f.deaths}</td><td>${Math.round(f.dmg)}</td></tr>`).join('')}</table>
 ${AR.net ? '' : '<button style="background:#fff;color:#121314" data-again>Battle again</button>'}<button style="background:#fff2;color:#fff" data-out>Back to garage</button></div>`;
       resEl.style.display = 'flex';
@@ -1226,7 +1226,7 @@ ${AR.net ? '' : '<button style="background:#fff;color:#121314" data-again>Battle
     // More team knockouts wins; level on knockouts, fewer wrecks wins; level on both, a draw.
     const res = h !== r ? (h > r ? 1 : -1) : teamDeaths('H') !== teamDeaths('R') ? (teamDeaths('H') < teamDeaths('R') ? 1 : -1) : 0;
     const won = Math.min(950, (res > 0 ? 600 : res === 0 ? 350 : 200) + me.ko * 40 + me.revs * 30);
-    try { credits += won; localStorage.setItem('apex-credits', credits); } catch (e) {}
+    WALLET.give('coins', won, 'arena');
     if (window.LEVEL) LEVEL.earn({ rivals: 3, place: res > 0 ? 1 : res === 0 ? 2 : 3, ko: me.ko });
     say(res > 0 ? 'ar_team_win' : 'ar_team_lose', 4);
     try { cheer = 1; } catch (e) {}
@@ -1235,7 +1235,7 @@ ${AR.net ? '' : '<button style="background:#fff;color:#121314" data-again>Battle
     setTimeout(() => {
       resEl.innerHTML = `<div class="p"><div style="letter-spacing:4px;font-size:12px;opacity:.6">TEAM BATTLE · RESULT</div><h2 style="color:${res > 0 ? '#7dff9a' : res < 0 ? '#ff6a4a' : '#fff'}">${res > 0 ? 'TEAM VICTORY' : res < 0 ? 'RIVALS WIN' : 'DRAW'}</h2>
 <div style="font:900 30px Inter,system-ui,sans-serif;margin:4px 0"><span style="color:#7dff9a">${h}</span> <span style="opacity:.5">–</span> <span style="color:#ff6a4a">${r}</span></div>
-<div style="opacity:.8">${h === r ? `Level on knockouts: ${teamDeaths('H')} wrecks to ${teamDeaths('R')}. ` : ''}Team MVP: ${mvp ? (mvp.me ? 'you' : mvp.name) : '-'} · +${won} credits</div>
+<div style="opacity:.8">${h === r ? `Level on knockouts: ${teamDeaths('H')} wrecks to ${teamDeaths('R')}. ` : ''}Team MVP: ${mvp ? (mvp.me ? 'you' : mvp.name) : '-'} · +${won} coins</div>
 <table><tr><th></th><th>DRIVER</th><th>SKILL</th><th>KO</th><th>WRECKED</th><th>REVIVES</th><th>DAMAGE</th></tr>${st.filter((f) => f.side === 'H').map(row).join('')}<tr><td colspan="7" style="height:6px"></td></tr>${st.filter((f) => f.side === 'R').map(row).join('')}</table>
 ${AR.net ? '' : '<button style="background:#fff;color:#121314" data-again>Battle again</button>'}<button style="background:#fff2;color:#fff" data-out>Back to garage</button></div>`;
       resEl.style.display = 'flex';

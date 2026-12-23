@@ -79,8 +79,8 @@
   const price = (id) => isGun(id) ? D.weapon(id).price : D.SKILLS[id];
   /** Puts something you own on the car you are in. */
   function use(id) { if (!own(id)) return false; if (isGun(id)) cfg.gun = id; else if (id === curCar) delete cfg.skl; else cfg.skl = id; st.fresh = st.fresh.filter((q) => q !== id); keep(); store(); return true; }
-  /** Buys and fits. 0: done. More: that many credits short. -1: nothing to buy. */
-  function buy(id) { if (!isGun(id) && !D.isSkill(id) || own(id)) return -1; const p = price(id); if (credits < p) return p - credits; credits -= p; (isGun(id) ? st.w : st.s).push(id); use(id); return 0; }
+  /** Buys and fits. 0: done. More: that many coins short. -1: nothing to buy. */
+  function buy(id) { if (!isGun(id) && !D.isSkill(id) || own(id)) return -1; const p = price(id); if (credits < p) return p - credits; WALLET.take('coins', p, 'arms ' + id); (isGun(id) ? st.w : st.s).push(id); use(id); return 0; }
 
   // ------------------------------------------------------------------ in the garage: up out of the roof, and firing at the far wall
   let rig = null, sys = null, on = '', of = '', fire = 0; const root = new X.Group(); root.userData.garage = 1; S.add(root);

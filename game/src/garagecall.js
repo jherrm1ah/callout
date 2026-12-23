@@ -82,7 +82,7 @@
     offer = { rival, win: o.stakes.win, pace: o.stakes.pace, at: performance.now(), until: auto ? AUTO : 0 };
     CO.state.hideAt = 0;
     const box = document.createElement('div');
-    box.innerHTML = `<div class="stake">Duel against ${CO.esc(RV.who(rival).name)} in the ${CO.esc(RV.GARAGE[rival].car)}. Beat them for <b>+${o.stakes.win} credits</b>.</div>
+    box.innerHTML = `<div class="stake">Duel against ${CO.esc(RV.who(rival).name)} in the ${CO.esc(RV.GARAGE[rival].car)}. Beat them for <b>+${o.stakes.win} coins</b>.</div>
       <div class="ch"><button class="yes">1 · Race now</button><button>2 · Not now</button></div>`;
     card.appendChild(box);
     const [yes, no] = box.querySelectorAll('button');
@@ -114,7 +114,7 @@
   function settle() {
     const won = !(bots[0].p > prog), b = book[D.rival] = book[D.rival] || { w: 0, l: 0 };
     D.won = won; b[won ? 'w' : 'l']++; b.last = won ? 'won' : 'lost'; save('apex-duels', JSON.stringify(book));
-    if (won) { credits += D.win; save('apex-credits', credits); }
+    if (won) { WALLET.give('coins', D.win, 'duel'); }
     CO.speak(won ? 'Fine. You earned that one. Next time, I pick the track.' : 'Told you. Pick a better car next time.', D.rival);
   }
   function restore() {
@@ -125,7 +125,7 @@
     // setMode() just reset the race clock, and callout.js clears its card when that happens: show ours after.
     setTimeout(() => garage && !CO.state.active && CO.showCard('', `${CO.who({ rival: d.rival, garage: true }, score(d.rival))}
       <div class="ttl" style="color:${d.won ? '#52d273' : '#ff5a4a'}">${d.won ? 'DUEL WON' : 'DUEL LOST'}</div>
-      <div class="tx">${d.won ? `You backed it up. Challenge prize: +${d.win} credits.` : 'They will not let you forget this one.'}</div>`, 8), 250);
+      <div class="tx">${d.won ? `You backed it up. Challenge prize: +${d.win} coins.` : 'They will not let you forget this one.'}</div>`, 8), 250);
     if (typeof gDraw === 'function') gDraw();
   }
 

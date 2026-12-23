@@ -58,7 +58,7 @@ body.res-on #stage>:not(.gl):not(#rs):not(#coCard):not(.keep){visibility:hidden}
       const w = el('div', 'rw' + (r.me ? ' me' : ''), list), d = Math.round((r.p - prog) * len / N); w.style.animationDelay = .2 + i * .07 + 's';
       el('b', '', w, i + 1); el('span', '', w, r.n); el('i', '', w, r.me ? clock(time) : Math.abs(d) + (d >= 0 ? ' m ahead' : ' m behind'));
     });
-    const cr = el('div', 'cr', box), c = el('b', '', cr, '+0'), say = el('span', '', cr, 'credits' + (window.LEVEL && LEVEL.last && Date.now() - LEVEL.last.t < 9000 ? `  ·  +${LEVEL.last.got} XP` : '')); count2(c, window.lastWon || 0, 900); rs.pay = { c, say, D };
+    const cr = el('div', 'cr', box), c = el('b', '', cr, '+0'), say = el('span', '', cr, 'coins' + (window.LEVEL && LEVEL.last && Date.now() - LEVEL.last.t < 9000 ? `  ·  +${LEVEL.last.got} XP` : '')); count2(c, window.lastWon || 0, 900); rs.pay = { c, say, D };
     const bt = el('div', 'bt', box); bt.style.cssText = `flex-wrap:wrap;width:max-content;max-width:${stage.clientWidth - 52}px`;
     if (!D) { const a = el('button', 'go', bt, 'Race again'); a.onclick = () => { shut(); document.getElementById('go').click(); }; }
     if (window.CAREER) for (const [t, f] of CAREER.after(() => { shut(); home(); })) el('button', 'go2', bt, t).onclick = f;
@@ -124,7 +124,7 @@ body.res-on #stage>:not(.gl):not(#rs):not(#coCard):not(.keep){visibility:hidden}
         cam.position.set(c.x + Math.sin(a) * 6.4, c.y + 1.75, c.z + Math.cos(a) * 6.4); cam.lookAt(c.x, c.y + .75, c.z);
         cam.updateMatrixWorld(); const r = new THREE.Vector3(-2.2, 0, 0).applyQuaternion(cam.quaternion); cam.position.add(r);     // car sits right of the panel
         for (const b of bots) if (b.g.position.distanceToSquared(cam.position) < 40) b.g.visible = false;       // never park a rival in front of the lens
-        const p = rs.pay; if (p && p.D && p.D.won && !settled) { settled = 1; p.say.textContent = `credits, and +${p.D.win.toLocaleString()} for the challenge`; }
+        const p = rs.pay; if (p && p.D && p.D.won && !settled) { settled = 1; p.say.textContent = `coins, and +${p.D.win.toLocaleString()} for the challenge`; }
       }
     }
     const show2 = run && !garage && !done ? 'block' : 'none'; if (pz.style.display !== show2) pz.style.display = show2;

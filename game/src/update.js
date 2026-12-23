@@ -11,7 +11,7 @@
   const say = (h) => { const e = pg.el.querySelector('#upsay'); if (e) e.innerHTML = h; };
   function open() {
     const old = next.native > apk, list = (Array.isArray(next.news) ? next.news : []).slice(0, 5).map((t) => `<li>${esc(t)}</li>`).join('');
-    pg.open(`<b style="font-size:19px">RIFT3 ${esc(next.name)}</b><ul style="margin:10px 0;padding-left:20px;line-height:1.5">${list}</ul><div id="upsay"><p style="margin:0 0 10px">${old ? 'This one needs the new app. It downloads in your browser; then open the file to install it. Your cars and credits stay.' : `You have ${esc(APP.version.name)}. The game starts again when it is done. Your cars and credits stay.`}</p></div><div style="display:flex;gap:8px"><button class="on" data-go>${old ? 'Download the app' : 'Update now'}</button><button data-x>Later</button></div>`);
+    pg.open(`<b style="font-size:19px">RIFT3 ${esc(next.name)}</b><ul style="margin:10px 0;padding-left:20px;line-height:1.5">${list}</ul><div id="upsay"><p style="margin:0 0 10px">${old ? 'This one needs the new app. It downloads in your browser; then open the file to install it. Your cars and coins stay.' : `You have ${esc(APP.version.name)}. The game starts again when it is done. Your cars and coins stay.`}</p></div><div style="display:flex;gap:8px"><button class="on" data-go>${old ? 'Download the app' : 'Update now'}</button><button data-x>Later</button></div>`);
     const go = pg.el.querySelector('[data-go]'); go.onclick = () => { if (old) { location.href = APP.site + 'rift3.apk'; return; } if (busy) return; busy = true; go.disabled = true; go.textContent = 'Updating'; say('<p style="margin:0">Getting the new files</p><div id="upbar"><b></b></div>'); APP.update(); };
   }
   APP.onUpdate = (type, id, d) => {

@@ -40,7 +40,7 @@
     const w = G.week(), left = G.weekEnds(w) - Date.now(), d = Math.floor(left / 864e5), h2 = Math.floor(left % 864e5 / 36e5), Q = window.MISSIONS, n = LIST.filter((c) => st[c.id]).length;
     return `<div class="r hl"><span><b>This week: ${CO.esc(G.TRACKS[G.weekMap(w)].n)}</b><br><i>One track for everyone, fastest lap wins. Ends in ${d ? d + (d > 1 ? ' days ' : ' day ') : ''}${h2} h</i></span><button class="on" data-week>Open</button></div>`
       + (Q ? `<p style="margin:10px 0 0;font-weight:800;opacity:1">Today's missions</p>` + Q.rows() : '')
-      + `<p style="margin:12px 0 0;font-weight:800;opacity:1">Challenges, ${n} of ${LIST.length} done <span style="font-weight:500;opacity:.75">· ${FIRST} credits the first time</span></p>`
+      + `<p style="margin:12px 0 0;font-weight:800;opacity:1">Challenges, ${n} of ${LIST.length} done <span style="font-weight:500;opacity:.75">· ${FIRST} coins the first time</span></p>`
       + LIST.map((c) => `<div class="r"><span><b>${c.n}</b> <i>${CO.esc(G.TRACKS[c.map].n)}</i><br><i>${c.d}</i></span>${st[c.id] ? '<em style="color:#6dff8a">Done</em>' : ''}<button class="${st[c.id] ? '' : 'on'}" data-ch="${c.id}">${st[c.id] ? 'Again' : 'Start'}</button></div>`).join('');
   }
   function wire(el, shut) { el.querySelector('[data-week]').onclick = () => { shut(); trial.openWeek(); }; el.querySelectorAll('[data-ch]').forEach((b) => { b.onclick = () => { shut(); setTimeout(() => start(b.dataset.ch), 30); }; }); }

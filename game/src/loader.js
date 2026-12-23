@@ -17,7 +17,7 @@ window.ASSETS = (() => {
   let tip = Math.floor(Math.random() * TIPS.length); const say = () => { const e = el('ld-tip'); if (!e) return; const [k, t] = TIPS[tip++ % TIPS.length]; e.innerHTML = '<b>' + k + '</b>' + t; };
   { const im = new Image(), src = PICS[turn % PICS.length]; im.onload = () => { const e = el('ld-p'); if (e) { e.style.backgroundImage = 'url(' + src + ')'; e.classList.add('on'); } }; im.src = src; }
   const tipT = setInterval(() => { if (over) return clearInterval(tipT); say(); }, 5200);
-  /** Fetches every file of the game afresh, past anything the phone has kept, and starts again. Cars and credits are not files. */
+  /** Fetches every file of the game afresh, past anything the phone has kept, and starts again. Cars and coins are not files. */
   async function fix(tell) {
     const all = [...new Set([location.pathname, ...Object.values(M).map((m) => m[0]), ...PICS, ...[...document.scripts].map((s) => s.src).filter(Boolean)])]; let n = 0;
     for (const u of all) { try { const r = await fetch(u, { cache: 'reload' }); if (r.ok) await r.arrayBuffer(); } catch (e) {} n++; if (tell) tell(n / all.length); }
