@@ -42,6 +42,8 @@
 
   // ---- one part of a look on one car. t: {id, m (body), wheels(list) -> void, ws (current wheels), root}
   const base0 = (t) => t.id === 'concept' ? { xf: 1.008, xr: 1.016, wf: 1.288, wr: -1.603, cal: 0xa60000 } : Object.assign({ xf: .85, xr: .875 }, LAB.SPEC[t.id]);
+  /** Frees what an old set of wheels kept on the graphics card; what the scan itself is made of stays. */
+  function scrap(ws) { const keep = new Set(); for (const w of ORIG.w) w.traverse((o) => { if (o.isMesh) keep.add(o.geometry); }); for (const w of ws) w.traverse((o) => { if (!o.isMesh) return; for (const g of [o.geometry, o.userData.full]) if (g && g.dispose && !keep.has(g)) g.dispose(); if (o.material.userData.mine) o.material.dispose(); }); }
   function extra(t, k, L) {
     const U = t.m.userData.U, con = t.id === 'concept', i = L[k] | 0;
     if (k === 'Livery' || k === 'LiveryCol') {
@@ -54,7 +56,7 @@
     const wh = my && my[1] > 2 ? my[0] : i;
     if (k === 'Wheels' && t.m.userData.whK !== wh && (wh || t.m.userData.whK)) {
       t.m.userData.whK = wh; const q = base0(t), kind = wh !== i ? wh : i ? KINDS[i] : con ? null : LAB.SPEC[t.id].wheel;
-      t.wheels(LAB.wheelSet(kind, q));
+      const old = t.old(); t.wheels(LAB.wheelSet(kind, q)); scrap(old);
     }
     if (k === 'Glow') {
       let gl = t.root.children.find((c) => c.name === 'uglow');
@@ -65,7 +67,7 @@
   }
 
   // ---- the player's own car
-  const mine = () => ({ id: curCar, m: bodyM, root: car, wheels: (ws) => { for (const w of wheels) car.remove(w); wheels.length = 0; for (const w of ws) { car.add(w); wheels.push(w); } } });
+  const mine = () => ({ id: curCar, m: bodyM, root: car, old: () => wheels.slice(), wheels: (ws) => { for (const w of wheels) car.remove(w); wheels.length = 0; for (const w of ws) { car.add(w); wheels.push(w); } } });
   const keep = (m) => { if (!m.userData.f0) m.userData.f0 = { color: m.color.clone(), roughness: m.roughness, metalness: m.metalness, clearcoat: m.clearcoat, opacity: m.opacity, map: m.map, roughnessMap: m.roughnessMap, metalnessMap: m.metalnessMap }; };
   const KEY = { Paint: /^Paint 1/, Finish: /^Paint 1/, Rims: /^Rim1/, Calipers: /^Brake(?!light)/ }, PROPS = { Paint: ['color', 'map'], Finish: ['roughness', 'metalness', 'clearcoat', 'roughnessMap', 'metalnessMap'], Rims: ['color', 'map'], Calipers: ['color', 'map'], Tint: ['opacity'] };
   const tintU = (m, i) => { if (m.userData.U && m.userData.U.tint) m.userData.U.tint.value = i == null ? 1 : [5, 1, .15][i]; };
@@ -97,7 +99,7 @@
   // Rebuild a rival's car as `id` and give it a look (already cleaned).
   function dress(b, id, L) {
     b.skin = null; LAB.skinBot(b, id); const P = b.P; if (!P) return;
-    const t = { id, m: P.m, root: b.g, wheels: (ws) => { for (const w of b.ws) b.g.remove(w); b.ws = ws; for (const w of ws) { b.g.add(w); w.traverse((o) => { o.castShadow = false; }); } } };
+    const t = { id, m: P.m, root: b.g, old: () => b.ws.slice(), wheels: (ws) => { for (const w of b.ws) b.g.remove(w); b.ws = ws; for (const w of ws) { b.g.add(w); w.traverse((o) => { o.castShadow = false; }); } } };
     for (const k of EXTRA) extra(t, k, L);
     const each = (re, f) => b.g.traverse((o) => { if (o.isMesh && re.test(o.material.name) && o.material.userData.mine) { f(o.material); o.material.needsUpdate = true; } });
     if (L.Paint != null) { const c = L.Paint === CUSTOM ? (L.hex != null ? L.hex : 0x38f2c8) : OPT.Paint[L.Paint][1]; each(KEY.Paint, (m) => { m.map = null; m.color.set(c); }); }

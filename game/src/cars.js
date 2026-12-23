@@ -349,7 +349,7 @@ if(uMyW>-8.)skE+=uMyC*(5.*exp(-abs(vP.z-uMyW)*16.));`;
     };
     const duck = (h) => { const gr = new X.Group(), pos = [], idx = [], n = 24; for (let i = 0; i <= n; i++) { const x = -.84 + 1.68 * i / n, a = top(x, q.zR + .24), b = top(x, q.zR + .06), k = 1 - Math.pow(Math.abs(x) / .84, 6); pos.push(a.x, a.y + .003, a.z, x, b.y + h * k + .004, q.zR - .05 + Math.abs(x) * .1, b.x, b.y - .03, b.z); if (i < n) for (const q0 of [0, 1]) { const u = i * 3 + q0; idx.push(u, u + 1, u + 3, u + 1, u + 4, u + 3); } } const g = new X.BufferGeometry(); g.setAttribute('position', new X.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); const o = add(g, C.clone(), 0, 0, 0, gr); o.material.side = X.DoubleSide; return gr; };
     const AERO = { stock: () => q.wing ? wing(q.wing) : q.duck ? duck(q.duck) : q.id === 'b8z' ? duck(.03) : null, none: () => null, duck: () => duck(.1), wing: () => wing({ y: 1.2, span: 1.8 }), swan: () => wing({ y: 1.34, span: 1.96, swan: true }) };
-    root.userData.aero = (k) => { while (aero.children.length) aero.remove(aero.children[0]); const o = (AERO[k] || AERO.stock)(); if (o) aero.add(mergeParts(o)); }; root.userData.aero('stock');
+    root.userData.aero = (k) => { while (aero.children.length) { const c = aero.children[0]; aero.remove(c); c.traverse((q) => { if (q.geometry) q.geometry.dispose(); }); } const o = (AERO[k] || AERO.stock)(); if (o) aero.add(mergeParts(o)); }; root.userData.aero('stock');
   }
   const aeroOf = (root) => root.children.find((c) => c.name === 'aero');
   const geoCache = {};
