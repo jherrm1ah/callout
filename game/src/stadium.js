@@ -18,7 +18,7 @@
   if (typeof step !== 'function' || typeof ALL === 'undefined' || typeof drive !== 'function') return;
   const X = THREE;
   const g = (k, d) => { try { const r = eval(k); return r === undefined ? d : r; } catch (e) { return d; } };
-  const AX = 0, AZ = -6000, RW = 70, CR = 1.55, MATCH = 180, PI = Math.PI;
+  const AX = 0, AZ = -6000, RW = window.ARENAS.RW, CR = 1.55, MATCH = 180, PI = Math.PI;
   const ang = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   // The arena being fought in (arenas.js). Its shapes are measured from the middle of the floor.
   const AS = window.ARENAS; let MAP = AS.LIST[0];
@@ -101,21 +101,35 @@
   const glow = (c) => new X.MeshBasicMaterial({ color: c, toneMapped: false });
   const radial = (stops) => cv(64, 64, (c) => { const r = c.createRadialGradient(32, 32, 0, 32, 32, 32); stops.forEach(([a, b]) => r.addColorStop(a, b)); c.fillStyle = r; c.fillRect(0, 0, 64, 64); });
   let G0 = null; // arena group
+  // Phones and the lower graphics settings light the arena with the sun and sky alone, as a race is lit. A lamp is worked
+  // out for every pixel of the screen, and four of them were most of what the arena cost.
+  const plainLight = () => g('touch', false) || g('gfx', 1) < 2;
+  function light() {
+    const few = plainLight(); AR.lamps.forEach((l) => { l.color.set(MAP.lamp); l.visible = !few; }); AR.flash.visible = AR.fill.visible = !few;
+    if (few) { sun.color.set(MAP.lamp); sun.intensity = MAP.tm === 2 ? 2.1 : 2; hemi.intensity = MAP.tm === 2 ? .95 : .7; }
+  }
+  // The floor's grain: slabs with worn joints, repeated every eight metres, so speed can be seen on a wide floor.
+  function slabs(m) {
+    const t = cv(256, 256, (c) => { c.fillStyle = '#c4c4c4'; c.fillRect(0, 0, 256, 256); for (let i = 0; i < 9000; i++) { const q = 150 + Math.random() * 100 | 0; c.fillStyle = `rgba(${q},${q},${q},.5)`; c.fillRect(Math.random() * 256, Math.random() * 256, 1 + Math.random() * 2, 1 + Math.random() * 2); } c.fillStyle = 'rgba(40,40,42,.6)'; c.fillRect(0, 0, 256, 2.5); c.fillRect(0, 0, 2.5, 256); });
+    t.wrapS = t.wrapT = X.RepeatWrapping; t.anisotropy = 8; AR.slab = { value: 1 };
+    m.onBeforeCompile = (sh) => { sh.uniforms.uSlab = { value: t }; sh.uniforms.uSlabK = AR.slab; sh.fragmentShader = 'uniform sampler2D uSlab;uniform float uSlabK;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\ndiffuseColor.rgb*=mix(1.,texture2D(uSlab,vUv*${((RW + 1) / 4).toFixed(2)}).r*1.75,uSlabK);`); };
+    return m;
+  }
 
   function build() {
     if (AR.built) return; AR.built = true;
     const grp = new X.Group(); grp.visible = false; S.add(grp); G0 = grp;
     // Floor and barrier: each arena paints its own (useMap).
-    const floor = new X.Mesh(new X.CircleGeometry(RW + 1, 96), std({ roughness: .75, metalness: .05, color: 0xb0b0b0, envMapIntensity: .35 })); floor.rotation.x = -PI / 2; floor.position.set(AX, .03, AZ); floor.receiveShadow = true; grp.add(floor); AR.floor = floor;
-    const wall = new X.Mesh(new X.CylinderGeometry(RW + .6, RW + .6, 2.2, 128, 1, true), std({ side: X.BackSide, roughness: .7 })); wall.position.set(AX, 1.1, AZ); grp.add(wall); AR.wall = wall;
+    const floor = new X.Mesh(new X.CircleGeometry(RW + 1, 96), slabs(std({ roughness: .75, metalness: .05, color: 0xb0b0b0, envMapIntensity: .35 }))); floor.rotation.x = -PI / 2; floor.position.set(AX, .03, AZ); floor.receiveShadow = true; floor.renderOrder = 2; grp.add(floor); AR.floor = floor;   // drawn after whatever stands on it: hidden floor costs nothing
+    const wall = new X.Mesh(new X.CylinderGeometry(RW + .6, RW + .6, 2.2, 128, 1, true), std({ side: X.BackSide, roughness: .7 })); wall.position.set(AX, 1.1, AZ); grp.add(wall); AR.wall = wall; wall.renderOrder = 1;
     const fence = new X.Mesh(new X.CylinderGeometry(RW + .8, RW + .8, 3.5, 128, 1, true), new X.MeshBasicMaterial({ color: 0x111316, transparent: true, opacity: .35, side: X.DoubleSide, wireframe: true })); fence.position.set(AX, 4, AZ); grp.add(fence);
     // The stands, roof and light rig (bowl.js).
     const mast = std({ color: 0x8c9096, metalness: .7, roughness: .4 }); AR.bowl = window.BOWL.build({ X, cv, std, glow, radial }, grp, AX, AZ, RW, g('touch', false));
-    for (let k = 0; k < 4; k++) { const a = k / 4 * 2 * PI + PI / 4, l = new X.SpotLight(0xfff1d6, 1.1, 230, .62, .6, 1.2); l.position.set(AX + Math.sin(a) * (RW + 15), 34, AZ + Math.cos(a) * (RW + 15)); l.target.position.set(AX - Math.sin(a) * 10, 0, AZ - Math.cos(a) * 10); grp.add(l); grp.add(l.target); (AR.lamps = AR.lamps || []).push(l); }
-    const fill = new X.HemisphereLight(0xd7e2ff, 0x3a3430, .28); grp.add(fill);
+    for (let k = 0; k < 4; k++) { const a = k / 4 * 2 * PI + PI / 4, l = new X.SpotLight(0xfff1d6, 1.3, 400, .66, .6, 1.2); l.position.set(AX + Math.sin(a) * (RW + 15), 48, AZ + Math.cos(a) * (RW + 15)); l.target.position.set(AX - Math.sin(a) * 10, 0, AZ - Math.cos(a) * 10); grp.add(l); grp.add(l.target); (AR.lamps = AR.lamps || []).push(l); }
+    const fill = AR.fill = new X.HemisphereLight(0xd7e2ff, 0x3a3430, .28); grp.add(fill);
     // Jumbotron over the centre.
     AR.scr = document.createElement('canvas'); AR.scr.width = 512; AR.scr.height = 288; AR.scrT = new X.CanvasTexture(AR.scr); AR.scrT.encoding = X.sRGBEncoding;
-    const jt = new X.Group(); jt.position.set(AX, 22, AZ);
+    const jt = new X.Group(); jt.position.set(AX, 25, AZ); jt.scale.setScalar(1.5);
     const frame = std({ color: 0x15171b, metalness: .6, roughness: .4 }), face = new X.MeshBasicMaterial({ map: AR.scrT, toneMapped: false });
     jt.add(new X.Mesh(new X.BoxGeometry(15.6, 9.2, 15.6), frame));
     for (let k = 0; k < 4; k++) { const p = new X.Mesh(new X.PlaneGeometry(15, 8.44), face); const a = k * PI / 2; p.position.set(Math.sin(a) * 7.85, 0, Math.cos(a) * 7.85); p.rotation.y = a; jt.add(p); }
@@ -125,9 +139,11 @@
     const crT = cv(128, 128, (c) => { const r = c.createLinearGradient(0, 0, 128, 128); r.addColorStop(0, '#ffffff'); r.addColorStop(1, '#c9d3e4'); c.fillStyle = r; c.fillRect(0, 0, 128, 128); c.strokeStyle = '#13213c'; c.lineWidth = 9; c.strokeRect(7, 7, 114, 114); c.fillStyle = '#13213c'; c.font = '900 84px Inter,system-ui,sans-serif'; c.textAlign = 'center'; c.fillText('?', 64, 96); });
     // Two crates in every arena always hold armour: a green plate with a cross and the word on it.
     const arT = cv(128, 128, armourFace); AR.crM = [new X.MeshBasicMaterial({ map: crT, toneMapped: false }), new X.MeshBasicMaterial({ map: arT, toneMapped: false })];
-    const crM = AR.crM[0], crG = new X.BoxGeometry(1.5, 1.5, 1.5);
+    const crM = AR.crM[0], crG = new X.BoxGeometry(2.3, 2.3, 2.3), postT = cv(8, 64, (c) => { const q = c.createLinearGradient(0, 0, 0, 64); q.addColorStop(0, 'rgba(255,255,255,0)'); q.addColorStop(1, 'rgba(255,255,255,.75)'); c.fillStyle = q; c.fillRect(2, 0, 4, 64); });
     const haloT = radial([[0, 'rgba(215,232,255,.6)'], [1, 'rgba(150,190,255,0)']]);
-    AR.boxes = Array.from({ length: Math.max(...AS.LIST.map((m) => m.crates.length)) }, () => { const m = new X.Mesh(crG, crM); m.visible = false; const s = new X.Sprite(new X.SpriteMaterial({ map: haloT, blending: X.AdditiveBlending, depthWrite: false })); s.scale.setScalar(4.5); m.add(s); grp.add(m); return m; });
+    AR.boxes = Array.from({ length: Math.max(...AS.LIST.map((m) => m.crates.length)) }, () => { const m = new X.Mesh(crG, crM); m.visible = false; const s = new X.Sprite(new X.SpriteMaterial({ map: haloT, blending: X.AdditiveBlending, depthWrite: false })); s.scale.setScalar(6.5); m.add(s);
+      // A thin post of light, so a crate can be found from across the floor.
+      const p = new X.Sprite(new X.SpriteMaterial({ map: postT, blending: X.AdditiveBlending, depthWrite: false, fog: false })); p.center.set(.5, 0); p.scale.set(1.3, 13, 1); m.add(p); grp.add(m); return m; });
     // Effect pools.
     AR.fireT = radial([[0, 'rgba(255,250,220,1)'], [.25, 'rgba(255,190,70,.95)'], [.6, 'rgba(255,80,20,.55)'], [1, 'rgba(120,20,0,0)']]);
     AR.smokeT = radial([[0, 'rgba(70,70,72,.75)'], [1, 'rgba(40,40,40,0)']]);
@@ -149,12 +165,11 @@
     if (!q.grp.parent) { q.grp.position.set(AX, 0, AZ); G0.add(q.grp); }
     for (const k in made) made[k].grp.visible = made[k] === q; AR.scene = q;
     const f = AR.floor.material, w = AR.wall.material; f.map = q.floor; w.map = q.wall; f.roughness = m.ice ? .16 : m.wx ? .3 : .75; f.metalness = m.ice ? .1 : .05; f.envMapIntensity = m.ice ? .7 : m.wx ? .8 : .35; f.needsUpdate = w.needsUpdate = true;
-    // Every lamp is worked out for every pixel, so phones get two brighter ones in place of four and no explosion light.
-    const few = g('touch', false); AR.lamps.forEach((l, k) => { l.color.set(m.lamp); l.visible = !few || k % 2 === 0; l.intensity = few ? 2 : 1.1; }); AR.flash.visible = !few;
+    AR.slab.value = m.ice ? .3 : 1; const few = plainLight(); AR.lamps.forEach((l) => { l.color.set(m.lamp); l.visible = !few; }); AR.flash.visible = AR.fill.visible = !few;
     if (!q.ready) { q.ready = true; warm(); }
     PADS.splice(0, PADS.length, ...m.pads.map((o) => ({ x: AX + o.x, z: AZ + o.z, h: o.h })));
     AR.boxes.forEach((b) => { b.visible = false; });
-    CRATES.splice(0, CRATES.length, ...m.crates.map(([a, b], k) => { const mesh = AR.boxes[k]; mesh.position.set(AX + a, 1.3, AZ + b); const arm = (m.armour || [5, 7]).includes(k); mesh.material = AR.crM[arm ? 1 : 0]; mesh.children[0].material.color.setHex(arm ? 0x5dff8a : 0xffffff); return { x: AX + a, z: AZ + b, on: true, t: 0, mesh, arm }; }));
+    CRATES.splice(0, CRATES.length, ...m.crates.map(([a, b], k) => { const mesh = AR.boxes[k]; mesh.position.set(AX + a, 1.8, AZ + b); const arm = (m.armour || [5, 7]).includes(k); mesh.material = AR.crM[arm ? 1 : 0]; for (const q of mesh.children) q.material.color.setHex(arm ? 0x5dff8a : 0xffffff); return { x: AX + a, z: AZ + b, on: true, t: 0, mesh, arm }; }));
   }
 
   // Build the shaders for the skills now, while the gates are shut, so none is built in the middle of the fight.
@@ -173,7 +188,7 @@
   function sfx(kind, x, z, vol = 1) {
     const A = g('A'), sn = g('snd'); if (!A || !sn || A.state !== 'running') return;
     const t = A.currentTime, out = A.createGain(), pan = A.createPanner();
-    Object.assign(pan, { panningModel: /^(gun|ping|thud)$/.test(kind) ? 'equalpower' : 'HRTF', distanceModel: 'inverse', refDistance: 8, rolloffFactor: 1.2, maxDistance: 400 });
+    Object.assign(pan, { panningModel: g('touch', false) || /^(gun|ping|thud)$/.test(kind) ? 'equalpower' : 'HRTF', distanceModel: 'inverse', refDistance: 8, rolloffFactor: 1.2, maxDistance: 400 });
     if (pan.positionX) { pan.positionX.value = x; pan.positionY.value = 1; pan.positionZ.value = z; } else pan.setPosition(x, 1, z);
     out.connect(pan); pan.connect(sn.out);
     const nb = AR.nb || (AR.nb = (() => { const b = A.createBuffer(1, A.sampleRate, A.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; })());
@@ -207,13 +222,13 @@
   function puff(x, y, z, size, life, kind = 'fire') {
     const p = AR.pool.find((p) => !p.s.visible) || AR.pool[(AR.pi = ((AR.pi || 0) + 1) % AR.pool.length)];
     p.s.material.map = kind === 'smoke' ? AR.smokeT : kind === 'glow' ? AR.glowT : AR.fireT;
-    p.s.material.blending = kind === 'smoke' ? X.NormalBlending : X.AdditiveBlending; p.s.material.needsUpdate = true;
+    p.s.material.blending = kind === 'smoke' ? X.NormalBlending : X.AdditiveBlending;
     p.s.material.color.set(kind === 'glow' ? (p.col || 0xffffff) : 0xffffff);
     p.s.position.set(x, y, z); p.s.visible = true; p.t = 0; p.life = life; p.size = size; p.kind = kind; p.vy = kind === 'smoke' ? 2.2 : 0; return p;
   }
   function explode(x, z, size = 1, kind = 'boom') {
-    for (let k = 0; k < 4; k++) puff(x + (Math.random() - .5) * 2 * size, .8 + Math.random() * size, z + (Math.random() - .5) * 2 * size, 5 * size, .55 + Math.random() * .2);
-    for (let k = 0; k < 3; k++) puff(x + (Math.random() - .5) * 2, 1, z + (Math.random() - .5) * 2, 6 * size, 1.6 + Math.random() * .6, 'smoke');
+    const few = g('touch', false) ? 1 : 0; for (let k = few; k < 4; k++) puff(x + (Math.random() - .5) * 2 * size, .8 + Math.random() * size, z + (Math.random() - .5) * 2 * size, 5 * size, .55 + Math.random() * .2);
+    for (let k = few; k < 3; k++) puff(x + (Math.random() - .5) * 2, 1, z + (Math.random() - .5) * 2, 6 * size, 1.6 + Math.random() * .6, 'smoke');
     AR.flash.position.set(x, 3, z); AR.flash.intensity = 6 * size; AR.flash.color.set(0xffa860);
     sfx(kind, x, z, size);
     const me = AR.F[0], d = Math.hypot(me.x - x, me.z - z); if (d < 30) shake = Math.max(g('shake', 0), (1 - d / 30) * .5 * size);
@@ -240,7 +255,7 @@
     const F = [me]; ALL.forEach((b, k) => F.push({ i: k + 1, me: false, name: (nm[k] || b.name || 'RIVAL ' + (k + 1)), car: carOf(b), g: b.g, b, ai: !b.net, net: !!b.net }));
     // The same grid slot for each car in every game: humans in room order, then the AI by slot.
     const slot = (f, k) => { if (!AR.net || !AR.net.members) return k; const key = f.me ? AR.net.myKey : (f.b.net || ''); const h = AR.net.members.indexOf(key); return h >= 0 ? h : k; };
-    F.forEach((f, k) => { const s = spawnAt(slot(f, k)); Object.assign(f, { x: s.x, z: s.z, h: s.h, v: 0, kx: 0, kz: 0, hp: 100, alive: true, rt: 0, inv: 2, w: null, ammo: 0, gunT: 0, gunCd: 0, sk: .25, titan: 0, inferno: 0, shield: 0, emp: 0, slow: 0, stun: 0, ko: 0, deaths: 0, dmg: 0, revs: 0, revT: 0, skAt: 0, slv: f.me ? lvl((g('UP', {}) || {}).skill) : 0, last: null, padCd: 0, lift: 0, ai: f.ai ? { re: 0, goal: null, tgt: null, fd: .3 + Math.random() * .4, top: 29 + Math.random() * 4, ski: 0 } : null }); });
+    F.forEach((f, k) => { const s = spawnAt(slot(f, k)); Object.assign(f, { x: s.x, z: s.z, h: s.h, v: 0, kx: 0, kz: 0, hp: 100, alive: true, rt: 0, inv: 2, w: null, ammo: 0, gunT: 0, gunCd: 0, sk: .25, titan: 0, inferno: 0, shield: 0, emp: 0, slow: 0, stun: 0, ko: 0, deaths: 0, dmg: 0, revs: 0, revT: 0, skAt: 0, slv: f.me ? lvl((g('UP', {}) || {}).skill) : 0, last: null, padCd: 0, lift: 0, ai: f.ai ? { re: 0, goal: null, tgt: null, fd: .3 + Math.random() * .4, top: 34 + Math.random() * 5, ski: 0 } : null }); });
     F.forEach((f) => { f.gear = f.me ? gearOf() : f.net ? (f.b.look || {}).gear || null : rivalGear(f); f.rds = 0; armUp(f); wear(f); if (f.rig) f.rig.up = -.4; });
     F.forEach((f) => { f.key = f.me ? (AR.net ? AR.net.myKey : 'me') : (f.b.net || 'ai' + (f.i - 1)); });
     // Team battle: the humans, topped up to three with AI allies (the same AI in every game), against the rest.
@@ -262,6 +277,7 @@
   // In a private match each game drives its own car and the host drives the AI cars.
   const owns = (f) => !AR.net || f.me || (!!f.ai && AR.net.isHost());
   const isHost = () => !AR.net || AR.net.isHost();
+  const PACE = .62;   // how hard every hit lands: a car should last long enough to turn round and fight back
   function damage(f, amt, by, why, remote) {
     if (!f.alive || f.inv > 0 || amt <= 0 || AR.over || mate(f, by)) return 0;
     // A hit counts on the attacker's game only (the victim's game for the walls), which tells the victim's game.
@@ -270,7 +286,7 @@
       if (!owns(f)) { if (f.shield > 0 || f.inv > 0) return 0; AR.net.send({ k: 'dmg', to: f.i, by: by ? by.i : -1, a: +amt.toFixed(1), w: why || '' }); if (by) { by.dmg += amt * (f.titan > 0 ? .4 : 1); by.sk = Math.min(1, by.sk + amt / 130 * chg(by)); } return amt; }
     }
     if (f.shield > 0) { f.shield = Math.max(0, f.shield - amt / 25); puff(f.x, 1.2, f.z, 4, .25, 'glow'); sfx('hit', f.x, f.z, .6); return 0; }
-    if (f.titan > 0) amt *= .4;
+    amt *= PACE; if (f.titan > 0) amt *= .4;
     if (f.gear) amt *= 1 - .08 * f.gear.armour;
     if (f.me && window.DRIVERS && window.DRIVERS.perk('blaze')) amt *= .9;
     // In a private match each game only applies damage to the cars it drives.
@@ -337,15 +353,15 @@
   function fire(f, remote) {
     if (!f.alive || !f.w || f.emp > 0 || AR.count > 0 || AR.over) return;
     const w = f.w;
-    if (AR.net && !remote && owns(f)) AR.net.send({ k: 'fire', f: f.i, w, t: (nearestAhead(f, 70, .9) || {}).i, l: f.ai ? 1 : 0 });
+    if (AR.net && !remote && owns(f)) AR.net.send({ k: 'fire', f: f.i, w, t: (nearestAhead(f, 100, .9) || {}).i, l: f.ai ? 1 : 0 });
     if (w === 'missile') {
-      const tg = remote && remote.t != null ? AR.F[remote.t] : nearestAhead(f, 70, .9);
+      const tg = remote && remote.t != null ? AR.F[remote.t] : nearestAhead(f, 100, .9);
       const m = new X.Mesh(AR.missileG, AR.missileM); G0.add(m);
-      AR.proj.push({ m, o: f, x: f.x + Math.sin(f.h) * 2.5, z: f.z + Math.cos(f.h) * 2.5, h: f.h, sp: 52, tg, life: 3 });
+      AR.proj.push({ m, o: f, x: f.x + Math.sin(f.h) * 2.5, z: f.z + Math.cos(f.h) * 2.5, h: f.h, sp: 60, tg, life: 3 });
       sfx('launch', f.x, f.z); f.ammo--;
     } else if (w === 'gun') { if (f.rds <= 0) return; f.gunT = f.ai || (remote && remote.long) ? .85 : .34; }
     else if (w === 'mines') {
-      const m = new X.Mesh(AR.mineG, AR.mineM); const l = new X.Mesh(new X.SphereGeometry(.12, 8, 6), AR.mineL); l.position.y = .2; m.add(l);
+      const m = new X.Mesh(AR.mineG, AR.mineM); const l = new X.Mesh(AR.bulb = AR.bulb || new X.SphereGeometry(.12, 8, 6), AR.mineL); l.position.y = .2; m.add(l);
       const mx = f.x - Math.sin(f.h) * 3, mz = f.z - Math.cos(f.h) * 3; m.position.set(mx, .12, mz); G0.add(m);
       AR.mines.push({ m, l, o: f, x: mx, z: mz, arm: .7, t: 0 }); sfx('mine', mx, mz); f.ammo--;
     } else if (w === 'shield') { f.shield = 6; f.ammo--; sfx('shield', f.x, f.z); }
@@ -357,7 +373,8 @@
   }
   function knock(f, kx, kz) { if (f.titan > 0) { kx *= .35; kz *= .35; } f.kx += kx; f.kz += kz; }
   const rings = [];
-  function ring(x0, z0, r, col, dur) { const m = new X.Mesh(new X.TorusGeometry(1, .18, 8, 48), new X.MeshBasicMaterial({ color: col, transparent: true, toneMapped: false, blending: X.AdditiveBlending, depthWrite: false })); m.rotation.x = PI / 2; m.position.set(x0, .6, z0); G0.add(m); rings.push({ m, r, t: 0, d: dur }); }
+  const ringG = new X.TorusGeometry(1, .18, 6, 40);
+  function ring(x0, z0, r, col, dur) { const m = new X.Mesh(ringG, new X.MeshBasicMaterial({ color: col, transparent: true, toneMapped: false, blending: X.AdditiveBlending, depthWrite: false })); m.rotation.x = PI / 2; m.position.set(x0, .6, z0); G0.add(m); rings.push({ m, r, t: 0, d: dur }); }
   // ---- the gun: it aims by itself at whoever is in front, and lets go once they leave the view
   const off = (f, o) => Math.abs(ang(Math.atan2(o.x - f.x, o.z - f.z) - f.h)), gap = (f, o) => Math.hypot(o.x - f.x, o.z - f.z);
   const inView = (f, o, cone, far) => o.alive && !o.gone && gap(f, o) < far && off(f, o) < cone && !blocked(f.x, f.z, o.x, o.z);
@@ -365,11 +382,11 @@
     const GU = window.GUN, sys = AR.sys || (AR.sys = GU.system(G0)), me = AR.F[0]; let heard = 0;
     for (const f of AR.F) {
       const r = f.rig; if (!r) continue; const armed = f.w === 'gun' && f.rds > 0 && f.alive && f.emp <= 0;
-      if (r.lock && !(armed && inView(f, r.lock, .78, 66))) r.lock = null;
+      if (r.lock && !(armed && inView(f, r.lock, .78, 90))) r.lock = null;
       r.scan = (r.scan || 0) - dt;
       if (armed && r.scan <= 0) {
         r.scan = .12; let best = null, bs = 1e9;
-        for (const o of enemies(f)) if (inView(f, o, f.ai ? .5 : .62, 60)) { const s = gap(f, o) * (1 + 1.4 * off(f, o)) * (o === r.lock ? .75 : 1); if (s < bs) { bs = s; best = o; } }
+        for (const o of enemies(f)) if (inView(f, o, f.ai ? .5 : .62, f.ai ? 70 : 84)) { const s = gap(f, o) * (1 + 1.4 * off(f, o)) * (o === r.lock ? .75 : 1); if (s < bs) { bs = s; best = o; } }
         if (best !== r.lock && (best || !r.lock)) { r.lock = best; if (f.me && best) GU.own('empty', .22, 1.7); }
       }
       if (f.me && K.fire && armed && f.gunT <= .02 && AR.count <= 0 && !AR.over) fire(f);
@@ -378,7 +395,7 @@
       GU.aim(r, yaw, pit, dt, firing); f.gunT = Math.max(0, f.gunT - dt); r.cd -= dt;
       if (!firing || r.cd > 0) continue;
       r.cd = .092; if (!f.net) f.rds--;
-      sys.shoot(r, { x: f.x, y: .02 + f.lift, z: f.z, h: f.h, vx, vz }, f, { speed: 120, range: 75, spread: f.ai ? .045 : .013 });
+      sys.shoot(r, { x: f.x, y: .02 + f.lift, z: f.z, h: f.h, vx, vz }, f, { speed: 120, range: 100, spread: f.ai ? .045 : .013 });
       if (f.me) { GU.own('shot', .5); shake = Math.max(g('shake', 0), .045); } else if (heard++ < 2 && gap(f, me) < 90) sfx('gun', f.x, f.z, .55);
       if (f.rds <= 0) { f.rds = 0; f.gunT = 0; idleW(f); if (f.me) { GU.own('empty', .8); banner('OUT OF BULLETS', '#ff6a5a', 'Grab a crate'); } }
     }
@@ -417,18 +434,18 @@
       const o = AR.F.find((o) => o.alive && o.inferno <= 0 && !mate(o, m.o) && Math.hypot(o.x - m.x, o.z - m.z) < 2.3 && (o !== m.o || m.t > 2.5));
       if (o || m.t > 40) { explode(m.x, m.z, .9); if (o) { damage(o, 26, m.o, 'a mine'); knock(o, 0, 0); o.v *= .3; if (o.me) v *= .3; } G0.remove(m.m); AR.mines.splice(i, 1); }
     }
-    for (let i = rings.length - 1; i >= 0; i--) { const r = rings[i]; r.t += dt; const u = r.t / r.d; r.m.scale.setScalar(.5 + u * r.r); r.m.material.opacity = 1 - u; if (u >= 1) { G0.remove(r.m); rings.splice(i, 1); } }
+    for (let i = rings.length - 1; i >= 0; i--) { const r = rings[i]; r.t += dt; const u = r.t / r.d; r.m.scale.setScalar(.5 + u * r.r); r.m.material.opacity = 1 - u; if (u >= 1) { G0.remove(r.m); r.m.material.dispose(); rings.splice(i, 1); } }
   }
 
   // ------------------------------------------------------------------ special skills
   function skill(f, remote) {
     if (!f.alive || f.sk < 1 || f.emp > 0 || AR.count > 0 || AR.over) return;
     f.sk = 0; f.skAt = performance.now(); if (remote) f.slv = lvl(remote.lv); const S0 = SK[f.car] || SK.concept;
-    if (AR.net && !remote && owns(f)) AR.net.send({ k: 'skill', f: f.i, lv: f.slv, t: (pickTarget(f, 80) || {}).i });
+    if (AR.net && !remote && owns(f)) AR.net.send({ k: 'skill', f: f.i, lv: f.slv, t: (pickTarget(f, 110) || {}).i });
     if (f.me) banner(S0.n, S0.col, S0.d); else say('ar_skill', 1, { a: f.name, s: S0.n.toLowerCase() });
     if (f.me) say('ar_skill_me', 2, { s: S0.n.toLowerCase() });
     feed(`${f.name}: ${S0.n}`, S0.col);
-    const tg = remote && remote.t != null ? AR.F[remote.t] : pickTarget(f, 80);
+    const tg = remote && remote.t != null ? AR.F[remote.t] : pickTarget(f, 110);
     switch (f.car) {
       case 'veyronis': blades(f, tg); break;
       case 'auron': f.inferno = 4.5 + .7 * f.slv; sfx('fire', f.x, f.z, 1.2); break;
@@ -450,7 +467,7 @@
   const comboMate = (f) => { const now = performance.now(); return AR.F.filter((o) => mate(o, f) && o.skAt && now - o.skAt < COMBO_MS).sort((a, b) => b.skAt - a.skAt)[0]; };
   function tryCombo(f) {
     const p = comboMate(f); if (!p) return;
-    const tg = pickTarget(f, 80) || pickTarget(p, 80), cx = tg ? tg.x : f.x + Math.sin(f.h) * 25, cz = tg ? tg.z : f.z + Math.cos(f.h) * 25;
+    const tg = pickTarget(f, 110) || pickTarget(p, 110), cx = tg ? tg.x : f.x + Math.sin(f.h) * 25, cz = tg ? tg.z : f.z + Math.cos(f.h) * 25;
     if (AR.net) AR.net.send({ k: 'combo', f: f.i, by: p.i, x: +cx.toFixed(1), z: +cz.toFixed(1) });
     combo(f, p, cx, cz);
   }
@@ -490,7 +507,7 @@
       } else if (c.t > 1.5) { G0.remove(c.grp); AR.combos.splice(i, 1); }
     }
   }
-  function pickTarget(f, range) { let best = null, bs = 1e9; for (const o of enemies(f)) { const d = Math.hypot(o.x - f.x, o.z - f.z); if (d > range) continue; const s = d - (100 - o.hp) * .3 - o.ko * 4 + Math.abs(ang(Math.atan2(o.x - f.x, o.z - f.z) - f.h)) * 6; if (s < bs) { bs = s; best = o; } } return best; }
+  function pickTarget(f, range, busy) { let best = null, bs = 1e9; for (const o of enemies(f)) { const d = Math.hypot(o.x - f.x, o.z - f.z); if (d > range) continue; const s = d - (100 - o.hp) * .3 - o.ko * 4 + Math.abs(ang(Math.atan2(o.x - f.x, o.z - f.z) - f.h)) * 6 + (busy ? busy(o) : 0); if (s < bs) { bs = s; best = o; } } return best; }
 
   // Titan: the car unfolds into a walking mech.
   function mechKit() {
@@ -622,11 +639,11 @@
     const pts = []; let px = x0, pz = z0; for (let k = 0; k <= 14; k++) { const y = 60 - k * 60 / 14; pts.push(new X.Vector3(px, y, pz)); px = x0 + (Math.random() - .5) * 3.5 * (k < 14 ? 1 : 0); pz = z0 + (Math.random() - .5) * 3.5 * (k < 14 ? 1 : 0); }
     const geo = new X.BufferGeometry().setFromPoints(pts), l = new X.Line(geo, new X.LineBasicMaterial({ color: 0xe8e2ff, toneMapped: false, transparent: true })); l.frustumCulled = false; G0.add(l);
     const core = new X.Mesh(new X.CylinderGeometry(.25, .25, 60, 6), new X.MeshBasicMaterial({ color: 0xbfb2ff, transparent: true, opacity: .45, blending: X.AdditiveBlending, depthWrite: false, toneMapped: false })); core.position.set(x0, 30, z0); G0.add(core);
-    AR.fx.push({ t: 0, d: .35, upd: (u) => { l.material.opacity = (1 - u) * (Math.random() < .5 ? 1 : .3); core.material.opacity = .45 * (1 - u); }, end: () => { G0.remove(l); G0.remove(core); geo.dispose(); } });
+    AR.fx.push({ t: 0, d: .35, upd: (u) => { l.material.opacity = (1 - u) * (Math.random() < .5 ? 1 : .3); core.material.opacity = .45 * (1 - u); }, end: () => { G0.remove(l); G0.remove(core); geo.dispose(); l.material.dispose(); core.geometry.dispose(); core.material.dispose(); } });
     AR.flash.position.set(x0, 8, z0); AR.flash.color.set(0xb8b0ff); AR.flash.intensity = 9;
   }
   function thunder(f) {
-    const ts = enemies(f).map((o) => [o, Math.hypot(o.x - f.x, o.z - f.z)]).filter((a) => a[1] < 65).sort((a, b) => a[1] - b[1]).slice(0, 3);
+    const ts = enemies(f).map((o) => [o, Math.hypot(o.x - f.x, o.z - f.z)]).filter((a) => a[1] < 90).sort((a, b) => a[1] - b[1]).slice(0, 3);
     ts.forEach(([o], k) => setTimeout(() => { if (!o.alive) return; bolt(o.x, o.z); sfx('thunder', o.x, o.z, 1.2); damage(o, 22 + 3 * f.slv, f, 'lightning'); o.stun = 1.1; puff(o.x, 1, o.z, 6, .4, 'glow'); }, 180 + k * 260));
     if (!ts.length) { bolt(f.x + Math.sin(f.h) * 20, f.z + Math.cos(f.h) * 20); sfx('thunder', f.x, f.z); }
   }
@@ -663,18 +680,18 @@
     if (t.re <= 0) {
       t.re = .35 + Math.random() * .3;
       const hurt = f.hp < 45, near = (q) => CRATES.filter((c) => c.on && q(c)).map((c) => [c, Math.hypot(c.x - f.x, c.z - f.z)]).sort((a, b) => a[1] - b[1])[0];
-      const plate = hurt && near((c) => c.arm), fix = plate && plate[1] < 70, crate = fix ? plate : near((c) => !c.arm);   // badly hit: go for armour first
-      t.tgt = pickTarget(f, 200);
+      const plate = hurt && near((c) => c.arm), fix = plate && plate[1] < 110, crate = fix ? plate : near((c) => !c.arm);   // badly hit: go for armour first
+      t.tgt = pickTarget(f, 400, (o) => 55 * AR.F.reduce((n, q) => n + (q !== f && q.alive && q.ai && q.ai.tgt === o ? 1 : 0), 0));   // rather someone nobody else is after
       if (f.last && f.last.by.alive && performance.now() - f.last.t < 3000 && Math.random() < .6) t.tgt = f.last.by;   // turn on whoever hit you
       if (t.hunt > performance.now() && AR.F[0].alive && !mate(f, AR.F[0])) t.tgt = AR.F[0];   // after a phone call, it's personal
-      if ((!f.w || f.w === 'gun' && f.rds < 25 || hurt) && crate && (fix || crate[1] < (f.w ? 25 : 60)) && !(t.hunt > performance.now() && f.sk >= 1)) t.goal = { x: crate[0].x, z: crate[0].z, c: 1 };
+      if ((!f.w || f.w === 'gun' && f.rds < 25 || hurt) && crate && (fix || crate[1] < (f.w ? 38 : 100)) && !(t.hunt > performance.now() && f.sk >= 1)) t.goal = { x: crate[0].x, z: crate[0].z, c: 1 };
       else if (t.tgt) { const o = t.tgt, lead = f.w === 'mines' ? -1 : Math.min(1, Math.hypot(o.x - f.x, o.z - f.z) / 40); t.goal = { x: o.x + Math.sin(o.h) * o.v * lead * .8, z: o.z + Math.cos(o.h) * o.v * lead * .8 }; }
       else t.goal = { x: AX, z: AZ };
       // Go and pick up a wrecked teammate if there is time, and nobody else on the team is closer.
       t.rev = null;
       if (AR.team && f.hp > 25) for (const o of AR.F) {
         if (o.alive || o.gone || !mate(o, f)) continue; const d = Math.hypot(o.x - f.x, o.z - f.z);
-        if (d > 45 || (o.rt < d / 18 + 1 && d > REVIVE_R) || AR.F.some((q) => q !== f && q.alive && mate(q, f) && Math.hypot(q.x - o.x, q.z - o.z) < (q.ai ? d : REVIVE_R))) continue;
+        if (d > 75 || (o.rt < d / 18 + 1 && d > REVIVE_R) || AR.F.some((q) => q !== f && q.alive && mate(q, f) && Math.hypot(q.x - o.x, q.z - o.z) < (q.ai ? d : REVIVE_R))) continue;
         t.rev = o; t.goal = { x: o.x, z: o.z }; break;
       }
     }
@@ -693,21 +710,21 @@
     const dh = ang(want - f.h), rate = (MAP.ice ? 2.1 : 2.5) * (f.titan > 0 ? .75 : 1);
     if (f.stun > 0) return;
     f.h += clamp(dh, -rate * dt, rate * dt);
-    let top = t.top * (Math.abs(dh) > 1.3 ? .45 : 1) * (f.slow > 0 ? .5 : 1) * (f.titan > 0 ? .7 : 1); if (f.inferno > 0) top = 44;
+    let top = t.top * (Math.abs(dh) > 1.3 ? .45 : 1) * (f.slow > 0 ? .5 : 1) * (f.titan > 0 ? .7 : 1); if (f.inferno > 0) top = 52;
     if (t.rev) top = Math.min(top, Math.sqrt(36 * Math.max(0, Math.hypot(t.rev.x - f.x, t.rev.z - f.z) - 3.5)));   // brake to a stop beside the wreck
     f.v += clamp(top - f.v, -22 * dt, 13 * dt);
     // Weapons and skill.
     if (t.fd > 0 || f.emp > 0) return;
     const tg = t.tgt; const d = tg ? Math.hypot(tg.x - f.x, tg.z - f.z) : 999, a = tg ? Math.abs(ang(Math.atan2(tg.x - f.x, tg.z - f.z) - f.h)) : 9;
     let act = false;
-    if (f.w === 'missile' && tg && d < 55 && a < .5 && !blocked(f.x, f.z, tg.x, tg.z)) { fire(f); act = true; }
-    else if (f.w === 'gun' && f.gunT <= 0 && f.rig && f.rig.lock && Math.hypot(f.rig.lock.x - f.x, f.rig.lock.z - f.z) < 42 && performance.now() > (t.gunAt || 0)) { t.gunAt = performance.now() + 1500 + Math.random() * 1500; fire(f); act = true; }
+    if (f.w === 'missile' && tg && d < 80 && a < .5 && !blocked(f.x, f.z, tg.x, tg.z)) { fire(f); act = true; }
+    else if (f.w === 'gun' && f.gunT <= 0 && f.rig && f.rig.lock && Math.hypot(f.rig.lock.x - f.x, f.rig.lock.z - f.z) < 58 && performance.now() > (t.gunAt || 0)) { t.gunAt = performance.now() + 1500 + Math.random() * 1500; fire(f); act = true; }
     else if (f.w === 'mines' && tg && d < 25 && a > 2.3) { fire(f); act = true; }
     else if (f.w === 'shield' && (f.hp < 55 && tg && d < 20 || AR.proj.some((p) => p.tg === f && Math.hypot(p.x - f.x, p.z - f.z) < 15))) { fire(f); act = true; }
     else if (f.w === 'shock' && enemies(f).some((o) => Math.hypot(o.x - f.x, o.z - f.z) < 10)) { fire(f); act = true; }
     if (f.sk >= 1) {
       const n12 = enemies(f).filter((o) => Math.hypot(o.x - f.x, o.z - f.z) < 22).length;
-      const go = { concept: n12 >= 1, veyronis: tg && d < 70, auron: tg && d < 40 && a < .3, b8v: enemies(f).some((o) => Math.hypot(o.x - f.x, o.z - f.z) < 55), b8k: tg && d < 30 && a < .4, b8z: n12 >= 2 || (n12 >= 1 && f.hp < 50), fiend: tg && d < 38 && a < .22, vanta: tg && d < 60, razor: tg && d < 40 && a < .18, mantis: tg && d < 60, brute: f.hp < 55, kestrel: n12 >= 1 }[f.car];
+      const go = { concept: n12 >= 1, veyronis: tg && d < 70, auron: tg && d < 40 && a < .3, b8v: enemies(f).some((o) => Math.hypot(o.x - f.x, o.z - f.z) < 80), b8k: tg && d < 30 && a < .4, b8z: n12 >= 2 || (n12 >= 1 && f.hp < 50), fiend: tg && d < 38 && a < .22, vanta: tg && d < 60, razor: tg && d < 40 && a < .18, mantis: tg && d < 60, brute: f.hp < 55, kestrel: n12 >= 1 }[f.car];
       // AI allies wait up to eight seconds for a human teammate whose skill is nearly ready, then follow it up for the combo.
       const human = f.ally ? AR.F.filter((o) => (o.me || o.net) && o.alive && !o.gone) : [], cue = human.some((o) => o.skAt && performance.now() - o.skAt < COMBO_MS - 500);
       t.hold = human.some((o) => o.sk > .7) ? (t.hold || performance.now()) : 0;
@@ -723,7 +740,7 @@
     if (!me.alive || me.stun > 0 || AR.count > 0 || AR.over) { v *= Math.exp(-2.5 * dt); x += Math.sin(va) * v * dt; z += Math.cos(va) * v * dt; steer = 0; return; }
     const boost = K.nitro && nitro > 0 && v > 5; nitro = Math.max(0, Math.min(1, nitro + (boost ? -.35 : .05) * dt));
     drive(dt, boost);
-    const capV = me.inferno > 0 ? 55 : me.titan > 0 ? 26 : me.slow > 0 ? 20 : boost ? 48 : 40;
+    const capV = me.inferno > 0 ? 62 : me.titan > 0 ? 26 : me.slow > 0 ? 20 : boost ? 58 : 47;
     if (me.inferno > 0 && v < capV) v += 30 * dt;
     if (v > capV) v -= (v - capV) * Math.min(1, 3 * dt);
     { const c = window.CONTROLS, w = c ? c.steer() : (K.left ? 1 : 0) - (K.right ? 1 : 0); steer += (w - steer) * Math.min(1, dt * 8 * (c ? c.rate() : 1)); }
@@ -778,9 +795,9 @@
     const t = performance.now() / 1000;
     for (const c of CRATES) {
       if (!c.on) { c.t -= dt; c.mesh.visible = false; if (c.t <= 0 && isHost()) { c.on = true; if (AR.net) AR.net.send({ k: 'crate', c: CRATES.indexOf(c), on: 1 }); } continue; }
-      c.mesh.visible = true; c.mesh.rotation.y = t * 1.6; c.mesh.position.y = 1.3 + Math.sin(t * 2.4 + c.x) * .25;
+      c.mesh.visible = true; c.mesh.rotation.y = t * 1.6; c.mesh.position.y = 1.8 + Math.sin(t * 2.4 + c.x) * .25;
       for (const f of AR.F) {
-        if (!f.alive || Math.hypot(f.x - c.x, f.z - c.z) > 2.6) continue;
+        if (!f.alive || Math.hypot(f.x - c.x, f.z - c.z) > 3.4) continue;
         if (!owns(f) || (c.arm && f.hp >= 100)) continue;   // nothing to mend: leave the armour for later
         take(f, c, c.arm ? 'repair' : null); break;
       }
@@ -799,7 +816,7 @@
   function padsTick(dt) {
     for (const f of AR.F) {
       f.padCd -= dt; if (!f.alive || f.padCd > 0) continue;
-      for (const p of PADS) if (Math.hypot(f.x - p.x, f.z - p.z) < 3) { f.padCd = 1.2; if (f.me) { v = Math.min(60, Math.max(v, 0) + 16); nitro = Math.min(1, nitro + .2); } else f.v = Math.min(52, f.v + 16); sfx('launch', f.x, f.z, .6); puff(f.x, 1, f.z, 4, .3, 'glow'); }
+      for (const p of PADS) if (Math.hypot(f.x - p.x, f.z - p.z) < 4.5) { f.padCd = 1.2; if (f.me) { v = Math.min(60, Math.max(v, 0) + 16); nitro = Math.min(1, nitro + .2); } else f.v = Math.min(52, f.v + 16); sfx('launch', f.x, f.z, .6); puff(f.x, 1, f.z, 4, .3, 'glow'); }
     }
   }
   function arenaStep(dt) {
@@ -843,8 +860,15 @@
       b.g.position.set(f.x, dead ? -60 : (!f.alive ? .4 : .02), f.z); b.g.rotation.set(-(f.pit || 0), f.h, !f.alive ? .5 : 0, 'YXZ'); if (f.pit) b.g.position.y += Math.sin(f.pit) * 1.42;
       for (const w of b.ws || []) w.rotation.x += f.v * dt / .36;
     }
-    shields();
+    shields(); discs();
     if (AR.net) netSend();
+  }
+  // A ring of colour on the floor under every car: white for you, blue for your team, red for the rest.
+  function discs() {
+    let m = AR.disc; if (!m) { m = AR.disc = new X.InstancedMesh(new X.RingGeometry(2.7, 2.95, 40).rotateX(-PI / 2), new X.MeshBasicMaterial({ transparent: true, opacity: .6, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), 6); m.frustumCulled = false; G0.add(m); const w = new X.Color(); for (let k = 0; k < 6; k++) m.setColorAt(k, w); }
+    const q = AR.mx || (AR.mx = new X.Matrix4()), c = AR.cx || (AR.cx = new X.Color()); let n = 0;
+    for (const f of AR.F) { if (!f.alive || f.gone || n >= 6) continue; q.makeTranslation(f.x, .09, f.z); m.setMatrixAt(n, q); m.setColorAt(n++, c.set(f.me ? '#ffffff' : mate(f, AR.F[0]) ? '#1fb4ff' : '#ff2a1a')); }
+    m.count = n; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true;
   }
   function shields() {
     { const k = car.children.find((c) => c.name === 'gearkit'); if (k) k.visible = !g('inside', false); }
@@ -871,7 +895,7 @@ body.arena-on #coCard{top:calc(290px + var(--t,0px))!important}
 /* Phones: a small score card, and during a call only its score line, so the call fits above the buttons. */
 #arh.tch .board{min-width:0;width:176px;box-sizing:border-box;padding:4px 6px;font-size:10px;line-height:1.25;border-radius:8px}#arh.tch .board div{padding:1px 4px}#arh.tch .board .hd{display:none!important}
 #arh.tch .board .score{font-size:10.5px;letter-spacing:0;gap:6px;padding:1px 4px 3px;margin-bottom:2px;white-space:nowrap}#arh.tch .feed{top:calc(130px + var(--t,0px));font-size:10px;max-width:210px;line-height:1.3}
-body.arena-tch.arena-call #arh .board>:not(.score):not(.me){display:none!important}body.arena-tch.arena-call #arh .board.tm .me{display:none!important}body.arena-tch.arena-call #arh .board .score{border:0;margin:0;padding:1px 4px}body.arena-tch.arena-call #arh .feed{display:none}
+body.arena-tch.arena-call #arh .board>:not(.score):not(.me){display:none!important}body.arena-tch.arena-call #arh .board.tm .me{display:none!important}body.arena-tch.arena-call #arh .board .score{border:0;margin:0;padding:1px 4px}body.arena-tch.arena-call #arh .feed{display:none}body.arena-on.arena-tch #vsub{top:calc(66px + var(--t,0px))!important;bottom:auto!important;font-size:12px!important;max-width:46%}
 body.arena-on.arena-tch #coCard{top:calc(38px + var(--t,0px))!important;right:calc(10px + var(--r,0px));width:236px;box-sizing:border-box;padding:7px 10px;border-radius:10px;max-height:162px;overflow:hidden}
 body.arena-on.arena-tch #coCard .who{font-size:13px}body.arena-on.arena-tch #coCard .ico{font-size:15px}body.arena-on.arena-tch #coCard .st{font-size:10px;margin-top:0}body.arena-on.arena-tch #coCard .ln{font-size:11.5px;margin-top:4px;line-height:1.25}body.arena-on.arena-tch #coCard .tr{margin-top:4px;max-height:44px}
 body.arena-on.arena-tch #coCard .ch{margin-top:6px}body.arena-on.arena-tch #coCard .ch button{padding:9px 6px;font-size:12px}body.arena-on.arena-tch #coCard .ttl{font-size:16px;margin-top:2px}body.arena-on.arena-tch #coCard .tx{font-size:11px;margin-top:2px;line-height:1.25}
@@ -883,16 +907,18 @@ body.arena-on.arena-tch #coCard .ch{margin-top:6px}body.arena-on.arena-tch #coCa
 #arh .card{flex:1;background:#0b1220d9;border:1px solid #fff3;border-radius:10px;padding:7px 9px;font-size:11px;position:relative;overflow:hidden}
 #arh .card b{display:block;font-size:14px;letter-spacing:.5px}
 #arh .card .fill{position:absolute;left:0;bottom:0;height:4px;background:currentColor}
-#arh .card.ready{box-shadow:0 0 0 2px currentColor,0 0 18px currentColor;animation:arp 1s infinite alternate}
-@keyframes arp{to{box-shadow:0 0 0 2px currentColor,0 0 4px currentColor}}
+#arh .card.ready{box-shadow:0 0 0 2px currentColor,0 0 14px currentColor;animation:arp 1s infinite alternate}
+@keyframes arp{to{opacity:.72}}
 #arh .ban{position:absolute;left:50%;top:30%;transform:translate(-50%,-50%);text-align:center;transition:opacity .3s}
 #arh .ban b{display:block;font:900 64px/1 Inter,system-ui,sans-serif;font-style:italic;letter-spacing:2px;text-shadow:0 4px 20px #000c}
 #arh .ban small{font-size:15px;font-weight:600;text-shadow:0 2px 8px #000}
-#arh .hurt{position:absolute;inset:0;box-shadow:inset 0 0 120px #ff0000;opacity:0;transition:opacity .3s}
+#arh .hurt{position:absolute;inset:0;will-change:opacity;background:radial-gradient(ellipse at center,#f000 52%,#f00c 105%);opacity:0;transition:opacity .3s}
 #arh canvas{position:absolute;left:calc(14px + var(--l,0px));bottom:calc(132px + var(--b,0px));width:140px;height:140px}
 #arh .tb{position:absolute;right:calc(240px + var(--r,0px));bottom:calc(30px + var(--b,0px));display:flex;gap:12px;pointer-events:auto}
 #arh .tb button{width:74px;height:74px;border-radius:50%;border:2px solid #fff6;background:#0b1220aa;color:#fff;font-weight:800;font-size:13px}
-#arh .tag{position:absolute;transform:translate(-50%,-100%);font-size:11px;font-weight:700;text-align:center;text-shadow:0 1px 3px #000;white-space:nowrap}
+#arh .tags>div{position:absolute;left:0;top:0;will-change:transform}#arh .tag>div{transform:translate(-50%,-100%)}#arh .tag small{font-weight:600;opacity:.75;font-size:9px}#arh .tag.al{color:#4dd8ff}#arh .tag.en{color:#ffb39f}#arh .tag.sm>div{font-size:9.5px}#arh .tag.sm i{width:36px;height:4px}
+#arh .arw b{position:absolute;left:-11px;top:-11px;width:0;height:0;border:11px solid #0000;border-top:0;border-bottom:18px solid #ff4a3a;filter:drop-shadow(0 0 2px #000)}#arh .arw.hot b{border-bottom-color:#ff2a1a;animation:arw .35s infinite alternate}@keyframes arw{to{opacity:.35}}
+#arh .tag{background:none;padding:0;border-radius:0;font-size:11px;font-weight:700;text-align:center;text-shadow:0 1px 3px #000;white-space:nowrap}
 #arh .tag i{display:block;width:54px;height:5px;margin:2px auto 0;background:#0009;border-radius:3px;overflow:hidden}
 #arh .tag i u{display:block;height:100%;background:#ff4a3a}
 #arh .tag.rv{color:#4dff88;font-size:13px}#arh .tag.rv i{width:96px;height:7px}
@@ -915,8 +941,8 @@ body.arena-on.arena-tch #coCard .ch{margin-top:6px}body.arena-on.arena-tch #coCa
 #arintro .gr b{display:block;font-size:14px}#arintro .pips i{display:inline-block;width:16px;height:5px;border-radius:2px;margin-left:4px;vertical-align:middle}
 #arintro .foot{position:sticky;bottom:0;padding:6px 0 8px;background:linear-gradient(#05081000,#050810 30%)}
 #arintro .gr button{margin:0;min-width:84px;background:#ffd23a;color:#111}#arintro .gr button:disabled{background:#fff2;color:#fff8;cursor:default}
-#arintro{touch-action:pan-x pan-y}#arintro:not(.gear) .p{box-sizing:border-box;width:min(760px,100%)}#arh.tch .tb{right:calc(158px + var(--r,0px));bottom:calc(14px + var(--b,0px));flex-direction:column;gap:8px}#arh.tch .tb button{width:66px;height:66px}#arh.tch .me-box{left:calc(188px + var(--l,0px));right:calc(240px + var(--r,0px));width:auto;max-width:330px;margin:0 auto}#arh.tch kbd{display:none}body.arena-on.arena-tch #gauge,body.arena-on.arena-tch #spd{display:none!important}#arintro .maps{display:flex;gap:8px;overflow-x:auto;margin:10px 0 6px;padding-bottom:4px}#arintro .maps button{flex:0 0 auto;width:206px;margin:0;padding:8px;display:flex;gap:9px;align-items:center;text-align:left;background:#0b1220;border:2px solid #fff2;color:#fff;font-size:10.5px;line-height:1.35;font-weight:500}#arintro .maps button.on{border-color:#fff;background:#1c2a42}#arintro .maps canvas{width:72px;height:72px;flex:none}#arintro .maps b{display:block;font-size:13px;font-style:italic;font-weight:900}#arintro .maps i{display:block;font-style:normal;font-weight:800;font-size:9px;letter-spacing:1.2px;margin:1px 0 3px}#arintro kbd{background:#fff2;border-radius:4px;padding:1px 6px;font-weight:700}`;
-  document.head.appendChild(css);
+#arintro{touch-action:pan-x pan-y}#arintro:not(.gear) .p{box-sizing:border-box;width:min(760px,100%)}#arh.tch .tb{right:calc(158px + var(--r,0px));bottom:calc(14px + var(--b,0px));flex-direction:column;gap:8px}#arh.tch .tb button{width:66px;height:66px}#arh.tch .me-box{left:calc(188px + var(--l,0px));right:calc(240px + var(--r,0px));bottom:calc(8px + var(--b,0px));width:auto;max-width:300px;margin:0 auto}#arh.tch .hp{height:9px}#arh.tch .slot{margin-top:5px;gap:6px}#arh.tch .card{padding:4px 8px 6px;font-size:9px;border-radius:8px}#arh.tch .card b{font-size:12px;white-space:nowrap}#arh.tch kbd{display:none}body.arena-on.arena-tch #gauge,body.arena-on.arena-tch #spd{display:none!important}#arintro .maps{display:flex;gap:8px;overflow-x:auto;margin:10px 0 6px;padding-bottom:4px}#arintro .maps button{flex:0 0 auto;width:206px;margin:0;padding:8px;display:flex;gap:9px;align-items:center;text-align:left;background:#0b1220;border:2px solid #fff2;color:#fff;font-size:10.5px;line-height:1.35;font-weight:500}#arintro .maps button.on{border-color:#fff;background:#1c2a42}#arintro .maps canvas{width:72px;height:72px;flex:none}#arintro .maps b{display:block;font-size:13px;font-style:italic;font-weight:900}#arintro .maps i{display:block;font-style:normal;font-weight:800;font-size:9px;letter-spacing:1.2px;margin:1px 0 3px}#arintro kbd{background:#fff2;border-radius:4px;padding:1px 6px;font-weight:700}`;
+  document.head.appendChild(css); try { vsub.id = 'vsub'; } catch (e) {}
   const hudEl = document.createElement('div'); hudEl.id = 'arh';
   hudEl.innerHTML = `<div class="hurt"></div><div class="tags"></div><canvas width="300" height="300"></canvas><div class="top"><div class="lbl">STADIUM BATTLE</div><div class="clock">3:00</div></div><div class="board"></div><div class="feed"></div>
 <div class="ban"><b></b><small></small></div>
@@ -928,49 +954,60 @@ body.arena-on.arena-tch #coCard .ch{margin-top:6px}body.arena-on.arena-tch #coCa
   const mount = () => { const st = document.getElementById('stage') || document.body; if (!hudEl.parentNode) { st.appendChild(hudEl); st.appendChild(resEl); st.appendChild(introEl); hudEl.classList.toggle('tch', g('touch', false)); } };
   const $h = (s) => hudEl.querySelector(s);
   let banT = 0;
-  function banner(t, col, sub) { const b = $h('.ban'); b.querySelector('b').textContent = t; b.querySelector('b').style.color = col || '#fff'; b.querySelector('small').textContent = sub || ''; b.style.opacity = t ? 1 : 0; banT = performance.now() + 1800; }
+  function banner(t, col, sub) { const b = $h('.ban'); b.querySelector('b').textContent = t; b.querySelector('b').style.color = col || '#fff'; b.querySelector('small').textContent = sub || ''; b._css = b._css || {}; b._css.opacity = b.style.opacity = t ? '1' : '0'; banT = performance.now() + 1800; }
   function flashHud() { const e = $h('.hurt'); e.style.transition = 'none'; e.style.opacity = .55; requestAnimationFrame(() => { e.style.transition = 'opacity .5s'; e.style.opacity = 0; }); }
   function feed(t, col) { AR.feed.unshift({ t, col, at: performance.now() }); AR.feed.length = Math.min(AR.feed.length, 5); }
   hudEl.querySelectorAll('.tb button').forEach((b) => { b.onpointerdown = (e) => { e.preventDefault(); if (!AR.on) return; if (b.dataset.a === 'fire') { K.fire = true; trigger(); } else skill(AR.F[0]); }; if (b.dataset.a === 'fire') b.onpointerup = b.onpointercancel = b.onpointerleave = () => { K.fire = false; }; });
   const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   const standings = () => AR.F.slice().sort((a, b) => b.ko - a.ko || a.deaths - b.deaths || b.dmg - a.dmg);
-  let hudN = 0;
+  let hudN = 0, hudW = 0, hudH = 0; addEventListener('resize', () => { hudW = 0; });
+  // The page is laid out again after every write, so only what has changed since the last frame is written.
+  const wrote = new Map(), hudAt = {}, H$ = (q) => hudAt[q] || (hudAt[q] = $h(q));
+  const text = (e, t) => { if (wrote.get(e) !== t) { wrote.set(e, t); e.textContent = t; } }, html = (e, t) => { if (wrote.get(e) !== t) { wrote.set(e, t); e.innerHTML = t; } };
+  const css1 = (e, k, q) => { const m = e._css || (e._css = {}); if (m[k] !== q) { m[k] = q; e.style[k] = q; } };
+  // Labels that follow something on screen stay in the page and are only moved.
+  const pins = new Map(); let pinT = 0;
+  function pin(id, cls, h, px, py, op = 1) { let e = pins.get(id); if (!e) { e = document.createElement('div'); H$('.tags').appendChild(e); pins.set(id, e); } if (e._cls !== cls) e.className = e._cls = cls; html(e, h); css1(e, 'display', ''); css1(e, 'opacity', String(op)); css1(e, 'transform', `translate(${px.toFixed(1)}px,${py.toFixed(1)}px)`); e._t = pinT; }
   function hudTick() {
-    const me = AR.F[0]; if (!me) return;
-    if (performance.now() > banT) $h('.ban').style.opacity = 0;
-    $h('.clock').textContent = AR.count > 0 ? '0:00'.replace('0:00', fmt(AR.t)) : fmt(AR.t); $h('.clock').style.color = AR.t < 30 && AR.count <= 0 ? '#ff5a3a' : '#fff';
-    $h('.hp i').style.width = Math.max(0, me.hp) + '%'; $h('.hpn').textContent = me.alive ? Math.ceil(me.hp) + ' HP' : 'WRECKED ' + Math.max(0, me.rt).toFixed(1);
-    const wc = $h('.wpn'), w = me.w ? WP[me.w] : null; wc.querySelector('b').textContent = me.emp > 0 ? 'JAMMED' : me.w === 'gun' ? `GUN ${me.rds}` : w ? w.n + (me.ammo > 1 ? ' x' + me.ammo : '') : 'NO BULLETS'; wc.style.color = me.w === 'gun' ? me.rds <= 15 ? '#ff6a5a' : '#fff' : w ? w.col : '#ff6a5a';
-    const sk = SK[me.car] || SK.concept, sc = $h('.skl'); sc.querySelector('.sn').textContent = sk.n; sc.style.color = sk.col; sc.querySelector('.fill').style.width = (me.sk * 100) + '%'; sc.classList.toggle('ready', me.sk >= 1 && me.emp <= 0);
-    const cm = AR.team && me.alive && me.sk >= 1 && me.emp <= 0 ? comboMate(me) : null; sc.querySelector('span').innerHTML = cm ? `<b style="color:#4dff88;font-size:11px;animation:arp .4s infinite alternate">COMBO NOW <kbd>${window.CONTROLS ? window.CONTROLS.label('skill') : 'E'}</kbd></b>` : `SKILL <kbd>${window.CONTROLS ? window.CONTROLS.label('skill') : 'E'}</kbd>`; if (cm) sc.querySelector('.sn').textContent = comboName(me.car, cm.car);
+    const me = AR.F[0]; if (!me) return; pinT++;
+    if (!hudW || hudN % 90 === 0) { hudW = hudEl.clientWidth; hudH = hudEl.clientHeight; }
+    if (performance.now() > banT) css1(H$('.ban'), 'opacity', '0');
+    text(H$('.clock'), fmt(AR.t)); css1(H$('.clock'), 'color', AR.t < 30 && AR.count <= 0 ? '#ff5a3a' : '#fff');
+    css1(H$('.hp i'), 'width', Math.max(0, Math.ceil(me.hp)) + '%'); text(H$('.hpn'), me.alive ? Math.ceil(me.hp) + ' HP' : me.revBy ? `${me.revBy.name} IS REVIVING YOU` : 'WRECKED ' + Math.max(0, me.rt).toFixed(1));
+    const wc = H$('.wpn'), w = me.w ? WP[me.w] : null; text(H$('.wpn b'), me.emp > 0 ? 'JAMMED' : me.w === 'gun' ? `GUN ${me.rds}` : w ? w.n + (me.ammo > 1 ? ' x' + me.ammo : '') : 'NO BULLETS'); css1(wc, 'color', me.w === 'gun' ? me.rds <= 15 ? '#ff6a5a' : '#fff' : w ? w.col : '#ff6a5a');
+    const sk = SK[me.car] || SK.concept, sc = H$('.skl'); css1(sc, 'color', sk.col); css1(H$('.skl .fill'), 'width', Math.round(me.sk * 100) + '%'); sc.classList.toggle('ready', me.sk >= 1 && me.emp <= 0);
+    const cm = AR.team && me.alive && me.sk >= 1 && me.emp <= 0 ? comboMate(me) : null; html(H$('.skl span'), cm ? `<b style="color:#4dff88;font-size:11px;animation:arp .4s infinite alternate">COMBO NOW <kbd>${window.CONTROLS ? window.CONTROLS.label('skill') : 'E'}</kbd></b>` : `SKILL <kbd>${window.CONTROLS ? window.CONTROLS.label('skill') : 'E'}</kbd>`); text(H$('.skl .sn'), cm ? comboName(me.car, cm.car) : sk.n);
     if ((hudN++ % 6) === 0) {
-      const cc = document.getElementById('coCard'); document.body.classList.toggle('arena-call', !!cc && cc.style.display !== 'none' && cc.style.display !== ''); $h('.board').classList.toggle('tm', !!AR.team);
-      $h('.board').innerHTML = AR.team
+      const cc = document.getElementById('coCard'); document.body.classList.toggle('arena-call', !!cc && cc.style.display !== 'none' && cc.style.display !== ''); H$('.board').classList.toggle('tm', !!AR.team);
+      html(H$('.board'), AR.team
         ? `<div class="score"><b style="color:#4dd8ff">YOUR TEAM</b><b><span style="color:#4dd8ff">${teamKO('H')}</span> – <span style="color:#ff6a4a">${teamKO('R')}</span></b><b style="color:#ff6a4a">RIVALS</b></div><div class="hd" style="opacity:.6;font-size:10px;letter-spacing:2px"><span>DRIVER</span><span>KO · WRECKED</span></div>` + ['H', 'R'].map((sd) => standings().filter((f) => f.side === sd).map((f) => `<div class="${f.me ? 'me' : ''}"><span><i style="display:inline-block;width:7px;height:7px;border-radius:2px;margin-right:6px;background:${sd === 'H' ? '#4dd8ff' : '#ff6a4a'}"></i>${f.name}${f.ally ? ' <small style="opacity:.55">AI</small>' : ''}</span><span><b>${f.ko}</b> · ${f.deaths}</span></div>`).join('')).join('<div style="height:4px"></div>')
-        : '<div class="hd" style="opacity:.6;font-size:10px;letter-spacing:2px"><span>DRIVER</span><span>KO · WRECKED</span></div>' + standings().map((f, i) => `<div class="${f.me ? 'me' : ''}"><span>${i + 1}. ${f.name}</span><span><b>${f.ko}</b> · ${f.deaths}</span></div>`).join('');
-      $h('.feed').innerHTML = AR.feed.filter((e) => performance.now() - e.at < 6000).map((e) => `<div style="color:${e.col}">${e.t}</div>`).join('');
+        : '<div class="hd" style="opacity:.6;font-size:10px;letter-spacing:2px"><span>DRIVER</span><span>KO · WRECKED</span></div>' + standings().map((f, i) => `<div class="${f.me ? 'me' : ''}"><span>${i + 1}. ${f.name}</span><span><b>${f.ko}</b> · ${f.deaths}</span></div>`).join(''));
+      html(H$('.feed'), AR.feed.filter((e) => performance.now() - e.at < 6000).map((e) => `<div style="color:${e.col}">${e.t}</div>`).join(''));
       jumbotron();
     }
     // Health tags over the rivals.
-    const W = hudEl.clientWidth, H = hudEl.clientHeight, v3 = new X.Vector3(); let html = ''; const put = [];
-    for (const f of AR.F) { if (f.me || !f.alive) continue; v3.set(f.x, 2.6 + f.lift, f.z).project(cam); if (v3.z > 1 || Math.abs(v3.x) > 1.1) continue; const d = Math.hypot(f.x - me.x, f.z - me.z); const al = mate(f, me), tx = (v3.x + 1) / 2 * W; let ty = (1 - v3.y) / 2 * H; for (let k = 0; k < 6; k++) { const q = put.find((o) => Math.abs(o[0] - tx) < 74 && Math.abs(o[1] - ty) < 23); if (!q) break; ty = q[1] - 24; } put.push([tx, ty]); html += `<div class="tag" style="left:${tx}px;top:${ty}px;opacity:${d > 60 ? .6 : 1}${al ? ';color:#4dd8ff' : AR.team ? ';color:#ffb39f' : ''}">${al ? '◆ ' : ''}${f.name}${f.titan > 0 ? ' · TITAN' : ''}<i><u style="width:${f.hp}%;background:${f.hp > 50 ? '#4dff88' : f.hp > 25 ? '#ffcf3a' : '#ff4a3a'}"></u></i></div>`; }
+    const W = hudW, H = hudH, put = [], away = [];
+    for (const f of AR.F) { if (f.me || !f.alive) continue; const d = Math.hypot(f.x - me.x, f.z - me.z); v3.set(f.x, 2.6 + f.lift, f.z).project(cam); if (v3.z > 1 || Math.abs(v3.x) > 1) { if (!mate(f, me)) away.push([d, f]); if (v3.z > 1 || Math.abs(v3.x) > 1.1) continue; } const al = mate(f, me), tx = (v3.x + 1) / 2 * W; let ty = (1 - v3.y) / 2 * H; for (let k = 0; k < 6; k++) { const q = put.find((o) => Math.abs(o[0] - tx) < 74 && Math.abs(o[1] - ty) < 23); if (!q) break; ty = q[1] - 24; } put.push([tx, ty]); pin('t' + f.i, 'tag' + (al ? ' al' : AR.team ? ' en' : '') + (d > 90 ? ' sm' : ''), `<div>${al ? '◆ ' : ''}${f.name}${f.titan > 0 ? ' · TITAN' : ''} <small>${Math.round(d / 5) * 5} m</small><i><u style="width:${Math.ceil(f.hp / 4) * 4}%;background:${f.hp > 50 ? '#4dff88' : f.hp > 25 ? '#ffcf3a' : '#ff4a3a'}"></u></i></div>`, tx, ty, d > 90 ? .75 : 1); }
+    // The two nearest rivals that are out of sight: which way to turn, on a ring round the middle of the screen.
+    if (me.alive && !AR.over) away.sort((a, b) => a[0] - b[0]).slice(0, 2).forEach(([d, f], k) => { if (d > 110) return; const a = ang(Math.atan2(f.x - me.x, f.z - me.z) - me.h), rr = Math.min(W, H) * .3; pin('a' + k, 'arw' + (d < 35 ? ' hot' : ''), `<b style="transform:rotate(${Math.round(-a * 57.3 / 4) * 4}deg)"></b>`, W / 2 - Math.sin(a) * rr * 1.35, H * .46 - Math.cos(a) * rr * .8, d < 35 ? 1 : .7); });
     // Wrecked teammates: where they are, and how far along the revive is.
-    if (AR.team && me.alive) for (const f of AR.F) { if (f.alive || f.gone || !mate(f, me)) continue; v3.set(f.x, 2.4, f.z).project(cam); if (v3.z > 1 || Math.abs(v3.x) > 1.1) continue; const on = f.revBy === me; html += `<div class="tag rv" style="left:${(v3.x + 1) / 2 * W}px;top:${(1 - v3.y) / 2 * H}px">${on ? 'REVIVING' : f.revT > 0 ? 'BEING REVIVED' : 'STOP HERE TO REVIVE'} ${f.name}<i><u style="width:${f.revT / REVIVE_T * 100}%;background:#4dff88"></u></i></div>`; }
-    if (me.alive && me.w === 'gun' && me.rig && me.rig.lock) { const o = me.rig.lock; v3.set(o.x, .8 + o.lift, o.z).project(cam); if (v3.z < 1) html += window.GUN.mark((v3.x + 1) / 2 * W, (1 - v3.y) / 2 * H, gap(me, o), me.gunT > 0); }
-    $h('.tags').innerHTML = html;
-    if (!me.alive && me.revBy) $h('.hpn').textContent = `${me.revBy.name} IS REVIVING YOU`;
-    if (hudN % 2 === 0) radar();
+    if (AR.team && me.alive) for (const f of AR.F) { if (f.alive || f.gone || !mate(f, me)) continue; v3.set(f.x, 2.4, f.z).project(cam); if (v3.z > 1 || Math.abs(v3.x) > 1.1) continue; const on = f.revBy === me; pin('r' + f.i, 'tag rv', `<div>${on ? 'REVIVING' : f.revT > 0 ? 'BEING REVIVED' : 'STOP HERE TO REVIVE'} ${f.name}<i><u style="width:${Math.round(f.revT / REVIVE_T * 100)}%;background:#4dff88"></u></i></div>`, (v3.x + 1) / 2 * W, (1 - v3.y) / 2 * H); }
+    if (me.alive && me.w === 'gun' && me.rig && me.rig.lock) { const o = me.rig.lock; v3.set(o.x, .8 + o.lift, o.z).project(cam); if (v3.z < 1) pin('lock', 'lk', window.GUN.mark(0, 0, Math.round(gap(me, o)), me.gunT > 0), (v3.x + 1) / 2 * W, (1 - v3.y) / 2 * H); }
+    for (const e of pins.values()) if (e._t !== pinT) css1(e, 'display', 'none');
+    if (hudN % 3 === 0) radar();
     try { for (const t of g('tags', [])) t.style.display = 'none'; } catch (e) {}
   }
-  const radarBg = document.createElement('canvas');
+  const v3 = new X.Vector3(), radarBg = document.createElement('canvas');
   function radar() {
-    const c = $h('canvas').getContext('2d'), S0 = 300 / (RW * 2 + 8), m = (px, pz) => [150 - (px - AX) * S0, 150 - (pz - AZ) * S0];
+    const c = radar.c || (radar.c = $h('canvas').getContext('2d')), S0 = 300 / (RW * 2 + 8), m = (px, pz) => [150 - (px - AX) * S0, 150 - (pz - AZ) * S0];
     if (radarBg.map !== MAP) { radarBg.map = MAP; radarBg.width = radarBg.height = 300; AS.plan(radarBg.getContext('2d'), MAP, 300); }
     c.clearRect(0, 0, 300, 300); c.drawImage(radarBg, 0, 0);
     for (const k of CRATES) if (k.on) { const [a, b] = m(k.x, k.z); c.fillStyle = k.arm ? '#4dff88' : '#fff'; c.fillRect(a - 6, b - 6, 12, 12); }
     for (const f of AR.F) { if (!f.alive) { if (!f.gone && mate(f, AR.F[0])) { const [a, b] = m(f.x, f.z); c.fillStyle = '#4dff88'; c.fillRect(a - 3, b - 10, 6, 20); c.fillRect(a - 10, b - 3, 20, 6); } continue; } const [a, b] = m(f.x, f.z); c.save(); c.translate(a, b); c.rotate(-f.h + PI); c.fillStyle = f.me ? '#ffd23a' : mate(f, AR.F[0]) ? '#4dd8ff' : '#ff4a3a'; c.beginPath(); c.moveTo(0, 12); c.lineTo(8, -8); c.lineTo(-8, -8); c.fill(); c.restore(); }
   }
+  // Repainted and sent to the graphics chip only when a score has changed or the clock has moved on two seconds.
   function jumbotron() {
+    const k = (AR.t / 2 | 0) + MAP.id + AR.F.map((f) => f.ko).join(); if (k === AR.scrK) return; AR.scrK = k;
     const c = AR.scr.getContext('2d'); c.fillStyle = '#05070c'; c.fillRect(0, 0, 512, 288);
     c.fillStyle = '#fff'; c.font = '900 30px Inter,system-ui,sans-serif'; c.textAlign = 'center'; c.fillText(MAP.n, 256, 40);
     c.fillStyle = '#fff'; c.font = '900 54px Inter,system-ui,sans-serif'; c.fillText(fmt(AR.t), 256, 98);
@@ -1072,7 +1109,7 @@ body.arena-on.arena-tch #coCard .ch{margin-top:6px}body.arena-on.arena-tch #coCa
     build(); mount(); introEl.style.display = 'none';
     if (AR.on) leave(true);
     try { audio(); } catch (e) {}
-    const ring = []; const RR = 50; for (let k = 0; k <= N; k++) { const a = k / N * 2 * PI; ring.push(new X.Vector3(AX + Math.sin(a) * RR, 0, AZ + Math.cos(a) * RR)); }
+    const ring = []; const RR = RW * .7; for (let k = 0; k <= N; k++) { const a = k / N * 2 * PI; ring.push(new X.Vector3(AX + Math.sin(a) * RR, 0, AZ + Math.cos(a) * RR)); }
     const tans = ring.map((p, k) => { const a = k / N * 2 * PI; return new X.Vector3(Math.cos(a), 0, -Math.sin(a)); });
     AR.keep = { P: P.slice(), D: D.slice(), len, tm, assist, bots: bots.slice(), MM: Object.assign({}, window.MM), wx: g('wx', 0), mapVis: g('map2') ? map2.style.display : '', fogNear: S.fog.near, fogFar: S.fog.far };
     P.length = 0; D.length = 0; P.push(...ring); D.push(...tans); len = 2 * PI * RR; assist = false;
@@ -1090,7 +1127,7 @@ body.arena-on.arena-tch #coCard .ch{margin-top:6px}body.arena-on.arena-tch #coCa
     garage = false; try { ui(); } catch (e) {}
     $('m').style.display = 'none'; hudEl.style.display = 'block'; resEl.style.display = 'none';
     for (const e of [g('hud'), g('map2'), g('board2')]) if (e && e.style) e.style.visibility = 'hidden';
-    S.fog.near = 120; S.fog.far = 900;
+    S.fog.near = RW * 1.6; S.fog.far = 1100; light();
     { const c = window.CONTROLS, f = hudEl.querySelector('[data-kf]'); if (c && f) f.textContent = c.label('fire'); }
     { const t = g('touch', false); hudEl.querySelector('.tb').style.display = t ? 'flex' : 'none'; hudEl.classList.toggle('tch', t); document.body.classList.toggle('arena-tch', t); }
     document.body.classList.add('arena-on');
@@ -1234,6 +1271,7 @@ ${AR.net ? '' : '<button style="background:#fff;color:#0b1220" data-again>Battle
   // ------------------------------------------------------------------ hooks
   const origStep = step;
   step = function (dt) { if (!AR.on) return origStep.apply(this, arguments); try { arenaStep(dt); } catch (e) { if (!window.__arErr) { window.__arErr = e; console.warn('arena', e); } } };
+  if (typeof setTime === 'function') { const st = setTime; setTime = function () { st.apply(this, arguments); if (AR.on) light(); }; }
   const origLoop = loop;
   loop = function () { const r = origLoop.apply(this, arguments); if (AR.on) { try { hudTick(); if (AR.jt) AR.jt.rotation.y += .003; const n = performance.now() / 1000; if (AR.bowl) AR.bowl.tick(n, Math.min(.05, n - (AR.tkT || n))); if (AR.scene) AR.scene.tick(n, Math.min(.05, n - (AR.tkT || n))); AR.tkT = n; } catch (e) { if (!window.__arHud) { window.__arHud = e; console.warn('arena hud', e); } } } return r; };
   // Raise and pull back the camera while the player's car stands up as a Titan (runs just before the frame renders).
@@ -1244,6 +1282,12 @@ ${AR.net ? '' : '<button style="background:#fff;color:#0b1220" data-again>Battle
       try {
         const me = AR.on && AR.F[0];
         if (me && me.pit && !g('inside', false)) { car.rotation.x -= me.pit; car.position.y += Math.sin(me.pit) * 1.42; }
+        // Higher and further back than in a race: an arena has to be read, not followed.
+        if (me && !g('inside', false)) {
+          const c = window._cy || h, out = Math.hypot(cam.position.x - AX, cam.position.z - AZ); cam.position.x -= Math.sin(c) * 2.6; cam.position.z -= Math.cos(c) * 2.6; cam.position.y += 1.9;
+          const q = Math.hypot(cam.position.x - AX, cam.position.z - AZ), M = RW - .4; if (q > M && out < q) { cam.position.x = AX + (cam.position.x - AX) * M / q; cam.position.z = AZ + (cam.position.z - AZ) * M / q; }
+          cam.lookAt(x + Math.sin(c) * 9, 1.1, z + Math.cos(c) * 9);
+        }
         if (me && me.lift > .05 && !g('inside', false)) {
           const c = window._cy || h, L = me.lift;
           cam.position.x -= Math.sin(c) * L * 1.6; cam.position.z -= Math.cos(c) * L * 1.6; cam.position.y += L * 1.5;

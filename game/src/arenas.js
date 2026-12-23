@@ -1,11 +1,12 @@
 // The arenas for Stadium Battle: where the walls, pools, boost pads, crates and starting places are,
 // what each one looks like, and how a rival finds its way around it. stadium.js runs the fight.
 //
-// Everything is in metres from the middle of a round floor (radius 70). A solid is a line with a
+// Everything is in metres from the middle of a round floor (radius RW). The layouts below are drawn on a
+// floor of radius 70 and spread out to the real size by K, so cover and distances grow together. A solid is a line with a
 // thickness: a pillar is a line of no length, a wall or a container is a longer one, so one test
 // covers cars, missiles, sight lines and the map drawing. Exposes window.ARENAS.
 (() => {
-  const PI = Math.PI, RW = 70, D = PI / 180;
+  const PI = Math.PI, RW = 120, K = RW / 70, D = PI / 180;
   const at = (deg, r) => [Math.sin(deg * D) * r, Math.cos(deg * D) * r];
   const pillar = (x, z, r, k) => ({ x1: x, z1: z, x2: x, z2: z, r, k });
   const bar = (x, z, half, deg, r, k, o) => Object.assign({ x1: x - Math.cos(deg * D) * half, z1: z - Math.sin(deg * D) * half, x2: x + Math.cos(deg * D) * half, z2: z + Math.sin(deg * D) * half, r, k }, o);
@@ -21,23 +22,34 @@
 
   const LIST = [
     { id: 'apex', n: 'APEX ARENA', d: 'The original. Open floor, four pillars for cover.', tag: 'ALL-ROUND', col: '#f2f5fa', tm: 2, wall: ['#c3261d', '#d8d6d0'], lamp: 0xfff1d6,
-      solids: [[28, 28], [-28, 28], [28, -28], [-28, -28]].map(([a, b]) => pillar(a, b, 3.4, 'pillar')),
-      pads: quarter((a) => pad(a, 47)), crates: [...quarter((a) => at(a, 13)), ...quarter((a) => at(a + 45, 57))], spawns: [30, 90, 150, 210, 270, 330].map((a) => inward(a)) },
+      solids: [...[[28, 28], [-28, 28], [28, -28], [-28, -28]].map(([a, b]) => pillar(a, b, 3.4, 'pillar')), ...quarter((a) => { const [x, z] = at(a, 27); return bar(x, z, 5, a, .7, 'wall'); })],
+      pads: quarter((a) => pad(a, 47)), crates: [...quarter((a) => at(a, 13)), ...quarter((a) => at(a + 45, 57)), ...quarter((a) => at(a + 22, 36))], spawns: [30, 90, 150, 210, 270, 330].map((a) => inward(a)) },
     { id: 'ring', n: 'THUNDER RING', d: 'A speed lane round the outside, a brawl in the middle. Eight boost pads.', tag: 'FASTEST', col: '#ffd23a', tm: 1, wall: ['#15171c', '#ffd23a'], lamp: 0xfff1d6, edge: [6, 1.4],
-      solids: [...ringWalls(), pillar(0, 0, 4, 'pillar')],
-      pads: [0, 45, 90, 135, 180, 225, 270, 315].map((a) => pad(a + 22, 59)), crates: [...quarter((a) => at(a, 20)), ...quarter((a) => at(a + 45, 47)), ...[90, 270].map((a) => at(a, 63))], spawns: [30, 80, 130, 210, 260, 310].map((a) => along(a, 57)) },
+      solids: [...ringWalls(), pillar(0, 0, 4, 'pillar'), ...quarter((a) => { const [x, z] = at(a + 45, 27); return pillar(x, z, 2.4, 'pillar'); })],
+      pads: [0, 45, 90, 135, 180, 225, 270, 315].map((a) => pad(a + 22, 59)), crates: [...quarter((a) => at(a, 20)), ...quarter((a) => at(a + 45, 47)), ...[90, 270].map((a) => at(a, 63)), ...[0, 180].map((a) => at(a, 63))], spawns: [30, 80, 130, 210, 260, 310].map((a) => along(a, 57)) },
     { id: 'foundry', n: 'THE FOUNDRY', d: 'Four pools of molten metal. Knock them in, stay out.', tag: 'DANGEROUS', col: '#ff7a1a', tm: 2, wall: ['#1b1c1f', '#e08a1e'], lamp: 0xffb070, edge: [7, 1.3],
-      solids: [...[[25, 25], [-25, 25], [25, -25], [-25, -25]].map(([a, b]) => pillar(a, b, 3, 'crucible')), ...quarter((a) => { const [x, z] = at(a, 47); return bar(x, z, 9, a, .8, 'plate'); })],
+      solids: [...[[25, 25], [-25, 25], [25, -25], [-25, -25]].map(([a, b]) => pillar(a, b, 3, 'crucible')), ...quarter((a) => { const [x, z] = at(a, 47); return bar(x, z, 9, a, .8, 'plate'); }), ...quarter((a) => { const [x, z] = at(a + 45, 17); return bar(x, z, 4, a + 45, .7, 'plate'); })],
       pools: quarter((a) => { const [x, z] = at(a, 27); return { x, z, r: 8 }; }),
-      pads: quarter((a) => pad(a + 45, 54)), crates: [...quarter((a) => at(a, 12)), ...quarter((a) => at(a, 57))], spawns: [30, 62, 122, 210, 242, 302].map((a) => inward(a)) },
+      pads: quarter((a) => pad(a + 45, 54)), crates: [...quarter((a) => at(a, 12)), ...quarter((a) => at(a, 57)), ...quarter((a) => at(a + 45, 63))], spawns: [30, 62, 122, 210, 242, 302].map((a) => inward(a)) },
     { id: 'dock', n: 'THE DOCKYARD', d: 'A maze of containers in the rain. Ambush, or get ambushed.', tag: 'TACTICAL', col: '#2f8be8', tm: 2, wx: 1, wall: ['#123a63', '#c9ced6'], lamp: 0xdfe9ff, edge: [5, 1.45],
       solids: BOXES.map(([x, z, a, up], k) => bar(x, z, 4.8, a, 1.35, 'box', { up, c: k % 6 })),
-      pads: quarter((a) => pad(a + 20, 62)), crates: [[0, 0], ...both([[10, 33], [-33, 8], [31, 16], [-20, 40], [52, 14]])], armour: [5, 6], spawns: [40, 90, 140, 220, 270, 320].map((a) => along(a, 62)) },
+      pads: quarter((a) => pad(a + 20, 62)), crates: [[0, 0], ...both([[10, 33], [-33, 8], [31, 16], [-20, 40], [52, 14], [14, 26]])], armour: [5, 6], spawns: [40, 90, 140, 220, 270, 320].map((a) => along(a, 62)) },
     { id: 'frost', n: 'FROST BOWL', d: 'Polished ice. Everything slides, so aim early and ram hard.', tag: 'SLIPPERY', col: '#7fd8ff', tm: 2, ice: true, wall: ['#e9f4fb', '#4aa3d8'], lamp: 0xd6ecff, edge: [12, 1],
-      solids: [pillar(0, 0, 5, 'berg'), ...[0, 60, 120, 180, 240, 300].map((a) => { const [x, z] = at(a, 36); return pillar(x, z, 2.6, 'ice'); })],
-      pads: quarter((a) => pad(a + 30, 50)), crates: [...quarter((a) => at(a + 45, 17)), ...quarter((a) => at(a + 45, 57))], spawns: [30, 90, 150, 210, 270, 330].map((a) => inward(a)) },
+      solids: [pillar(0, 0, 5, 'berg'), ...[0, 60, 120, 180, 240, 300].map((a) => { const [x, z] = at(a, 36); return pillar(x, z, 2.6, 'ice'); }), ...[0, 60, 120, 180, 240, 300].map((a) => { const [x, z] = at(a, 58); return pillar(x, z, 2.2, 'ice'); })],
+      pads: quarter((a) => pad(a + 30, 50)), crates: [...quarter((a) => at(a + 45, 17)), ...quarter((a) => at(a + 45, 57)), ...quarter((a) => at(a, 45))], spawns: [30, 90, 150, 210, 270, 330].map((a) => inward(a)) },
   ];
-  for (const m of LIST) { m.pools = m.pools || []; m.edge = m.edge || [13, .9]; }
+  // Spread out to the real size. Pillars, pools and barriers grow a little less than the gaps between them; a container
+  // stays twelve metres long, so each stands in a row of two.
+  const ROW = 6.4, FAT = { pillar: 1.35, wall: 1.15, plate: 1.25, crucible: 1.4, ice: 1.4, berg: 1.6, box: 1 };
+  for (const m of LIST) {
+    m.pools = (m.pools || []).map((o) => ({ x: o.x * K, z: o.z * K, r: o.r * 1.45 })); m.edge = m.edge || [16, .9];
+    m.solids = m.solids.flatMap((o) => {
+      const r = o.r * FAT[o.k]; if (o.k !== 'box') return [{ ...o, x1: o.x1 * K, z1: o.z1 * K, x2: o.x2 * K, z2: o.z2 * K, r }];
+      const x = (o.x1 + o.x2) / 2 * K, z = (o.z1 + o.z2) / 2 * K, hx = (o.x2 - o.x1) / 2, hz = (o.z2 - o.z1) / 2, l = Math.hypot(hx, hz), ux = hx / l * ROW, uz = hz / l * ROW;
+      return [-1, 1].map((q) => ({ ...o, x1: x + q * ux - hx, z1: z + q * uz - hz, x2: x + q * ux + hx, z2: z + q * uz + hz, up: q > 0 ? o.up : 3 - o.up, c: (o.c + (q > 0 ? 0 : 3)) % 6 }));
+    });
+    for (const o of [...m.pads, ...m.spawns]) { o.x *= K; o.z *= K; } m.crates = m.crates.map(([x, z]) => [x * K, z * K]);
+  }
 
   // ---- geometry
   /** Distance from a point to a solid's middle line, and the nearest point on it. */
@@ -57,8 +69,8 @@
     const r = Math.hypot(x, z), M = RW - more; return r > M ? [x * M / r, z * M / r] : [x, z];
   }
 
-  // ---- finding a way round: a 3 m grid, searched outward from the goal
-  const C = 3, W = 47, H = (W - 1) / 2, cell = (v) => Math.max(0, Math.min(W - 1, Math.round(v / C) + H)), mid = (i) => (i - H) * C;
+  // ---- finding a way round: a 4 m grid, searched outward from the goal
+  const C = 4, W = 61, H = (W - 1) / 2, cell = (v) => Math.max(0, Math.min(W - 1, Math.round(v / C) + H)), mid = (i) => (i - H) * C;
   const open = (m) => m.free || (m.free = Uint8Array.from({ length: W * W }, (_, i) => { const x = mid(i % W), z = mid(i / W | 0); return Math.hypot(x, z) < RW - 3.5 && !inside(m, x, z, 2.3) && !pool(m, x, z, 1.6) ? 1 : 0; }));
   const straight = (m, ax, az, bx, bz) => !m.solids.some((o) => gap(o, ax, az, bx, bz) < o.r + 1.9) && !m.pools.some((p) => near({ x1: ax, z1: az, x2: bx, z2: bz }, p.x, p.z).d < p.r + 1.2);
   const closest = (free, x, z) => { let b = -1, bd = 1e9; const cx = cell(x), cz = cell(z); for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) { const u = cx + i, w = cz + j; if (u < 0 || w < 0 || u >= W || w >= W || !free[w * W + u]) continue; const d = Math.hypot(mid(u) - x, mid(w) - z); if (d < bd) { bd = d; b = w * W + u; } } return b; };
@@ -86,15 +98,15 @@
 
   // ---- how each one looks. x = { X: THREE, cv, std, glow, radial }
   function floor(m, { cv }) {
-    return cv(1024, 1024, (c, S) => {
-      const base = { apex: '#56575a', ring: '#3d3f43', foundry: '#3a3634', dock: '#4a4e52', frost: '#a9d3e8' }[m.id], q = S / 142, M = S / 2, circ = (r, col, w) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.arc(M, M, r * q, 0, 7); c.stroke(); };
+    return cv(2048, 2048, (c) => { c.scale(2, 2); const S = 1024;
+      const base = { apex: '#56575a', ring: '#3d3f43', foundry: '#3a3634', dock: '#4a4e52', frost: '#a9d3e8' }[m.id], q = S / (RW * 2 + 2), M = S / 2, circ = (r, col, w) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.arc(M, M, r * K * q, 0, 7); c.stroke(); };
       c.fillStyle = base; c.fillRect(0, 0, S, S);
       for (let i = 0; i < 30000; i++) { const v = (m.ice ? 200 : m.id === 'foundry' ? 45 : 70) + Math.random() * 40 | 0; c.fillStyle = `rgba(${v},${v},${v + (m.ice ? 15 : 3)},${m.ice ? .25 : .35})`; c.fillRect(Math.random() * S, Math.random() * S, 2, 2); }
       c.lineCap = 'round';
       for (let i = 0; i < 90; i++) { c.strokeStyle = m.ice ? `rgba(255,255,255,${.15 + Math.random() * .3})` : `rgba(15,15,17,${.08 + Math.random() * .15})`; c.lineWidth = m.ice ? 1.5 : 6 + Math.random() * 6; c.beginPath(); c.arc(M + (Math.random() - .5) * 700, M + (Math.random() - .5) * 700, 40 + Math.random() * 260, Math.random() * 7, Math.random() * 7); c.stroke(); }
       if (m.id === 'apex') { circ(66.5, 'rgba(240,240,236,.75)', 6); circ(45.8, 'rgba(240,240,236,.75)', 6); }
       if (m.id === 'ring') {
-        circ(59, 'rgba(24,25,28,.9)', 21 * q); for (const [r, w] of [[49.4, 9], [68.6, 9]]) for (let k = 0; k < 144; k++) { c.strokeStyle = k % 2 ? '#e8e6e0' : '#c3261d'; c.lineWidth = w; c.lineCap = 'butt'; c.beginPath(); c.arc(M, M, r * q, k * PI / 72, (k + 1) * PI / 72); c.stroke(); }
+        circ(59, 'rgba(24,25,28,.9)', 21 * K * q); for (const [r, w] of [[49.4, 9], [68.6, 9]]) for (let k = 0; k < 144; k++) { c.strokeStyle = k % 2 ? '#e8e6e0' : '#c3261d'; c.lineWidth = w; c.lineCap = 'butt'; c.beginPath(); c.arc(M, M, r * K * q, k * PI / 72, (k + 1) * PI / 72); c.stroke(); }
         c.setLineDash([26, 30]); circ(59, 'rgba(255,210,58,.8)', 4); c.setLineDash([]);
       }
       if (m.id === 'foundry') { c.strokeStyle = 'rgba(0,0,0,.45)'; c.lineWidth = 3; for (let k = 0; k <= S; k += 64) { c.beginPath(); c.moveTo(k, 0); c.lineTo(k, S); c.moveTo(0, k); c.lineTo(S, k); c.stroke(); } for (const o of m.pools) { const x = M + o.x * q, y = M + o.z * q, g = c.createRadialGradient(x, y, o.r * q * .8, x, y, o.r * q * 2.1); g.addColorStop(0, 'rgba(255,120,30,.75)'); g.addColorStop(1, 'rgba(255,80,10,0)'); c.fillStyle = g; c.fillRect(0, 0, S, S); } }
@@ -144,12 +156,12 @@
       tick.push((t) => { lavaT.offset.set(Math.sin(t * .13) * .3, t * .025); halo.opacity = .8 + Math.sin(t * 2.1) * .2; });
     }
     if (m.ice) {
-      const n = 1400, p = new Float32Array(n * 3); for (let k = 0; k < n; k++) { p[k * 3] = (Math.random() - .5) * 140; p[k * 3 + 1] = Math.random() * 30; p[k * 3 + 2] = (Math.random() - .5) * 140; }
-      const g = new X.BufferGeometry(); g.setAttribute('position', new X.BufferAttribute(p, 3)); const s = new X.Points(g, new X.PointsMaterial({ color: 0xffffff, size: .16, transparent: true, opacity: .8, depthWrite: false })); s.frustumCulled = false; grp.add(s);
-      tick.push((t, dt) => { for (let k = 0; k < n; k++) { p[k * 3 + 1] -= dt * (2 + k % 5 * .4); p[k * 3] += Math.sin(t + k) * dt * .6; if (p[k * 3 + 1] < 0) p[k * 3 + 1] += 30; } g.attributes.position.needsUpdate = true; });
+      const n = 1400, p = new Float32Array(n * 3); for (let k = 0; k < n; k++) { p[k * 3] = (Math.random() - .5) * 2 * RW; p[k * 3 + 1] = (k % 700) / 700 * 30 + (k < 700 ? 0 : 30); p[k * 3 + 2] = (Math.random() - .5) * 2 * RW; } for (let k = 0; k < 700; k++) for (const q of [0, 2]) p[(k + 700) * 3 + q] = p[k * 3 + q];
+      const g = new X.BufferGeometry(); g.setAttribute('position', new X.BufferAttribute(p, 3)); const s = new X.Points(g, new X.PointsMaterial({ color: 0xffffff, size: .24, transparent: true, opacity: .8, depthWrite: false })); s.frustumCulled = false; grp.add(s);
+      tick.push((t) => { s.position.y = -(t * 2.8 % 30); s.position.x = Math.sin(t * .5) * 1.5; });     // two layers one above the other, sliding down together: nothing to send to the graphics chip
     }
     const padT = cv(128, 256, (c) => { c.fillStyle = '#062a33'; c.fillRect(0, 0, 128, 256); c.fillStyle = '#28f0ff'; for (let y = 20; y < 256; y += 80) { c.beginPath(); c.moveTo(64, y); c.lineTo(118, y + 50); c.lineTo(96, y + 50); c.lineTo(64, y + 22); c.lineTo(32, y + 50); c.lineTo(10, y + 50); c.fill(); } }), padM = new X.MeshBasicMaterial({ map: padT, toneMapped: false, transparent: true, opacity: .9 });
-    for (const o of m.pads) { const p = new X.Mesh(new X.PlaneGeometry(4.5, 9), padM); p.rotation.order = 'YXZ'; p.rotation.set(-PI / 2, o.h + PI, 0); p.position.set(o.x, .06, o.z); grp.add(p); }
+    for (const o of m.pads) { const p = new X.Mesh(new X.PlaneGeometry(7, 14), padM); p.rotation.order = 'YXZ'; p.rotation.set(-PI / 2, o.h + PI, 0); p.position.set(o.x, .06, o.z); grp.add(p); }
     return { grp, tick: (t, dt) => tick.forEach((f) => f(t, dt)) };
   }
 

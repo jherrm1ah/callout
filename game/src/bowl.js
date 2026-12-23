@@ -12,7 +12,7 @@
     // Concrete steps: darker risers, lighter treads.
     const prof = [[RW + 1, 0], [RW + 3.9, 0], [RW + 3.9, 2.4]]; for (const [i, [r, y]] of rows.entries()) { if (i === 7) prof.push([R1, Y1 - 1], [R1, Y1], [R1 + .02, Y2], [RW + 20, Y2]); prof.push([r, y], [r + (i < 7 ? 1.9 : 1.75), y]); } prof.push([RW + 38, 27], [RW + 40, 32], [RW + 40, -1]);
     const G = new X.LatheGeometry(prof.map((p) => new X.Vector2(...p)), 96); { const p = G.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const h = Math.min(1, p.getY(i) / 28), k = .62 - h * .34; c.set([k, k, k * 1.05], i * 3); } G.setAttribute('color', new X.BufferAttribute(c, 3)); }
-    root.add(new X.Mesh(G, std({ color: 0x8b8f98, side: X.DoubleSide, vertexColors: true, envMapIntensity: .25 })));
+    { const steps = new X.Mesh(G, std({ color: 0x8b8f98, side: X.DoubleSide, vertexColors: true, envMapIntensity: .25 })); steps.renderOrder = 3; root.add(steps); }     // after the crowd that hides most of it
 
     // The crowd: seventeen people to ten metres, drawn with faces, hair and arms, on numbered seats.
     const cols = ['#1c2130', '#30343d', '#dcd9d2', '#39485f', '#8f2620', '#5a5e66', '#1f3a6b', '#b7b1a4', '#f0f0ee', '#2e3b33', '#17191f', '#7e8389', '#c8a24a', '#46586f', '#6d4b63'], skin = ['#8d5524', '#c68642', '#5c3a21', '#e0ac69', '#f1c27d', '#3f2718'], hair = ['#14100d', '#2a1a10', '#0c0b0d', '#5a3d22', '#8c6a3c', '#777'];

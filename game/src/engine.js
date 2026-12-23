@@ -255,7 +255,7 @@
       if (r && r.key !== rivalKey(b, bi)) { dropVoice(r); r = null; } // a friend took this car over, or handed it back
       if (!r) { r = rivalVoice(b, bi); rv.set(b, r); }
       const o = b.g.position;
-      if (r.prev) { const k = Math.min(1, dt * 8); r.vel.x += ((o.x - r.prev.x) / dt - r.vel.x) * k; r.vel.y += ((o.y - r.prev.y) / dt - r.vel.y) * k; r.vel.z += ((o.z - r.prev.z) / dt - r.vel.z) * k; }
+      if (r.prev && dt > 0) { const k = Math.min(1, dt * 8); r.vel.x += ((o.x - r.prev.x) / dt - r.vel.x) * k; r.vel.y += ((o.y - r.prev.y) / dt - r.vel.y) * k; r.vel.z += ((o.z - r.prev.z) / dt - r.vel.z) * k; }
       r.prev = { x: o.x, y: o.y, z: o.z };
       if (r.pan.positionX) { r.pan.positionX.setTargetAtTime(o.x, t, .02); r.pan.positionY.setTargetAtTime(o.y + .5, t, .02); r.pan.positionZ.setTargetAtTime(o.z, t, .02); }
       else r.pan.setPosition(o.x, o.y + .5, o.z);
@@ -270,7 +270,7 @@
       }
       r.dop += (dop - r.dop) * Math.min(1, dt * 10);
       // Engine state from its speed: gear bands and throttle from acceleration.
-      const sp = Math.abs(b.v || 0), acc = (sp - r.sp) / dt; r.sp = sp;
+      const sp = Math.abs(b.v || 0), acc = dt > 0 ? (sp - r.sp) / dt : 0; r.sp = sp;
       r.thr = acc > -1.5;
       let gi = 1; while (sp > SHIFT[gi] && gi < SHIFT.length - 1) gi++;
       const band = (sp - SHIFT[gi - 1]) / (SHIFT[gi] - SHIFT[gi - 1]), rpm = r.p.electric ? Math.min(1, sp / 85) : Math.min(1, .3 + band * .65 + (gi === 1 ? 0 : .05));
