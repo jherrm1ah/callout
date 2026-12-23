@@ -15,6 +15,8 @@
 //   e {d}                        a Stadium Battle, Gun Race, Cash Run or Police Chase event, relayed to the others
 //   near {on}                    host: let people on the same WiFi or hotspot see and join this room (off until asked)
 //   nearby {}                    which such rooms are there? Answer: nearby {list}
+//   find {modes, map, arena, v, me}   a match with strangers, in whichever of these modes fills first. me is what shared/fair.js needs to know. Sent again every few seconds while
+//                                waiting, because the search gets wider the longer it takes. go {} when the countdown has run out
 //   ping {c}                     clock sync
 //   leave {}
 //   resume {id, key, code, round, open}   take your seat back on a new connection
@@ -30,10 +32,13 @@
 const { WebSocketServer } = require('ws');
 const crypto = require('crypto');
 const { MemoryStore } = require('./store');
+const FAIR = require('../shared/fair');
 
 const CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I/L
 const MODES = ['versus', 'team', 'battle', 'teambattle', 'gunrace', 'cashrun', 'chase'];
 const ROOM_TTL = 2 * 3600;
+const QUICK = ['versus', 'gunrace', 'battle'];             // what strangers can play
+const SEEN = 10000;                                       // nobody has asked for this long: they stopped looking
 
 function cleanName(s) {
   const n = String(s || '').toUpperCase().replace(/[^A-Z0-9 _-]/g, '').trim().slice(0, 12);
@@ -55,8 +60,8 @@ const racing = (room) => !!(room.race && !room.race.over);
 
 /** Room records. Every change is one atomic update, so any instance can make it. Each raises room.ver. */
 class Rooms {
-  constructor({ store = new MemoryStore(), maxPlayers = 4, startDelayMs = 4000, cityMs = 3500, raceGraceMs = 15000, lobbyGraceMs = 90000, now = () => Date.now() } = {}) {
-    Object.assign(this, { store, maxPlayers, startDelayMs, cityMs, raceGraceMs, lobbyGraceMs, now });
+  constructor({ store = new MemoryStore(), maxPlayers = 4, startDelayMs = 4000, cityMs = 3500, raceGraceMs = 15000, lobbyGraceMs = 90000, fillMs = 10000, moreMs = 5000, now = () => Date.now(), roll = Math.random } = {}) {
+    Object.assign(this, { store, maxPlayers, startDelayMs, cityMs, raceGraceMs, lobbyGraceMs, fillMs, moreMs, now, roll });
   }
   code() { let c = ''; for (const x of crypto.randomBytes(6)) c += CHARS[x % CHARS.length]; return c; }
   key(code) { return 'match:' + code; }
@@ -71,27 +76,28 @@ class Rooms {
     });
     return { room, out: out || {} };
   }
-  seat(p) { return { id: p.id, key: p.key, sid: p.sid, inst: p.inst, name: p.name, car: p.car, rep: p.rep, off: 0 }; }
-  async create(p, { mode, map, v }) {
+  seat(p) { return { id: p.id, key: p.key, sid: p.sid, inst: p.inst, name: p.name, car: p.car, rep: p.rep, lv: p.fair ? p.fair.lvl : undefined, at: p.fair ? p.fair.at : undefined, md: p.fair ? p.fair.modes : undefined, up: p.fair && p.fair.up || undefined, off: 0 }; }
+  async create(p, { mode, map, v }, quick) {
     for (let k = 0; k < 8; k++) {
       const code = this.code(); let taken = false;
       const room = await this.store.upsert(this.key(code), ROOM_TTL, (r) => {
         taken = !!r; if (r) return r;
-        return { code, ver: 1, v: cleanV(v), mode: cleanMode(mode), map: cleanMap(map), players: [this.seat(p)], host: p.id, race: null, round: 0 };
+        return { code, ver: 1, v: cleanV(v), mode: cleanMode(mode), map: cleanMap(map), players: [this.seat(p)], host: p.id, race: null, round: 0, quick: quick ? { since: this.now(), at: p.fair.at, go: 0, modes: p.fair.modes, race: cleanMap(quick.map), arena: cleanMap(quick.arena) } : undefined };
       });
       if (!taken) return room;
     }
     throw err(503, 'Too many matches right now. Try again soon.');
   }
-  async join(p, code, v) {
+  async join(p, code, v, quick) {
     const { room } = await this.change(code, (r, out) => {
       this.drop(r, out, (x) => this.expired(r, x));
       if (!r.players.length) return;
       if (r.players.some((x) => x.id === p.id)) return;
-      sameRoads(r, v);
+      sameRoads(r, v); if (quick && (!r.quick || r.round || (r.quick.go && r.quick.go - this.now() < 700))) throw err(409, 'That match has started.');
+      if (quick && !this.settleMode(r, p.fair.modes)) throw err(409, 'That match is something else.');
       if (r.players.length >= this.maxPlayers) throw err(409, 'That match is full.');
       if (racing(r)) throw err(409, 'That match is racing. Join when the race ends.');
-      r.players.push(this.seat(p));
+      r.players.push(this.seat(p)); this.fill(r);
     });
     if (!room) throw err(404, 'No match with that code. Check it and try again.');
     return room;
@@ -111,6 +117,7 @@ class Rooms {
     if (!out.left.length) return;
     r.players = r.players.filter((x) => !out.left.includes(x.id));
     if (!r.players.length) return;
+    this.fill(r);
     if (!r.players.some((x) => x.id === r.host)) r.host = (r.players.find((x) => !x.off) || r.players[0]).id;
     this.settle(r, out);           // the one who left may have been the last car still running
   }
@@ -127,7 +134,7 @@ class Rooms {
       const x = r.players.find((q) => q.id === p.id); if (!x) return;
       if (m.name != null) { x.name = p.name; x.rep = p.rep; out.ok = true; }
       if (m.car != null) { x.car = p.car; out.ok = true; }
-      if (r.host === p.id && !racing(r)) {
+      if (r.host === p.id && !racing(r) && !r.quick) {
         if (MODES.includes(m.mode)) { r.mode = m.mode; out.ok = true; }
         if (m.map != null) { r.map = cleanMap(m.map); out.ok = true; }
         if (m.runner != null && r.players.some((q) => q.id === m.runner)) { r.runner = m.runner; out.ok = true; }
@@ -137,7 +144,7 @@ class Rooms {
   /** The host opens the room to their own network, or closes it again. */
   async setNear(p, code, ip, on) {
     const key = nearKey(ip);
-    const c = await this.change(code, (r, out) => { if (r.host !== p.id) throw err(403, 'Only the host can do that.'); r.near = on ? key : null; out.ok = true; });
+    const c = await this.change(code, (r, out) => { if (r.host !== p.id || r.quick) throw err(403, 'Only the host can do that.'); r.near = on ? key : null; out.ok = true; });
     if (on && c.room) await this.store.upsert(key, ROOM_TTL, (l) => [code, ...(l || []).filter((x) => x !== code)].slice(0, 6));
     return c;
   }
@@ -153,7 +160,7 @@ class Rooms {
   }
   async start(p, code) {
     const { room } = await this.change(code, (r) => {
-      if (r.host !== p.id) throw err(403, 'Only the host can start.');
+      if (r.host !== p.id || r.quick) throw err(403, 'Only the host can start.');
       if (racing(r) && this.now() - r.race.at < 3000) throw err(409, 'The race is already starting.');
       if (r.players.filter((x) => !x.off).length < 2) throw err(409, 'Waiting for a friend to join.');
       r.players = r.players.filter((x) => !x.off);
@@ -163,6 +170,46 @@ class Rooms {
     });
     if (!room) throw err(403, 'Only the host can start.');
     return room;
+  }
+  // ---- strangers -------------------------------------------------------------------------------------
+  /** A public match counts down once two are in it, waits a little more for each one who still comes, and stops when all but one have left. */
+  fill(r) {
+    const q = r.quick; if (!q || r.round) return; if (r.players.length === 1) q.modes = r.players[0].md || [r.mode]; const n = r.players.length, now = this.now(); q.at = r.players.reduce((a, x) => a + (x.at || 1), 0) / n;
+    if (n < 2) q.go = 0; else if (n >= this.maxPlayers) q.go = Math.min(q.go || Infinity, now + this.moreMs); else q.go = Math.max(q.go, now + (q.go ? this.moreMs : this.fillMs));
+  }
+  /** Somebody new wants to play one of `want`: false when that is not what this match can be. The first one to join decides it, by lot among what both like. */
+  settleMode(r, want) {
+    const q = r.quick, both = q.modes.filter((m) => want.includes(m)); if (!both.length) return false;
+    r.mode = both[Math.min(both.length - 1, Math.floor(this.roll() * both.length))]; q.modes = [r.mode]; r.map = r.mode === 'battle' ? q.arena : q.race; return true;
+  }
+  /** Who is waiting. room: the caller's own, which goes on the list or stays on it; gone: codes to take off. */
+  async waiting(v, room, gone = []) {
+    const now = this.now(); let L = [];
+    await this.store.upsert('quick:' + cleanV(v), 300, (l) => {
+      L = (l || []).filter((e) => now - e.seen < SEEN && !gone.includes(e.code) && !(room && e.code === room.code));
+      if (room) L.push({ code: room.code, md: room.quick.modes, at: room.quick.at, since: room.quick.since, seen: now, n: room.players.length }); L = L.slice(-300); return L;
+    });
+    return L;
+  }
+  /** Looks for a public match. p.fair: {at: the level to look for, modes: what they would play}. room: the public room p sits in, if any. Resolves to a room to be in, or null to stay.
+      Somebody alone moves over to a match that already has two, or to somebody who has waited longer than they have,
+      never the other way round, so two people cannot pass each other. */
+  async find(p, m, room) {
+    const now = this.now(), want = p.fair.modes; if (room && (!room.quick || room.round)) return null;
+    const L = await this.waiting(m.v, room); if (room && room.players.length > 1) return null;
+    const near = L.filter((e) => e.n < this.maxPlayers && e.md.some((x) => want.includes(x)) && !(room && e.code === room.code) && (!room || e.n > 1 || e.since < room.quick.since || (e.since === room.quick.since && e.code < room.code)) && Math.abs(e.at - p.fair.at) <= FAIR.reach((now - e.since) / 1000))
+      .sort((a, b) => Math.abs(a.at - p.fair.at) - Math.abs(b.at - p.fair.at)), gone = [];
+    for (const e of near.slice(0, 5)) try { const got = await this.join(p, e.code, m.v, true); await this.waiting(m.v, got, room ? [room.code] : []); return got; } catch (x) { if (!x.status) throw x; gone.push(e.code); }
+    if (room) { if (gone.length) await this.waiting(m.v, room, gone); return null; }
+    const mine = await this.create(p, { mode: want[0], map: want[0] === 'battle' ? m.arena : m.map, v: m.v }, m); await this.waiting(m.v, mine, gone); return mine;
+  }
+  /** The countdown of a public match has run out: any player's game may say so. out.on: the race starts; out.ok: somebody was lost, back to looking. */
+  go(code) {
+    return this.change(code, (r, out) => {
+      const q = r.quick; if (!q || r.round || !q.go || this.now() < q.go - 400) return; const here = r.players.filter((x) => !x.off);
+      if (here.length < 2) { if (here.length) { out.left = r.players.filter((x) => x.off).map((x) => x.id); r.players = here; r.host = here[0].id; this.fill(r); out.ok = true; } return; }
+      r.players = here; if (!here.some((x) => x.id === r.host)) r.host = here[0].id; r.round = 1; r.race = { at: this.now() + this.startDelayMs, times: {}, over: false }; out.on = true;
+    });
   }
   /** Who runs in the next chase: the one whose turn it is, or the host. */
   runner(r) { return r.players.some((x) => x.id === r.runner) ? r.runner : r.host; }
@@ -187,15 +234,15 @@ class Rooms {
     return { round: r.round, mode: r.mode, order };
   }
   view(r) {
-    return { code: r.code, v: r.v || 1, mode: r.mode, map: r.map, host: r.host, round: r.round, racing: racing(r), near: !!r.near, runner: r.mode === 'chase' ? this.runner(r) : undefined,
-      players: r.players.map((x) => ({ id: x.id, name: x.name, car: x.car, rep: x.rep, off: x.off ? true : undefined })) };
+    return { code: r.code, v: r.v || 1, mode: r.mode, map: r.map, host: r.host, round: r.round, racing: racing(r), near: !!r.near, runner: r.mode === 'chase' ? this.runner(r) : undefined, quick: r.quick ? { go: r.quick.go, since: r.quick.since, modes: r.quick.modes } : undefined,
+      players: r.players.map((x) => ({ id: x.id, name: x.name, car: x.car, rep: x.rep, lv: x.lv, up: x.up, off: x.off ? true : undefined })) };
   }
 }
 
 const BEAT = 5000;            // how often an instance looks after the rooms it has players in
 const SILENT = 20000;         // no word from another instance's player for this long: their instance is gone
 
-function attachMatches(server, { store = new MemoryStore(), log = console, metrics, rooms = new Rooms({ store }), maxCreatePerMin = 6, maxCreatePerHour = 5000, maxSocketMs = 0 } = {}) {
+function attachMatches(server, { store = new MemoryStore(), log = console, metrics, rooms = new Rooms({ store }), maxCreatePerMin = 6, maxCreatePerHour = 5000, maxFindPerMin = 240, maxSocketMs = 0 } = {}) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 8 * 1024 });
   const inst = crypto.randomBytes(6).toString('hex');
   const hubs = new Map();     // code -> { room, conns: Map(player id -> session), heard: Map(player id -> time) }
@@ -306,14 +353,14 @@ function attachMatches(server, { store = new MemoryStore(), log = console, metri
         case 'create': {
           if (await store.incr('rl:match:' + ip, 60) > maxCreatePerMin) throw err(429, 'Too many matches created. Wait a minute.');
           if (await store.incr('rl:matches', 3600) > maxCreatePerHour) throw err(429, 'Too many matches right now. Try again soon.');
-          await exit();
+          await exit(); p.fair = null;
           const room = await rooms.create(p, m), n = await hubFor(room.code); enter(n);
           metrics && metrics.inc('match_rooms_created', { mode: room.mode });
           tell(n, [roomMsg(room)], { room }); break;
         }
         case 'join': {
           const code = cleanCode(m.code); if (h && h.code === code) { send(roomMsg(h.room)); break; }
-          if (!code) throw err(404, 'No match with that code. Check it and try again.');
+          if (!code) throw err(404, 'No match with that code. Check it and try again.'); p.fair = null;
           const n = await hubFor(code);                  // listen first, so nothing said after we join is missed
           try {
             const seat = await rooms.join(p, code, m.v);
@@ -323,6 +370,16 @@ function attachMatches(server, { store = new MemoryStore(), log = console, metri
           } catch (e) { if (p.hub !== n) release(n); throw e; }
           break;
         }
+        case 'find': {
+          if (await store.incr('rl:find:' + ip, 60) > maxFindPerMin) throw err(429, 'Too many searches from your network. Wait a minute.');
+          const q = h && h.room && h.room.quick ? h.room : null, now = q && !q.round ? q : null; if (q && racing(q)) break;      // sent just before the race began
+          if (!now || !p.fair) { const modes = QUICK.filter((x) => Array.isArray(m.modes) && m.modes.includes(x)); if (!modes.length) modes.push('versus'); const r = FAIR.rate(m.me, !modes.includes('versus')); p.fair = Object.assign(FAIR.seek(r, rooms.roll()), { lvl: r.lvl, modes }); if (h && !now) await exit(); }
+          const room = await rooms.find(p, m, now); if (!room) break;
+          const n = await hubFor(room.code); await exit(); enter(n); const seen = await rooms.get(room.code) || room;      // somebody may have joined before we listened
+          metrics && metrics.inc(room.players.length > 1 ? 'match_quick_met' : 'match_quick_waiting', { mode: room.mode });
+          await tell(n, [roomMsg(seen)], { room: seen }); break;
+        }
+        case 'go': { if (!h) break; const c = await rooms.go(h.code); if (c.out.on) { metrics && metrics.inc('match_races', { mode: c.room.mode, players: c.room.players.length }); await tell(h, [startMsg(c.room)], { room: c.room }); } else if (c.out.ok) await announce(h, c); break; }
         case 'resume': {
           const code = cleanCode(m.code), no = () => send({ t: 'resumed', ok: false });
           if (h || !code || !/^[0-9a-f]{8}$/.test(m.id) || typeof m.key !== 'string') { no(); break; }
@@ -357,7 +414,7 @@ function attachMatches(server, { store = new MemoryStore(), log = console, metri
         }
         case 'near': if (h) { const c = await rooms.setNear(p, h.code, ip, !!m.on); if (c.out.ok) await announce(h, c); } break;
         case 'nearby': send({ t: 'nearby', list: await rooms.nearby(ip) }); break;
-        case 'leave': await exit(); send({ t: 'room', room: null }); break;
+        case 'leave': p.fair = null; await exit(); send({ t: 'room', room: null }); break;
       }
     }
     const startMsg = (room) => ({ t: 'start', at: room.race.at, now: Date.now(), round: room.round, runner: room.race.runner, room: rooms.view(room) });
@@ -396,4 +453,4 @@ function attachMatches(server, { store = new MemoryStore(), log = console, metri
   return { rooms, wss, drain, hubs };
 }
 
-module.exports = { attachMatches, Rooms, cleanName, netOf, CHARS };
+module.exports = { attachMatches, Rooms, cleanName, netOf, CHARS, QUICK };

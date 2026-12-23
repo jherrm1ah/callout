@@ -54,7 +54,7 @@ body.gun-race.touchui #gauge{right:calc(236px + var(--r));width:112px;height:112
     const key = fb.style.display ? `Hold ${window.CONTROLS ? window.CONTROLS.label('fire') : 'F'}` : 'Hold FIRE';
     msg(mode === 'duel' || mode === 'net' ? 'GUN RACE' : mode === 'hunt' ? 'HUNTED' : 'FREE FOR ALL', mode === 'duel' ? `${key} to shoot whoever is ahead` : mode === 'hunt' ? `Stay alive for ${LAPS2} laps. ${key} to shoot back` : mode === 'net' ? `First home wins. ${key} to shoot` : `Everyone is a target. ${key} to shoot`);
   }
-  function begin() { const name = wanted; wanted = null; setup('duel', [[bots[0], name]]); }
+  function begin() { if (window.LEVEL) LEVEL.field(true); const name = wanted; wanted = null; setup('duel', [[bots[0], name]]); }
   function end() {
     if (!G) return; for (const f of G.F) { GU.remove(f.g); if (f.b) { f.b.want = null; f.b.gr = 0; } } S.remove(G.root); S.remove(G.box.grp); G.box.grp.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });
     G = null; K.fire = false; hudE.style.display = 'none'; document.body.classList.remove('gun-race');

@@ -6,7 +6,7 @@ const put = (t, k, v) => { if (!t.includes(k)) throw new Error('missing: ' + k);
 // n: goes up with every release. native: the oldest app (its versionCode) whose Java side this game can run on.
 const version = JSON.parse(src('android/version.json'));
 module.exports = (html, site = process.env.APEX_SITE || 'https://callout-iodf.vercel.app') => {
-  const wrap = (n) => `'./${n}': function (module, require) {\n${src(`server/${n}.js`)}\n},`, at = html.indexOf('<script>'); if (at < 0) throw new Error('index.html has changed shape');
-  return { app: put(put(put(src('android/web/app.js'), '/*@SERVER@*/', wrap('match') + wrap('store')), '@SITE@', site), "'@VERSION@'", JSON.stringify({ n: version.n, name: version.name })), page: html.slice(0, at) + '<script src="app.js"></script>\n' + html.slice(at) };
+  const wrap = (key, file) => `'${key}': function (module, require) {\n${src(file)}\n},`, at = html.indexOf('<script>'); if (at < 0) throw new Error('index.html has changed shape');
+  return { app: put(put(put(src('android/web/app.js'), '/*@SERVER@*/', wrap('./match', 'server/match.js') + wrap('./store', 'server/store.js') + wrap('../shared/fair', 'shared/fair.js') + wrap('./level', 'shared/level.js')), '@SITE@', site), "'@VERSION@'", JSON.stringify({ n: version.n, name: version.name })), page: html.slice(0, at) + '<script src="app.js"></script>\n' + html.slice(at) };
 };
 module.exports.version = version;

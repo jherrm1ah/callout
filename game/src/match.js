@@ -144,10 +144,10 @@
         // A phone with an older game does not know that the tracks have changed, so whoever is newer steps out.
         if (m.room && (m.room.v || (LAN() ? 1 : GHOST.V)) !== GHOST.V) { send({ t: 'leave' }); M.room = null; M.err = 'Your friend has an older version of the game, and the tracks have changed since. Update both games to the newest one.'; M.screen = 'home'; draw(); break; }
         M.room = m.room; M.err = ''; if (APP) { APP.room(m.room); if (!m.room && APP.target) { redial(true); connect().catch(() => {}); } }
-        if (!m.room) { M.screen = 'home'; M.runs.clear(); endMatch(); }
+        if (!m.room) { M.screen = M.quick ? 'quick' : 'home'; M.runs.clear(); endMatch(); }
         else if (M.screen !== 'race' && M.screen !== 'result') M.screen = 'lobby';
         if (isChase() && window.duo && !run) duo.warm();
-        draw(); break;
+        if (M.quick && window.QUICK) QUICK.room(m.room); draw(); break;
       case 'start': begin(m); break;
       case 's': onState(m); break;
       case 'e': if (m.d && m.d.k === 'look') { gotLook(m.id, m.d); break; } if (m.d && m.d.k === 'hit') { if (M.active && window.CRASH) CRASH.heard(m.id, m.d); break; } if (m.d && isGun()) { if (M.active && window.gunRace) gunRace.heard(m.id, m.d); break; } if (m.d && isCash()) { if (M.active) cashRun.heard(m.id, m.d); break; } if (m.d && isChase()) { if (M.active) duo.heard(m.id, m.d); break; } if (window.arena && window.arena.onNet) window.arena.onNet(m.d); break;
@@ -165,6 +165,7 @@
     pm.innerHTML = '';
     const box = E('div', { class: 'box' }); pm.appendChild(box);
     const err = E('div', { class: 'err', text: M.err || '' });
+    if (window.QUICK && (M.screen === 'quick' || (M.room && M.room.quick && M.screen !== 'result'))) return QUICK.draw(box, err);
     if (M.screen === 'home' || !M.room) {
       drawNear();
       const name = E('input', { value: myName(), maxlength: 12, style: 'width:180px', 'aria-label': 'Your name' });
@@ -250,9 +251,9 @@
       E('div', { class: 'sub', text: o.line || '' }),
       ...rows, REP.note ? E('div', { class: 'sub', text: REP.note, style: 'margin:10px 0 0' }) : null,
       E('div', { class: 'row', style: 'margin-top:14px;gap:8px' }, [
-        r.host === M.id ? E('button', { text: r.mode === 'chase' ? 'Swap and go again' : 'Rematch', on: { click: () => { M.screen = 'lobby'; send({ t: 'start' }); } } }) : E('span', { text: r.mode === 'chase' ? 'Next time you swap. The host starts it.' : 'The host can start a rematch.', style: 'opacity:.7;font-size:13px;align-self:center' }),
-        E('button', { class: 'ghost', text: 'Back to lobby', on: { click: () => { M.screen = 'lobby'; draw(); } } }),
-        E('button', { class: 'ghost', text: 'Leave match', on: { click: () => send({ t: 'leave' }) } }),
+        r.quick ? E('button', { text: 'Next match', on: { click: () => QUICK.next() } }) : r.host === M.id ? E('button', { text: r.mode === 'chase' ? 'Swap and go again' : 'Rematch', on: { click: () => { M.screen = 'lobby'; send({ t: 'start' }); } } }) : E('span', { text: r.mode === 'chase' ? 'Next time you swap. The host starts it.' : 'The host can start a rematch.', style: 'opacity:.7;font-size:13px;align-self:center' }),
+        r.quick ? null : E('button', { class: 'ghost', text: 'Back to lobby', on: { click: () => { M.screen = 'lobby'; draw(); } } }),
+        E('button', { class: 'ghost', text: 'Leave match', on: { click: () => { if (r.quick) QUICK.stop(); else send({ t: 'leave' }); } } }),
       ]),
     ].filter(Boolean));
   }
@@ -322,12 +323,12 @@
       isHost: () => !!M.room && M.room.host === M.id,
       raw: (d) => send({ t: 'e', d }),
       result: (st, place, tm) => {
-        send({ t: 'fin', time: place, place }); REP.finish(); repSync();
+        send({ t: 'fin', time: place, place }); REP.finish(); repSync(); if (M.room && M.room.quick) { QUICK.over(place, st.length); M.outcome = { title: place === 1 ? 'YOU WIN' : `YOU ARE P${place}`, good: place === 1, line: 'Three minutes, most knockouts.', rows: st.map((x, i) => ({ place: i + 1, name: x.name, me: x.me, ko: x.ko, note: '' })) }; }
         const w = st[0];
         if (tm) { toast(tm.res > 0 ? `TEAM VICTORY · ${tm.h} to ${tm.r}` + (tm.h === tm.r ? ' · fewer wrecks' : '') : tm.res < 0 ? `RIVALS WIN · ${tm.r} to ${tm.h}` + (tm.h === tm.r ? ' · fewer wrecks' : '') : `DRAW · ${tm.h} all`); return; }
         try { if (typeof vspeak === 'function' && g('VS', {}).an) vspeak('ann', w.me ? 'You win the battle!' : `${w.name} wins the battle!`, 3); } catch (e) {}
       },
-      left: () => { M.battle = false; endMatch(); if (M.room) { M.screen = 'lobby'; repSync(); open(); } },
+      left: () => { M.battle = false; endMatch(); if (M.room) { M.screen = M.room.quick ? 'result' : 'lobby'; repSync(); open(); } },
     };
     const localGo = m.at - M.offset, secs = Math.max(.5, (localGo - Date.now()) / 1000);
     window.arena.enter({ net, count: secs, map: M.room.map }); REP.start();
@@ -434,8 +435,9 @@
       toast(`${o.title} · ${o.line}`);
       try { if (typeof vspeak === 'function' && g('VS', {}).an) vspeak('ann', team ? (o.good ? 'Team win! ' + o.line : 'A rival takes it. Team loss.') : (o.good == null ? o.title.toLowerCase() : o.good ? 'You win the match!' : o.title.toLowerCase().replace(/^./, (c) => c.toUpperCase()) + '!'), 3); } catch (e) {}
     }
+    if (final && M.room.quick) QUICK.over(rows.findIndex((r) => r.me) + 1, rows.length);
     // Show the result once we have finished, or when the server settles it.
-    if (M.wasDone || final) setTimeout(() => { if (M.room) { M.screen = 'result'; open(); } }, window.MYTHIC && MYTHIC.star() ? 3600 : final ? 600 : 2500);
+    const here = M.room.code; if (M.wasDone || final) setTimeout(() => { if (M.room && M.room.code === here) { M.screen = 'result'; open(); } }, window.MYTHIC && MYTHIC.star() ? 3600 : final ? 600 : 2500);
     if (final) { REP.drop(); M.active = false; bar.style.display = 'none'; }
   }
 
@@ -469,5 +471,6 @@
   const q = new URLSearchParams(location.search).get('join');
   if (q) { const go = () => open(q.toUpperCase()); if (document.readyState === 'complete') setTimeout(go, 300); else addEventListener('load', () => setTimeout(go, 300)); }
 
-  window.privateMatch = { open, close, state: M, send };
+  window.privateMatch = { open, close, state: M, send, connect, draw, E, esc, name: myName, car: carName, place: placeName, lan: LAN, redial,
+    hello: () => send({ t: 'hello', name: myName(), car: g('curCar', 'concept'), rep: REP.v }), pill: (n) => REP.pill(n) };
 })();

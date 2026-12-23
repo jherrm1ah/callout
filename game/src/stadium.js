@@ -1160,6 +1160,7 @@ ${choose('Weapon', A1.W.map((w) => w.id), A1.gun(), 'Weapons')}${choose('Skill',
   function enter(opts = {}) {
     build(); mount(); introEl.style.display = 'none';
     if (AR.on) leave(true);
+    if (window.LEVEL) LEVEL.field(true, !opts.net);
     try { audio(); } catch (e) {}
     const ring = []; const RR = RW * .7; for (let k = 0; k <= N; k++) { const a = k / N * 2 * PI; ring.push(new X.Vector3(AX + Math.sin(a) * RR, 0, AZ + Math.cos(a) * RR)); }
     const tans = ring.map((p, k) => { const a = k / N * 2 * PI; return new X.Vector3(Math.cos(a), 0, -Math.sin(a)); });
