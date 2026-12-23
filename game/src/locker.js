@@ -33,7 +33,7 @@
     const h = tab === 'helmet'; k += ((h ? 1 : 0) - k) * Math.min(1, dt * 6);
     shown.g.rotation.y = -.12 + (h ? 0 : rot) + Math.sin(t * .6) * .025; if (h && hel) { if (!drag) rot += dt * .35; hel.rotation.set(0, rot, 0); }
     // The panel covers the left of the screen, so the subject sits right of centre.
-    const as = innerWidth > innerHeight ? innerWidth / innerHeight : innerHeight / innerWidth, y = shown.y, A = new X.Vector3(AT.x - .25, 200 + y * .60, AT.z + 4.3), B = new X.Vector3(AT.x - .22 * as / 1.8, 200 + y * .425, AT.z), C = new X.Vector3(HAT.x - .02, HAT.y + .10, HAT.z + 1.15), E = new X.Vector3(HAT.x - .02, HAT.y - .02, HAT.z);
+    const as = innerWidth > innerHeight ? innerWidth / innerHeight : innerHeight / innerWidth, y = shown.y, A = new X.Vector3(AT.x - .25, 200 + y * .60, AT.z + 4.3), B = new X.Vector3(AT.x - .22 * as / 1.8, 200 + y * .425, AT.z), C = new X.Vector3(HAT.x - .08, HAT.y + .10, HAT.z + 1.15), E = new X.Vector3(HAT.x - .08, HAT.y - .02, HAT.z);
     cam.position.lerpVectors(A, C, k); cam.lookAt(B.lerp(E, k)); cam.fov = 32 - k; cam.near = .05; cam.updateProjectionMatrix(); sky.position.copy(cam.position);
   };
   const spend = (n) => { if (credits < n) { msg = `You need ${(n - credits).toLocaleString()} more credits. Races and battles pay them.`; return false; } credits -= n; save('apex-credits', credits); msg = ''; try { if (window.GEAR && GEAR.clunk) GEAR.clunk(); } catch (e) {} return true; };

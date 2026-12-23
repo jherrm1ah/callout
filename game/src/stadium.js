@@ -41,7 +41,7 @@
     kestrel: { n: 'SLOW MOTION', d: 'Time slows for every rival nearby, and their missiles fall. Not for you.', col: '#6fb8ff' },
     b8z: { n: 'EMP OVERLOAD', d: 'A pulse that shorts every rival nearby: no weapons, no skills, no speed.', col: '#38f2c8' },
   };
-  // What the Workshop's Skill upgrade adds to each car's skill, per level (0 to 3); every level also charges 15% faster.
+  // What the Vault's Skill upgrade adds to each car's skill, per level (0 to 3); every level also charges 15% faster.
   const SKUP = {
     vanta: (l) => `the blast hits for ${24 + 4 * l}`, razor: (l) => `the beam burns for ${(1.6 + .25 * l).toFixed(2)} s`, mantis: (l) => `${5 + l} missiles launch`,
     brute: (l) => `repairs ${30 + 6 * l} health`, kestrel: (l) => `lasts ${(4 + .5 * l).toFixed(1)} s`,
@@ -1056,7 +1056,7 @@ body.arena-on.arena-tch #coCard .ch{margin-top:6px}body.arena-on.arena-tch #coCa
 <p style="opacity:.85;line-height:1.5">Six cars. Three minutes. Most knockouts wins. Grab the <b>mystery crates</b> for weapons and the green <b>armour crates</b> when you are hit, use the walls for cover, hit the <b style="color:#ffc21a">boost pads</b> to ram. Every car has its own special skill that charges as you fight.</p>
 <p style="font-size:13px;opacity:.85">${window.CONTROLS ? [['up', 'gas'], ['down', 'brake'], ['left', 'left'], ['right', 'right'], ['nitro', 'nitro'], ['drift', 'handbrake'], ['fire', 'fire weapon'], ['skill', 'special skill']].map(([a, n]) => `<kbd>${window.CONTROLS.label(a)}</kbd> ${n}`).join(' · ') : ''}</p>
 <div class="grid">${Object.entries(SK).map(([k, s]) => `<div class="${k === mine ? 'mine' : ''}"><b style="color:${s.col}">${s.n}</b><span style="opacity:.6">${CNn[k] || k}${k === mine ? ` · your car · level ${lvl((g('UP', {}) || {}).skill)}/3` : ''}</span><br>${s.d}</div>`).join('')}</div>
-<p style="font-size:11px;opacity:.55">In a team battle, stop next to a wrecked teammate for two seconds to revive them, and use your skill within four seconds of a teammate's for a combo. Upgrade your car's skill in the Workshop, change car in the garage to change it. Play with friends: Private match, mode Battle or Team battle.</p></div>`;
+<p style="font-size:11px;opacity:.55">In a team battle, stop next to a wrecked teammate for two seconds to revive them, and use your skill within four seconds of a teammate's for a combo. Change car, or upgrade its skill, in the Vault. Play with friends: Private match, mode Battle or Team battle.</p></div>`;
     introEl.style.display = 'flex'; introEl.scrollTop = 0;
     introEl.querySelectorAll('[data-map]').forEach((b) => {
       const k = +b.dataset.map; AS.plan(b.querySelector('canvas').getContext('2d'), AS.LIST[k], 180);

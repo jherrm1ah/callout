@@ -221,7 +221,7 @@
             E('span', { text: placeName(r), style: 'font-weight:700;min-width:140px;text-align:center' }),
             host ? E('button', { class: 'ghost', text: '›', on: { click: () => send({ t: 'set', map: (r.map + 1) % nMaps }) } }) : null,
           ]),
-          isBattle(r.mode) ? E('div', {}, [E('p', { text: arenaOf(r.map).d + ' Three minutes. Change car in the garage to change your skill.' }), E('button', { class: 'ghost', text: 'Gear up your car', on: { click: () => window.arena.gearUp({ lobby: true }) } })]) : E('p', { text: r.mode === 'chase' ? 'Night, traffic, and more patrol cars with every star. A police car that falls back catches up.' : `${g('LAPS', 3)} laps, clear weather. Each driver brings their own car and upgrades.` }),
+          isBattle(r.mode) ? E('div', {}, [E('p', { text: arenaOf(r.map).d + ' Three minutes. Change car in the Vault to change your skill.' }), E('button', { class: 'ghost', text: 'Gear up your car', on: { click: () => window.arena.gearUp({ lobby: true }) } })]) : E('p', { text: r.mode === 'chase' ? 'Night, traffic, and more patrol cars with every star. A police car that falls back catches up.' : `${g('LAPS', 3)} laps, clear weather. Each driver brings their own car and upgrades.` }),
           host ? E('button', { text: isBattle(r.mode) ? 'Start battle' : r.mode === 'chase' ? 'Start chase' : 'Start race', disabled: r.players.length < 2 ? 'disabled' : null, on: { click: () => send({ t: 'start' }) } }) : E('div', { text: 'Waiting for the host to start…', style: 'opacity:.7;font-size:13px' }),
         ]),
       ]),

@@ -7,8 +7,8 @@ const ROOT = path.join(__dirname, '..'), A = (f) => fs.readFileSync(path.join(RO
 
 function decoders() {
   const w = { document: { getElementById: () => null, addEventListener() {} } }; w.window = w;
-  const src = fs.readFileSync(path.join(ROOT, 'game/src/loader.js'), 'utf8').replace("'@MANIFEST@'", '{}');
-  vm.runInNewContext(src, Object.assign(w, { DataView, Uint8Array, ArrayBuffer, TextDecoder, JSON, Math, console })); return w.ASSETS;
+  const src = fs.readFileSync(path.join(ROOT, 'game/src/loader.js'), 'utf8').replace("'@MANIFEST@'", '{}').replace("'@SHOTS@'", '["x.jpg"]');
+  vm.runInNewContext(src, Object.assign(w, { Image: class {}, setInterval: () => 0, setTimeout: () => 0, DataView, Uint8Array, ArrayBuffer, TextDecoder, JSON, Math, console })); return w.ASSETS;
 }
 const ab = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.length);
 

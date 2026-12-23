@@ -111,7 +111,11 @@
   function sheet(id, size) { const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d'); g.setTransform(size / 4.8, 0, 0, size / 3.8, size / 2, size / 2); let n = 7; for (const q of id) n = n * 31 + q.charCodeAt(0) | 0; ART[id](g, rng(n)); return c; }
   const made = new Map(), aniso = () => { try { return Math.min(8, R.capabilities.getMaxAnisotropy()); } catch (e) { return 1; } };
   /** The picture of a skin: full size for the player's own car, half for everybody else's. Drawn once, then kept. */
-  function tex(id, full) { const k = id + (full ? 'F' : ''); if (!made.has(k)) { const t = new X.CanvasTexture(sheet(id, full ? 1024 : 512)); t.flipY = false; t.anisotropy = aniso(); made.set(k, t); } return made.get(k); }
+  function tex(id, full) { const k = id + (full ? 'F' : ''); let t = made.get(k); if (t) { made.delete(k); made.set(k, t); return t; }
+    t = new X.CanvasTexture(sheet(id, full ? 1024 : 512)); t.flipY = false; t.anisotropy = aniso(); made.set(k, t);
+    // Looking through the whole Market must not fill a phone's memory: the oldest ones go, and are drawn again if needed.
+    const like = [...made.keys()].filter((q) => q.endsWith('F') === !!full), max = full ? 3 : 6; for (const q of like.slice(0, Math.max(0, like.length - max))) { made.get(q).dispose(); made.delete(q); }
+    return t; }
 
   /** Skin on (or, with no id, off) for one car. U: its paint's switches; paints(f): calls f with each paint material. */
   function put(U, id, full, paints) {
