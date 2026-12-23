@@ -176,7 +176,7 @@
   // The kickers stand at the edge of the road, two of them before the pyramid. u: laps from the start line, 130 m on from the first point.
   const LEN = 4433.7, at = (m) => (m - 130) / LEN, W = 2.8, O = 8.7;
   const DEF = { n: 'Pyramid Run', tm: 1, hw: 12, fog: [0xe6cba0, 0xd99a68, 0x1a1a2a], walls: true, pts: TRACKS.pyramid, build,
-    sites: [{ k: 'jump', u: at(505), o: O, w: W }, { k: 'jump', u: at(505), o: -O, w: W }, { k: 'tunnel', u: at(PYR - TUN / 2), u2: at(PYR + TUN / 2), look: 'tomb' }, { k: 'jump', u: at(1790), o: -O, w: W }, { k: 'jump', u: at(2700), o: O, w: W }, { k: 'jump', u: at(3690), o: -O, w: W }] };
+    sites: [{ k: 'jump', u: at(505), o: O, w: W, cap: 62 }, { k: 'jump', u: at(505), o: -O, w: W, cap: 62 }, { k: 'tunnel', u: at(PYR - TUN / 2), u2: at(PYR + TUN / 2), look: 'tomb' }, { k: 'jump', u: at(1790), o: -O, w: W }, { k: 'jump', u: at(2700), o: O, w: W }, { k: 'jump', u: at(3690), o: -O, w: W }] };
   MAPS.push(DEF);
   window.DESERT = { inside, DEF, spot, land };
 })();

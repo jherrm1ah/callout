@@ -8,7 +8,7 @@
   const place = () => T && T.lost ? 9 : rank();
   // ok: is it passed, at the line? show: the strip while driving.
   const LIST = [
-    { id: 'freight', n: 'Freight Run', map: 4, laps: 2, train: true, d: 'A freight train stands across the forest road. The ramp is the only way on. Finish first.', ok: () => place() === 1, show: () => [[T.n.train || 0, 'TRAINS JUMPED']] },
+    { id: 'freight', n: 'Freight Run', map: 4, laps: 2, train: true, d: 'A freight train stands across the forest road. Only the ramp on the left gets over it, and whoever misses it hits the train. Finish first.', ok: () => place() === 1, show: () => [[T.n.train || 0, 'TRAINS JUMPED']] },
     { id: 'loop', n: 'Loop the Mesa', map: 1, laps: 2, d: 'Go through the loop on both laps, and still finish first.', ok: () => (T.n.loop || 0) > 1 && place() === 1, show: () => [[`${T.n.loop || 0} / 2`, 'LOOPS', (T.n.loop || 0) > 1 ? '#6dff8a' : '']] },
     { id: 'sky', n: 'High Road', map: 3, laps: 2, d: 'Where Tokyo splits, take the skyway on both laps. Finish in the top two.', ok: () => (T.n.sky || 0) > 1 && place() < 3, show: () => [[`${T.n.sky || 0} / 2`, 'SKYWAY', (T.n.sky || 0) > 1 ? '#6dff8a' : '']] },
     { id: 'tank', n: 'One Tank', map: 0, laps: 2, d: 'Nitro no longer refills by itself. Only the jump and the tunnel give it back. Finish first.', ok: () => place() === 1, tick() { if (nitro > T.tank && nitro - T.tank < .03 && !STUNT.me.tun) nitro = T.tank; T.tank = nitro; }, show: () => [[Math.round(nitro * 100) + '%', 'NITRO LEFT', nitro < .2 ? '#ff7a6a' : '']] },

@@ -157,7 +157,7 @@
       if (Math.abs(o.y - P1.y) > 1.5) continue; const c = touch(P1, o); if (!c) continue; carT = now(); const net = !!o.b.net, a0 = [P1.vx, P1.vz, P1.w], b0 = [o.vx, o.vz], share = net ? 1 : o.m / (o.m + P1.m), out = Math.min(c.pen, .6);
       x -= c.nx * out * share; z -= c.nz * out * share; P1.x = x; P1.z = z; if (!net) shove(o, c.nx * out * (1 - share), c.nz * out * (1 - share));
       const close = solve(P1, o, c); if (!close) continue; const dv = Math.hypot(o.vx - b0[0], o.vz - b0[1]), k = force(close); kick(P1.vx - a0[0], P1.vz - a0[1], P1.w - a0[2]);
-      if (dv > .8) throwIt(o.b, o, dv, k); else if (!net) { const i = wrap(L0 + o.b.p); o.b.v = o.vx * D[i].x + o.vz * D[i].z; }
+      if (dv > .8) { throwIt(o.b, o, dv, k); if (o.b.crash && dv > 1.4) o.b.crash.by = now(); } else if (!net) { const i = wrap(L0 + o.b.p); o.b.v = o.vx * D[i].x + o.vz * D[i].z; }
       if (close > 2 && once(o.b, 220)) {
         fx(c.x, P1.y + .6, c.z, c.nx, c.nz, k, (P1.vx + o.vx) / 2, (P1.vz + o.vz) / 2, hue(o.b)); dentAt(o.b.g, o.b.ws || [], o.x, o.z, o.h, c, c.nx, c.nz, k); dentAt(car, wheels, x, z, h, c, -c.nx, -c.nz, k);
         if (net && close > 4 && window.privateMatch) privateMatch.send({ t: 'e', d: { k: 'hit', to: o.b.net, x: +(o.vx - b0[0]).toFixed(1), z: +(o.vz - b0[1]).toFixed(1), w: +o.w.toFixed(2) } });
@@ -188,5 +188,5 @@
     const i = wrap(idx), rear = Math.abs(dl) > Math.abs(dw) * 1.6, f = rear ? Math.sign(dl) * 2.2 : clamp(dl / 2, -1.6, 1.6), o = rear ? clamp(dw / 2, -.8, .8) : Math.sign(dw) * .95, X0 = x + D[i].x * f + D[i].z * o, Z0 = z + D[i].z * f - D[i].x * o, n = rear ? [D[i].x * Math.sign(f), D[i].z * Math.sign(f)] : [D[i].z * Math.sign(o), -D[i].x * Math.sign(o)];
     fx(X0, y + .6, Z0, n[0], n[1], k, D[i].x * v * .7, D[i].z * v * .7, c); dentAt(car, wheels, x, z, h, { x: X0, z: Z0 }, -n[0], -n[1], k);
   }
-  window.CRASH = { at, touch, solve, fx, kick, dent, dentAt, repair, mass, force, once, heard, hue, puff, state: st, get mine() { return CAR.mass; }, get loose() { return ME.loose; }, get spin() { return ME.w; }, get bent() { return bent; }, get todo() { return todo.length; }, bits };
+  window.CRASH = { at, touch, solve, fx, kick, dent, dentAt, repair, mass, force, once, heard, hue, puff, state: st, clean, still: () => { ME.w = ME.loose = 0; }, get mine() { return CAR.mass; }, get loose() { return ME.loose; }, get spin() { return ME.w; }, get bent() { return bent; }, get todo() { return todo.length; }, bits };
 })();

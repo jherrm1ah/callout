@@ -385,7 +385,7 @@
       const C = alt ? window.trackAlt.state.P2[i - window.trackAlt.state.a] : P[i], Dd = alt ? window.trackAlt.state.D2[i - window.trackAlt.state.a] : D[i];
       const off = C && Dd ? (g('x', 0) - C.x) * Dd.z - (g('z', 0) - C.z) * Dd.x : 0;
       const part = alt || !C || !Dd ? 0 : ((g('x', 0) - C.x) * Dd.x + (g('z', 0) - C.z) * Dd.z) * g('N', 700) / g('len', 1);      // how far past the last point of the track
-      const msg = { t: 's', d: { p: +(g('prog', 0) + part).toFixed(3), o: +off.toFixed(2), v: +g('v', 0).toFixed(2), l: g('lapN', 1) } };
+      const msg = { t: 's', d: { p: +(g('prog', 0) + part).toFixed(3), o: +off.toFixed(2), v: +(g('v', 0) * (window.STUNT ? STUNT.pace() : 1)).toFixed(2), l: g('lapN', 1) } };
       if (alt) msg.d.k = 1; if (isGun() && window.gunRace) gunRace.mine(msg.d); if (isCash()) cashRun.mine(msg.d); if (isChase()) duo.mine(msg.d);
       if (M.room && M.room.mode === 'team' && M.room.host === M.id) msg.ai = M.ai.map((b) => [+b.p.toFixed(3), +b.off.toFixed(2), +b.v.toFixed(2)]);
       send(msg);

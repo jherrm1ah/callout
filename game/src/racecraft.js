@@ -24,6 +24,7 @@
     if (you < 50 && gapYou > 5 && gapYou < 16 && Math.abs(here) < .1 && r.next < 0) { r.next = 7 + k * 1.5; r.cover = 1.6; }
     if (r.cover > 0 && you < 50) to = b.off + clamp(you - b.off, -2.2, 2.2);
     if (b.want != null) to = b.want;
+    const G = window.STUNT && STUNT.guide ? STUNT.guide(b) : null; if (G) to = G[0];      // one ramp for everybody: over the train
     to = clamp(to, -max, max);
     // Other cars, you included: go round the one ahead, leave room for the one alongside.
     const cars = []; if (you < 50) cars.push([gapYou * -1, you, Math.abs(v)]);
@@ -32,11 +33,12 @@
     let block = null, best = 1e9;
     for (const c of cars) if (c[0] > 0 && c[0] < 9 + Math.max(0, b.v - c[2]) * 1.8 && Math.abs(c[1] - b.off) < 2.5 && c[0] < best) { best = c[0]; block = c; }
     if (block) {
-      const l = block[1] + 3.1, q = block[1] - 3.1, free = (o) => Math.abs(o) <= max && !cars.some((c) => c !== block && Math.abs(c[1] - o) < 2.3 && c[0] > -7 && c[0] < best + 8);
+      const l = block[1] + 3.1, q = block[1] - 3.1, free = (o) => Math.abs(o) <= max && (!G || o >= G[1] && o <= G[2]) && !cars.some((c) => c !== block && Math.abs(c[1] - o) < 2.3 && c[0] > -7 && c[0] < best + 8);
       const pick = [l, q].filter(free).sort((a, c) => Math.abs(a - b.off) - Math.abs(c - b.off) + (r.side ? Math.sign(c - a) * r.side * 2 : 0));
       if (pick.length) { to = pick[0]; r.side = Math.sign(to - block[1]); } else { to = b.off; if (best < 7) b.v = Math.min(b.v, Math.max(block[2], 8)); }
     } else r.side = 0;
     for (const c of cars) if (Math.abs(c[0]) < 6.5) { const d = c[1] - b.off; if (d > 0 && d < 5) to = Math.min(to, Math.max(-max, c[1] - 2.7)); else if (d <= 0 && d > -5) to = Math.max(to, Math.min(max, c[1] + 2.7)); }
+    if (G) to = clamp(to, G[1], G[2]);
     // Slipstream for them too.
     if (cars.some((c) => c[0] > 5 && c[0] < 24 && Math.abs(c[1] - b.off) < 1.7)) b.v = Math.min(b.v + 1.2 * dt, b.top * 1.04);
     // Steer there like a car does: sideways speed builds up and the nose points where it goes.
