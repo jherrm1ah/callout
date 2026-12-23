@@ -17,6 +17,8 @@ try{for(const k of Object.keys(localStorage)){if(!/^apex-/.test(k))continue;cons
 const num=(k,a,b)=>{const q=localStorage.getItem(k);if(q!==null&&!(q.trim()!==''&&+q>=a&&+q<=b))localStorage.removeItem(k)};num('apex-credits',0,1e9);num('apex-gfx',0,2);num('apex-map',0,99)}catch(e){}
 const T=THREE,$=i=>document.getElementById(i),N=700;
 window.createImageBitmap=undefined;
+/* A lamp near the ground meets the road almost flat and by the book hardly lights it, while a sign ahead burns out. Real tarmac is coarse and throws the light back, so a low lamp counts as shining from higher up. */
+T.ShaderChunk.lights_pars_begin=T.ShaderChunk.lights_pars_begin.replace('directLight.color *= spotEffect *','vec3 upv=(viewMatrix*vec4(0.,1.,0.,0.)).xyz;float low=1.-dot(directLight.direction,upv);directLight.direction=normalize(directLight.direction+upv*.7*low*low);directLight.color *= spotEffect * spotEffect *');
 const R=new T.WebGLRenderer({antialias:true});R.debug.checkShaderErrors=/[?&]debug/.test(location.search);R.setPixelRatio(Math.min(devicePixelRatio,1.5));R.outputEncoding=T.sRGBEncoding;R.toneMapping=T.ACESFilmicToneMapping;R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;$('stage').prepend(R.domElement);
 const S=new T.Scene();S.fog=new T.Fog(0xe0a785,150,750);const cam=new T.PerspectiveCamera(60,1,.1,2000);
 const touch=matchMedia('(pointer:coarse)').matches;
@@ -610,7 +612,7 @@ shake*=Math.exp(-6*dt);{const q=run?shake+(K.nitro&&nitro>0?.035:0)+Math.max(0,M
 for(const p of sparks){const u=p.userData;p.visible=u.t>0;if(u.t>0&&run){u.t-=dt;u.y-=18*dt;p.position.x+=u.x*dt;p.position.y+=u.y*dt;p.position.z+=u.z*dt;p.scale.setScalar(.05+.3*Math.min(.4,u.t));if(p.position.distanceToSquared(cam.position)<6)p.visible=false}}look.set(x+Math.sin(c)*5,y+1,z+Math.cos(c)*5);cam.lookAt(look);if(cer&&cer.cam)cinCam(dt);cam.fov+=((60+Math.abs(v)*.2+(K.nitro&&nitro>0?8:0))-cam.fov)*Math.min(1,dt*5);cam.updateProjectionMatrix();if(window.STUNT)STUNT.eye();
 sky.position.copy(cam.position);sun.position.set(x-21,y+12,z+19);sun.target.position.set(x,y,z);water.offset.x+=dt*.02;water.offset.y+=dt*.013;
 hudT+=dt;const tick=hudT>.1;if(tick){hudT=0;drawMap();vtick()}const sp=Math.abs(v),gr=G,rpm=RPM;if(tick)$('spd').innerHTML=`<small>GEAR ${v<-.5?'R':gr+1}</small> &nbsp;<b style="color:#ff4438;font-style:italic">${Math.round(sp*3.6)}</b> km/h<br><meter min="0" max="8000" high="7000" value="${rpm}"></meter> <meter value="${nitro}"></meter><br><small>${WX[wx].n} &nbsp;Tyres ${Math.round(temp)}&deg;C &nbsp;wear ${Math.round(wear*100)}%</small>`;
-sound();if(tick)hudDraw();if(tick)hud.innerHTML=window.MODES&&MODES.hud()||`PROGRESS <meter value="${Math.max(0,prog/(LAPS*N))}"></meter> ${(Math.max(0,LAPS*N-prog)*len/N/1000).toFixed(1)} KM<br>Lap ${Math.max(1,Math.min(LAPS,Math.floor(prog/N)+1))}/${LAPS} &nbsp; Position ${rank()}/${bots.length+1}<br>${time.toFixed(1)} s`;beam.position.set(x+Math.sin(h)*2,y+1,z+Math.cos(h)*2);beam.target.position.set(x+Math.sin(h)*20,y,z+Math.cos(h)*20);
+sound();if(tick)hudDraw();if(tick)hud.innerHTML=window.MODES&&MODES.hud()||`PROGRESS <meter value="${Math.max(0,prog/(LAPS*N))}"></meter> ${(Math.max(0,LAPS*N-prog)*len/N/1000).toFixed(1)} KM<br>Lap ${Math.max(1,Math.min(LAPS,Math.floor(prog/N)+1))}/${LAPS} &nbsp; Position ${rank()}/${bots.length+1}<br>${time.toFixed(1)} s`;
 if(!applied&&bodyM){applied=true;for(const k in OPT)apply(k);stats()}panel.style.display=garage?'':'none';if(garage)garageCam(dt);
 if(wheel){wheel.quaternion.setFromAxisAngle(axis,-steer*1.5);if(window.handsUpdate)handsUpdate()}
 $('spd').style.display=(inside&&curCar!='concept')?'none':'';
@@ -618,7 +620,7 @@ if(inside&&!garage){car.updateMatrixWorld(true);cam.position.copy(eye).applyMatr
 for(let k=0;k<40;k++){const i=wrap(idx+5+k),o=-1.6;for(let j=0;j<2;j++){const w=o+j*.3;la.set([P[i].x+D[i].z*w,P[i].y+.06,P[i].z-D[i].x*w],k*6+j*3)}}lg.attributes.position.needsUpdate=true;
 const sp=Math.abs(v),gr=G;$('vh').innerHTML=`<div style="font-size:54px">${v<-.5?'R':gr+1}</div><div style="font-size:34px">${Math.round(sp*3.6)}</div><small>km/h</small>`}
 fpsN++;fpsT+=dt;if(fpsT>2){const f=fpsN/fpsT;fpsN=fpsT=0;fpsEl.textContent=Math.round(f)+' fps'}
-for(const b of bots)b.g.visible=b.g.position.distanceToSquared(car.position)<90000;if(window.polish)polish.frame(dt);if(window.REPLAY)REPLAY.frame(dt);if(window.smooth)smooth.frame();
+for(const b of bots)b.g.visible=b.g.position.distanceToSquared(car.position)<90000;if(window.polish)polish.frame(dt);if(window.REPLAY)REPLAY.frame(dt);if(window.LAMPS)LAMPS.frame();if(window.smooth)smooth.frame();
 rainTick(dt);if(!(window.smooth&&smooth.covered())){R.lazy=!document.getElementById('ld');try{if(!(window.fxRender&&fxRender()))R.render(S,cam)}finally{R.lazy=false}if(window.mirrorOverlay)mirrorOverlay()}requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
 </script>

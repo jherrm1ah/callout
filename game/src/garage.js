@@ -155,7 +155,7 @@
     const p = new X.PMREMGenerator(R), t = p.fromScene(s, 0, .05, 60).texture; p.dispose(); s.traverse((o) => { if (o.isMesh) o.geometry.dispose(); }); return envT = t;
   }
   // real.js dims every material's reflections at dusk and night; indoors the light never changes.
-  const shine = (on) => { const f = on ? Math.max(.03, lit) : tm === 2 ? .16 : tm === 1 ? .7 : 1; for (const o of [car, room]) o.traverse((q) => { if (q.isMesh) for (const m of Array.isArray(q.material) ? q.material : [q.material]) if (m.isMeshStandardMaterial) { if (m.userData.envBase == null) m.userData.envBase = m.envMapIntensity; m.envMapIntensity = m.userData.envBase * f; } }); };
+  const shine = (on) => { for (const o of [car, room]) { const f = on ? Math.max(.03, lit) : tm === 2 ? o === car ? .27 : .16 : tm === 1 ? .7 : 1; o.traverse((q) => { if (q.isMesh) for (const m of Array.isArray(q.material) ? q.material : [q.material]) if (m.isMeshStandardMaterial) { if (m.userData.envBase == null) m.userData.envBase = m.envMapIntensity; m.envMapIntensity = m.userData.envBase * f; } }); } };
   // ---- the entrance show --------------------------------------------------------------------
   // First time you pick a car: lights out, headlights, the engine cranks and fires, the car rolls in while the ceiling
   // comes on row by row, then a rev. After that the same car gets a short light sweep. Tap the room to skip.
