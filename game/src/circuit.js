@@ -213,6 +213,7 @@
   let laidFor = null;
   function layout() {
     laidFor = curve;
+    const street = !!(window.MAPTH && MAPTH.street); tower.visible = flag.visible = !street; if (street) { for (const k in fl) fl[k].count = 0; applyTime(); return; }      // a city street is no circuit
     S.updateMatrixWorld(true);   // raycasts read world matrices; on the first frame nothing has rendered yet
     const ty = groundY(ow(-11), 16, 0);
     tower.position.set(ow(-11), ty, 16); tower.rotation.y = 2.55;   // screen turned towards cars on the approach (they come from -z)

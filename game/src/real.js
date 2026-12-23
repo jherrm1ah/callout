@@ -109,7 +109,7 @@ body.touchui #gauge{right:calc(150px + var(--r));width:136px;height:136px;bottom
     const cur = g('curve'); if (cur === lastCurve) return; lastCurve = cur;
     S.traverse((o) => {
       const m = o.isMesh && o.material, im = m && m.map && m.map.image;
-      if (im && im.width >= 512 && im.height === 1024 && !m.bumpMap) { m.bumpMap = m.map; m.bumpScale = .018; m.needsUpdate = true; }
+      if (im && im.width >= 512 && im.height === 1024 && m.isMeshStandardMaterial && !m.bumpMap) { m.bumpMap = m.map; m.bumpScale = .018; m.needsUpdate = true; }
     });
   }
 
@@ -117,13 +117,15 @@ body.touchui #gauge{right:calc(150px + var(--r));width:136px;height:136px;bottom
   // the scene at full strength, or roads and paint glow as if it were noon.
   function envScale() {
     const tm = g('tm', 0), f = tm === 2 ? .16 : tm === 1 ? .7 : 1, rm = g('roadM');
+    // The player's car catches a little more of it at night, so that it can be made out (garage.js does the same).
+    const mine = new Set(), own = g('car'); if (own && tm === 2) own.traverse((o) => { if (o.isMesh && o.material) for (const m of [].concat(o.material)) mine.add(m); });
     S.traverse((o) => {
       if (!o.isMesh || !o.material) return;
       for (const m of [].concat(o.material)) {
         if (!m.isMeshStandardMaterial) continue;
         if (rm && m === rm.material) { m.envMapIntensity *= f; continue; } // reset by the weather code each time
         if (m.userData.envBase == null) m.userData.envBase = m.envMapIntensity;
-        m.envMapIntensity = m.userData.envBase * f;
+        m.envMapIntensity = m.userData.envBase * (mine.has(m) ? .27 : f);
       }
     });
   }

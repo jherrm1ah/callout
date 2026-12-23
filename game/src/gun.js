@@ -140,7 +140,10 @@
   // Brackets round whoever the gun is holding on to.
   const css = document.createElement('style'); css.textContent = `.gunlk{position:absolute;transform:translate(-50%,-50%);color:#fff;pointer-events:none}.gunlk.on{color:#ff4a3a}.gunlk i{position:absolute;width:26%;height:34%;border:2px solid currentColor;filter:drop-shadow(0 0 2px #000)}.gunlk i:nth-child(1){left:0;top:0;border-right:0;border-bottom:0}.gunlk i:nth-child(2){right:0;top:0;border-left:0;border-bottom:0}.gunlk i:nth-child(3){left:0;bottom:0;border-right:0;border-top:0}.gunlk i:nth-child(4){right:0;bottom:0;border-left:0;border-top:0}`; document.head.appendChild(css);
   const mark = (l, t, d, on) => { const w = clamp(1300 / Math.max(6, d), 26, 100); return `<div class="gunlk${on ? ' on' : ''}" style="left:${l.toFixed(1)}px;top:${t.toFixed(1)}px;width:${w.toFixed(0)}px;height:${(w * .72).toFixed(0)}px"><i></i><i></i><i></i><i></i></div>`; };
-  let readied = false; const ready = () => { try { if (readied || !A) return; readied = true; const L = Object.keys(MAKE).flatMap((k) => Array(VAR[k] || 1).fill(k)); const next = () => { const k = L.shift(); if (!k) return; const n = VAR[k] || 1, M = made[k] = made[k] || []; for (let i = 0; i < n; i++) if (!M[i]) { const [sec, f] = MAKE[k], b = A.createBuffer(1, Math.ceil(sec * A.sampleRate), A.sampleRate); f(b.getChannelData(0), A.sampleRate); M[i] = b; break; } setTimeout(next, 30); }; next(); } catch (e) {} };
+  /** Every recording there is, each as often as it has versions; `make` prepares the next missing one of a kind. */
+  const recordings = () => Object.keys(MAKE).flatMap((k) => Array(VAR[k] || 1).fill(k));
+  function make(k) { if (!A) return; const n = VAR[k] || 1, M = made[k] = made[k] || []; for (let i = 0; i < n; i++) if (!M[i]) { const [sec, f] = MAKE[k], b = A.createBuffer(1, Math.ceil(sec * A.sampleRate), A.sampleRate); f(b.getChannelData(0), A.sampleRate); M[i] = b; return; } }
+  let readied = false; const ready = () => { try { if (readied || !A) return; readied = true; const L = recordings(), next = () => { const k = L.shift(); if (!k) return; make(k); setTimeout(next, 30); }; next(); } catch (e) {} };
 
-  window.GUN = { fit, remove, aim, lead, system, play, own, ready, deploy, room, mark, buffer, MUZ, MAKE };
+  window.GUN = { fit, remove, aim, lead, system, play, own, ready, recordings, make, deploy, room, mark, buffer, MUZ, MAKE };
 })();

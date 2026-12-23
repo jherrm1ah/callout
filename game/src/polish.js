@@ -26,7 +26,7 @@ body.res-on #stage>:not(.gl):not(#rs):not(#coCard):not(.keep){visibility:hidden}
 #m.pz:not(.set)>h1{font-size:28px;font-weight:900;font-style:italic;letter-spacing:1px}#m .pzs{display:none;font-size:12px;opacity:.8;margin-bottom:4px!important}
 #m.pz:not(.set)>#go,#m.pz:not(.set)>.pzb{font-size:15px;font-weight:800;padding:11px;border-radius:9px}#m .pzb{background:#16233a;border:1px solid #fff4}
 #m.set{top:calc(100px + var(--t));bottom:calc(52px + var(--b));padding:2px calc(16px + var(--r)) 12px calc(16px + var(--l));box-shadow:0 0 0 200px #0b1322;background:#0b1322!important}
-#m.set.pz{top:calc(10px + var(--t));bottom:calc(8px + var(--b))}#m.set>button{margin:0!important;display:flex;align-items:center;min-height:42px;font-size:12.5px;padding:8px 12px}#m.set>.pzb{display:none}#m.set.pz>.pzx{display:flex;grid-column:1/-1;background:#fff;color:#0b1220;border:0;font-weight:800;justify-content:center}
+#m.set.peek{background:none!important;box-shadow:none}#m.set.peek>*{opacity:0}#m.set.peek>.sld:focus-within,#m.set.peek>.sld:active{opacity:1;background:none;border-color:transparent;text-shadow:0 0 5px #000}#m.set.pz{top:calc(10px + var(--t));bottom:calc(8px + var(--b))}#m.set>button{margin:0!important;display:flex;align-items:center;min-height:42px;font-size:12.5px;padding:8px 12px}#m.set>.pzb{display:none}#m.set.pz>.pzx{display:flex;grid-column:1/-1;background:#fff;color:#0b1220;border:0;font-weight:800;justify-content:center}
 #m.set>.gh{display:block;grid-column:1/-1;text-align:left;font-size:11px;font-weight:800;letter-spacing:2px;color:#fff;margin-top:6px}#m.set>small{display:block;grid-column:1/-1;text-align:left;max-width:none}
 .phi::before{content:"";display:inline-block;width:1em;height:1em;margin-right:.45em;vertical-align:-.12em;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23fff' d='M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z'/%3E%3C/svg%3E") center/contain no-repeat}`;
 
@@ -88,20 +88,27 @@ body.res-on #stage>:not(.gl):not(#rs):not(#coCard):not(.keep){visibility:hidden}
 
   // ---- Settings in groups -------------------------------------------------------------------
   const GROUPS = [['DRIVING', /^(Controls|Gearbox|Assists|Start cer)/], ['PICTURE', /^(Graphics|Frame rate|Effects|Car entrance)/], ['SOUND AND VOICES', /^(Sound:|Voice|Announcer|Coach|Commentary|Subtitles|Sound|Music|Engine)/], ['PHONE', /^Rival calls/], ['MORE', /./]];
-  let sorted = 0, slid = null;
-  function slider() {
-    const C = window.CONTROLS && CONTROLS.cfg; if (!C) return null;
-    if (!slid) {
-      slid = el('label', 'sld'); el('span', '', slid, 'Steering sensitivity'); const i = el('input', '', slid), o = el('b', '', slid); i.type = 'range'; i.min = 50; i.max = 200; i.step = 5; slid.i = i; slid.o = o;
-      i.oninput = () => { C.sens = +i.value; o.textContent = C.sens + '%'; CONTROLS.save(); };
+  // Sliders: the group each stands in, its name, lowest, highest, step, how to read it (null: not there) and how to set it.
+  const SLIDE = [
+    ['DRIVING', 'Steering sensitivity', 50, 200, 5, () => window.CONTROLS && CONTROLS.cfg ? CONTROLS.cfg.sens : null, (n) => { CONTROLS.cfg.sens = n; CONTROLS.save(); }],
+    ['PICTURE', 'Headlight brightness', 0, 200, 10, () => window.LAMPS ? LAMPS.value : null, (n) => { LAMPS.set(n); peek(true); }],
+  ];
+  let sorted = 0, peekT = 0; const slid = [];
+  // Changing the headlights over a paused race: the page clears until the finger lifts, so the road can be seen.
+  function peek(on) { clearTimeout(peekT); if (on) { if (!garage) $m.classList.add('peek'); } else peekT = setTimeout(() => $m.classList.remove('peek'), 500); }
+  function slider(k) {
+    const [, name, lo, hi, by, get, set] = SLIDE[k], n = get(); if (n == null) return null; let s = slid[k];
+    if (!s) {
+      s = slid[k] = el('label', 'sld'); el('span', '', s, name); const i = s.i = el('input', '', s); s.o = el('b', '', s); i.type = 'range'; i.min = lo; i.max = hi; i.step = by;
+      i.oninput = () => { set(+i.value); s.o.textContent = i.value + '%'; }; i.onchange = () => peek(false);
     }
-    if (document.activeElement !== slid.i || +slid.i.value !== C.sens) { slid.i.value = C.sens; slid.o.textContent = C.sens + '%'; }
-    return slid;
+    if (+s.i.value !== n || !s.o.textContent) { s.i.value = n; s.o.textContent = n + '%'; }
+    return s;
   }
   function sort() {
     const bs = [...$m.children].filter((b) => b.tagName === 'BUTTON' && b.id !== 'go' && !/\b(gbk|pzb)\b/.test(b.className)); if (bs.length === sorted) return; sorted = bs.length;
     $m.querySelectorAll('.gh').forEach((e) => e.remove()); const left = new Set(bs);
-    for (const [name, re] of GROUPS) { const L = [...left].filter((b) => re.test(b.textContent)); if (!L.length) continue; el('div', 'gh', $m, name); if (name === 'DRIVING') { const q = slider(); if (q) $m.appendChild(q); } for (const b of L) { left.delete(b); $m.appendChild(b); } }
+    for (const [name, re] of GROUPS) { const L = [...left].filter((b) => re.test(b.textContent)); if (!L.length) continue; el('div', 'gh', $m, name); SLIDE.forEach((q, k) => { const s = q[0] === name && slider(k); if (s) $m.appendChild(s); }); for (const b of L) { left.delete(b); $m.appendChild(b); } }
     const s = $m.querySelector('small'); if (s) $m.appendChild(s);
   }
 
@@ -122,7 +129,7 @@ body.res-on #stage>:not(.gl):not(#rs):not(#coCard):not(.keep){visibility:hidden}
     }
     const show2 = run && !garage && !done ? 'block' : 'none'; if (pz.style.display !== show2) pz.style.display = show2;
     if (!garage && !on && $m.style.display === 'flex' && !done) menu(); else if ($m.classList.contains('pz') && (garage || $m.style.display === 'none')) { $m.classList.remove('pz'); if (!garage) $m.classList.remove('set'); }
-    if ($m.classList.contains('set')) { sort(); if (slid) slider(); }
+    if ($m.classList.contains('set')) { sort(); slid.forEach((s, k) => slider(k)); }
   }
   // ---- the phone's back button: one step back, wherever the player is. False when there is nowhere left to go.
   const seen = (e) => !!e && getComputedStyle(e).display !== 'none' && e.getClientRects().length > 0;
