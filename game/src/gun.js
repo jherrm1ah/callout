@@ -204,12 +204,14 @@
     hall: [1.5, (d, sr) => { let b = 0; for (let i = 0; i < d.length; i++) { const t = i / sr; b += (rnd() - b) * (.5 * Math.exp(-t * 2.2) + .05); d[i] = b * Math.exp(-t * 3.6) * (t < .012 ? 0 : 1); } }],
   };
   // The sounds of the weapons from the Market are only worked out when a car with that weapon turns up.
+  /** The crash is long and thick, so it is made at half the detail: half the wait, and little to hear of the difference. */
+  const rate = (A, k) => k === 'crunch' ? Math.max(16000, A.sampleRate / 2) : A.sampleRate;
   const EXTRA = { cannon: 3, scatter: 2, flame: 3, beam: 1, rocket: 2, rail: 2, blast: 2 }, made = {}, VAR = Object.assign({ shot: 5, ping: 3, crunch: 3 }, EXTRA), wants = [];
   /** Gets the sounds of a weapon ready, one after another, a moment apart. */
   function voice(w) { const L = [w.snd, ...(w.blast ? ['blast'] : [])].filter((k) => EXTRA[k] && !wants.includes(k)); if (!L.length) return; const go = wants.length; wants.push(...L); if (go) return; const next = () => { const k = wants[0]; if (!k) return; if (!A) return setTimeout(next, 700); if ((made[k] || []).filter(Boolean).length >= VAR[k]) wants.shift(); else try { make(k); } catch (e) { wants.shift(); } setTimeout(next, 45); }; setTimeout(next, 250); }
   function buffer(A, kind) {
     const n = VAR[kind] || 1, L = made[kind] = made[kind] || [], k = Math.random() * n | 0; if (L[k]) return L[k];
-    const [sec, f] = MAKE[kind], b = A.createBuffer(1, Math.ceil(sec * A.sampleRate), A.sampleRate); f(b.getChannelData(0), A.sampleRate); return L[k] = b;
+    const [sec, f] = MAKE[kind], sr = rate(A, kind), b = A.createBuffer(1, Math.ceil(sec * sr), sr); f(b.getChannelData(0), sr); return L[k] = b;
   }
   /** Plays one of the recordings into `out` at time `t`. */
   function play(A, out, kind, vol = 1, t = 0, rate = 1) { const s = A.createBufferSource(), g = A.createGain(); s.buffer = buffer(A, kind); s.playbackRate.value = rate * (.97 + Math.random() * .06); g.gain.value = vol; s.connect(g); g.connect(out); s.start(t || A.currentTime); return s; }
@@ -224,7 +226,7 @@
   const mark = (l, t, d, on) => { const w = clamp(1300 / Math.max(6, d), 26, 100); return `<div class="gunlk${on ? ' on' : ''}" style="left:${l.toFixed(1)}px;top:${t.toFixed(1)}px;width:${w.toFixed(0)}px;height:${(w * .72).toFixed(0)}px"><i></i><i></i><i></i><i></i></div>`; };
   /** Every recording there is, each as often as it has versions; `make` prepares the next missing one of a kind. */
   const recordings = () => Object.keys(MAKE).filter((k) => !EXTRA[k]).flatMap((k) => Array(VAR[k] || 1).fill(k));
-  function make(k) { if (!A) return; const n = VAR[k] || 1, M = made[k] = made[k] || []; for (let i = 0; i < n; i++) if (!M[i]) { const [sec, f] = MAKE[k], b = A.createBuffer(1, Math.ceil(sec * A.sampleRate), A.sampleRate); f(b.getChannelData(0), A.sampleRate); M[i] = b; return; } }
+  function make(k) { if (!A) return; const n = VAR[k] || 1, M = made[k] = made[k] || []; for (let i = 0; i < n; i++) if (!M[i]) { const [sec, f] = MAKE[k], sr = rate(A, k), b = A.createBuffer(1, Math.ceil(sec * sr), sr); f(b.getChannelData(0), sr); M[i] = b; return; } }
   let readied = false; const ready = () => { try { if (readied || !A) return; readied = true; const L = recordings(), next = () => { const k = L.shift(); if (!k) return; make(k); setTimeout(next, 30); }; next(); } catch (e) {} };
 
   window.GUN = { MODELS, build: { box, cyl, drum, puck, rod, UP }, voice, fit, remove, aim, lead, system, play, own, ready, recordings, make, deploy, room, mark, buffer, MUZ, MAKE };
