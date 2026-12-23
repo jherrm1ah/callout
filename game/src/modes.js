@@ -91,7 +91,7 @@ body.res-on #mtoast{bottom:auto!important;top:calc(14px + var(--t))}body.solo #h
     count1('finish', Object.assign({ id: M ? M.id : window.gunRace && document.body.classList.contains('gun-race') ? 'gun' : duel ? 'duel' : 'circuit', place, rivals: bots.length, time, map: mapNow(), won: bots.length > 0 && place === 1 }, M && M.info ? M.info(place) : {})); return n;
   }
 
-  window.MODES = { toast, ears, count: count1, busy, start, finish, cards, groups, extra, fresh, say, strip, page, send, money, mapNow, first: () => start(FIRST),
+  window.MODES = { toast, ears, count: count1, busy, start, finish, cards, groups, extra, fresh, say, strip, page, send, money, mapNow, FIRST, first: () => start(FIRST),
     get on() { return M; }, get quiet() { return !!(M && M.quiet); }, get callAt() { return M ? M.callAt : 0; },
     hud: () => M && M.hud ? M.hud() : '', sub: () => M && M.sub ? M.sub() : '', pay, result: (place, laps) => M && M.result ? M.result(place, laps) : null };
 })();

@@ -115,7 +115,7 @@
     W = { root: new X.Group(), list: [], cars: [], blink: [], glow: [], steel: std({ color: 0xc8ccd0, metalness: .8, roughness: .4 }) }; const t = trainOn();
     for (const q of sites()) { const s = Object.assign({}, q); if (s.k === 'train' || s.train && t) { if (!t) continue; s.k = 'train'; } W.list.push(s); (s.k === 'jump' ? addJump : s.k === 'train' ? addTrain : s.k === 'loop' ? addLoop : s.k === 'sky' ? addSky : addTunnel)(W.root, s); }
     // Posts and rails standing where a road crosses would show through; everything here is one group, so a map change takes it all.
-    S.add(W.root); if (typeof track !== 'undefined') track = null;
+    S.add(W.root); if (window.envScale) envScale(W.root); if (typeof track !== 'undefined') track = null;
   }
   const want = () => (window.MAPTH && MAPTH.sites ? MAPTH.n : map()) + (trainOn() ? 't' : '') + len.toFixed(1);
   const lm0 = loadMap; window.loadMap = function (i) { const r = lm0.apply(this, arguments); key = want(); build(); return r; };

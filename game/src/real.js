@@ -115,11 +115,11 @@ body.touchui #gauge{right:calc(150px + var(--r));width:136px;height:136px;bottom
 
   // The environment map is a daytime HDR. At dusk and night it must not light
   // the scene at full strength, or roads and paint glow as if it were noon.
-  function envScale() {
+  function envScale(root) {
     const tm = g('tm', 0), f = tm === 2 ? .16 : tm === 1 ? .7 : 1, rm = g('roadM');
     // The player's car catches a little more of it at night, so that it can be made out (garage.js does the same).
     const mine = new Set(), own = g('car'); if (own && tm === 2) own.traverse((o) => { if (o.isMesh && o.material) for (const m of [].concat(o.material)) mine.add(m); });
-    S.traverse((o) => {
+    (root || S).traverse((o) => {
       if (!o.isMesh || !o.material) return;
       for (const m of [].concat(o.material)) {
         if (!m.isMeshStandardMaterial) continue;
@@ -129,7 +129,7 @@ body.touchui #gauge{right:calc(150px + var(--r));width:136px;height:136px;bottom
       }
     });
   }
-  if (typeof setTime === 'function') { const st = setTime; setTime = function () { st.apply(this, arguments); envScale(); }; envScale(); }
+  if (typeof setTime === 'function') { const st = setTime; setTime = function () { st.apply(this, arguments); envScale(); }; envScale(); window.envScale = envScale; }
 
   let t0 = performance.now(), acc = 0;
   function tick(now) {
