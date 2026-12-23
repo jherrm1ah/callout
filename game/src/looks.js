@@ -93,7 +93,7 @@
   function clean(d) {
     const o = {}; if (!d || typeof d !== 'object') return o; if (d.car === 'concept' || LAB.SPEC[d.car]) o.car = d.car;
     for (const k in N1) if (Number.isInteger(d[k]) && OPT[k][d[k]]) o[k] = d[k];
-    if (Number.isInteger(d.hex) && d.hex >= 0 && d.hex <= 0xffffff) o.hex = d.hex; o.plate = txt(d.plate); if (typeof d.Skin === 'string' && window.SKINS && SKINS.of(d.Skin)) { o.Skin = d.Skin; if (MYTHICDATA.of(d.Skin)) o.My = Math.max(1, MYTHICDATA.level(d.My)); }
+    if (Number.isInteger(d.hex) && d.hex >= 0 && d.hex <= 0xffffff) o.hex = d.hex; o.plate = txt(d.plate); if (typeof d.Skin === 'string' && window.SKINS && SKINS.of(d.Skin) && MYTHICDATA.fits(d.Skin, o.car)) { o.Skin = d.Skin; if (MYTHICDATA.of(d.Skin)) o.My = Math.max(1, MYTHICDATA.level(d.My)); }
     o.gear = {}; for (const k of ['shield', 'armour', 'ram', 'rack']) o.gear[k] = Math.max(0, Math.min(3, (d.gear || {})[k] | 0)); if (window.ARMS) { if (ARMS.isGun(d.gun)) o.gun = d.gun; if (ARMS.D.isSkill(d.skl)) o.skl = d.skl; } return o;
   }
   // Rebuild a rival's car as `id` and give it a look (already cleaned).

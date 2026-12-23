@@ -136,7 +136,7 @@
   function buy(id) { const p = D.price(id, today()); if (!D.of(id) || own(id) || !D.of(id).price) return -1; if (credits < p) return p - credits; WALLET.take('coins', p, 'skin ' + id); add(id); return 0; }
 
   // ---- on the player's car. trying: a skin that is only being looked at; it never leaves the Vault or the Market
-  let trying = null; const worn = () => any(cfg.Skin) && (D.of(cfg.Skin) || own(cfg.Skin)) ? cfg.Skin : '', shown = () => trying == null ? worn() : trying;
+  let trying = null; const worn = () => any(cfg.Skin) && (D.of(cfg.Skin) || own(cfg.Skin)) && MY.fits(cfg.Skin, curCar) ? cfg.Skin : '', shown = () => trying == null ? worn() : trying;
   const redo = () => { for (const k of ['Paint', 'Finish', 'Livery']) apply(k); };
   function look(id) { if (trying === id) return; trying = id; redo(); }
   function wear(id) { trying = null; if (id) cfg.Skin = id; else delete cfg.Skin; seen(id); redo(); store(); }
