@@ -57,6 +57,13 @@
     lamps(c.bar, c.k);
   }
   const fresh = (k, p) => Object.assign({ k, p, off: k % 2 ? 4 : -4, v: v + 6, vy: 0, cool: 3 }, ((u) => ({ unit: u, g: u.g, bar: u.bar, ws: u.ws }))(patrol()));
+  // Two heavy cars leaning on each other: both are pushed, and a patrol car that is hit hard loses it for a moment.
+  function bang(c, gap, side, m, me) {
+    const CR = window.CRASH; if (!CR || !CR.once(c, 450)) return; const i = wrap(idx), rear = Math.abs(side) <= 1.1, s = Math.sign(side) || 1, mine = Math.sin(va - Math.atan2(D[i].x, D[i].z)) * v, close = rear ? Math.abs(v - c.v) : Math.max(0, s * (c.vy - mine)), u = (close + .8) * 1.15, kg = 1950, share = kg / (kg + CR.mine), k = Math.max(.14, CR.force(close * (rear ? 1 : 1.7)));
+    if (rear) { const q = gap > 0 ? 1 : -1; CR.kick(D[i].x * q * u * share, D[i].z * q * u * share, -q * side * u * .03); c.v = Math.max(0, c.v - q * u * (1 - share)); } else { CR.kick(D[i].z * s * u * share, -D[i].x * s * u * share, 0); c.vy -= s * u * (1 - share) * 1.6; }
+    c.yr = (c.yr || 0) + (rear ? (Math.random() < .5 ? -1 : 1) * close * .12 : -s * close * .22); if (k > .4) c.daze = 1.2 + k * 1.6;
+    CR.at(-gap, -side, k, 0xe8ebef);
+  }
   function chase(dt, me, off, m) {
     const mates = M.mates || [], cars = T.cars, calm = M.truck && M.truck.open && (M.truck.p - me) * m < 130 && (M.truck.p - me) * m > -30; M.near = 1e9; let close = 0;
     for (const c of cops) {
@@ -68,10 +75,11 @@
       for (const o of mates) if (Math.abs(o.p - c.p) * m < 7 && Math.abs(o.off - c.off) < 2.6) to += (c.off > o.off ? 1 : -1) * 3;
       for (const o of cops) if (o !== c && Math.abs(o.p - c.p) * m < 5.5 && Math.abs(o.off - c.off) < 2.4) to += (c.k > o.k ? 1 : -1) * 2.4;
       if (M.in) { want = c.k % 2 ? 44 : 40; to = clamp(M.truck.off + 5 + (c.k % 3) * 3.4, -edge(), edge()); }                                                          // you vanished: they fly past the truck
+      if (c.daze > 0) { c.daze -= dt; want = Math.min(want, v * .55); to = c.off; } if (c.yr || c.yaw) { c.yr = (c.yr || 0) + (-Math.sin(c.yaw || 0) * 14 - (c.yr || 0) * 2.8) * dt; c.yaw = (c.yaw || 0) + c.yr * dt; }
       c.v += clamp(want - c.v, -14 * dt, 10 * dt); c.p += c.v * dt / m; c.vy += clamp(clamp((clamp(to, -edge(), edge()) - c.off) * 1.8, -4.5, 4.5) - c.vy, -14 * dt, 14 * dt); c.off += c.vy * dt; c.cool -= dt;
       gap = (me - c.p) * m; const side = off - c.off, d = Math.hypot(gap, side); M.near = Math.min(M.near, d); if (d < 12) close++;
       if (!M.in && Math.abs(gap) < 4.55 && Math.abs(side) < 1.9) {
-        if (Math.abs(side) > 1.1) { const s = Math.sign(side), w = wrap(idx); x += D[w].z * s * .12; z -= D[w].x * s * .12; c.off -= s * .12; } else if (gap > 0) { c.v = Math.min(c.v, v - 1); c.p = me - 4.6 / m; } else { v = Math.min(v, Math.max(0, c.v)); c.p = me + 4.6 / m; }
+        bang(c, gap, side, m, me); if (Math.abs(side) > 1.1) { const s = Math.sign(side), w = wrap(idx); x += D[w].z * s * .12; z -= D[w].x * s * .12; c.off -= s * .12; } else if (gap > 0) { c.v = Math.min(c.v, v - 1); c.p = me - 4.6 / m; } else { v = Math.min(v, Math.max(0, c.v)); c.p = me + 4.6 / m; }
         if (c.cool < 0) { c.cool = 2; v *= .93; h += (Math.random() - .5) * .07; M.bust += .05; hurt(2.5); carT = performance.now(); shake = Math.max(shake, .35); thud(.7); MODES.say('Rammed', '', '#ff7a6a', 700); }
       }
       place(c); for (const w of c.ws) w.rotation.x += c.v * dt / .36;
@@ -129,7 +137,7 @@
   function smash(dt, me, off, m) {
     for (const B of blocks) {
       const d = (B.p - me) * m; for (const c of B.cars) {
-        if (c.on && Math.abs((c.p - me) * m) < 3.4 && Math.abs(c.off - off) < 3.1) { c.on = false; const s = Math.sign(c.off - off) || 1; c.sp = Math.max(6, v * .45); c.so = s * 7; c.sy = s * 3.4; v *= .62; hurt(8); M.bust += .04; carT = performance.now(); shake = Math.max(shake, .9); thud(1); own('slam', .5); if (!M.cop) MODES.say('Hit a patrol car', 'Aim for the striped barriers', '#ff7a6a', 1500); }
+        if (c.on && Math.abs((c.p - me) * m) < 3.4 && Math.abs(c.off - off) < 3.1) { c.on = false; const s = Math.sign(c.off - off) || 1; c.sp = Math.max(6, v * .45); c.so = s * 7; c.sy = s * 3.4; v *= .62; hurt(8); M.bust += .04; carT = performance.now(); shake = Math.max(shake, .9); thud(1); if (window.CRASH) CRASH.at(d, c.off - off, .75, 0xe8ebef); else own('slam', .5); if (!M.cop) MODES.say('Hit a patrol car', 'Aim for the striped barriers', '#ff7a6a', 1500); }
         if (c.sp) { c.sp *= Math.exp(-1.5 * dt); c.so *= Math.exp(-1.7 * dt); c.sy *= Math.exp(-1.6 * dt); c.p += c.sp * dt / m; c.off = clamp(c.off + c.so * dt, -edge(), edge()); c.yaw += c.sy * dt; } place(c);
       }
       if (!B.done && d < 1.2 && d > -14) {

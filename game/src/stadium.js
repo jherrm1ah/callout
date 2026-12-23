@@ -317,7 +317,7 @@
   function respawn(f) {
     // Spawn where the rivals are not.
     let best = 0, bd = -1; for (let k = 0; k < 6; k++) { const s = spawnAt(k); const d = Math.min(...enemies(f).map((o) => Math.hypot(o.x - s.x, o.z - s.z)), 999); if (d > bd) { bd = d; best = k; } }
-    const s = spawnAt(best); f.mv = null; Object.assign(f, { x: s.x, z: s.z, h: s.h, v: 0, kx: 0, kz: 0, hp: 100, alive: true, inv: 2.2, last: null, emp: 0, slow: 0, stun: 0, revT: 0 }); armUp(f);
+    const s = spawnAt(best); f.mv = null; Object.assign(f, { x: s.x, z: s.z, h: s.h, v: 0, kx: 0, kz: 0, hp: 100, alive: true, inv: 2.2, last: null, emp: 0, slow: 0, stun: 0, revT: 0 }); still(f); CRASH.repair(f.g); armUp(f);
     if (f.me) { x = f.x; z = f.z; h = va = f.h; v = 0; window._cy = f.h; banner('', ''); }
   }
 
@@ -765,14 +765,14 @@
     if (r > lim) {
       const nx = dx / r, nz = dz / r, into = Math.max(0, Math.sin(f.h) * nx + Math.cos(f.h) * nz) * f.v;
       f.x = AX + nx * lim; f.z = AZ + nz * lim; f.kx -= nx * Math.max(0, f.kx * nx + f.kz * nz) * 1.6; f.kz -= nz * Math.max(0, f.kx * nx + f.kz * nz) * 1.6;
-      if (into > 6) { f.v *= .55; if (into > 14) { damage(f, (into - 14) * .5, null, 'the wall'); sfx('crash', f.x, f.z, Math.min(1, into / 30)); } }
+      if (into > (f.me ? 1 : 6)) { slam(f, nx, nz, into, AX + nx * RW, AZ + nz * RW, .55); if (into > 14) { damage(f, (into - 14) * .5, null, 'the wall'); } }
       if (!f.me) f.h = ang(f.h + clamp(ang(Math.atan2(-nx, -nz) - f.h), -1, 1) * Math.min(1, dt * 4));
     }
     for (const o of MAP.solids) {
       const q = AS.near(o, lx(f.x), lz(f.z)), m = o.r + CR; if (q.d >= m) continue;
       const nx = q.d > .01 ? (lx(f.x) - q.x) / q.d : 1, nz = q.d > .01 ? (lz(f.z) - q.z) / q.d : 0, into = -(Math.sin(f.h) * nx + Math.cos(f.h) * nz) * f.v;
       f.x = AX + q.x + nx * m; f.z = AZ + q.z + nz * m; { const k = Math.min(0, f.kx * nx + f.kz * nz) * 1.6; f.kx -= nx * k; f.kz -= nz * k; }
-      if (into > 6) { f.v *= .4; if (into > 14) { damage(f, (into - 14) * .5, null, { pillar: 'a pillar', box: 'a container', crucible: 'a crucible', ice: 'the ice', berg: 'the ice' }[o.k] || 'a wall'); sfx('crash', f.x, f.z, .8); } }
+      if (into > (f.me ? 1 : 6)) { slam(f, -nx, -nz, into, AX + q.x + nx * o.r, AZ + q.z + nz * o.r, .4); if (into > 14) { damage(f, (into - 14) * .5, null, { pillar: 'a pillar', box: 'a container', crucible: 'a crucible', ice: 'the ice', berg: 'the ice' }[o.k] || 'a wall'); } }
     }
     // Molten metal burns and drags; an Inferno car drives straight over it.
     if (MAP.pools.length && f.alive && !(f.inferno > 0) && AS.pool(MAP, lx(f.x), lz(f.z))) {
@@ -780,21 +780,39 @@
       if (f.burn > .25) { f.burn = 0; if (owns(f)) { const own = f.last; damage(f, 5, null, 'the molten metal'); if (own && !f.alive) own.why = 'the molten metal'; } sfx('hit', f.x, f.z, .5); if (f.me && !(performance.now() - (AR.hotT || 0) < 2500)) { AR.hotT = performance.now(); if (f.alive) banner('MOLTEN METAL', '#ff7a1a', 'Get out!'); } }
     } else f.burn = 0;
   }
+  // A push on a car: along its nose it gains or loses speed, sideways it slides, and it turns, leans and hops.
+  function bump(f, dx, dz, dw) {
+    const s = Math.sin(f.h), o = Math.cos(f.h), m = f.titan > 0 ? .35 : 1, al = (dx * s + dz * o) * m, si = (dx * o - dz * s) * m, dv = Math.hypot(al, si);
+    f.v = Math.max(-14, f.v + al); f.kx += o * si; f.kz -= s * si; f.cw = clamp((f.cw || 0) + dw * m, f.me ? -2.6 : -5, f.me ? 2.6 : 5); if (dv > 7) f.jv = Math.max(f.jv || 0, Math.min(3.6, (dv - 4) * .34));
+    if (f.me) { rv += clamp(si * .1, -1.1, 1.1); pv -= clamp(al * .07, -.8, .8); shake = Math.max(shake, clamp(dv * .06, 0, .85)); if (dv > 5) try { navigator.vibrate && navigator.vibrate(Math.min(120, dv * 9)); } catch (e) {} } else { f.tv = (f.tv || 0) + clamp(si * .16, -2.4, 2.4); f.qv = (f.qv || 0) - clamp(al * .1, -1.6, 1.6); }
+  }
+  /** The turning, leaning and hopping a push left behind. */
+  function sway(f, dt) {
+    if (f.cw) { if (owns(f)) f.h += f.cw * dt; f.cw *= Math.exp(-2.6 * dt); if (Math.abs(f.cw) < .03) f.cw = 0; }
+    if (f.jv || f.jy) { f.jv -= 11 * dt; f.jy = (f.jy || 0) + f.jv * dt; if (f.jy <= 0) { if (f.jv < -2.4) sfx('thud', f.x, f.z, .8); f.jy = f.jv = 0; } }
+    if (f.tl || f.tv || f.ql || f.qv) { f.tl = (f.tl || 0) + (f.tv || 0) * dt; f.tv = (f.tv || 0) + (-f.tl * 95 - (f.tv || 0) * 9) * dt; f.ql = (f.ql || 0) + (f.qv || 0) * dt; f.qv = (f.qv || 0) + (-f.ql * 95 - (f.qv || 0) * 9) * dt; }
+  }
+  const still = (f) => { f.cw = f.jv = f.jy = f.tl = f.tv = f.ql = f.qv = 0; }, wsOf = (f) => f.me ? wheels : (f.b && f.b.ws) || [];
+  const bodyOf = (f) => { const a = f.me ? va : f.h; return { x: f.x, z: f.z, h: f.h, vx: Math.sin(a) * f.v + f.kx, vz: Math.cos(a) * f.v + f.kz, w: f.cw || 0, m: CRASH.mass(f.car) * (f.titan > 0 ? 3 : 1) }; };
+  // Into something that does not move. (nx, nz) points into it.
+  function slam(f, nx, nz, into, px, pz, was) {
+    if (f.me) { bump(f, -nx * into * 1.15, -nz * into * 1.15, clamp(ang(Math.atan2(-nx, -nz) - f.h), -1, 1) * into * .035); } else f.v *= was;
+    const k = CRASH.force(into); if (into < 9 || !CRASH.once(f, 300)) return; CRASH.fx(px, .7, pz, -nx, -nz, k, 0, 0, CRASH.hue(f)); if (!(f.titan > 0)) CRASH.dentAt(f.g, wsOf(f), f.x, f.z, f.h, { x: px, z: pz }, -nx, -nz, k);
+  }
   function carCarTick() {
     const F = AR.F.filter((f) => f.alive);
     for (let i = 0; i < F.length; i++) for (let j = i + 1; j < F.length; j++) {
-      const a = F[i], b = F[j], dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), m = CR * 2 * (a.titan > 0 || b.titan > 0 ? 1.25 : 1);
-      if (d >= m || d < .01) continue;
-      const nx = dx / d, nz = dz / d, push = (m - d) / 2; a.x -= nx * push; a.z -= nz * push; b.x += nx * push; b.z += nz * push;
-      const va_ = Math.sin(a.h) * a.v * nx + Math.cos(a.h) * a.v * nz, vb_ = -(Math.sin(b.h) * b.v * nx + Math.cos(b.h) * b.v * nz), close = va_ + vb_;
+      const a = F[i], b = F[j]; if (Math.hypot(b.x - a.x, b.z - a.z) > 7) continue; const p = bodyOf(a), q = bodyOf(b), c = CRASH.touch(p, q, a.titan > 0 || b.titan > 0 ? 1.25 : 1); if (!c) continue;
+      const nx = c.nx, nz = c.nz, sa = q.m / (p.m + q.m); a.x -= nx * c.pen * sa; a.z -= nz * c.pen * sa; b.x += nx * c.pen * (1 - sa); b.z += nz * c.pen * (1 - sa);
+      const va_ = Math.sin(a.h) * a.v * nx + Math.cos(a.h) * a.v * nz, vb_ = -(Math.sin(b.h) * b.v * nx + Math.cos(b.h) * b.v * nz), close = va_ + vb_, p0 = [p.vx, p.vz, p.w], q0 = [q.vx, q.vz, q.w], hard = CRASH.solve(p, q, c);
+      if (hard) { bump(a, p.vx - p0[0], p.vz - p0[1], p.w - p0[2]); bump(b, q.vx - q0[0], q.vz - q0[1], q.w - q0[2]); }
       if (close < 5) continue;
       const now = performance.now(); if (a.ramT && now - a.ramT < 350 && a.ramW === b) continue; a.ramT = now; a.ramW = b;
-      // Whoever drives into whom deals the damage; inferno triples it.
+      // Whoever drives into whom deals the damage; inferno doubles it.
       const toB = Math.max(0, va_ - 4) * .8 * (a.inferno > 0 ? 2 : 1) * (1 + .15 * (a.gear ? a.gear.ram : 0)) * bear(a), toA = Math.max(0, vb_ - 4) * .8 * (b.inferno > 0 ? 2 : 1) * (1 + .15 * (b.gear ? b.gear.ram : 0)) * bear(b);
       damage(b, toB, a, a.inferno > 0 ? 'an inferno ram' : 'a ram'); damage(a, toA, b, b.inferno > 0 ? 'an inferno ram' : 'a ram');
-      knock(b, nx * (6 + toB * .5), nz * (6 + toB * .5)); knock(a, -nx * (6 + toA * .5), -nz * (6 + toA * .5));
-      a.v *= .6; b.v *= .6; sfx('crash', (a.x + b.x) / 2, (a.z + b.z) / 2, Math.min(1, close / 25));
-      try { const sp = g('sparks', []); for (let k = 0; k < 5; k++) { const s = sp[(AR.si = ((AR.si || 0) + 1) % sp.length)]; s.position.set((a.x + b.x) / 2, .8, (a.z + b.z) / 2); s.userData = { x: (Math.random() - .5) * 10, y: 2 + Math.random() * 5, z: (Math.random() - .5) * 10, t: .5 }; } } catch (e) {}
+      if (a.inferno > 0) knock(b, nx * 8, nz * 8); if (b.inferno > 0) knock(a, -nx * 8, -nz * 8);
+      const k = CRASH.force(close); CRASH.fx(c.x, .7, c.z, nx, nz, k, (p.vx + q.vx) / 2, (p.vz + q.vz) / 2, CRASH.hue(b)); if (!(a.titan > 0)) CRASH.dentAt(a.g, wsOf(a), a.x, a.z, a.h, c, -nx, -nz, k); if (!(b.titan > 0)) CRASH.dentAt(b.g, wsOf(b), b.x, b.z, b.h, c, nx, nz, k);
     }
   }
   function cratesTick(dt) {
@@ -814,7 +832,7 @@
     if (!w) { const r = Math.random(); w = f.hp < 50 && r < .3 ? 'repair' : r < .3 ? 'missile' : r < .56 ? 'gun' : r < .7 ? 'mines' : r < .84 ? 'shield' : r < .95 || f.hp >= 100 ? 'shock' : 'repair'; }
     if (AR.net && owns(f)) AR.net.send({ k: 'take', f: f.i, c: CRATES.indexOf(c), w });
     sfx('pickup', c.x, c.z, f.me ? 1 : .5);
-    if (w === 'repair') { const was = f.hp; f.hp = Math.min(100, f.hp + 50); if (f.me) { banner(`+${Math.round(f.hp - was)} ARMOUR`, '#6dff8a', f.hp >= 100 ? 'Fully armoured' : `${Math.round(f.hp)}%`); window.GUN.own('clamp', .7); } puff(f.x, 1.2, f.z, 5, .5, 'glow'); return; }
+    if (w === 'repair') { const was = f.hp; f.hp = Math.min(100, f.hp + 50); CRASH.repair(f.g); if (f.me) { banner(`+${Math.round(f.hp - was)} ARMOUR`, '#6dff8a', f.hp >= 100 ? 'Fully armoured' : `${Math.round(f.hp)}%`); window.GUN.own('clamp', .7); } puff(f.x, 1.2, f.z, 5, .5, 'glow'); return; }
     f.rds = Math.min(MAXR, (f.rds | 0) + (w === 'gun' ? 60 : 20)); if (f.me) window.GUN.own('load', .5);
     if (w === 'gun') { if (!f.w || f.w === 'gun') idleW(f); if (f.me) banner('+60 BULLETS', WP.gun.col, `${f.rds} in the drum`); return; }
     f.w = w; f.ammo = WP[w].a; f.gunT = 0; if (f.me) banner(WP[w].n, WP[w].col, g('touch', false) ? 'Tap FIRE' : w === 'shield' || w === 'shock' ? 'Press F to use' : 'Press F to fire');
@@ -836,7 +854,7 @@
     }
     // Player.
     me.x = x; me.z = z; me.h = h; me.v = v;
-    playerPhysics(dt);
+    playerPhysics(dt); if (me.cw && me.alive) h += me.cw * dt;
     me.x = x + me.kx * dt; me.z = z + me.kz * dt; me.h = h; me.v = v;
     // Everyone else.
     for (const f of AR.F) {
@@ -854,7 +872,7 @@
       titanTick(f, dt);
     }
     for (const f of AR.F) if (f.alive) collide(f, dt);
-    carCarTick(); reviveTick(dt);
+    carCarTick(); for (const f of AR.F) if (!f.me || !f.alive) sway(f, dt); else { const h0 = f.h; sway(f, dt); f.h = h0; } v = me.v; reviveTick(dt);
     padsTick(dt); cratesTick(dt); weaponsTick(dt); swordsTick(dt); wellsTick(dt); combosTick(dt);
     for (let i = AR.fx.length - 1; i >= 0; i--) { const e = AR.fx[i]; e.t += dt; e.upd(Math.min(1, e.t / e.d)); if (e.t >= e.d) { e.end(); AR.fx.splice(i, 1); } }
     fxTick(dt);
@@ -863,7 +881,7 @@
     for (const f of AR.F) {
       if (f.me) continue; const b = f.b; b.v = f.v; b.p = -1000 - f.i * 100;
       const dead = !f.alive && (f.gone || (!AR.team && f.rt < 2.6));
-      b.g.position.set(f.x, dead ? -60 : (!f.alive ? .4 : .02), f.z); b.g.rotation.set(-(f.pit || 0), f.h, !f.alive ? .5 : 0, 'YXZ'); if (f.pit) b.g.position.y += Math.sin(f.pit) * 1.42;
+      b.g.position.set(f.x, dead ? -60 : (!f.alive ? .4 : .02) + (f.jy || 0), f.z); b.g.rotation.set((f.ql || 0) - (f.pit || 0), f.h, (!f.alive ? .5 : 0) + clamp(f.tl || 0, -.5, .5), 'YXZ'); if (f.pit) b.g.position.y += Math.sin(f.pit) * 1.42;
       for (const w of b.ws || []) w.rotation.x += f.v * dt / .36;
     }
     shields(); discs();
@@ -1287,6 +1305,7 @@ ${AR.net ? '' : '<button style="background:#fff;color:#121314" data-again>Battle
       const r = rt.apply(this, arguments);
       try {
         const me = AR.on && AR.F[0];
+        if (me && me.jy) car.position.y += me.jy;
         if (me && me.pit && !g('inside', false)) { car.rotation.x -= me.pit; car.position.y += Math.sin(me.pit) * 1.42; }
         // Higher and further back than in a race: an arena has to be read, not followed.
         if (me && !g('inside', false)) {

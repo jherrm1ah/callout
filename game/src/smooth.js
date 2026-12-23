@@ -104,7 +104,7 @@
   const PLAINCAR = X.MeshStandardMaterial ? new X.MeshStandardMaterial({ vertexColors: true, roughness: .38, metalness: .3, envMapIntensity: .9 }) : null, made = new Map(), jobs = [];
   const solid = (m) => !(m.transparent && (m.opacity < .35 || m.blending === X.AdditiveBlending || m.type === 'ShaderMaterial')) && m.colorWrite !== false;
   const shown = (o, top) => { for (; o && o !== top; o = o.parent) if (!o.visible) return false; return true; };
-  function sig(b, L) { let k = ''; for (const q of L) { q.paint = !!(q.o.material.userData && q.o.material.userData.u); q.in = !q.paint && q.r > .09 && solid(q.o.material) && shown(q.o, b.g); if (q.in) k += q.full.id + (q.o.material.color ? q.o.material.color.getHexString() : '') + ','; } return k; }
+  function sig(b, L) { let k = ''; for (const q of L) { q.paint = !!(q.o.material.userData && q.o.material.userData.u); q.in = !q.paint && q.r > .09 && solid(q.o.material) && shown(q.o, b.g); if (q.in) k += (q.full.userData.of || q.full.id) + (q.o.material.color ? q.o.material.color.getHexString() : '') + ','; } return k; }
   function* build(b, L) {
     const pos = [], nor = [], col = [], idx = [], M = new X.Matrix4(), v = new X.Vector3(), nm = new X.Matrix3();
     for (const q of L) {
@@ -146,7 +146,7 @@
       if (!o.isMesh || o.userData.far || o.userData.joined || o.userData.moves || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material) || o.renderOrder) return; const m = o.material, g = o.userData.full || o.geometry;
       if (m.transparent || m.vertexColors || (m.vertexTangents && !g.attributes.tangent) || m.wireframe || !m.isMeshStandardMaterial || m.onBeforeCompile !== usual || !g.attributes.normal || Object.keys(g.morphAttributes || {}).length || !shown(o, root.parent)) return;
       let mv = o.parent; while (mv !== root && !movers.includes(mv)) mv = mv.parent;
-      const id = mv.id + '|' + m.uuid + '|' + (o.castShadow ? 1 : 0) + (o.receiveShadow ? 1 : 0); let e = by.get(id); if (!e) by.set(id, e = { mv, m, cast: o.castShadow, rec: o.receiveShadow, L: [] }); e.L.push({ o, g, M: local(o, mv) }); k += id + g.id + ';';
+      const id = mv.id + '|' + m.uuid + '|' + (o.castShadow ? 1 : 0) + (o.receiveShadow ? 1 : 0); let e = by.get(id); if (!e) by.set(id, e = { mv, m, cast: o.castShadow, rec: o.receiveShadow, L: [] }); e.L.push({ o, g, M: local(o, mv) }); k += id + (g.userData.of || g.id) + ';';
     });
     return { key: k, sets: [...by.values()].filter((e) => e.L.length > 1) };
   }
@@ -170,7 +170,7 @@
     let J = joins.get(root); if (!J) { if (garage) return; joins.set(root, J = { out: [], off: [], on: false, key: '', until: 0 }); }
     J.use = on; show(J, on && J.out.length > 0); const T = now(); if (garage || inside || T < J.until) return; J.until = T + 900 + Math.random() * 300;
     if (J.sets) for (const e of J.sets) for (const q of e.L) if (!near16(q.M, local(q.o, e.mv))) { q.o.userData.moves = 1; J.key = J.want = ''; }
-    const s = joinSort(root, movers); if (s.key === J.want) return;
+    const s = joinSort(root, movers); s.key += J.v || ''; if (s.key === J.want) return;
     if (J.key) undo(J); J.want = s.key; slices.push(fill(J, s.sets, s.key));
     for (const [q, K] of joins) if (q !== root && q !== car && !known((b) => b.g === q)) { undo(K); joins.delete(q); }
   }
@@ -264,5 +264,10 @@
     if (tick % 45 === 0) shade();
   }
   if (typeof btn === 'function' && typeof $ === 'function' && $('m')) { const name = () => 'Frame rate: ' + (only30 ? 'Steady 30' : 'Auto'), q = btn('Frame rate', $('m'), () => { only30 = !only30; put('apex-rate', only30 ? '30' : 'auto'); if (!only30) { half = false; put('apex-half', 0); } best = -1; lock = 0; clear(); q.textContent = name(); }); q.textContent = name(); }
-  window.smooth = { frame: each, ready, others, skip, covered, get warm() { return warmed === 2; }, arena(G0) { slices.push(warmArena(G0)); }, thin, judge, get steady() { return slowly(); }, get refresh() { return refresh; }, get level() { return at; }, get levels() { return list; }, get base() { return base; }, get waiting() { return asked.size; } };
+  window.smooth = { frame: each, ready,
+    /** A bent copy of a panel (crash.js) stands in for the panel itself; from far away the straight one still does. */
+    rejoin(root) { const J = joins.get(root); if (J && J.key) undo(J); if (J) { J.key = J.want = ''; J.until = 0; J.v = (J.v || 0) + 1; } }, /** A bent copy is gone: nothing may put it back. */ forget(own) { lows.delete(own); for (const b of field()) seen.delete(b); },
+    joined(root) { const J = joins.get(root); return J ? J.key : ''; }, /** Its panels have been bent: a join made from the straight ones meanwhile starts again. */ dented(root, was) { const J = joins.get(root); if (J && (J.key !== was || J.want !== J.key)) this.rejoin(root); },
+    swap(from, to) { const v = lows.get(from); lows.set(to, { low: v ? v.low : to, mid: to }); for (const b of field()) seen.delete(b); },
+    others, skip, covered, get warm() { return warmed === 2; }, arena(G0) { slices.push(warmArena(G0)); }, thin, judge, get steady() { return slowly(); }, get refresh() { return refresh; }, get level() { return at; }, get levels() { return list; }, get base() { return base; }, get waiting() { return asked.size; } };
 })();

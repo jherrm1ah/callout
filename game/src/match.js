@@ -148,7 +148,7 @@
         draw(); break;
       case 'start': begin(m); break;
       case 's': onState(m); break;
-      case 'e': if (m.d && m.d.k === 'look') { gotLook(m.id, m.d); break; } if (m.d && isGun()) { if (M.active && window.gunRace) gunRace.heard(m.id, m.d); break; } if (m.d && isCash()) { if (M.active) cashRun.heard(m.id, m.d); break; } if (m.d && isChase()) { if (M.active) duo.heard(m.id, m.d); break; } if (window.arena && window.arena.onNet) window.arena.onNet(m.d); break;
+      case 'e': if (m.d && m.d.k === 'look') { gotLook(m.id, m.d); break; } if (m.d && m.d.k === 'hit') { if (M.active && window.CRASH) CRASH.heard(m.id, m.d); break; } if (m.d && isGun()) { if (M.active && window.gunRace) gunRace.heard(m.id, m.d); break; } if (m.d && isCash()) { if (M.active) cashRun.heard(m.id, m.d); break; } if (m.d && isChase()) { if (M.active) duo.heard(m.id, m.d); break; } if (window.arena && window.arena.onNet) window.arena.onNet(m.d); break;
       case 'fin': if (isChase()) { if (m.id !== M.runner) break; duo.over(+m.score > 0); } M.fins.set(m.id, { time: m.time, place: m.place, score: +m.score || 0 }); if (!(M.battle && M.room && M.room.mode === 'teambattle')) checkOutcome(); break;
       case 'result': if (APP && M.room) { M.room.racing = false; APP.room(M.room); } M.result = m.result; if (isChase()) duo.over(!!m.result.free); if (!M.battle) checkOutcome(true); break;
       case 'left': { if (M.battle && window.arena) window.arena.onNet({ k: 'gone', key: m.id }); const n = M.net.get(m.id); if (n) n.gone = true; if (n && n.b) { n.b.g.visible = false; n.b.p = -1e9; n.b.g.position.set(1e5, -500, 1e5); } if (M.active) { toast(`${(n && n.name) || 'Your friend'} left the match.`); if (isChase()) duo.left(m.id); } break; }

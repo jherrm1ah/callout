@@ -121,10 +121,22 @@
     servo: [.75, (d, sr) => { let p = 0, p2 = 0; for (let i = 0; i < d.length; i++) { const u = i / d.length, f = 62 + 150 * u * u + 40 * Math.sin(PI * u); p += f / sr; p2 += f * 11.3 / sr; const saw = (p % 1) * 2 - 1, e = Math.min(1, u * 9) * Math.min(1, (1 - u) * 14); d[i] = soft((saw * .8 + Math.sin(2 * PI * p2) * .28 * (.5 + u) + Math.sin(2 * PI * p2 * 1.51) * .13 + rnd() * .05) * 1.6) * e * .42; } }],
     // A diesel's horn: five notes at once.
     horn: [2.1, (d, sr) => { const F = [311, 370, 415, 494, 622]; for (let i = 0; i < d.length; i++) { const t = i / sr, e = Math.min(1, t * 14) * Math.min(1, (2.1 - t) * 5); let v = 0; for (const f of F) { const w = 2 * PI * f * t; v += Math.sin(w) + .5 * Math.sin(2 * w) + .35 * Math.sin(3 * w); } d[i] = soft(v * .3) * e * .5; } }],
+    // A crash: the blow, panels folding (a crackle that thins out), steel ringing at three moments, and glass coming down.
+    crunch: [1.25, (d, sr) => {
+      let lo = 0, bp = 0, ph = 0, amp = 0, at = 0; const tune = .88 + Math.random() * .24;
+      for (let i = 0; i < d.length; i++) {
+        const t = i / sr, n = rnd(); lo += (n - lo) * .06; bp += (n - bp) * .38; ph += 2 * PI * (38 + 95 * Math.exp(-t * 24)) * tune / sr;
+        if (i >= at) { amp = Math.random() * Math.random() * 2.2; at = i + sr * (.002 + Math.random() * .012 * (1 + t * 7)); } amp *= 1 - 90 / sr;
+        d[i] = Math.sin(ph) * Math.exp(-t * 11) * 1.5 + lo * Math.exp(-t * 13) * 3.6 + (n - bp) * amp * Math.exp(-t * 5.2) * 1.25 + rnd() * Math.exp(-t * 230);
+      }
+      metal(d, sr, .004, 205 * tune, 1, .34, .6); metal(d, sr, .055 + Math.random() * .03, 340 * tune, .7, .2, .7); metal(d, sr, .15 + Math.random() * .07, 520 * tune, .4, .16, .6);
+      for (let k = 0; k < 9; k++) { const s = Math.floor((.09 + Math.random() * .62) * sr), f = 2 * PI * (3100 + Math.random() * 4600) / sr, a = .05 + Math.random() * .09; for (let i = s, m = Math.min(d.length, s + sr * .13); i < m; i++) d[i] += Math.sin((i - s) * f) * a * Math.exp(-(i - s) / sr * 42); }
+      for (let i = 0; i < d.length; i++) d[i] = soft(d[i] * 1.35) * .85 * Math.min(1, (d.length - i) / (sr * .1));
+    }],
     hiss: [.7, (d, sr) => { let b = 0; for (let i = 0; i < d.length; i++) { const t = i / sr, n = rnd(); b += (n - b) * .35; d[i] = (n - b) * Math.min(1, t * 60) * Math.exp(-t * 6.5) * .4; } }],
     hall: [1.5, (d, sr) => { let b = 0; for (let i = 0; i < d.length; i++) { const t = i / sr; b += (rnd() - b) * (.5 * Math.exp(-t * 2.2) + .05); d[i] = b * Math.exp(-t * 3.6) * (t < .012 ? 0 : 1); } }],
   };
-  const made = {}, VAR = { shot: 5, ping: 3 };
+  const made = {}, VAR = { shot: 5, ping: 3, crunch: 3 };
   function buffer(A, kind) {
     const n = VAR[kind] || 1, L = made[kind] = made[kind] || [], k = Math.random() * n | 0; if (L[k]) return L[k];
     const [sec, f] = MAKE[kind], b = A.createBuffer(1, Math.ceil(sec * A.sampleRate), A.sampleRate); f(b.getChannelData(0), A.sampleRate); return L[k] = b;

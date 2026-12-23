@@ -97,7 +97,7 @@ else if(vK>2.5)totalEmissiveRadiance+=diffuseColor.rgb*(.12+uNight*1.7);`).repla
       const near = cars.filter((o) => o !== c && o.on && Math.abs(o.p - pp) * m1() < 26); if (l === shut || barred(LANES[l], pp, 160) || near.some((o) => o.lane === l) || new Set(near.map((o) => o.lane)).size > LANES.length - 2) continue;
       let r = Math.random(), k = 0; const mixed = city ? MIX : ROAD; while (k < mixed.length - 1 && (r -= mixed[k]) > 0) k++;
       Object.assign(c, { on: true, p: pp, lane: l, to: l, off: LANES[l] + (Math.random() - .5) * (LANES.length > 4 ? .4 : .7), v: 0, k, col: k === 5 ? 0xf0b414 : k === 6 ? BUS[Math.random() * BUS.length | 0] : k > 2 && k < 5 ? WORK[Math.random() * WORK.length | 0] : PAINT[Math.random() * PAINT.length | 0], seen: false, hit: 0, turn: 4 + Math.random() * 14, vy: 0, br: 0, haz: 0, rot: 0, rv: 0 });
-      c.cruise = (KINDS[k].slow ? 20 : 23) + l * 4.8 / (LANES.length - 1) + Math.random() * 3; c.v = c.cruise; return true;
+      c.kv = c.back = 0; c.cruise = (KINDS[k].slow ? 20 : 23) + l * 4.8 / (LANES.length - 1) + Math.random() * 3; c.v = c.cruise; return true;
     } c.on = false; return false;
   }
   // The other phone runs the traffic (duo.js): here the cars only follow what it last said, and are smoothed in between.
@@ -107,6 +107,7 @@ else if(vK>2.5)totalEmissiveRadiance+=diffuseColor.rgb*(.12+uNight*1.7);`).repla
     L.forEach((a, i) => { const c = cars[i]; if (!Array.isArray(a) || a.length < 6 || !a.every(Number.isFinite) || !KINDS[a[3]]) { c.on = false; return; } const [p, o, w, k, hue, s] = a; if (!c.on || c.k !== k || Math.abs(p - c.p) * m > 30) Object.assign(c, { on: true, p, off: o, k, vy: 0, hit: 0, haz: 0, rot: 0, rv: 0, dl: 0 }); Object.assign(c, { sp: p, so: o, age: 0, v: w, col: hue & 0xffffff, br: s & 1, lane: 1, to: s & 4 ? 0 : s & 8 ? 2 : 1, blink: s & 12 ? .5 : 0 }); if (s & 2) c.haz = .5; });
   }
   const report = () => cars.map((c) => c.on ? [+c.p.toFixed(2), +c.off.toFixed(1), +c.v.toFixed(1), c.k, c.col, (c.br ? 1 : 0) + (c.haz > 0 ? 2 : 0) + (c.blink > 0 ? c.to < c.lane ? 4 : 8 : 0)] : 0);
+  const K_W = (c) => KINDS[c.k].w / 2 + .1;
   function traffic(dt, me, off) {
     const m = m1(), L = cars.filter((c) => c.on);
     if (feed) { for (const c of L) { c.age += dt; c.p += c.v * dt / m; const e = c.sp + c.v * Math.min(1, c.age) / m - c.p; c.p += Math.abs(e) * m > 14 ? e : e * Math.min(1, dt * 4); c.off += (c.so - c.off) * Math.min(1, dt * 5); if (c.hit > 0) c.hit -= dt; if (c.haz > 0) c.haz -= dt; if (c.rot || c.rv) { c.rv += (-c.rot * 16 - c.rv * 3.4) * dt; c.rot += c.rv * dt; } } return; }
@@ -123,6 +124,8 @@ else if(vK>2.5)totalEmissiveRadiance+=diffuseColor.rgb*(.12+uNight*1.7);`).repla
       if (c.turn < 0 && c.to === c.lane) { c.turn = 9 + Math.random() * 14; const n = c.lane + (Math.random() < .5 ? -1 : 1), gap = (me - c.p) * m; if (n >= 0 && n < LANES.length && n !== shut && !barred(LANES[n], c.p, 260) && !(gap > -22 && gap < 6) && !L.some((o) => o !== c && (o.lane === n || o.to === n) && Math.abs(o.p - c.p) * m < 20)) { c.to = n; c.blink = 1.1; } }
       if (c.blink > 0) c.blink -= dt; else if (c.to !== c.lane) { const d = LANES[c.to] - c.off; c.vy += Math.max(-4 * dt, Math.min(4 * dt, Math.sign(d) * Math.min(1.9, Math.abs(d) * 1.4) - c.vy)); c.off += c.vy * dt; if (Math.abs(d) < .15) { c.lane = c.to; c.vy = 0; } }
       if (c.hit > 0) c.hit -= dt; if (c.haz > 0) c.haz -= dt; if (c.rot || c.rv) { c.rv += (-c.rot * 16 - c.rv * 3.4) * dt; c.rot += c.rv * dt; if (Math.abs(c.rot) + Math.abs(c.rv) < .002) c.rot = c.rv = 0; }
+      // Pushed out of its lane: it slides, then steers back.
+      if (c.kv) { c.off = clamp1(c.off + c.kv * dt, HW - K_W(c)); c.kv *= Math.exp(-2.4 * dt); if (Math.abs(c.kv) < .15) { c.kv = 0; c.back = 1; } } else if (c.back && c.to === c.lane) { const d = LANES[c.lane] - c.off; c.off += clamp1(d, 1.4 * dt); if (Math.abs(d) < .1) c.back = 0; }
     }
   }
   const col = new X.Color(), HEAD = [1, .9, .7], TAIL = [1, .05, .03];
@@ -142,10 +145,15 @@ else if(vK>2.5)totalEmissiveRadiance+=diffuseColor.rgb*(.12+uNight*1.7);`).repla
   }
 
   // ------------------------------------------------------------------ points and crashes
+  const clamp1 = (n, m) => Math.max(-m, Math.min(m, n));
+  // The weights decide who gives way: a hatchback is thrown forward, a bus hardly notices.
   function crash(c, dl, dw, on) {
-    const rear = Math.abs(dl) - (KINDS[c.k].l + 4.5) / 2 > Math.abs(dw) - (KINDS[c.k].w + 1.95) / 2, now = performance.now();
-    if (rear) { if (dl > 0) { v = Math.min(v, c.v * .72); c.v = Math.max(c.v, c.v + 5); c.p += .8 / m1(); } else { v += 2; c.v *= .7; } } else { const i = wrap(idx), s = Math.sign(-dw) || 1; x += D[i].z * s * .35; z -= D[i].x * s * .35; v *= .93; c.off -= s * .25; }
-    if (Math.abs(c.rv || 0) < 1) c.rv = rear ? (Math.random() < .5 ? -1 : 1) * (1 + Math.random() * 1.4) : (Math.sign(dw) || 1) * .8; c.haz = 7; if (c.hit > 0) return; c.hit = 1.6; carT = now; shake = Math.max(shake, rear ? .6 : .3); try { if (snd) snd.thud(rear ? 1 : .5); } catch (e) {}
+    const K2 = KINDS[c.k], rear = Math.abs(dl) - (K2.l + 4.5) / 2 > Math.abs(dw) - (K2.w + 1.95) / 2, now = performance.now(), CR = window.CRASH, i = wrap(idx), kg = K2.l * K2.w * K2.h * 118, share = kg / (kg + (CR ? CR.mine : 1500)), s = Math.sign(-dw) || 1, fresh1 = c.hit <= 0;
+    let close = 0; const push = (a, b, w) => { if (CR) CR.kick(D[i].x * a + D[i].z * b, D[i].z * a - D[i].x * b, w); else v += a; };
+    if (rear) { close = dl > 0 ? v - c.v : c.v - v; const u = Math.max(0, close) * 1.2, q = dl > 0 ? 1 : -1; if (u) { push(-q * u * share, 0, -q * dw * u * .035 * share); c.v = Math.max(0, c.v + q * u * (1 - share)); } c.p += q * .8 / m1(); }
+    else { close = Math.max(0, -s * (Math.sin(va - Math.atan2(D[i].x, D[i].z)) * v - (c.vy || 0))); const u = (close + 1.5) * 1.2; x += D[i].z * s * .35; z -= D[i].x * s * .35; if (fresh1) { v *= .95; push(0, s * u * share, 0); c.kv = -s * u * (1 - share) * 1.6; } c.off -= s * .12; }
+    if (Math.abs(c.rv || 0) < 1) c.rv = (rear ? (Math.abs(dw) > .3 ? Math.sign(dw) : Math.random() < .5 ? -1 : 1) * (.8 + close * .17) : Math.sign(dw) * (.8 + close * .3)) * Math.min(1, (1 - share) * 2); c.haz = 7; if (!fresh1) return; c.hit = 1.6; carT = now; shake = Math.max(shake, rear ? .6 : .3);
+    if (CR) CR.at(dl, dw, Math.max(rear ? .25 : .15, CR.force(close)), c.col); else try { if (snd) snd.thud(rear ? 1 : .5); } catch (e) {}
     on.crash(rear && dl > 0);
   }
   /** One step of traffic round the player. on.near(tight) for a close pass, on.crash(head on) for a hit. */

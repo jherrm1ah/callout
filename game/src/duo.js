@@ -30,7 +30,7 @@
   }
   function rammed(f, w) {
     const s = PO.state; if (!run || done || !s || s.in || s.busted || f.cool > 0 || Math.abs(T.fr() - f.b.p) * T.m1() > 18) return; f.cool = 1.8;
-    PO.hurt(2 + 8 * w); s.bust += .05 + .09 * w; v *= 1 - .05 * w; h += (Math.random() - .5) * .07 * w; carT = performance.now(); shake = Math.max(shake, .3 + .4 * w); PO.thud(.5 + .5 * w); MODES.say(`${f.name} rammed you`, '', '#ff7a6a', 900);
+    PO.hurt(2 + 8 * w); s.bust += .05 + .09 * w; v *= 1 - .05 * w; h += (Math.random() - .5) * .07 * w; carT = performance.now(); shake = Math.max(shake, .3 + .4 * w); if (window.CRASH) CRASH.at((f.b.p - T.fr()) * T.m1(), f.b.off - T.side(), .2 + .45 * w, 0xe8ebef); PO.thud(.5 + .5 * w); MODES.say(`${f.name} rammed you`, '', '#ff7a6a', 900);
   }
   /** A friend in a police car put spikes on the road, and rings about them in a moment. */
   function spikes(f, d) {
@@ -46,7 +46,7 @@
     if (G.told < 1 && time > .5) { G.told = 1; MODES.say(`Stop ${f.name}`, 'Ram them. Box them in. Keep them off the truck', '#fff', 3200); } if (G.told < 2 && time > 9) { G.told = 2; MODES.say('You have spike strips', `Tap ${label} and choose the truth or a lie`, '#fff', 3200); }
     if (r.stars > G.stars) { G.stars = r.stars; MODES.say('★'.repeat(r.stars), ['', '', 'Another patrol car', 'The helicopter is up', 'Checkpoints, and their truck is coming', 'Every unit in the city'][r.stars], '#ffd27a', 2400); }
     if (!r.inside) {
-      for (const o of G.foes) if (here(o)) { const w = bump(o.b); if (w && o === f && G.cool <= 0 && time > 2) { G.cool = 2.2; v *= .95; send('ram', { w: +w.toFixed(2) }); shake = Math.max(shake, .25 + .3 * w); PO.thud(.4 + .5 * w); MODES.say(w > .5 ? 'Good hit' : 'Contact', '', '#ffd23a', 700); } }
+      for (const o of G.foes) if (here(o)) { const w = bump(o.b); if (w && o === f && G.cool <= 0 && time > 2) { G.cool = 2.2; v *= .95; send('ram', { w: +w.toFixed(2) }); shake = Math.max(shake, .25 + .3 * w); if (window.CRASH) CRASH.at((o.b.p - T.fr()) * T.m1(), o.b.off - T.side(), .2 + .45 * w); PO.thud(.4 + .5 * w); MODES.say(w > .5 ? 'Good hit' : 'Contact', '', '#ffd23a', 700); } }
       // A police car that has fallen back is helped along, so a chase stays a chase whatever the two cars are.
       if (K.up && gap > 14 && v > 8) { const i = wrap(idx), bend = 1 - Math.min((1 - D[i].dot(D[wrap(i + Math.round(130 / m))])) * .7, .32), to = Math.min(95, Math.max(40, b.v + clamp(gap * .1, 3, 15))) * bend; if (v < to) v = Math.min(to, v + (gap > 60 ? 12 : 6) * dt); }
       G.lost = gap > 420 || gap < -260 ? G.lost + dt : 0; if (G.lost > 2.5) { G.lost = 0; jump(b.p - 120 / m, 4, Math.max(20, b.v)); MODES.say('Another unit takes over', 'You are back behind them', '#ffd23a', 1800); }
