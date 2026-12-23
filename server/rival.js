@@ -4,19 +4,19 @@ const Anthropic = require('@anthropic-ai/sdk');
 const R = require('../shared/rivals');
 
 const PERSONA = {
-  NEONDAY: 'Smooth, cocky, a little bored. Talks like a celebrity driver who is used to winning.',
-  FRACTAL: 'Cold and analytical. Talks about data, telemetry and probabilities.',
-  KADA: 'Playful and loud. Enjoys the chaos, teases constantly.',
-  ORBIT: 'Terse and intense. Short sentences. Hates losing.',
-  VOLT: 'Brash, impatient, a team player who always mentions the pit wall.'
+  MERCER: 'Smooth, cocky, a little bored. Talks like a celebrity driver who is used to winning.',
+  BRANDT: 'Cold and analytical. Talks about data, telemetry and probabilities.',
+  COLE: 'Playful and loud. Enjoys the chaos, teases constantly.',
+  HARLOW: 'Terse and intense. Short sentences. Hates losing.',
+  ROURKE: 'Brash, impatient, a team player who always mentions the pit wall.'
 };
 const TELL = {
-  NEONDAY: 'you slip the word "honestly" into what you say',
-  FRACTAL: 'you quote oddly precise numbers, like "4.27 seconds" or "97.3 percent"',
-  KADA: 'you laugh ("ha!") before making a claim',
-  ORBIT: 'you repeat words or short phrases ("Done. Done.")',
-  VOLT: 'you blame or quote "my engineer"',
-  OMEN: 'you ask a question while making the claim. You are calm and never raise your voice'
+  MERCER: 'you slip the word "honestly" into what you say',
+  BRANDT: 'you quote oddly precise numbers, like "4.27 seconds" or "97.3 percent"',
+  COLE: 'you laugh ("ha!") before making a claim',
+  HARLOW: 'you repeat words or short phrases ("Done. Done.")',
+  ROURKE: 'you blame or quote "my engineer"',
+  KANE: 'you ask a question while making the claim. You are calm and never raise your voice'
 };
 
 const DECIDE_TOOL = {
@@ -179,8 +179,8 @@ class RivalBrain {
 
 // Default ElevenLabs voices (ElevenLabs premade voice IDs). Override with RIVAL_VOICES.
 const DEFAULT_VOICES = {
-  NEONDAY: 'EXAVITQu4vr4xnSDxMaL', FRACTAL: 'pNInz6obpgDQGcFmaJgB', KADA: 'AZnzlk1XvdvUeBnXmlld',
-  ORBIT: 'TxGEqnHWrfWFTfGW9XjX', VOLT: 'VR6AewLTigWG4xSOukaG', OMEN: 'pNInz6obpgDQGcFmaJgB'
+  MERCER: 'EXAVITQu4vr4xnSDxMaL', BRANDT: 'pNInz6obpgDQGcFmaJgB', COLE: 'AZnzlk1XvdvUeBnXmlld',
+  HARLOW: 'TxGEqnHWrfWFTfGW9XjX', ROURKE: 'VR6AewLTigWG4xSOukaG', KANE: 'pNInz6obpgDQGcFmaJgB'
 };
 const voiceFor = (cfg, rival) => (cfg.voices && cfg.voices[rival]) || (cfg.ttsProvider === 'ElevenLabs' ? DEFAULT_VOICES[rival] : undefined);
 

@@ -3,8 +3,8 @@
 (() => {
   if (!window.MODES || !window.callout) return;
   const X = THREE, CO = window.callout, TIME = 75, COUNT = 30, MAX = 46, ROW = [-7.6, -2.55, 2.55, 7.6], LANES = ROW.slice(), MAP = 1, AHEAD = 430, BACK = 60;
-  const TARGETS = [['VOLT', 4000], ['KADA', 8000], ['ORBIT', 12000], ['FRACTAL', 17000], ['NEONDAY', 23000]];
-  const LINES = { VOLT: 'That is my score up there. Try and touch it.', KADA: 'You think you can thread it better than me? Show me.', ORBIT: 'I have watched you drive in traffic. My score is safe.', FRACTAL: 'My run was clean from start to end. Yours will not be.', NEONDAY: 'Nobody has beaten my highway run. You will not be the first.' };
+  const TARGETS = [['ROURKE', 4000], ['COLE', 8000], ['HARLOW', 12000], ['BRANDT', 17000], ['MERCER', 23000]];
+  const LINES = { ROURKE: 'That is my score up there. Try and touch it.', COLE: 'You think you can thread it better than me? Show me.', HARLOW: 'I have watched you drive in traffic. My score is safe.', BRANDT: 'My run was clean from start to end. Yours will not be.', MERCER: 'Nobody has beaten my highway run. You will not be the first.' };
   const st = (() => { try { const s = JSON.parse(load('apex-highway') || '{}'); return { best: +s.best || 0, beat: Math.max(0, Math.min(5, s.beat | 0)) }; } catch (e) { return { best: 0, beat: 0 }; } })();
 
   // ------------------------------------------------------------------ everyday cars. Each kind is one mesh: paint, glass, trim, wheels and lamps in one draw
@@ -174,7 +174,7 @@ else if(vK>2.5)totalEmissiveRadiance+=diffuseColor.rgb*(.12+uNight*1.7);`).repla
     reset([n, town]) { road.hits = 0; road.told = false; kit.fill(n, town ? ROW.map((o) => o * HW / 10.5) : null, 130); },
     tick(dt) {
       if (!road.told && time > .4) { road.told = true; MODES.say('OPEN ROAD', city ? 'Mind the taxis and the buses' : 'You are not the only ones up here', '#fff', 2600); }
-      roll(dt, { crash(head) { road.hits++; MODES.count('bump'); if (head) MODES.say('CRASH', '', '#ff7a6a', 900); }, near(tight) { nitro = Math.min(1, nitro + (tight ? .07 : .04)); MODES.say(tight ? 'So close' : 'Near miss', '+ nitro', '#4dd8ff', 800); try { if (snd) shot('wind', .5); } catch (e) {} } });
+      roll(dt, { crash(head) { road.hits++; MODES.count('bump'); if (head) MODES.say('CRASH', '', '#ff7a6a', 900); }, near(tight) { nitro = Math.min(1, nitro + (tight ? .07 : .04)); MODES.say(tight ? 'So close' : 'Near miss', '+ nitro', '#ffd23a', 800); try { if (snd) shot('wind', .5); } catch (e) {} } });
       const m = m1(); for (const b of bots) if (!b.net && !((b.g.userData.high || 0) > 1.4)) for (const c of cars) if (c.on) {       // a rival that did not get round in time
         const K2 = KINDS[c.k], dl = (c.p - b.p) * m, dw = c.off - b.off; if (Math.abs(dl) > (K2.l + 4.4) / 2 || Math.abs(dw) > (K2.w + 1.9) / 2) continue;
         if (dl > 0 && Math.abs(dw) < 1.5) { b.v = Math.min(b.v, c.v * .9); c.haz = 5; if (Math.abs(c.rv || 0) < 1) c.rv = (Math.sign(dw) || 1) * 1.2; } b.off = Math.max(1.9 - HW, Math.min(HW - 1.9, b.off - (Math.sign(dw) || 1) * 3 * dt));
@@ -185,10 +185,10 @@ else if(vK>2.5)totalEmissiveRadiance+=diffuseColor.rgb*(.12+uNight*1.7);`).repla
     if (v > 55) M.score += (v - 55) * 3.2 * dt;                                  // holding real speed counts too
     roll(dt, { crash(head) { M.combo = 0; M.hits++; if (head) MODES.say('CRASH', 'Combo lost', '#ff7a6a', 1100); }, near(tight) {
         M.combo = Math.min(10, M.combo + 1); M.comboT = 4; M.near++; M.top = Math.max(M.top, M.combo);
-        const pts = Math.round((tight ? 160 : 100) * (1 + (M.combo - 1) * .25)); M.score += pts; nitro = Math.min(1, nitro + .05); MODES.say(`+${pts}`, (tight ? 'So close' : 'Near miss') + (M.combo > 1 ? `  x${M.combo}` : ''), tight ? '#4dd8ff' : '#fff', 900); try { if (snd) shot('wind', .5); } catch (e) {}
+        const pts = Math.round((tight ? 160 : 100) * (1 + (M.combo - 1) * .25)); M.score += pts; nitro = Math.min(1, nitro + .05); MODES.say(`+${pts}`, (tight ? 'So close' : 'Near miss') + (M.combo > 1 ? `  x${M.combo}` : ''), tight ? '#ffd23a' : '#fff', 900); try { if (snd) shot('wind', .5); } catch (e) {}
       } });
     if (M.goal && !M.passed && M.score >= M.goal[1]) { M.passed = true; MODES.say(`You passed ${M.goal[0]}`, 'Keep going', '#6dff8a', 2200); }
-    MODES.strip([[Math.max(0, M.left).toFixed(1), 'SECONDS', M.left < 10 ? '#ff7a6a' : ''], [Math.floor(M.score).toLocaleString(), 'SCORE', M.passed ? '#6dff8a' : ''], M.goal ? [M.goal[1].toLocaleString(), M.goal[0]] : [st.best.toLocaleString(), 'YOUR BEST'], ['x' + Math.max(1, M.combo), 'COMBO', M.combo > 1 ? '#4dd8ff' : '']]);
+    MODES.strip([[Math.max(0, M.left).toFixed(1), 'SECONDS', M.left < 10 ? '#ff7a6a' : ''], [Math.floor(M.score).toLocaleString(), 'SCORE', M.passed ? '#6dff8a' : ''], M.goal ? [M.goal[1].toLocaleString(), M.goal[0]] : [st.best.toLocaleString(), 'YOUR BEST'], ['x' + Math.max(1, M.combo), 'COMBO', M.combo > 1 ? '#ffd23a' : '']]);
     if (M.left <= 0) { M.over = true; MODES.finish(); }
   }
   const DEF = {
@@ -211,6 +211,6 @@ else if(vK>2.5)totalEmissiveRadiance+=diffuseColor.rgb*(.12+uNight*1.7);`).repla
     },
   };
   (function frame() { if (!garage && !hold) paintCars(); requestAnimationFrame(frame); })();
-  MODES.extra.push(() => ['Highway Battle', TARGETS[st.beat] ? `Weave through traffic. Beat ${TARGETS[st.beat][0]}: ${TARGETS[st.beat][1].toLocaleString()} points.` : `Weave through traffic. Your best: ${st.best.toLocaleString()}.`, '75 SECONDS  |  TRAFFIC', () => MODES.start(DEF)]);
+  MODES.extra.push(() => ['Highway Battle', TARGETS[st.beat] ? `Weave through traffic. Beat ${CO.full(TARGETS[st.beat][0])}: ${TARGETS[st.beat][1].toLocaleString()} points.` : `Weave through traffic. Your best: ${st.best.toLocaleString()}.`, '75 SECONDS  |  TRAFFIC', () => MODES.start(DEF)]);
   window.highway = { kit, road, start: () => MODES.start(DEF), get state() { return M; }, get cars() { return cars; }, st, TARGETS };
 })();

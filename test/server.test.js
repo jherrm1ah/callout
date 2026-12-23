@@ -106,7 +106,7 @@ test('a callout needs a verified number; the number comes from the token, not th
   assert.strictEqual((await post('/api/callout', { phone: '+15551230001' })).status, 401);
   assert.strictEqual((await post('/api/verify/check', { phone: '+15551230001', code: '000000' })).status, 401);
   const token = await signIn('+15551230001');
-  const r = await post('/api/callout', { phone: '+19998887777', rival: 'KADA' }, token);
+  const r = await post('/api/callout', { phone: '+19998887777', rival: 'COLE' }, token);
   assert.strictEqual(r.status, 200);
   assert.strictEqual(twilio.calls.at(-1).to, '+15551230001');
 });
@@ -121,7 +121,7 @@ test('forgetting a number revokes its token', async () => {
 
 test('live call: ConversationRelay TwiML, a conversation with the rival, then the decision', async () => {
   const token = await signIn('+15551230002');
-  const v = await (await post('/api/callout', { rival: 'FRACTAL', context: 'behind' }, token)).json();
+  const v = await (await post('/api/callout', { rival: 'BRANDT', context: 'behind' }, token)).json();
   assert.strictEqual(v.engine, 'live');
   assert.ok(v.gameKey);
   const rec = await app.callouts.get(v.id);
@@ -130,7 +130,7 @@ test('live call: ConversationRelay TwiML, a conversation with the rival, then th
   assert.match(tw, /<Connect action="\/twilio\/relay-done\?id=/);
   assert.match(tw, /<ConversationRelay url="ws:\/\/127\.0\.0\.1:\d+\/relay\?id=[\w-]+&amp;k=[\w-]+"/);
   assert.match(tw, /ttsProvider="ElevenLabs" voice="pNInz6obpgDQGcFmaJgB"/);
-  assert.ok(tw.includes(`welcomeGreeting="It&apos;s Fractal. ${rec.line.replace(/'/g, '&apos;')}"`));
+  assert.ok(tw.includes(`welcomeGreeting="It&apos;s Elias Brandt. ${rec.line.replace(/'/g, '&apos;')}"`));
 
   // the game reports the race while the call is on
   assert.strictEqual((await post(`/api/callout/${v.id}/race`, { key: 'nope', race: {} })).status, 404);
@@ -282,7 +282,7 @@ test('scripted call: claim, call the bluff, outcome reaches the game', async () 
   try {
     assert.deepStrictEqual(await (await fetch(b + '/api/config')).json(), { mode: 'twilio', engine: 'scripted', verify: false });
     assert.strictEqual((await fetch(b + '/api/callout', { method: 'POST', body: JSON.stringify({ phone: '+447700900123' }) })).status, 403);
-    const v = await (await fetch(b + '/api/callout', { method: 'POST', body: JSON.stringify({ phone: '+15551230001', rival: 'KADA' }) })).json();
+    const v = await (await fetch(b + '/api/callout', { method: 'POST', body: JSON.stringify({ phone: '+15551230001', rival: 'COLE' }) })).json();
     assert.strictEqual(v.bluff, undefined, 'the game must not learn the answer early');
     const call = twilio.calls.at(-1);
     assert.strictEqual(call.auth, 'Basic ' + Buffer.from('ACtest:secret').toString('base64'));
@@ -290,7 +290,7 @@ test('scripted call: claim, call the bluff, outcome reaches the game', async () 
     const h = (path, params) => fetch(b + path, { method: 'POST', body: new URLSearchParams(params),
       headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Twilio-Signature': signature('secret', b + path, params) } });
     const tw = await (await h(`/twilio/voice?id=${v.id}`, {})).text();
-    assert.match(tw, /<Say voice="Polly\.Olivia-Neural">It&apos;s Kada\./);
+    assert.match(tw, /<Say voice="Polly\.Olivia-Neural">It&apos;s Sienna Cole\./);
     assert.match(tw, /<Gather input="speech dtmf"/);
     const again = await (await h(`/twilio/answer?id=${v.id}&try=1`, {})).text();
     assert.match(again, /Didn&apos;t catch that/);
@@ -320,7 +320,7 @@ test('parseChoice', () => {
 });
 
 test('every rival has lines for every case, and bluffs carry their tell', () => {
-  const tells = { NEONDAY: /honestly/i, FRACTAL: /\d\.\d|\bpercent\b/i, KADA: /\bha\b/i, ORBIT: /\b([\w' ]+?)[.!?]\s+\1\b/i, VOLT: /engineer/i, OMEN: /\?/ };
+  const tells = { MERCER: /honestly/i, BRANDT: /\d\.\d|\bpercent\b/i, COLE: /\bha\b/i, HARLOW: /\b([\w' ]+?)[.!?]\s+\1\b/i, ROURKE: /engineer/i, KANE: /\?/ };
   for (const [name, r] of Object.entries(R.RIVALS)) for (const ctx of ['ahead', 'behind']) {
     assert.ok(r.honest[ctx].length && r.bluff[ctx].length, name + ctx);
     for (const l of r.bluff[ctx]) assert.match(l, tells[name], `${name} bluff missing tell: ${l}`);
@@ -341,15 +341,15 @@ async function quickCall(token, say = 'Bring it on!', body = {}) {
 
 test('rivals remember the player: record, memory in the prompt, final-lap call, and forgetting clears it', async () => {
   const token = await signIn('+15551230020');
-  const first = await quickCall(token, 'You are bluffing', { rival: 'KADA' });
-  await quickCall(token, 'Bring it on!', { rival: 'VOLT' });
+  const first = await quickCall(token, 'You are bluffing', { rival: 'COLE' });
+  await quickCall(token, 'Bring it on!', { rival: 'ROURKE' });
   const me = await (await fetch(base + '/api/me', { headers: { Authorization: 'Bearer ' + token } })).json();
-  assert.strictEqual(me.record.KADA.calls, 1);
-  assert.strictEqual(me.record.VOLT.calls, 1);
-  assert.strictEqual(me.record.KADA.right, first.outcome.key === 'busted' ? 1 : 0);
+  assert.strictEqual(me.record.COLE.calls, 1);
+  assert.strictEqual(me.record.ROURKE.calls, 1);
+  assert.strictEqual(me.record.COLE.right, first.outcome.key === 'busted' ? 1 : 0);
 
-  // a second call from KADA on the final lap knows the history
-  const v = await (await post('/api/callout', { rival: 'KADA', round: 2, prev: 'busted' }, token)).json();
+  // a second call from COLE on the final lap knows the history
+  const v = await (await post('/api/callout', { rival: 'COLE', round: 2, prev: 'busted' }, token)).json();
   const s = relay(v.id); await s.opened;
   s.send({ type: 'setup', callSid: 'CAm' });
   claude.replies.push({ text: 'Not this time.' });
@@ -374,36 +374,36 @@ test('rivals adapt their bluff rate to how the player answers', () => {
   assert.strictEqual(R.bluffRate(many('bluff')), 0.3);     // always calls bluff: rivals tell the truth more
   assert.strictEqual(R.bluffRate(many('accept')), 0.7);    // always accepts: rivals bluff more
   assert.strictEqual(R.bluffRate(many('none')), 0.5);      // no answers: no adjustment
-  let n = 0; for (let i = 0; i < 2000; i++) n += R.makeCallout('ORBIT', 'ahead', Math.random, 0.3).bluff;
+  let n = 0; for (let i = 0; i < 2000; i++) n += R.makeCallout('HARLOW', 'ahead', Math.random, 0.3).bluff;
   assert.ok(n > 480 && n < 720, 'bluffs about 30% of the time: ' + n);
 });
 
 test('arena trash talk: every rival has wrecked and revenge lines, bluffs keep the tell', () => {
-  const tells = { NEONDAY: /honestly/i, FRACTAL: /\d|point/i, KADA: /^ha/i, ORBIT: /\b([\w ]{3,}?)[.!] \1\b/i, VOLT: /engineer/i, OMEN: /\?/ };
+  const tells = { MERCER: /honestly/i, BRANDT: /\d|point/i, COLE: /^ha/i, HARLOW: /\b([\w ]{3,}?)[.!] \1\b/i, ROURKE: /engineer/i, KANE: /\?/ };
   for (const name of Object.keys(R.RIVALS)) for (const ctx of R.ARENA_CONTEXTS) {
     const lies = R.ARENA[name].bluff[ctx], truths = R.ARENA[name].honest[ctx];
     assert.ok(lies.length && truths.length, name + ' ' + ctx);
     for (const l of lies) assert.match(l, tells[name], `${name} bluff keeps the tell: ${l}`);
-    for (const l of truths) assert.doesNotMatch(l, name === 'ORBIT' ? /^$/ : tells[name], `${name} honest line has no tell: ${l}`);
+    for (const l of truths) assert.doesNotMatch(l, name === 'HARLOW' ? /^$/ : tells[name], `${name} honest line has no tell: ${l}`);
   }
-  const c = R.makeCallout('VOLT', 'wrecked', () => 0, 0.5);
+  const c = R.makeCallout('ROURKE', 'wrecked', () => 0, 0.5);
   assert.strictEqual(c.arena, true); assert.strictEqual(c.context, 'wrecked'); assert.strictEqual(c.bluff, true);
   assert.match(c.line, /engineer/); assert.match(c.intro, /wreck/);
-  assert.strictEqual(R.makeCallout('VOLT', 'ahead', () => .99).arena, false);
+  assert.strictEqual(R.makeCallout('ROURKE', 'ahead', () => .99).arena, false);
   for (const k of Object.keys(R.OUTCOMES)) assert.ok(R.ARENA_TEXT[k], 'arena text for ' + k);
 });
 
 test('an arena callout rings the phone with an arena line', async () => {
   const token = await signIn('+15551230031');
-  const v = await (await post('/api/callout', { rival: 'KADA', context: 'revenge' }, token)).json();
+  const v = await (await post('/api/callout', { rival: 'COLE', context: 'revenge' }, token)).json();
   assert.ok(v.id);
-  const all = [...Object.values(R.ARENA.KADA.honest.revenge), ...Object.values(R.ARENA.KADA.bluff.revenge)];
+  const all = [...Object.values(R.ARENA.COLE.honest.revenge), ...Object.values(R.ARENA.COLE.bluff.revenge)];
   const xml = await (await hook(`/twilio/voice?id=${v.id}`, { CallStatus: 'in-progress' })).text();
   assert.ok(all.some((l) => xml.includes(l.replace(/'/g, '&apos;')) || xml.includes(l)), 'speaks an arena line: ' + xml.slice(0, 300));
 });
 
 test('garage challenge: jibes cover every car in the game, claims keep the tells, answers set the stakes', () => {
-  const tells = { NEONDAY: /honestly/i, FRACTAL: /\d|point/i, KADA: /\bha\b/i, ORBIT: /\b([\w' ]{3,}?)[.!] \1\b/i, VOLT: /engineer/i, OMEN: /\?/ };
+  const tells = { MERCER: /honestly/i, BRANDT: /\d|point/i, COLE: /\bha\b/i, HARLOW: /\b([\w' ]{3,}?)[.!] \1\b/i, ROURKE: /engineer/i, KANE: /\?/ };
   const html = require('fs').readFileSync(require('path').join(__dirname, '../game/src/index.html'), 'utf8');
   const list = html.slice(html.indexOf('var CARS=['), html.indexOf('CARS.sort('));
   const cars = [...list.matchAll(/\{id:'(\w+)'/g)].map(m => m[1]);
@@ -416,11 +416,11 @@ test('garage challenge: jibes cover every car in the game, claims keep the tells
     for (const l of g.honest) assert.doesNotMatch(l, tells[name], `${name} honest line has no tell: ${l}`);
     if (!R.RIVALS[name].boss) for (const j of jibes) assert.doesNotMatch(j, tells[name], `${name}'s tell must not be in a jibe: ${j}`);
   }
-  const c = R.makeCallout('KADA', 'garage', () => 0, .5, { car: 'mantis', grudge: 'won' });
+  const c = R.makeCallout('COLE', 'garage', () => 0, .5, { car: 'mantis', grudge: 'won' });
   assert.ok(c.garage && c.bluff && !c.arena); assert.strictEqual(c.carName, 'Mantis');
   assert.match(c.line, /Mantis/); assert.match(c.intro, /last duel/);
-  const odd = R.makeCallout('KADA', 'garage', () => 0, .5, { car: '__proto__', grudge: 'x' });   // junk from the network
-  assert.strictEqual(odd.car, undefined); assert.strictEqual(odd.intro, "It's Kada."); assert.ok(odd.line);
+  const odd = R.makeCallout('COLE', 'garage', () => 0, .5, { car: '__proto__', grudge: 'x' });   // junk from the network
+  assert.strictEqual(odd.car, undefined); assert.strictEqual(odd.intro, "It's Sienna Cole."); assert.ok(odd.line);
   for (const [bluff, choice, key] of [[true, 'bluff', 'busted'], [false, 'bluff', 'burned'], [true, 'accept', 'fooled'], [false, 'accept', 'duel']]) {
     const o = R.resolve(bluff, choice, 'garage');
     assert.strictEqual(o.key, key); assert.ok(o.stakes.win > 0); assert.strictEqual(o.nitro, null); assert.strictEqual(o.reply, R.GARAGE_REPLY[key]);
@@ -431,7 +431,7 @@ test('garage challenge: jibes cover every car in the game, claims keep the tells
 
 test('a garage challenge rings the phone, talks about the picked car, and returns the stakes', async () => {
   const token = await signIn('+15551230032');
-  const v = await (await post('/api/callout', { rival: 'VOLT', context: 'garage', car: 'brute', grudge: 'lost' }, token)).json();
+  const v = await (await post('/api/callout', { rival: 'ROURKE', context: 'garage', car: 'brute', grudge: 'lost' }, token)).json();
   const xml = await (await hook(`/twilio/voice?id=${v.id}`, { CallStatus: 'in-progress' })).text();
   assert.match(xml, /beat you last time/); assert.match(xml, /Brute/);
   const rec = await app.callouts.get(v.id);

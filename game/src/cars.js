@@ -133,7 +133,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uLivC,lv);`;
     },
     // Long-tail hypercar: teardrop cabin far forward, spine fin, bronze lower half.
     veyronis: {
-      c: 0x5a1fd0, c2: 0xb98a3c, met: .7, rou: .2, cal: 0xe8c060, zF: 2.12, zR: -2.42, wf: 1.42, wr: -1.36, xs: .78, nose: { bow: .34, lean: .04 }, rear: { bow: .3, lean: -.3 },
+      c: 0x23262b, c2: 0xb98a3c, met: .7, rou: .2, cal: 0xe8c060, zF: 2.12, zR: -2.42, wf: 1.42, wr: -1.36, xs: .78, nose: { bow: .34, lean: .04 }, rear: { bow: .3, lean: -.3 },
       hw: [[2.12, .84], [1.85, .95], [1.42, 1.0], [.8, .93], [.2, .90], [-.4, .95], [-.95, 1.03], [-1.36, 1.045], [-1.9, .95], [-2.42, .74]],
       yS: [[2.12, .60], [1.85, .79], [1.42, .90], [.95, .80], [.3, .67], [-.35, .74], [-.95, .88], [-1.36, .925], [-1.9, .86], [-2.42, .76]],
       yC: [[2.12, .47], [1.85, .53], [1.45, .6], [1.1, .68], [.2, .74], [-1, .80], [-1.6, .80], [-2.42, .73]],
@@ -312,7 +312,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uLivC,lv);`;
     });
   }
 
-  function plateTex(big, small, dark) { const c = document.createElement('canvas'); c.width = 256; c.height = 112; const g = c.getContext('2d'); g.fillStyle = dark ? '#08090b' : '#0b0c0e'; g.fillRect(0, 0, 256, 112); g.fillStyle = '#e9edf2'; g.textAlign = 'center'; g.font = `900 ${big.length > 3 ? Math.min(64, 330 / big.length | 0) : 64}px Inter,system-ui,sans-serif`; g.fillText(big, 128, 66); g.font = '700 20px Inter,system-ui,sans-serif'; g.fillStyle = '#9aa3ad'; g.fillText(small.split('').join(' '), 128, 97); const t = new X.CanvasTexture(c); t.encoding = X.sRGBEncoding; t.anisotropy = 4; return t; }
+  function plateTex(big, small, dark) { const c = document.createElement('canvas'); c.width = 256; c.height = 112; const g = c.getContext('2d'); g.fillStyle = dark ? '#090a0b' : '#0c0d0e'; g.fillRect(0, 0, 256, 112); g.fillStyle = '#edeef0'; g.textAlign = 'center'; g.font = `900 ${big.length > 3 ? Math.min(64, 330 / big.length | 0) : 64}px Inter,system-ui,sans-serif`; g.fillText(big, 128, 66); g.font = '700 20px Inter,system-ui,sans-serif'; g.fillStyle = '#a2a3a5'; g.fillText(small.split('').join(' '), 128, 97); const t = new X.CanvasTexture(c); t.encoding = X.sRGBEncoding; t.anisotropy = 4; return t; }
 
   // Bakes every plain part under `root` into one mesh per material.
   function mergeParts(root, skip = () => false) {
@@ -458,7 +458,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uLivC,lv);`;
 
   const ids = Object.keys(SPEC); window.CARLAB = { build, SPEC, WHEELS, wheelSet, plateTex, mergeParts, addAero, LIVERY, geoCache, bodyGeo: (id) => geoCache[id] || (build(id), geoCache[id]) };
   for (const id of ids) B8[id] = () => build(id);
-  // Rivals: NEONDAY, FRACTAL, KADA, ORBIT, VOLT drive the car whose skill they use in the arena.
+  // Rivals: MERCER, BRANDT, COLE, HARLOW, ROURKE drive the car whose skill they use in the arena.
   const RIVALS = ['b8k', 'auron', 'b8v', 'veyronis', 'b8z'];
   function skinBot(b, id) {
     if (b.skin === id || !ORIG) return; b.skin = id; let P;

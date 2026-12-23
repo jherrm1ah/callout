@@ -46,12 +46,12 @@
     if (G.told < 1 && time > .5) { G.told = 1; MODES.say(`Stop ${f.name}`, 'Ram them. Box them in. Keep them off the truck', '#fff', 3200); } if (G.told < 2 && time > 9) { G.told = 2; MODES.say('You have spike strips', `Tap ${label} and choose the truth or a lie`, '#fff', 3200); }
     if (r.stars > G.stars) { G.stars = r.stars; MODES.say('★'.repeat(r.stars), ['', '', 'Another patrol car', 'The helicopter is up', 'Checkpoints, and their truck is coming', 'Every unit in the city'][r.stars], '#ffd27a', 2400); }
     if (!r.inside) {
-      for (const o of G.foes) if (here(o)) { const w = bump(o.b); if (w && o === f && G.cool <= 0 && time > 2) { G.cool = 2.2; v *= .95; send('ram', { w: +w.toFixed(2) }); shake = Math.max(shake, .25 + .3 * w); PO.thud(.4 + .5 * w); MODES.say(w > .5 ? 'Good hit' : 'Contact', '', '#4dd8ff', 700); } }
+      for (const o of G.foes) if (here(o)) { const w = bump(o.b); if (w && o === f && G.cool <= 0 && time > 2) { G.cool = 2.2; v *= .95; send('ram', { w: +w.toFixed(2) }); shake = Math.max(shake, .25 + .3 * w); PO.thud(.4 + .5 * w); MODES.say(w > .5 ? 'Good hit' : 'Contact', '', '#ffd23a', 700); } }
       // A police car that has fallen back is helped along, so a chase stays a chase whatever the two cars are.
       if (K.up && gap > 14 && v > 8) { const i = wrap(idx), bend = 1 - Math.min((1 - D[i].dot(D[wrap(i + Math.round(130 / m))])) * .7, .32), to = Math.min(95, Math.max(40, b.v + clamp(gap * .1, 3, 15))) * bend; if (v < to) v = Math.min(to, v + (gap > 60 ? 12 : 6) * dt); }
-      G.lost = gap > 420 || gap < -260 ? G.lost + dt : 0; if (G.lost > 2.5) { G.lost = 0; jump(b.p - 120 / m, 4, Math.max(20, b.v)); MODES.say('Another unit takes over', 'You are back behind them', '#4dd8ff', 1800); }
+      G.lost = gap > 420 || gap < -260 ? G.lost + dt : 0; if (G.lost > 2.5) { G.lost = 0; jump(b.p - 120 / m, 4, Math.max(20, b.v)); MODES.say('Another unit takes over', 'You are back behind them', '#ffd23a', 1800); }
     } else for (const o of G.foes) if (o !== f && here(o)) bump(o.b);
-    const t = r.truck && r.truck.open ? r.truck : null, far = Math.round(Math.abs(gap)); MODES.strip([['★'.repeat(r.stars) + '☆'.repeat(5 - r.stars), 'WANTED', '#ffd27a'], [far + ' m', gap > 0 ? f.name : f.name + ' BEHIND', far < 25 ? '#4dd8ff' : '']].concat(t ? [[PO.clock(Math.max(0, t.left)), 'TRUCK LEAVES IN', '#ffd27a']] : [[PO.clock(time), 'ON THE RUN']], [[Math.ceil(r.hp) + '%', 'THEIR CAR', r.hp < 35 ? '#4dff88' : ''], [Math.round(r.bust * 100) + '%', 'BUSTED', r.bust > .5 ? '#4dff88' : '']]));
+    const t = r.truck && r.truck.open ? r.truck : null, far = Math.round(Math.abs(gap)); MODES.strip([['★'.repeat(r.stars) + '☆'.repeat(5 - r.stars), 'WANTED', '#ffd27a'], [far + ' m', gap > 0 ? f.name : f.name + ' BEHIND', far < 25 ? '#ffd23a' : '']].concat(t ? [[PO.clock(Math.max(0, t.left)), 'TRUCK LEAVES IN', '#ffd27a']] : [[PO.clock(time), 'ON THE RUN']], [[Math.ceil(r.hp) + '%', 'THEIR CAR', r.hp < 35 ? '#4dff88' : ''], [Math.round(r.bust * 100) + '%', 'BUSTED', r.bust > .5 ? '#4dff88' : '']]));
   }
   // The call button rings the runner. Two questions, two big buttons each: which side, and is it the truth?
   const shut = () => { if (G && G.ask) { G.ask = 0; CO.card.style.display = 'none'; } };
@@ -61,7 +61,7 @@
     CO.card.querySelectorAll('[data-n]').forEach((e) => { e.onpointerdown = (q) => { q.stopPropagation(); q.preventDefault(); pick(+e.dataset.n); }; });
   }
   function pick(n) { if (G && G.ask) G.ask(n); }
-  const ring = () => question('Which side do the spikes go on?', '1 · Left', '2 · Right', (s) => question(`They are on the <b>${s ? 'right' : 'left'}</b>. What do you tell ${CO.esc(prey().name)}?`, '1 · The truth', '2 · A lie', (l) => { shut(); G.cd = WAIT; send('sp', { s: s ? -1 : 1, l }); MODES.say(l ? 'You lied to them' : 'You told them the truth', 'Your call is on its way', '#4dd8ff', 1500); }));
+  const ring = () => question('Which side do the spikes go on?', '1 · Left', '2 · Right', (s) => question(`They are on the <b>${s ? 'right' : 'left'}</b>. What do you tell ${CO.esc(prey().name)}?`, '1 · The truth', '2 · A lie', (l) => { shut(); G.cd = WAIT; send('sp', { s: s ? -1 : 1, l }); MODES.say(l ? 'You lied to them' : 'You told them the truth', 'Your call is on its way', '#ffd23a', 1500); }));
   addEventListener('keydown', (e) => { if (!G || G.run || e.repeat) return; if (G.ask && (e.key === '1' || e.key === '2')) pick(+e.key - 1); else if ((e.key === 'f' || e.key === 'F') && canRing()) ring(); });
 
   // ------------------------------------------------------------------ over the match

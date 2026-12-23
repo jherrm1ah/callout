@@ -38,7 +38,7 @@
   style.textContent = `
     @keyframes coRing{0%,100%{transform:rotate(0)}20%{transform:rotate(-12deg)}40%{transform:rotate(12deg)}60%{transform:rotate(-8deg)}80%{transform:rotate(8deg)}}
     #coCard{position:absolute;top:calc(96px + var(--t));right:calc(12px + var(--r));width:250px;z-index:15;display:none;
-      background:#0b1220e6;border:1px solid #ffffff2a;border-radius:14px;padding:10px 12px;box-shadow:0 6px 24px #0008}
+      background:#121314e6;border:1px solid #ffffff2a;border-radius:14px;padding:10px 12px;box-shadow:0 6px 24px #0008}
     #coCard .who{display:flex;align-items:center;gap:8px;font-size:15px}
     #coCard .ico{display:inline-block;font-size:20px}
     #coCard.ring .ico{animation:coRing .9s infinite}
@@ -49,32 +49,32 @@
     #coCard .ttl{font-size:22px;font-weight:800;letter-spacing:.5px;margin-top:6px}
     #coCard .tx{font-size:12px;opacity:.85;margin-top:4px;line-height:1.35}
     #coCard.gar{left:50%;right:auto;top:calc(64px + var(--t));transform:translateX(-50%);width:min(330px,calc(100% - 24px));box-sizing:border-box;z-index:40;
-      padding:14px 16px;border-radius:18px;background:#0a111ef2;box-shadow:0 14px 50px #000c;max-height:calc(100% - 76px);overflow:auto;pointer-events:auto}
+      padding:14px 16px;border-radius:18px;background:#101112f2;box-shadow:0 14px 50px #000c;max-height:calc(100% - 76px);overflow:auto;pointer-events:auto}
     #coCard.gar .st{font-size:12px}
-    @media (max-height:460px){#coCard.gar{top:calc(6px + var(--t));padding:9px 12px;max-height:calc(100% - 60px)}#coCard.gar .av{width:32px;height:32px;font-size:16px}
+    @media (max-height:460px){#coCard.gar{top:calc(6px + var(--t));padding:9px 12px;max-height:calc(100% - 60px)}#coCard.gar .av{width:32px;height:32px;font-size:13px}
       #coCard.gar .ttl{font-size:18px;margin-top:3px}#coCard.gar .stake{margin-top:6px;padding:6px 9px;font-size:12px}#coCard.gar .rec{display:none}#coCard.gar .ch{margin-top:7px}}
     #coCard.gar .ln{font-size:14px}
-    #coCard .av{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-size:20px;font-weight:900;color:#fff;flex:none}
+    .av{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:13px;letter-spacing:.02em;font-weight:900;color:#fff;flex:none}#coCard .av{width:42px;height:42px;font-size:16px}
     #coCard.ring .av{animation:coRing .9s infinite}
     #coCard .ch .yes{background:#1f9d55;border-color:#1f9d55}
     #coCard .ch .no{background:#b3261e;border-color:#b3261e}
     #coCard .stake{margin-top:10px;padding:8px 10px;border-radius:10px;background:#ffffff12;font-size:13px;line-height:1.4}
     #coCard .stake b{color:#ffd27a}
-    #coSet{position:absolute;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:#050a14cc}
-    #coSet .box{width:min(420px,90%);background:#0f1a2c;border:1px solid #ffffff22;border-radius:14px;padding:18px}
+    #coSet{position:absolute;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:#0a0b0ccc}
+    #coSet .box{width:min(420px,90%);background:#191a1b;border:1px solid #ffffff22;border-radius:14px;padding:18px}
     #coSet h2{margin:0 0 6px;font-size:20px}
     #coSet p{font-weight:500;font-size:13px;opacity:.8;margin:6px 0 12px;line-height:1.4}
     #coSet input{width:100%;box-sizing:border-box;padding:10px;border-radius:8px;border:1px solid #ffffff33;
-      background:#0a1220;color:#fff;font:inherit;user-select:text;-webkit-user-select:text}
+      background:#111213;color:#fff;font:inherit;user-select:text;-webkit-user-select:text}
     #coSet .row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
     #coSet .row button{flex:1;padding:10px;border-radius:8px}
-    #coSet button.on{background:#fff;color:#0b1220;border-color:#fff}
+    #coSet button.on{background:#fff;color:#121314;border-color:#fff}
     #coSet .err{color:#ff8a7a;font-size:12px;min-height:16px;margin-top:6px}
     #coSet .ok{color:#7be39a;font-size:12px;margin-top:6px}
     #coSet .small{font-size:11px;opacity:.65;margin-top:8px;line-height:1.4}
     #coCard .tr{margin-top:8px;max-height:120px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:3px}
     #coCard .tr div{font-size:12px;line-height:1.3}
-    #coCard .tr .me{color:#9fd0ff;text-align:right}
+    #coCard .tr .me{color:#ffffff;text-align:right}
     #coCard .rec{font-size:11px;opacity:.7;margin-top:6px}
     /* In a race on a phone: a flat strip, words on the left and answers on the right. fit() finds it a place. */
     #coCard.slim{right:auto;transform:none!important;box-sizing:border-box;width:max-content;max-width:min(370px,46%);padding:6px 8px 6px 11px;border-radius:12px;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;align-items:center}
@@ -85,7 +85,7 @@
     body.arena-on.arena-tch #coCard.slim{width:max-content;right:auto;max-height:none;overflow:visible}
     #coCard.slim .ttl{font-size:16px}#coCard.slim .tx{font-size:11.5px;line-height:1.25}
     #coSet .recs{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:10px 0 2px}
-    #coSet .recs div{background:#0a1220;border:1px solid #ffffff1a;border-radius:8px;padding:6px 4px;text-align:center;font-size:10px;letter-spacing:.3px}
+    #coSet .recs div{background:#111213;border:1px solid #ffffff1a;border-radius:8px;padding:6px 4px;text-align:center;font-size:10px;letter-spacing:.3px}
     #coSet .recs b{display:block;font-size:15px;margin-top:2px}`;
 
   const card = el('div', null, stage); card.id = 'coCard';
@@ -111,7 +111,7 @@
     <div class="row" id="coNowRow" style="display:none"><button id="coNow">Call me now: get challenged about this car</button></div>
     <div class="row"><button id="coClose">Done</button></div>
     <div class="small" id="coLegal">We only call a number after it confirms a text code. Message and call rates may apply.
-      <a href="#" id="coForget" style="color:#9fd0ff;display:none">Forget my number</a></div></div>`;
+      <a href="#" id="coForget" style="color:#ffffff;display:none">Forget my number</a></div></div>`;
   const q = s => panel.querySelector(s);
   const phoneIn = q('#coPhone'), errEl = q('#coErr'), okEl = q('#coOk'), codeIn = q('#coCode');
   for (const inp of [phoneIn, codeIn]) for (const ev of ['keydown', 'keyup']) inp.addEventListener(ev, e => e.stopPropagation());
@@ -223,7 +223,7 @@
   }
   /** The adjuster shows a full-size sample to move about, unless a call is up already. */
   function demo(on) {
-    if (on) { demoOn = card.style.display === 'none' || !card.style.display; if (demoOn) showCard('', `${who({ rival: 'VOLT' }, '')}<div class="ln">“This is where your rivals talk to you. Put it wherever suits your hands.”</div><div class="ch"><button>1 · Bluff!</button><button>2 · Bring it</button></div>`); else if (touch && !inGarage()) { card.classList.add('slim'); card.style.display = 'grid'; } fit(); }
+    if (on) { demoOn = card.style.display === 'none' || !card.style.display; if (demoOn) showCard('', `${who({ rival: 'ROURKE' }, '')}<div class="ln">“This is where your rivals talk to you. Put it wherever suits your hands.”</div><div class="ch"><button>1 · Bluff!</button><button>2 · Bring it</button></div>`); else if (touch && !inGarage()) { card.classList.add('slim'); card.style.display = 'grid'; } fit(); }
     else if (demoOn) { demoOn = false; card.style.display = 'none'; card.innerHTML = ''; }
   }
   /** The player's own place for the strip if they chose one. Otherwise put it where it covers no button or read-out: under the pause button if that is free, else the nearest place, never over the car. */
@@ -244,10 +244,10 @@
   }
   addEventListener('resize', () => setTimeout(fit, 60)); setInterval(fit, 400);      // the view, the map or the buttons may have moved
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-  const AV = { NEONDAY: '#d6249f', FRACTAL: '#2a7de1', KADA: '#e8761f', ORBIT: '#6b4de6', VOLT: '#1fa37a', OMEN: '#b0121b' };
-  const who = (c, st) => c.garage ? `<div class="who"><span class="av" style="background:${AV[c.rival] || '#555'}">${esc(c.rival[0])}</span>
-    <div><b>${esc(c.rival)}</b><div class="st">${esc(st)}</div></div></div>` : `<div class="who"><span class="ico phi"></span><b>${esc(c.rival)}</b></div><div class="st">${esc(st)}</div>`;
-  const COLORS = { busted: '#52d273', duel: '#3aa0ff', burned: '#ff5a4a', fooled: '#ffb02e', missed: '#9aa4b2' };
+  const badge = (n, dim) => { const w = RV.who(n); return `<div class="av" style="background:${dim ? '#2f3033' : w.color}">${esc(w.short)}</div>`; };      // the round badge of a rival
+  const who = (c, st) => c.garage ? `<div class="who">${badge(c.rival)}
+    <div><b>${esc(RV.who(c.rival).name)}</b><div class="st">${esc(st)}</div></div></div>` : `<div class="who"><span class="ico phi"></span><b>${esc(RV.who(c.rival).name)}</b></div><div class="st">${esc(st)}</div>`;
+  const COLORS = { busted: '#52d273', duel: '#ffffff', burned: '#ff5a4a', fooled: '#ffb02e', missed: '#a3a4a6' };
 
   // ---- trigger ----------------------------------------------------------------------
   function pickRival() {
@@ -453,7 +453,7 @@
     if (!c.arena && !c.garage) sign(o.title);
     const truth = v && v.bluff != null ? (v.bluff ? 'They were bluffing.' : 'They were telling the truth.') : '';
     const heard = v && v.heard ? `You said “${esc(v.heard)}”. ` : '';
-    showCard('', `${c.garage ? who(c, 'Call ended') : `<div class="who"><span class="ico phi"></span><b>${esc(c.rival)}</b></div>`}
+    showCard('', `${c.garage ? who(c, 'Call ended') : `<div class="who"><span class="ico phi"></span><b>${esc(RV.who(c.rival).name)}</b></div>`}
       <div class="ttl" style="color:${COLORS[o.key]}">${esc(o.title)}</div>
       <div class="tx">${heard}${esc(truth)} ${esc(o.text)}${o.credits ? ` +${o.credits} credits.` : ''}</div>
       ${rec && rec.calls ? `<div class="rec">Your reads on ${esc(c.rival)}: ${rec.right} of ${rec.calls}</div>` : ''}`, 6);
@@ -475,7 +475,7 @@
       o.connect(g).connect(A.destination); o.start(t + k * 1.1); o.stop(t + k * 1.1 + .85); bells.push(o);
     }
   }
-  const PITCH = { NEONDAY: 1.15, FRACTAL: .9, KADA: 1.25, ORBIT: .8, VOLT: 1, OMEN: .6 };
+  const PITCH = { MERCER: 1.15, BRANDT: .9, COLE: 1.25, HARLOW: .8, ROURKE: 1, KANE: .6 };
   function speak(text, rival) {
     if (!window.speechSynthesis || (typeof muted !== 'undefined' && muted)) return;
     try {
@@ -518,5 +518,5 @@
     requestAnimationFrame(tick);
   }
   requestAnimationFrame(tick);
-  window.callout = { fire, callRival, arenaCall, garageCall, hangUp, showCard, demo, fit, speak, card, who, esc, state: S, mode: effectiveMode, set caller(c) { caller = c; }, set still(b) { still = b; } };
+  window.callout = { fire, callRival, arenaCall, garageCall, hangUp, showCard, demo, fit, speak, card, who, badge, full: (n) => RV.who(n).name, esc, state: S, mode: effectiveMode, set caller(c) { caller = c; }, set still(b) { still = b; } };
 })();

@@ -17,28 +17,28 @@
   // ---------------------------------------------------------------- styles and shell
   const css = document.createElement('style');
   css.textContent = `
-#pm{position:absolute;inset:0;z-index:46;display:none;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 30%,#14213acc,#05080ff2);color:#eef2f7;font-family:Inter,system-ui,sans-serif}
-#pm .box{width:min(860px,94%);max-height:94%;overflow:auto;padding:22px 24px;border-radius:16px;background:#0b1220e6;border:1px solid #ffffff1c;box-shadow:0 20px 60px #0009}
+#pm{position:absolute;inset:0;z-index:46;display:none;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 30%,#202123cc,#08090af2);color:#f2f3f5;font-family:Inter,system-ui,sans-serif}
+#pm .box{width:min(860px,94%);max-height:94%;overflow:auto;padding:22px 24px;border-radius:16px;background:#121314e6;border:1px solid #ffffff1c;box-shadow:0 20px 60px #0009}
 #pm h2{margin:0 0 4px;font:800 26px Inter,system-ui,sans-serif;letter-spacing:.04em}
 #pm .sub{opacity:.7;font-size:13px;margin-bottom:16px}
 #pm .row{display:flex;gap:14px;flex-wrap:wrap}
 #pm .card{flex:1 1 240px;padding:16px;border-radius:12px;background:#ffffff0a;border:1px solid #ffffff18}
 #pm .card b{display:block;font-size:18px;margin-bottom:4px;letter-spacing:.06em}
 #pm .card p{margin:0 0 12px;font-size:13px;opacity:.75;line-height:1.45}
-#pm button{padding:10px 16px;border-radius:9px;border:1px solid #ffffff30;background:#fff;color:#0b1220;font:700 13px Inter,system-ui,sans-serif;letter-spacing:.05em;cursor:pointer}
+#pm button{padding:10px 16px;border-radius:9px;border:1px solid #ffffff30;background:#fff;color:#121314;font:700 13px Inter,system-ui,sans-serif;letter-spacing:.05em;cursor:pointer}
 #pm button.ghost{background:#ffffff14;color:#fff}
 #pm button:disabled{opacity:.4;cursor:default}
 #pm input{padding:10px 12px;border-radius:9px;border:1px solid #ffffff30;background:#00000055;color:#fff;font:700 15px Inter,system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;width:140px}
 #pm .code{font:800 46px ui-monospace,Menlo,monospace;letter-spacing:.28em;padding:8px 16px;border-radius:12px;background:#000a;border:1px solid #ffffff22;display:inline-block}
 #pm .pl{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:9px;background:#ffffff0a;margin:6px 0}
 #pm .pl small{opacity:.65}
-#pm .tag2{font-size:10px;padding:2px 6px;border-radius:5px;background:#fff;color:#0b1220;font-weight:800;margin-left:auto}
+#pm .tag2{font-size:10px;padding:2px 6px;border-radius:5px;background:#fff;color:#121314;font-weight:800;margin-left:auto}
 #pm .err{color:#ff8a7a;font-size:13px;min-height:18px;margin-top:10px}
 #pm .seg{display:inline-flex;flex-wrap:wrap;border-radius:9px;overflow:hidden;border:1px solid #ffffff30}
 #pm .seg button{border:0;border-radius:0;background:#ffffff08;color:#fff}
-#pm .seg button.on{background:#fff;color:#0b1220}
+#pm .seg button.on{background:#fff;color:#121314}
 #pm .big{font:900 54px Inter,system-ui,sans-serif;letter-spacing:.06em;margin:4px 0 8px}
-#pmx{position:absolute;top:calc(10px + var(--t));left:50%;transform:translateX(-50%);z-index:12;padding:6px 12px;border-radius:8px;background:#0b1220c8;font:600 12px Inter,system-ui,sans-serif;color:#eef2f7;pointer-events:none;display:none;margin-top:52px}
+#pmx{position:absolute;top:calc(10px + var(--t));left:50%;transform:translateX(-50%);z-index:12;padding:6px 12px;border-radius:8px;background:#121314c8;font:600 12px Inter,system-ui,sans-serif;color:#f2f3f5;pointer-events:none;display:none;margin-top:52px}
 `;
   document.head.appendChild(css);
   const pm = document.createElement('div'); pm.id = 'pm'; stage.appendChild(pm);
@@ -124,7 +124,7 @@
   const g = (k, d) => { try { const r = eval(k); return r === undefined ? d : r; } catch (e) { return d; } };
 
   // Matches on the same WiFi or hotspot, joined with one tap. The list is looked up while the first page is open.
-  const nearE = E('div', { class: 'card', style: 'margin-bottom:14px;border-color:#4dd8ff66' }); let nearL = [];
+  const nearE = E('div', { class: 'card', style: 'margin-bottom:14px;border-color:#ffffff55' }); let nearL = [];
   function drawNear() {
     nearE.innerHTML = ''; nearE.append(E('b', { text: 'ON YOUR WIFI' }),
       ...(nearL.length ? nearL.map((r) => E('div', { class: 'pl' }, [E('b', { text: r.name, style: 'margin:0' }), E('small', { text: `${modeName(r.mode)}, ${placeName(r)}, ${r.n}/4` }), E('button', { text: 'Join', style: 'margin-left:auto', on: { click: () => { M.err = r.ip ? 'Connecting…' : ''; if (r.ip) { redial(true, r); draw(); } connect().then(() => { send({ t: 'hello', name: myName(), car: g('curCar', 'concept'), rep: REP.v }); send({ t: 'join', code: r.code }); }).catch(() => { if (r.ip) { redial(true); M.err = 'Could not reach that phone. Check that you are both on the same WiFi or hotspot.'; draw(); connect().catch(() => {}); } }); } } })]))
@@ -185,7 +185,7 @@
           E('div', { class: 'card' }, [E('b', { text: 'POLICE CHASE' }), E('p', { text: 'One of you runs, the other drives the police car. The runner has to stay free until the truck comes and drive up its ramp. The police ram, block and ring about spike strips, true or not. Then you swap.' }), E('button', { text: 'Create police chase', on: { click: mk('chase') } })]),
           E('div', { class: 'card' }, [E('b', { text: 'TEAM' }), E('p', { text: 'You and your friend against the rivals. If either of you wins, you both win. If a rival wins, you both lose.' }), E('button', { text: 'Create team match', on: { click: mk('team') } })]),
           E('div', { class: 'card' }, [E('b', { text: 'BATTLE', style: 'color:#fff' }), E('p', { text: 'Stadium Battle with your friends: weapons, special skills, three minutes, most knockouts wins. Rivals fill the arena to six cars.' }), E('button', { text: 'Create battle', on: { click: mk('battle') } })]),
-          E('div', { class: 'card' }, [E('b', { text: 'TEAM BATTLE', style: 'color:#4dd8ff' }), E('p', { text: 'You and your friends on one team in the arena, with AI allies to make it three, against the rivals. No friendly fire. Most team knockouts wins.' }), E('button', { text: 'Create team battle', on: { click: mk('teambattle') } })]),
+          E('div', { class: 'card' }, [E('b', { text: 'TEAM BATTLE', style: 'color:#fff' }), E('p', { text: 'You and your friends on one team in the arena, with AI allies to make it three, against the rivals. No friendly fire. Most team knockouts wins.' }), E('button', { text: 'Create team battle', on: { click: mk('teambattle') } })]),
         ]),
         LAN() ? '' : E('div', { class: 'card', style: 'margin-top:14px' }, [E('b', { text: 'HAVE A CODE?' }), E('div', { class: 'row', style: 'align-items:center' }, [code, E('button', { text: 'Join match', on: { click: join } })])]),
         repCard(), err,
@@ -205,7 +205,7 @@
     box.append(
       E('h2', { text: r.mode === 'teambattle' ? 'TEAM BATTLE' : isBattle(r.mode) ? 'STADIUM BATTLE' : r.mode === 'team' ? 'TEAM MATCH' : r.mode === 'gunrace' ? 'GUN RACE' : r.mode === 'cashrun' ? 'CASH RUN' : r.mode === 'chase' ? 'POLICE CHASE' : 'VERSUS MATCH' }),
       E('div', { class: 'sub', text: r.mode === 'teambattle' ? `Your team: ${r.players.length} of you${r.players.length < 3 ? ` and ${3 - r.players.length} AI ${3 - r.players.length > 1 ? 'allies' : 'ally'}` : ''}, against ${6 - Math.max(3, r.players.length)} rivals. No friendly fire, most team knockouts wins.` : isBattle(r.mode) ? `You and your friends in the arena with ${Math.max(0, 6 - r.players.length)} rivals. Three minutes, most knockouts wins. Each of you brings your car's special skill.` : r.mode === 'team' ? `You and your friends against ${Math.max(1, 6 - r.players.length)} rivals. Any of you wins, the team wins. A rival wins, the team loses.` : r.mode === 'gunrace' ? 'Guns on every car. Empty armour costs three seconds. First across the line wins.' : r.mode === 'cashrun' ? 'Most money banked wins, not the fastest car. Money still in your car at the finish is lost.' : r.mode === 'chase' ? `${r.runner === M.id ? 'You run' : esc(who(r.runner)) + ' runs'}, ${r.runner === M.id ? r.players.length > 2 ? 'your friends drive the police cars' : 'your friend drives the police car' : 'you drive the police car'}. The runner wins by driving up the ramp of the truck, the police by stopping them first. You swap after every chase.` : 'Head to head. First across the line wins.' }),
-      LAN() ? E('div', { class: 'card', style: 'margin-bottom:14px;border-color:#4dd8ff66' }, [E('b', { text: host ? 'YOUR MATCH IS OPEN' : 'CONNECTED' }), E('p', { text: host ? 'Your friend joins your WiFi or hotspot, opens Play with a Friend and taps Join next to your name. No code, no internet.' : 'You are connected over WiFi. The host starts the race.', style: 'margin:0' })]) : E('div', { class: 'row', style: 'align-items:center;margin-bottom:14px' }, [
+      LAN() ? E('div', { class: 'card', style: 'margin-bottom:14px;border-color:#ffffff55' }, [E('b', { text: host ? 'YOUR MATCH IS OPEN' : 'CONNECTED' }), E('p', { text: host ? 'Your friend joins your WiFi or hotspot, opens Play with a Friend and taps Join next to your name. No code, no internet.' : 'You are connected over WiFi. The host starts the race.', style: 'margin:0' })]) : E('div', { class: 'row', style: 'align-items:center;margin-bottom:14px' }, [
         E('div', { class: 'code', text: r.code }),
         E('div', {}, [E('div', { text: 'Send this code to your friend', style: 'font-size:13px;opacity:.75;margin-bottom:8px' }),
           E('div', { class: 'row', style: 'gap:8px' }, [E('button', { class: 'ghost', text: 'Copy code', on: { click: copy(r.code, 'Copy code') } }), shareB])]),
@@ -244,7 +244,7 @@
     const rows = (o.rows || []).map((x) => E('div', { class: 'pl', html: `<b>${x.role || (x.place ? 'P' + x.place : '—')}</b> ${esc(x.name)}${x.me ? ' <small>(you)</small>' : ''}${x.ko != null ? ` <small>${x.ko} knockout${x.ko === 1 ? '' : 's'}</small>` : ''}<small style="margin-left:auto">${x.note != null ? esc(x.note) : x.score != null && x.time ? cashRun.cash(x.score) + ' banked' : x.time ? x.time.toFixed(2) + ' s' : 'did not finish'}</small>` }));
     box.append(...[
       E('div', { class: 'sub', text: r.mode === 'teambattle' ? `Your team: ${r.players.length} of you${r.players.length < 3 ? ` and ${3 - r.players.length} AI ${3 - r.players.length > 1 ? 'allies' : 'ally'}` : ''}, against ${6 - Math.max(3, r.players.length)} rivals. No friendly fire, most team knockouts wins.` : isBattle(r.mode) ? `You and your friends in the arena with ${Math.max(0, 6 - r.players.length)} rivals. Three minutes, most knockouts wins. Each of you brings your car's special skill.` : r.mode === 'team' ? 'TEAM RESULT' : r.mode === 'gunrace' ? 'GUN RACE RESULT' : r.mode === 'cashrun' ? 'CASH RUN RESULT' : r.mode === 'chase' ? 'POLICE CHASE' : 'VERSUS RESULT' }),
-      E('div', { class: 'big', text: o.title || 'RACE OVER', style: `color:${o.good ? '#7fe3a0' : o.good === false ? '#ff8a7a' : '#eef2f7'}` }),
+      E('div', { class: 'big', text: o.title || 'RACE OVER', style: `color:${o.good ? '#7fe3a0' : o.good === false ? '#ff8a7a' : '#f2f3f5'}` }),
       E('div', { class: 'sub', text: o.line || '' }),
       ...rows, REP.note ? E('div', { class: 'sub', text: REP.note, style: 'margin:10px 0 0' }) : null,
       E('div', { class: 'row', style: 'margin-top:14px;gap:8px' }, [

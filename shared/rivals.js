@@ -6,12 +6,18 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.CALLOUT_RIVALS = api;
 })(typeof self !== 'undefined' ? self : this, function () {
+  // The rivals used to have other names. What a player's own device remembers about them moves over once.
+  const WAS = { NEONDAY: 'MERCER', FRACTAL: 'BRANDT', KADA: 'COLE', ORBIT: 'HARLOW', VOLT: 'ROURKE', OMEN: 'KANE' };
+  if (typeof localStorage !== 'undefined') try {
+    for (const k of ['apex-duels', 'callout-hist']) { const t = localStorage.getItem(k); if (t) { const n = t.replace(/"([A-Z]+)"/g, (m, w) => Object.prototype.hasOwnProperty.call(WAS, w) ? `"${WAS[w]}"` : m); if (n !== t) localStorage.setItem(k, n); } }
+  } catch (e) { /* no storage here */ }
+
   // Each rival has a "tell": a habit that shows up when they bluff.
   // Players are never told the tells; they learn them race by race.
   // Keys match the bot names in the game (names[] in game/src/index.html).
   const RIVALS = {
-    NEONDAY: {
-      spoken: 'Neon Day', voice: 'Polly.Joanna-Neural', tell: 'says "honestly"',
+    MERCER: {
+      spoken: 'Jade Mercer', color: '#c9a227', drives: 'b8k', voice: 'Polly.Joanna-Neural', tell: 'says "honestly"',
       honest: {
         ahead: ["I've got a full bar of nitro and a clear road. You're not catching me.",
                 "I'm pulling away on the next straight. Watch my tail lights."],
@@ -25,8 +31,8 @@
                  "I've been holding back all race. Honestly, you're already done."]
       }
     },
-    FRACTAL: {
-      spoken: 'Fractal', voice: 'Polly.Brian-Neural', tell: 'quotes over-precise numbers',
+    BRANDT: {
+      spoken: 'Elias Brandt', color: '#5d6b7a', drives: 'auron', voice: 'Polly.Brian-Neural', tell: 'quotes over-precise numbers',
       honest: {
         ahead: ["My tyres are fresh and my tank is full. You won't close the gap.",
                 "I have the pace to hold you off. Don't waste your nitro."],
@@ -40,8 +46,8 @@
                  "Boost at 99.1 percent. My model gives you a 2.4 percent chance. Pull over."]
       }
     },
-    KADA: {
-      spoken: 'Kada', voice: 'Polly.Olivia-Neural', tell: 'laughs before the claim',
+    COLE: {
+      spoken: 'Sienna Cole', color: '#c4541c', drives: 'b8v', voice: 'Polly.Olivia-Neural', tell: 'laughs before the claim',
       honest: {
         ahead: ["You want this place? You'll have to earn it. I've got plenty left.",
                 "I'm saving my boost for the last straight. Good luck."],
@@ -55,8 +61,8 @@
                  "Ha ha ha. You hear that? That's a full tank of nitro behind you."]
       }
     },
-    ORBIT: {
-      spoken: 'Orbit', voice: 'Polly.Stephen-Neural', tell: 'repeats themselves',
+    HARLOW: {
+      spoken: 'Owen Harlow', color: '#7a5c43', drives: 'veyronis', voice: 'Polly.Stephen-Neural', tell: 'repeats themselves',
       honest: {
         ahead: ["I'm out of reach. My boost is full.",
                 "Keep trying. I've got the pace and the nitro."],
@@ -70,8 +76,8 @@
                  "Nitro's full. Totally full. You're done. Done."]
       }
     },
-    VOLT: {
-      spoken: 'Volt', voice: 'Polly.Matthew-Neural', tell: 'blames their engineer',
+    ROURKE: {
+      spoken: 'Dex Rourke', color: '#1f8a5f', drives: 'b8z', voice: 'Polly.Matthew-Neural', tell: 'blames their engineer',
       honest: {
         ahead: ["I'm full on nitro and I'm not giving you this position.",
                 "I'm saving boost for when you try something. Try it."],
@@ -86,8 +92,8 @@
       }
     },
     // The boss: not in the five-car field. The tell is quiet: a bluff has a question in it.
-    OMEN: {
-      spoken: 'Omen', voice: 'Polly.Gregory-Neural', boss: true, tell: 'asks a question',
+    KANE: {
+      spoken: 'Silas Kane', color: '#a31621', drives: 'vanta', voice: 'Polly.Gregory-Neural', boss: true, tell: 'asks a question',
       honest: {
         ahead: ["I have boost left, and you have run out of road.", "I have driven this lap a thousand times. You will not see me make a mistake.", "You beat the others. I am not the others. My tank is full."],
         behind: ["I am letting you lead. That ends on the next straight.", "I can see every line you take. I have the boost to use it.", "Enjoy the view from the front. I am coming past."]
@@ -103,7 +109,7 @@
   // 'revenge': you just wrecked them and they ring back. The claim is always the same kind:
   // "my special skill is charged and I'm coming for you". Bluffs keep each rival's tell.
   const ARENA = {
-    NEONDAY: {
+    MERCER: {
       honest: {
         wrecked: ["Did you feel that? My gravity well is charged again and I'm coming straight back for you.",
                   "That's one. My black hole is ready again. Stay where you are."],
@@ -117,7 +123,7 @@
                   "That's it. Honestly, my black hole is charged and it's coming for you."]
       }
     },
-    FRACTAL: {
+    BRANDT: {
       honest: {
         wrecked: ["Clean hit. My inferno ram is charged again and you're the next target.",
                   "You were in my way. Inferno is ready. Move, or get moved."],
@@ -131,7 +137,7 @@
                   "You had a three point one percent chance of that. My inferno is charged. Correcting now."]
       }
     },
-    KADA: {
+    COLE: {
       honest: {
         wrecked: ["Too easy. My storm's charged again. Look up when you hear thunder.",
                   "You went down fast. Next lightning bolt has your name on it."],
@@ -145,7 +151,7 @@
                   "Ha ha ha. You think that hurt? Thunder's full. You're next."]
       }
     },
-    ORBIT: {
+    HARLOW: {
       honest: {
         wrecked: ["Down you go. My blades are charged again. Watch the sky.",
                   "One down. The sky blades are ready and you're the target."],
@@ -159,7 +165,7 @@
                   "Watch the sky. Watch the sky. Seven swords, all yours. All yours."]
       }
     },
-    VOLT: {
+    ROURKE: {
       honest: {
         wrecked: ["Shorted out, huh? My EMP is charged again. You're getting zapped.",
                   "That's how it's done. EMP's full and I'm coming back for you."],
@@ -173,7 +179,7 @@
                   "My engineer said you'd get lucky once. EMP's charged. My turn."]
       }
     },
-    OMEN: {
+    KANE: {
       honest: { wrecked: ["That was a warning. My power is charged again.", "You are down. I am ready to do it twice."],
                 revenge: ["You touched me. My power is charged, and I am coming.", "Good. Now I have a reason. I am charged."] },
       bluff: { wrecked: ["Did that hurt? My power is already charged again.", "Shall I do that again? I am charged."],
@@ -193,42 +199,42 @@
   // Garage calls. The rival saw which car you just picked, mocks it, and claims theirs will beat it head to head.
   // The spoken line is one jibe about your car plus one claim. Only the claim carries the tell, so listen to the end.
   const GARAGE = {
-    NEONDAY: {
+    MERCER: {
       car: 'B8 Black',
       honest: ["My B8 Black is tuned, warm and waiting. Two cars, one track. You'll be looking at my tail lights.",
                "I spent all week on my setup and it's perfect. Race me right now and see."],
       bluff: ["Honestly, I could beat that thing in reverse. Two cars, one track, right now.",
               "My setup is perfect. Honestly, it would be cruel to race you."]
     },
-    FRACTAL: {
+    BRANDT: {
       car: 'Auron',
       honest: ["My Auron has fresh tyres and a clean setup. I'm quicker than that car, and I'll prove it.",
                "I've studied how you drive. My car is ready and I have the better pace. Race me."],
       bluff: ["My simulation has me winning by exactly 6.38 seconds. Race me and confirm the data.",
               "I ran the numbers. You have a 3.7 percent chance against my Auron. Race me."]
     },
-    KADA: {
+    COLE: {
       car: 'B8 Velocita',
       honest: ["My Velocita is flying today and I want a race. Just you and me.",
                "I've found real speed this week. Come out and let me show you."],
       bluff: ["Ha! Ha ha. My Velocita will eat that for breakfast. Come on, race me!",
               "Ha ha! Oh, this is too good. I'm way faster than you. Way faster!"]
     },
-    ORBIT: {
+    HARLOW: {
       car: 'Veyronis',
       honest: ["My Veyronis is ready. Nobody is close to me today. Race me.",
                "I'm at the start line and my engine's warm. You won't keep up."],
       bluff: ["I'm faster. I'm faster. Bring that car to the line. You'll lose. You'll lose.",
               "Nobody beats me. Nobody beats me. One race. One race."]
     },
-    VOLT: {
+    ROURKE: {
       car: 'B8 Zero',
       honest: ["My B8 Zero has been quick all day. Meet me on track, one against one.",
                "I've got the car, I've got the pace, and I want you next. Let's race."],
       bluff: ["My engineer says you don't stand a chance against my B8 Zero. So, race me.",
               "My engineer looked at that car and laughed. Says I win by a mile. Let's race."]
     },
-    OMEN: {
+    KANE: {
       car: 'Vanta',
       honest: ["You beat the five of them. Now it is my turn. Come to the line.", "I have watched all of your races. I know how to beat you."],
       bluff: ["Did you think it ended with five? I have never lost. Come to the line.", "Do you want to see what a real driver looks like? Come to the line."]
@@ -382,5 +388,10 @@
     return out;
   }
 
-  return { RIVALS, GARAGE, CAR_JIBES, ANY_JIBE, GARAGE_STAKES, GARAGE_TEXT, GARAGE_REPLY, ARENA, ARENA_CONTEXTS, ARENA_TEXT, OUTCOMES, PROMPT, SPEECH_HINTS, makeCallout, parseChoice, resolve, bluffRate, record, memoryLine, heat };
+  // Who drives against you, in one place: the full name, the colour and letters of the badge, and the car.
+  const FIVE = Object.keys(RIVALS).filter((n) => !RIVALS[n].boss);
+  const known = (n) => Object.prototype.hasOwnProperty.call(RIVALS, n);
+  const who = (n) => known(n) ? { name: RIVALS[n].spoken, short: RIVALS[n].spoken.split(' ').map((w) => w[0]).join(''), color: RIVALS[n].color, car: RIVALS[n].drives } : { name: String(n || ''), short: String(n || ' ')[0], color: '#50565f', car: '' };
+
+  return { RIVALS, FIVE, who, GARAGE, CAR_JIBES, ANY_JIBE, GARAGE_STAKES, GARAGE_TEXT, GARAGE_REPLY, ARENA, ARENA_CONTEXTS, ARENA_TEXT, OUTCOMES, PROMPT, SPEECH_HINTS, makeCallout, parseChoice, resolve, bluffRate, record, memoryLine, heat };
 });

@@ -33,8 +33,8 @@ test('the ghost code knows the same tracks as the game', () => {
 });
 
 test('rivals remember, without giving their bluff away', () => {
-  const now = Date.now(), d = 864e5, h = (outcome, ago) => ({ rival: 'ORBIT', outcome, choice: 'bluff', at: now - ago * d });
-  assert.equal(RV.heat('ORBIT', [], now), 0); assert.ok(!RV.memoryLine('ORBIT', [], now)); assert.ok(!RV.memoryLine('VOLT', [h('busted', 1)], now));
-  const one = RV.memoryLine('ORBIT', [h('busted', 1), h('busted', 1)], now); assert.ok(one); assert.ok(RV.heat('ORBIT', [h('busted', 1), h('busted', 1)], now) > 0);
-  assert.ok(RV.heat('ORBIT', Array.from({ length: 40 }, () => h('busted', 1)), now) <= 3);
+  const now = Date.now(), d = 864e5, h = (outcome, ago) => ({ rival: 'HARLOW', outcome, choice: 'bluff', at: now - ago * d });
+  assert.equal(RV.heat('HARLOW', [], now), 0); assert.ok(!RV.memoryLine('HARLOW', [], now)); assert.ok(!RV.memoryLine('ROURKE', [h('busted', 1)], now));
+  const one = RV.memoryLine('HARLOW', [h('busted', 1), h('busted', 1)], now); assert.ok(one); assert.ok(RV.heat('HARLOW', [h('busted', 1), h('busted', 1)], now) > 0);
+  assert.ok(RV.heat('HARLOW', Array.from({ length: 40 }, () => h('busted', 1)), now) <= 3);
 });

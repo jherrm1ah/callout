@@ -45,7 +45,7 @@
   }
 
   // ------------------------------------------------------------------ your slipstream
-  const css = document.createElement('style'); css.textContent = `#tow{position:absolute;left:50%;bottom:calc(16px + var(--b));transform:translateX(-50%);display:flex;align-items:center;gap:7px;background:#0b1220aa;border-radius:8px;padding:4px 10px;font-size:11px;font-weight:800;color:#fff;opacity:0;transition:opacity .2s;pointer-events:none;z-index:6}#tow i{display:block;width:54px;height:5px;border-radius:3px;background:#ffffff33;overflow:hidden}#tow i b{display:block;height:100%;width:0;background:#fff}`; document.head.appendChild(css);
+  const css = document.createElement('style'); css.textContent = `#tow{position:absolute;left:50%;bottom:calc(16px + var(--b));transform:translateX(-50%);display:flex;align-items:center;gap:7px;background:#121314aa;border-radius:8px;padding:4px 10px;font-size:11px;font-weight:800;color:#fff;opacity:0;transition:opacity .2s;pointer-events:none;z-index:6}#tow i{display:block;width:54px;height:5px;border-radius:3px;background:#ffffff33;overflow:hidden}#tow i b{display:block;height:100%;width:0;background:#fff}`; document.head.appendChild(css);
   const pill = document.createElement('div'); pill.id = 'tow'; pill.innerHTML = 'SLIPSTREAM<i><b></b></i>'; $('stage').appendChild(pill); const fill = pill.querySelector('b');
   function slip(dt) {
     if (!mate() || time < .5) { tow = 0; window.TOW = 1; return; }

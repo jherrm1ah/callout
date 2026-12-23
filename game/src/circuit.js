@@ -39,7 +39,7 @@
     g.font = 'italic 900 40px sans-serif'; g.fillText('RIFT3', 128, 56);
     g.font = '700 16px sans-serif'; g.fillText('LIVE TIMING', 128, 80);
     const lap = Math.max(1, Math.min(LAPS, typeof lapN === 'number' ? lapN : 1));
-    g.fillStyle = done ? '#fff' : lap === LAPS ? '#ffd23a' : '#9fd0ff';
+    g.fillStyle = done ? '#fff' : lap === LAPS ? '#ffd23a' : '#dfe2e6';
     g.font = '800 34px sans-serif';
     g.fillText(done ? 'FINISH' : !run ? 'GRID' : lap === LAPS ? 'FINAL LAP' : `LAP ${lap}/${LAPS}`, 128, 140);
     // order by distance covered; gaps in seconds at the leader's pace

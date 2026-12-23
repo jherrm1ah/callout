@@ -10,7 +10,7 @@
   const BANKS = [[.46, 1], [.93, -1]];                                      // where on the lap, and which side (+ is left)
   const $e = (t, h) => { const e = document.createElement(t); if (h) e.innerHTML = h; return e; }, esc = (s) => String(s).replace(/[&<>"]/g, ''), cash = (n) => '$' + Math.round(n).toLocaleString('en-US');
   const css = $e('style'); css.textContent = `#csh{position:absolute;inset:0;z-index:4;pointer-events:none;display:none;font-family:Inter,system-ui,sans-serif;color:#fff}
-#csh .p{position:absolute;left:calc(50% - 22px);top:calc(74px + var(--t));transform:translateX(-50%);display:flex;gap:14px;align-items:center;background:#0b1220aa;border-radius:9px;padding:5px 12px;white-space:nowrap}
+#csh .p{position:absolute;left:calc(50% - 22px);top:calc(74px + var(--t));transform:translateX(-50%);display:flex;gap:14px;align-items:center;background:#121314aa;border-radius:9px;padding:5px 12px;white-space:nowrap}
 #csh .n{font-size:16px;font-weight:900;line-height:1;text-align:center;font-variant-numeric:tabular-nums;min-width:52px}#csh .n small{display:block;position:static;margin:3px 0 0;font-size:8px;letter-spacing:1px;opacity:.75;font-weight:800}
 #csh .on{color:#4dff88}#csh .m{position:absolute;left:0;right:0;top:30%;text-align:center;font-size:26px;font-weight:900;font-style:italic;text-shadow:0 2px 10px #000;opacity:0;transition:opacity .25s}#csh .m small{display:block;position:static;max-width:none;margin:2px 0 0;font-size:13px;font-style:normal;font-weight:700}
 body.cash-run #pmx{display:none!important}`; document.head.appendChild(css);

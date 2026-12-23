@@ -67,7 +67,7 @@ body.touchui #gauge{right:calc(150px + var(--r));width:136px;height:136px;bottom
     // boost arc (nitro) and tyre temperature on the lower bezel
     c.lineWidth = 3; c.strokeStyle = 'rgba(255,255,255,.12)';
     c.beginPath(); c.arc(cx, cy, r + 12, Math.PI * .62, Math.PI * .38, true); c.stroke();
-    c.strokeStyle = '#5fd0ff';
+    c.strokeStyle = '#ffffff';
     if (nit > .01) { c.beginPath(); c.arc(cx, cy, r + 12, Math.PI * .62, Math.PI * .62 - Math.PI * .24 * Math.min(1, nit), true); c.stroke(); }
     if (tyre != null) {
       const col = tyre < 70 ? '#7fb7ff' : tyre > 110 ? '#ff7a5a' : '#9be59b';

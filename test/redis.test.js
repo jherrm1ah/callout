@@ -43,7 +43,7 @@ test('two instances share calls, limits and revocations through Redis', { skip: 
 
     await post(A, '/api/verify/start', { phone: '+15551230001' });
     const { token } = await (await post(B, '/api/verify/check', { phone: '+15551230001', code: '123456' })).json();
-    const v = await (await post(A, '/api/callout', { rival: 'ORBIT' }, token)).json();
+    const v = await (await post(A, '/api/callout', { rival: 'HARLOW' }, token)).json();
     assert.strictEqual(v.status, 'dialing');
 
     // cooldown is shared: the other instance refuses a second call
@@ -72,7 +72,7 @@ test('two instances share calls, limits and revocations through Redis', { skip: 
 
     // the rival's memory of the call, written by B's relay, is read on A
     const me = await (await fetch(`${A.base}/api/me`, { headers: { Authorization: 'Bearer ' + token } })).json();
-    assert.strictEqual(me.record.ORBIT.calls, 1);
+    assert.strictEqual(me.record.HARLOW.calls, 1);
 
     // a revocation on B applies on A
     assert.strictEqual((await post(B, '/api/forget', {}, token)).status, 200);

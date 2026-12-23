@@ -10,7 +10,7 @@
   const myId = () => { let id = load('apex-id'); if (!/^[\w-]{16,64}$/.test(id || '')) { id = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join(''); save('apex-id', id); } return id; };
 
   // ------------------------------------------------------------------ the see-through car
-  const skins = {}, glow = new X.MeshLambertMaterial({ color: 0x4dd8ff, emissive: 0x18a8e0, transparent: true, opacity: .62 });
+  const skins = {}, glow = new X.MeshLambertMaterial({ color: 0xffffff, emissive: 0x8d9298, transparent: true, opacity: .62 });
   function body(id) {
     if (id !== 'concept' && !CARLAB.SPEC[id]) id = 'concept'; if (skins[id]) return skins[id];
     const b = { g: new X.Group(), ws: [], skin: null }; try { CARLAB.skinBot(b, id); } catch (e) { console.warn('ghost car', e); }
@@ -83,7 +83,7 @@
   const wire = () => { const i = pg.el.querySelector('[data-n]'); if (i) { i.onchange = () => { save('apex-name', G.cleanName(i.value)); i.value = myName(); }; for (const ev of ['keydown', 'keyup']) i.addEventListener(ev, (e) => e.stopPropagation()); } };
   const go = (o) => { const i = pg.el.querySelector('[data-n]'); if (i) save('apex-name', G.cleanName(i.value)); pg.shut(); setTimeout(() => MODES.start(def(o)), 30); };
   function open() {
-    const S2 = sent.map((s, i) => { const g = G.decode(s.g); return `<div class="hl r" style="border-top:1px solid #4dd8ff88"><span><b>${esc(g.name)}</b> · ${G.TRACKS[g.map].n}<br><i>${G.clock(g.ms)} in the ${esc(CN[g.car] || CN.concept)}${s.beat ? ' · you beat it' : ''}</i></span><button data-del="${i}" aria-label="Remove">✕</button><button class="on" data-s="${i}">Race it</button></div>`; }).join('');
+    const S2 = sent.map((s, i) => { const g = G.decode(s.g); return `<div class="hl r" style="border-top:1px solid #ffffff66"><span><b>${esc(g.name)}</b> · ${G.TRACKS[g.map].n}<br><i>${G.clock(g.ms)} in the ${esc(CN[g.car] || CN.concept)}${s.beat ? ' · you beat it' : ''}</i></span><button data-del="${i}" aria-label="Remove">✕</button><button class="on" data-s="${i}">Race it</button></div>`; }).join('');
     pg.open(`<div class="top"><b>Time Trial</b>${nameBox()}<button data-x>Close</button></div><p>Three laps alone against the ghost of your best lap. Send a lap to a friend and they race your ghost, whenever they like.</p>${S2}
       ${G.TRACKS.map((t, i) => { const b = bestOf(i); return `<div class="r"><span>${t.n}<br><i>${b ? 'Your best ' + G.clock(b.ms) : 'No lap yet'}</i></span>${b ? `<button data-send="${i}">Send</button>` : ''}<button class="on" data-t="${i}">Race</button></div>`; }).join('')}`); wire();
     pg.el.querySelectorAll('[data-t]').forEach((b) => { b.onclick = () => go({ map: +b.dataset.t, from: 'best' }); });

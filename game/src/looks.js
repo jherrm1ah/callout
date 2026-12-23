@@ -20,7 +20,7 @@
 
   // ---- the Car Concept is a scanned model: give its paint the same livery shader as the others
   function ownPaint(P) {
-    const U = { liv: { value: 1 }, livC: { value: new X.Color(.01, .06, .35) } }; P.m.updateMatrixWorld(true); P.m.userData.U = U;
+    const U = { liv: { value: 1 }, livC: { value: new X.Color(.42, .008, .006) } }; P.m.updateMatrixWorld(true); P.m.userData.U = U;
     const par = P.m.parent ? P.m.parent.matrixWorld.clone().invert() : new X.Matrix4();
     P.m.traverse((o) => {
       if (!o.isMesh || !o.material || !/^Paint 1/.test(o.material.name)) return;
@@ -46,7 +46,7 @@
     const U = t.m.userData.U, con = t.id === 'concept', i = L[k] | 0;
     if (k === 'Livery' || k === 'LiveryCol') {
       if (!U) return; const l = L.Livery | 0; U.liv.value = l === 0 ? (con ? 1 : 0) : l - 1;
-      if (con && l === 0) U.livC.value.setRGB(.01, .06, .35); else U.livC.value.set((OPT.LiveryCol[L.LiveryCol | 0] || OPT.LiveryCol[0])[1]);
+      if (con && l === 0) U.livC.value.setRGB(.42, .008, .006); else U.livC.value.set((OPT.LiveryCol[L.LiveryCol | 0] || OPT.LiveryCol[0])[1]);
     }
     if (k === 'Aero') { if (con && i && t.m.userData.lateAero) t.m.userData.lateAero(); const f = t.m.userData.aero; if (f && t.m.userData.aeroK !== i) { t.m.userData.aeroK = i; f(AEROS[i]); } }
     if (k === 'Wheels' && t.m.userData.whK !== i && (i || t.m.userData.whK)) {
@@ -103,7 +103,7 @@
 
   // ---- garage extras that are not swatches: called by gDraw with its element helpers
   function panel(tab, E, R0, BT, lab) {
-    const inp = 'box-sizing:border-box;background:#0b1220;border:1px solid #fff4;border-radius:6px;color:#fff;';
+    const inp = 'box-sizing:border-box;background:#121314;border:1px solid #fff4;border-radius:6px;color:#fff;';
     if (tab === 'Paint') {
       const r = E('div', 'display:flex;gap:6px;align-items:center;margin-top:8px', null, R0), c = E('input', inp + 'width:44px;height:26px;padding:2px', null, r); c.type = 'color'; c.value = '#' + (cfg.hex != null ? cfg.hex : 0x38f2c8).toString(16).padStart(6, '0'); c.title = 'Pick any colour';
       E('span', 'font-size:11px;opacity:.8;flex:1', 'Any colour', r); c.oninput = () => { cfg.hex = parseInt(c.value.slice(1), 16); cfg.Paint = CUSTOM; apply('Paint'); store(); }; c.onchange = () => gDraw();

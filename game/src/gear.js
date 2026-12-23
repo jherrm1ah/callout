@@ -8,8 +8,8 @@
   const X = THREE, V3 = X.Vector3, PI = Math.PI, LAB = window.CARLAB;
   let MT = null;
   const std = (o) => new X.MeshStandardMaterial(o);
-  function hazard() { const c = document.createElement('canvas'); c.width = 128; c.height = 32; const g = c.getContext('2d'); g.fillStyle = '#17181b'; g.fillRect(0, 0, 128, 32); g.fillStyle = '#e8a317'; for (let i = -1; i < 5; i++) { g.beginPath(); g.moveTo(i * 32, 32); g.lineTo(i * 32 + 16, 32); g.lineTo(i * 32 + 32, 0); g.lineTo(i * 32 + 16, 0); g.fill(); } const t = new X.CanvasTexture(c); t.encoding = X.sRGBEncoding; t.wrapS = X.RepeatWrapping; return t; }
-  const mats = () => MT || (MT = { steel: std({ color: 0x6d747e, metalness: .85, roughness: .38, side: X.DoubleSide }), dark: std({ color: 0x24272c, metalness: .7, roughness: .45 }), bolt: std({ color: 0xb9bec6, metalness: 1, roughness: .25 }), red: std({ color: 0xc02a14, metalness: .3, roughness: .4 }), haz: std({ map: hazard(), metalness: .3, roughness: .5 }), blue: std({ color: 0x0a2036, emissive: 0x0f6cff, emissiveIntensity: 1.5, roughness: .3 }) });
+  function hazard() { const c = document.createElement('canvas'); c.width = 128; c.height = 32; const g = c.getContext('2d'); g.fillStyle = '#18191a'; g.fillRect(0, 0, 128, 32); g.fillStyle = '#e8a317'; for (let i = -1; i < 5; i++) { g.beginPath(); g.moveTo(i * 32, 32); g.lineTo(i * 32 + 16, 32); g.lineTo(i * 32 + 32, 0); g.lineTo(i * 32 + 16, 0); g.fill(); } const t = new X.CanvasTexture(c); t.encoding = X.sRGBEncoding; t.wrapS = X.RepeatWrapping; return t; }
+  const mats = () => MT || (MT = { steel: std({ color: 0x6d747e, metalness: .85, roughness: .38, side: X.DoubleSide }), dark: std({ color: 0x24272c, metalness: .7, roughness: .45 }), bolt: std({ color: 0xb9bec6, metalness: 1, roughness: .25 }), red: std({ color: 0xc02a14, metalness: .3, roughness: .4 }), haz: std({ map: hazard(), metalness: .3, roughness: .5 }), blue: std({ color: 0x22262b, emissive: 0xc8dcf0, emissiveIntensity: 1.5, roughness: .3 }) });
 
   // Surface of each car in car space, cached per point.
   const probes = {};

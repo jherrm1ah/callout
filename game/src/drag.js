@@ -3,7 +3,7 @@
 // Rivals are timed against what your own car can do, so every car gets a fair race.
 (() => {
   if (!window.MODES || !window.callout) return;
-  const X = THREE, CO = window.callout, FOOT = 402.3, S0 = 458, SIDE = 3.4, NAMES5 = ['NEONDAY', 'FRACTAL', 'KADA', 'ORBIT', 'VOLT'], PACE = { NEONDAY: 1.015, FRACTAL: .985, KADA: .96, ORBIT: .943, VOLT: .927 };
+  const X = THREE, CO = window.callout, FOOT = 402.3, S0 = 458, SIDE = 3.4, NAMES5 = window.CALLOUT_RIVALS.FIVE, PACE = { MERCER: 1.015, BRANDT: .985, COLE: .96, HARLOW: .943, ROURKE: .927 };
   const st = (() => { try { const s = JSON.parse(load('apex-drag') || '{}'); return { beat: Math.max(0, Math.min(5, s.beat | 0)), best: s.best && typeof s.best === 'object' ? s.best : {} }; } catch (e) { return { beat: 0, best: {} }; } })();
   const GREEN = [7050, 7900], HOLD = [4300, 6100]; let M = null, set = null, def = null;
 
@@ -21,14 +21,14 @@
     const white = new X.MeshBasicMaterial({ color: 0xe9edf2 }), steel = new X.MeshStandardMaterial({ color: 0x23272e, metalness: .6, roughness: .4 }), flat = (w, l, m) => { const q = new X.Mesh(new X.PlaneGeometry(w, l).rotateX(-Math.PI / 2), m); q.receiveShadow = true; const g = new X.Group(); g.add(q); return g; };
     put(flat(14, .35, white), 2.6, 0, .035); for (let d = 14; d < FOOT; d += 14) put(flat(.16, 7, white), d, 0, .034);
     const c = document.createElement('canvas'); c.width = 256; c.height = 32; const g = c.getContext('2d'); for (let i = 0; i < 32; i++) for (let j = 0; j < 4; j++) { g.fillStyle = (i + j) % 2 ? '#111' : '#eee'; g.fillRect(i * 8, j * 8, 8, 8); } put(flat(16, 2, new X.MeshBasicMaterial({ map: new X.CanvasTexture(c) })), FOOT, 0, .036);
-    const s = document.createElement('canvas'); s.width = 1024; s.height = 96; const k = s.getContext('2d'); k.fillStyle = '#0b1220'; k.fillRect(0, 0, 1024, 96); k.fillStyle = '#fff'; k.font = 'italic 900 62px Inter,sans-serif'; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText('FINISH   402 m', 512, 50);
+    const s = document.createElement('canvas'); s.width = 1024; s.height = 96; const k = s.getContext('2d'); k.fillStyle = '#121314'; k.fillRect(0, 0, 1024, 96); k.fillStyle = '#fff'; k.font = 'italic 900 62px Inter,sans-serif'; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText('FINISH   402 m', 512, 50);
     const arch = new X.Group(), sign2 = new X.Mesh(new X.PlaneGeometry(19, 1.8), new X.MeshBasicMaterial({ map: new X.CanvasTexture(s) })); sign2.rotation.y = Math.PI; sign2.position.set(0, 7, -.32); arch.add(sign2); const beam2 = new X.Mesh(new X.BoxGeometry(23, 2, .6), steel); beam2.position.y = 7; arch.add(beam2); for (const e of [-1, 1]) { const p = new X.Mesh(new X.BoxGeometry(.5, 8, .5), steel); p.position.set(e * 11.4, 4, 0); arch.add(p); } put(arch, FOOT, 0, 0);
     const tree = new X.Group(), post = new X.Mesh(new X.BoxGeometry(.34, 2.3, .22), steel); post.position.y = 1.5; tree.add(post); set.lamps = [0xffb020, 0xffb020, 0xffb020, 0x35ff6a].map((col, i) => { const b = new X.Mesh(new X.SphereGeometry(.12, 12, 8), new X.MeshBasicMaterial({ color: 0x1a1a1a })); b.position.set(0, 2.45 - i * .42, -.12); b.userData.on = col; tree.add(b); return b; }); put(tree, 9, 0, 0);
   }
 
   // ------------------------------------------------------------------ rev bar and the shift button
-  const css = document.createElement('style'); css.textContent = `#dgb{position:absolute;left:50%;top:calc(118px + var(--t));transform:translateX(-50%);width:min(340px,46%);height:20px;border-radius:7px;background:#0b1220d0;border:1px solid #fff3;display:none;pointer-events:none;z-index:5;overflow:hidden}#dgb i{position:absolute;top:0;bottom:0;background:#38d96b}#dgb u{position:absolute;top:0;bottom:0;right:0;width:2%;background:#ff3b30}#dgb b{position:absolute;top:-1px;bottom:-1px;left:0;width:4px;background:#fff;border-radius:2px;will-change:transform}
-#dgs{position:absolute;left:calc(18px + var(--l));bottom:calc(16px + var(--b));width:132px;height:112px;border-radius:18px;border:2px solid #fff6;background:#0b1220b8;color:#fff;font-size:24px;font-weight:900;font-style:italic;display:none;z-index:6;padding:0;touch-action:none}#dgs small{display:block;font-size:11px;font-style:normal;font-weight:600;opacity:.8}#dgs.now{background:#38d96b;border-color:#fff;color:#062a12}
+  const css = document.createElement('style'); css.textContent = `#dgb{position:absolute;left:50%;top:calc(118px + var(--t));transform:translateX(-50%);width:min(340px,46%);height:20px;border-radius:7px;background:#121314d0;border:1px solid #fff3;display:none;pointer-events:none;z-index:5;overflow:hidden}#dgb i{position:absolute;top:0;bottom:0;background:#38d96b}#dgb u{position:absolute;top:0;bottom:0;right:0;width:2%;background:#ff3b30}#dgb b{position:absolute;top:-1px;bottom:-1px;left:0;width:4px;background:#fff;border-radius:2px;will-change:transform}
+#dgs{position:absolute;left:calc(18px + var(--l));bottom:calc(16px + var(--b));width:132px;height:112px;border-radius:18px;border:2px solid #fff6;background:#121314b8;color:#fff;font-size:24px;font-weight:900;font-style:italic;display:none;z-index:6;padding:0;touch-action:none}#dgs small{display:block;font-size:11px;font-style:normal;font-weight:600;opacity:.8}#dgs.now{background:#38d96b;border-color:#fff;color:#062a12}
 body.drag-on #dgb,body.drag-on #dgs{display:block}body.drag-on #mpop{top:calc(150px + var(--t))}body.drag-on [data-k]:not([data-k=up]),body.drag-on #gbox,body.drag-on #coCall,body.drag-on #cl,body.drag-on #slide{display:none!important}body.res-on #dgb,body.res-on #dgs{display:none!important}`; document.head.appendChild(css);
   const bar = document.createElement('div'); bar.id = 'dgb'; bar.innerHTML = '<i></i><u></u><b></b>'; const btnS = document.createElement('button'); btnS.id = 'dgs'; btnS.innerHTML = 'SHIFT<small></small>'; $('stage').append(bar, btnS); btnS.querySelector('small').textContent = touch ? 'in the green' : 'Space or E, in the green';
   const [zone, , needle] = bar.children; let shown = '';
@@ -80,6 +80,6 @@ body.drag-on #dgb,body.drag-on #dgs{display:block}body.drag-on #mpop{top:calc(15
       dial();
     } requestAnimationFrame(frame);
   })();
-  MODES.extra.push(() => ['Drag Race', st.beat < 5 ? `A quarter mile. Shift in the green. Next up: ${NAMES5[st.beat]}.` : 'A quarter mile. You have beaten all five. Go for your best time.', '1 VS 1  |  402 METRES', () => start()]);
+  MODES.extra.push(() => ['Drag Race', st.beat < 5 ? `A quarter mile. Shift in the green. Next up: ${CO.full(NAMES5[st.beat])}.` : 'A quarter mile. You have beaten all five. Go for your best time.', '1 VS 1  |  402 METRES', () => start()]);
   window.DRAG = { start, bench, get state() { return M; }, st, GREEN, HOLD };
 })();

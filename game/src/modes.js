@@ -39,11 +39,11 @@
   (function watch() { if (M && garage) end(); requestAnimationFrame(watch); })();
 
   // ---- small helpers the modes share ---------------------------------------------------------
-  const css = document.createElement('style'); css.textContent = `#mhud{position:absolute;left:50%;top:calc(66px + var(--t));transform:translateX(-50%);display:none;align-items:center;gap:14px;padding:6px 14px;border-radius:10px;background:#0b1220c0;pointer-events:none;white-space:nowrap;font-variant-numeric:tabular-nums;z-index:4;text-align:center}
+  const css = document.createElement('style'); css.textContent = `#mhud{position:absolute;left:50%;top:calc(66px + var(--t));transform:translateX(-50%);display:none;align-items:center;gap:14px;padding:6px 14px;border-radius:10px;background:#121314c0;pointer-events:none;white-space:nowrap;font-variant-numeric:tabular-nums;z-index:4;text-align:center}
 #mhud div{line-height:1.1}#mhud b{display:block;font-size:19px;font-weight:900;font-style:italic}#mhud small{font-size:9px;letter-spacing:1px;opacity:.75}#mpop{position:absolute;left:50%;top:max(30%,calc(124px + var(--t)));transform:translateX(-50%);text-align:center;font-size:26px;font-weight:900;font-style:italic;text-shadow:0 2px 12px #000;pointer-events:none;opacity:0;transition:opacity .25s;z-index:6;white-space:nowrap}#mpop small{display:block;font-size:13px;font-weight:600;font-style:normal;opacity:.9}
-body.res-on #mtoast{bottom:auto!important;top:calc(14px + var(--t))}body.solo #hPos{display:none!important}#rs .bt button{white-space:nowrap}.mpage{position:absolute;inset:0;z-index:95;display:none;align-items:center;justify-content:center;background:#050a14e0;pointer-events:auto}.mpage>div{width:min(620px,calc(100% - 24px));max-height:calc(100% - 16px);overflow:auto;box-sizing:border-box;background:#0f1a2c;border:1px solid #fff2;border-radius:16px;padding:12px 14px}
+body.res-on #mtoast{bottom:auto!important;top:calc(14px + var(--t))}body.solo #hPos{display:none!important}#rs .bt button{white-space:nowrap}.mpage{position:absolute;inset:0;z-index:95;display:none;align-items:center;justify-content:center;background:#0a0b0ce0;pointer-events:auto}.mpage>div{width:min(620px,calc(100% - 24px));max-height:calc(100% - 16px);overflow:auto;box-sizing:border-box;background:#191a1b;border:1px solid #fff2;border-radius:16px;padding:12px 14px}
 .mpage .top{display:flex;align-items:center;justify-content:space-between;gap:10px}.mpage .top b{font-size:18px}.mpage p{margin:4px 0 8px;font-size:12px;opacity:.8;font-weight:500;line-height:1.4}.mpage .r{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid #fff1;font-size:13px}.mpage .r>span{flex:1;line-height:1.25}.mpage .r i{font-style:normal;opacity:.7;font-size:11px}.mpage .r em{font-style:normal;font-variant-numeric:tabular-nums}
-.mpage button{padding:8px 14px;border-radius:9px;margin:0}.mpage button.on{background:#fff;color:#0b1220;border-color:#fff}.mpage .hl{border:1px solid #4dd8ff88;border-radius:10px;padding:8px 10px;margin:4px 0 8px;background:#4dd8ff14}.mpage .me{color:#4dd8ff}.mpage input{width:130px;box-sizing:border-box;padding:7px 9px;border-radius:8px;border:1px solid #fff3;background:#0a1220;color:#fff;font:inherit;user-select:text;-webkit-user-select:text}`; document.head.appendChild(css);
+.mpage button{padding:8px 14px;border-radius:9px;margin:0}.mpage button.on{background:#fff;color:#121314;border-color:#fff}.mpage .hl{border:1px solid #ffffff77;border-radius:10px;padding:8px 10px;margin:4px 0 8px;background:#ffffff12}.mpage .me{color:#ffd23a}.mpage input{width:130px;box-sizing:border-box;padding:7px 9px;border-radius:8px;border:1px solid #fff3;background:#111213;color:#fff;font:inherit;user-select:text;-webkit-user-select:text}`; document.head.appendChild(css);
   const stage = $('stage'), hudE = document.createElement('div'), pop = document.createElement('div'); hudE.id = 'mhud'; pop.id = 'mpop'; stage.append(hudE, pop);
   let popT = 0, cells = '';
   const say = (t, sub, col, ms) => { pop.textContent = t; if (sub) { const s = document.createElement('small'); s.textContent = sub; pop.appendChild(s); } pop.style.color = col || '#fff'; pop.style.opacity = 1; clearTimeout(popT); popT = setTimeout(() => { pop.style.opacity = 0; }, ms || 1500); };
@@ -70,22 +70,22 @@ body.res-on #mtoast{bottom:auto!important;top:calc(14px + var(--t))}body.solo #h
     },
     end() { ALL.forEach((b) => { b.gr = 0; }); },
     pay: (won, place) => place === 1 ? 500 : 250,
-    sub: () => 'One lap against ORBIT',
-    result: (place) => ({ title: place === 1 ? 'You beat ORBIT' : 'ORBIT got there first' }),
+    sub: () => 'One lap against HARLOW',
+    result: (place) => ({ title: place === 1 ? 'You beat HARLOW' : 'HARLOW got there first' }),
   };
   const fresh = () => prof.races === 0;
 
   // ---- events page --------------------------------------------------------------------------
   const extra = [];
   /** The tabs of the Events page, and the cards on each in the order they are shown. f == null shows a locked card. */
-  const groups = { Races: ['Career', 'Circuit Race', 'Grand Prix', 'Time Trial', 'Quick Race'], Rivals: ['Call a Rival', 'Two-Car Duel', 'Drag Race', 'Boss: OMEN'], Action: ['Gun Race', 'Stadium Battle', 'Police Chase', 'Highway Battle'] };
+  const groups = { Races: ['Career', 'Circuit Race', 'Grand Prix', 'Time Trial', 'Quick Race'], Rivals: ['Call a Rival', 'Two-Car Duel', 'Drag Race', 'Boss: KANE'], Action: ['Gun Race', 'Stadium Battle', 'Police Chase', 'Highway Battle'] };
   function cards(base, tab) {
     const all = new Map(base.map((c) => [c[0], c])); all.set('Quick Race', ['Quick Race', 'One lap, one rival, about a minute. The phone rings halfway.', '1 VS 1  |  1 LAP', () => start(FIRST)]);
     for (const f of extra) { const c = f(); all.set(c[0], c); }
     return groups[tab].filter((n) => all.has(n)).map((n) => all.get(n));
   }
 
-  const toastE = document.createElement('div'); toastE.className = 'keep'; toastE.id = 'mtoast'; toastE.style.cssText = 'position:absolute;left:50%;bottom:calc(22px + var(--b));transform:translateX(-50%);background:#fff;color:#0b1220;border-radius:10px;padding:9px 16px;font-weight:800;font-size:13px;z-index:96;display:none;pointer-events:none;white-space:nowrap'; stage.appendChild(toastE);
+  const toastE = document.createElement('div'); toastE.className = 'keep'; toastE.id = 'mtoast'; toastE.style.cssText = 'position:absolute;left:50%;bottom:calc(22px + var(--b));transform:translateX(-50%);background:#fff;color:#121314;border-radius:10px;padding:9px 16px;font-weight:800;font-size:13px;z-index:96;display:none;pointer-events:none;white-space:nowrap'; stage.appendChild(toastE);
   let toastT = 0; const toast = (t, ms) => { toastE.textContent = t; toastE.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => { toastE.style.display = 'none'; }, ms || 2600); };
   // What happened, for whoever keeps score (missions.js, career.js). count('near') while driving; 'finish' once per race.
   const ears = []; const count1 = (what, info) => { for (const f of ears) try { f(what, info || {}); } catch (e) { console.warn('listener', e); } };

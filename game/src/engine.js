@@ -88,7 +88,7 @@
 
   // Toast for car swaps and upgrades, so the player knows the sound changed.
   const toast = document.createElement('div');
-  toast.style.cssText = 'position:absolute;left:50%;top:18%;transform:translateX(-50%);padding:10px 18px;border-radius:10px;background:#0b1220d8;color:#eef2f7;font:600 14px Inter,system-ui,sans-serif;letter-spacing:.02em;pointer-events:none;opacity:0;transition:opacity .4s;z-index:40;text-align:center';
+  toast.style.cssText = 'position:absolute;left:50%;top:18%;transform:translateX(-50%);padding:10px 18px;border-radius:10px;background:#121314d8;color:#f2f3f5;font:600 14px Inter,system-ui,sans-serif;letter-spacing:.02em;pointer-events:none;opacity:0;transition:opacity .4s;z-index:40;text-align:center';
   (document.getElementById('stage') || document.body).appendChild(toast);
   let toastT = 0;
   function say(html) { toast.innerHTML = html; toast.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => toast.style.opacity = 0, 2600); }
@@ -185,7 +185,6 @@
   // Rival engines: each rival car is a positioned sound source with its own
   // engine, distance falloff, Doppler pitch shift as it passes, a tyre and
   // wind rush up close, and lift-off pops when it brakes for a corner.
-  const RIVAL_CAR = { NEONDAY: 'b8k', FRACTAL: 'auron', KADA: 'b8v', ORBIT: 'veyronis', VOLT: 'b8z' };
   const SHIFT = [0, 14, 24, 34, 45, 57, 70, 999]; // m/s at which a rival changes gear
   const rv = new Map();
   let lastT = 0, lp = null;
@@ -193,7 +192,7 @@
 
   function rivalVoice(b, idx) {
     const { A, gain, filt, nb } = V;
-    const name = (g('names', [])[idx]) || '', p = voiceFor(b.car || RIVAL_CAR[name] || FALLBACK[idx % FALLBACK.length]);
+    const name = (g('names', [])[idx]) || '', p = voiceFor(b.car || window.CALLOUT_RIVALS.who(name).car || FALLBACK[idx % FALLBACK.length]);
     const pan = A.createPanner();
     Object.assign(pan, { panningModel: g('touch', false) ? 'equalpower' : 'HRTF', distanceModel: 'inverse', refDistance: 5, maxDistance: 600, rolloffFactor: 1.4 });
     pan.connect(V.cabin);
@@ -295,5 +294,5 @@
   const orig = sound;
   sound = function () { orig.apply(this, arguments); try { drive(); } catch (err) { if (!window.__engErr) { window.__engErr = err; console.warn('engine voice', err); } } };
 
-  window.engineVoice = { VOICES, voiceFor, RIVAL_CAR, get graph() { return V; }, get rivals() { return rv; }, say };
+  window.engineVoice = { VOICES, voiceFor, get graph() { return V; }, get rivals() { return rv; }, say };
 })();

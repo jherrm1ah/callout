@@ -21,7 +21,7 @@
     grid: [9.6, 3.2, -3.2, -9.6],                                            // four cars to a row
     sites: [{ k: 'jump', u: .425, o: 10.9, w: 2.8 }, { k: 'jump', u: .72, o: -10.9, w: 2.8 }],
   });
-  const EXTRA = [['BLITZ', 'fiend', 0xd7263d], ['RAZOR', 'razor', 0xf2f4f7], ['COMET', 'kestrel', 0x1b6ef3], ['NOVA', 'mantis', 0x7ed321], ['TITAN', 'brute', 0x22262d], ['ECHO', 'vanta', 0x8a8f98], ['JINX', 'b8v', 0xe64fb2], ['DUSK', 'auron', 0x5b3fc4], ['HEX', 'b8z', 0x0f8f8a], ['FLINT', 'veyronis', 0xf2b705]];
+  const EXTRA = [['VOSS', 'fiend', 0xd7263d], ['CALDER', 'razor', 0xf2f4f7], ['OKORO', 'kestrel', 0x2f6f4f], ['REYES', 'mantis', 0x7ed321], ['STRAND', 'brute', 0x22262d], ['IBARRA', 'vanta', 0x8a8f98], ['HOLT', 'b8v', 0xc9a227], ['MARLOW', 'auron', 0x3b3f46], ['FINCH', 'b8z', 0x0f8f8a], ['ASHBY', 'veyronis', 0xf2b705]];
   // Slower cars at the front, quicker ones just ahead of you at the back, and the five you know spread among them.
   const ORDER = [5, 0, 6, 7, 1, 8, 9, 2, 10, 11, 3, 12, 13, 4, 14], TOPS = ORDER.map((_, i) => 48 + i * .7);
   const PAY = [950, 820, 720, 640, 570, 510, 460, 420, 380, 350, 320, 290, 260, 240, 220, 200];

@@ -7,7 +7,7 @@
   const X = THREE, PI = Math.PI, V3 = X.Vector3, ang = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 
   // ------------------------------------------------------------------ model
-  const HUE = { gun: 0x3b4149, dark: 0x15171a, steel: 0xa3abb5, white: 0xe8ecf2, brass: 0xc7953a, lens: 0x4fd0ff, red: 0xb3261e, blue: 0x4a525c };
+  const HUE = { gun: 0x3b4149, dark: 0x15171a, steel: 0xa3abb5, white: 0xe8ecf2, brass: 0xc7953a, lens: 0xff5a3a, red: 0xb3261e, blue: 0x4a525c };
   function fuse(list) {                                                    // [geometry, colour] -> one mesh, colours in the vertices
     const P = [], N = [], C = [], col = new X.Color();
     for (const [g0, hue] of list) { const g = g0.index ? g0.toNonIndexed() : g0; col.setHex(HUE[hue]).convertSRGBToLinear(); const p = g.attributes.position, n = g.attributes.normal; for (let i = 0; i < p.count; i++) { P.push(p.getX(i), p.getY(i), p.getZ(i)); N.push(n.getX(i), n.getY(i), n.getZ(i)); C.push(col.r, col.g, col.b); } }

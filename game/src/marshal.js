@@ -42,7 +42,7 @@
   const NX = 15, NY = 10, W = .92, H = .62;
   function makeCloth() {
     const cv = document.createElement('canvas'); cv.width = 768; cv.height = 512; const c = cv.getContext('2d');
-    c.fillStyle = '#f1f1ee'; c.fillRect(0, 0, 768, 512); c.fillStyle = '#101114'; for (let i = 0; i < 9; i++) for (let j = 0; j < 6; j++) if ((i + j) % 2) c.fillRect(i * 85.33, j * 85.33, 85.6, 85.6);
+    c.fillStyle = '#f1f1ee'; c.fillRect(0, 0, 768, 512); c.fillStyle = '#111213'; for (let i = 0; i < 9; i++) for (let j = 0; j < 6; j++) if ((i + j) % 2) c.fillRect(i * 85.33, j * 85.33, 85.6, 85.6);
     c.globalAlpha = .07; for (let i = 0; i < 768; i += 3) { c.fillStyle = i % 2 ? '#fff' : '#000'; c.fillRect(i, 0, 1, 512); } for (let i = 0; i < 512; i += 3) { c.fillStyle = i % 2 ? '#fff' : '#000'; c.fillRect(0, i, 768, 1); }
     c.globalAlpha = .35; c.strokeStyle = '#555'; c.setLineDash([6, 4]); c.strokeRect(9, 9, 750, 494); c.globalAlpha = 1; c.setLineDash([]); c.fillStyle = '#e9e9e6'; c.fillRect(0, 0, 20, 512);
     const map = new X.CanvasTexture(cv); map.encoding = X.sRGBEncoding; map.anisotropy = 4;

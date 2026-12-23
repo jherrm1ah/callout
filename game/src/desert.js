@@ -45,7 +45,7 @@
   /** The walls inside: stone, and one row of signs that glows. */
   const inside = (lit) => pic(512, 512, (g, w, h) => {
     if (lit) { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); } else { const b = blocks(6, 4).image; g.drawImage(b, 0, 0); g.fillStyle = 'rgba(60,40,20,.2)'; g.fillRect(0, 0, w, h); }
-    for (const x of [w * .125, w * .875]) for (let k = 0; k < 6; k++) { g.save(); g.translate(x, (k + .5) * h / 6); g.rotate(x < w / 2 ? Math.PI / 2 : -Math.PI / 2); sign1(g, k * 4 + (x < w / 2 ? 0 : 2), 0, 0, 58, lit ? '#4dd8ff' : null); g.restore(); }
+    for (const x of [w * .125, w * .875]) for (let k = 0; k < 6; k++) { g.save(); g.translate(x, (k + .5) * h / 6); g.rotate(x < w / 2 ? Math.PI / 2 : -Math.PI / 2); sign1(g, k * 4 + (x < w / 2 ? 0 : 2), 0, 0, 58, lit ? '#ffc46a' : null); g.restore(); }
   });
   /** Sand: small ripples across the wind, seamless. */
   const sand = () => pic(512, 512, (g, w, h) => {
@@ -138,7 +138,7 @@
     const g = new X.Group(); g.position.set(C.x, C.y - .3, C.z); g.rotation.y = C.r; const gateW = HW + 1.6;
     g.add(new X.Mesh(pyramid(HALF, TALL, LAYERS, [gateW + 2, 13], 26), big));
     const house = join([-1, 1].flatMap((e) => [...[-1, 1].map((s) => slab(7.5, 17, 24, s * (gateW + 4), 0, e * (HALF + GATE - 11.6), .82, .94)), slab(2 * gateW + 9, 5.6, 22, 0, 9.4, e * (HALF + GATE - 11.6)), slab(2 * gateW + 21, 1.5, 25, 0, 17, e * (HALF + GATE - 11.6), 1.03, 1.03)]), 8); g.add(new X.Mesh(house, stone));
-    const sunM = new X.MeshBasicMaterial({ color: 0x4dd8ff, side: X.DoubleSide, toneMapped: false }), goldM = M({ color: 0xd8871c, metalness: .5, roughness: .35, emissive: 0xc06a10, emissiveIntensity: .3 }); for (const e of [-1, 1]) { const f = e * (HALF + GATE + .75); const disc = new X.Mesh(new X.CircleGeometry(1.35, 28), goldM); disc.position.set(0, 12.4, f); const halo = new X.Mesh(new X.RingGeometry(1.55, 1.75, 36), sunM); halo.position.copy(disc.position); g.add(disc, halo); for (const s of [-1, 1]) for (let k = 0; k < 4; k++) { const w = new X.Mesh(new X.PlaneGeometry(6.6 - k * 1.3, .34), k % 2 ? goldM : sunM); w.position.set(s * (2 + (6.6 - k * 1.3) / 2), 13.1 - k * .5, f); g.add(w); } }
+    const sunM = new X.MeshBasicMaterial({ color: 0xffb347, side: X.DoubleSide, toneMapped: false }), goldM = M({ color: 0xd8871c, metalness: .5, roughness: .35, emissive: 0xc06a10, emissiveIntensity: .3 }); for (const e of [-1, 1]) { const f = e * (HALF + GATE + .75); const disc = new X.Mesh(new X.CircleGeometry(1.35, 28), goldM); disc.position.set(0, 12.4, f); const halo = new X.Mesh(new X.RingGeometry(1.55, 1.75, 36), sunM); halo.position.copy(disc.position); g.add(disc, halo); for (const s of [-1, 1]) for (let k = 0; k < 4; k++) { const w = new X.Mesh(new X.PlaneGeometry(6.6 - k * 1.3, .34), k % 2 ? goldM : sunM); w.position.set(s * (2 + (6.6 - k * 1.3) / 2), 13.1 - k * .5, f); g.add(w); } }
     const tip = new X.Mesh(new X.ConeGeometry(4.6, 5.4, 4, 1).rotateY(Math.PI / 4), giant(M({ color: 0xffd27a, metalness: .5, roughness: .25, emissive: 0xffa040, emissiveIntensity: .8 }))); tip.position.y = TALL - .9; g.add(tip); S.add(g);
     for (const [o, h, t] of [[second, 78, 104], [third, 56, 74]]) { const m = new X.Mesh(pyramid(h, t, 30, null, 12), big); m.position.set(o.x, C.y - 2, o.z); m.rotation.y = C.r; S.add(m); }
 

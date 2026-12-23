@@ -15,13 +15,13 @@
     try { R.setPixelRatio(1); R.setSize(W, 860, false); cam.aspect = W / 860; cam.fov = 44; cam.updateProjectionMatrix(); R.render(S, cam); g.drawImage(gl, 0, 150, W, 860); } catch (e) { console.warn('picture', e); }
     R.setPixelRatio(was[2]); R.setSize(sz.x, sz.y, false); cam.aspect = was[0]; cam.fov = was[1]; cam.updateProjectionMatrix(); cam.position.copy(cp); cam.quaternion.copy(cq); cam.updateMatrixWorld(); hid.forEach((b) => { b.g.visible = true; });
     const fade = (y0, y1, a0, a1) => { const f = g.createLinearGradient(0, y0, 0, y1); f.addColorStop(0, `rgba(8,13,22,${a0})`); f.addColorStop(1, `rgba(8,13,22,${a1})`); g.fillStyle = f; g.fillRect(0, y0, W, y1 - y0); };
-    g.fillStyle = '#080d16'; g.fillRect(0, 0, W, 150); g.fillRect(0, 1008, W, H - 1008); fade(149, 330, 1, 0); fade(760, 1010, 0, 1);
+    g.fillStyle = '#0d0e0f'; g.fillRect(0, 0, W, 150); g.fillRect(0, 1008, W, H - 1008); fade(149, 330, 1, 0); fade(760, 1010, 0, 1);
     const F = (w, s, i) => `${i ? 'italic ' : ''}${w} ${s}px Inter,system-ui,sans-serif`, fit = (t, w, s, i, x0, y0, max) => { g.font = F(w, s, i); while (g.measureText(t).width > max && s > 20) g.font = F(w, s -= 3, i); g.fillText(t, x0, y0); };
     g.textBaseline = 'alphabetic'; g.fillStyle = '#fff'; g.font = F(900, 54, 1); g.fillText('RIFT3', 60, 100); g.textAlign = 'right'; g.font = F(700, 28); g.fillStyle = '#ffffffb0'; g.fillText(((MODES.on && MODES.on.name) || (duel ? 'Two-Car Duel' : 'Circuit Race')).toUpperCase(), W - 60, 96); g.textAlign = 'left';
     const big = res && res.badge || NTH[place] || 'P' + place, says = call(), track = (MAPS[MODES.mapNow()] || MAPS[0]).n;
     g.fillStyle = '#fff'; fit(big, 900, 190, 1, 56, 1010, 620); g.textAlign = 'right'; g.font = F(900, 46, 1); g.fillText(CN[curCar].toUpperCase(), W - 60, 950); g.font = F(600, 32); g.fillStyle = '#ffffffc0'; g.fillText(track, W - 60, 1000); g.textAlign = 'left';
     const clock = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, '0')}`, info = res && res.line || `Time ${clock(time)}` + (laps && laps.length > 1 ? `   Best lap ${clock(Math.min(...laps))}` : '');
-    g.fillStyle = '#4dd8ff'; g.fillRect(60, 1046, 90, 8); g.fillStyle = '#fff'; if (says) { fit(says, 900, 62, 1, 60, 1140, W - 120); g.fillStyle = '#ffffffc0'; fit(info, 600, 36, 0, 60, 1200, W - 120); } else fit(info, 900, 54, 1, 60, 1140, W - 120);
+    g.fillStyle = '#e0262b'; g.fillRect(60, 1046, 90, 8); g.fillStyle = '#fff'; if (says) { fit(says, 900, 62, 1, 60, 1140, W - 120); g.fillStyle = '#ffffffc0'; fit(info, 600, 36, 0, 60, 1200, W - 120); } else fit(info, 900, 54, 1, 60, 1140, W - 120);
     g.fillStyle = '#ffffff90'; g.font = F(600, 30); g.fillText('Your rival calls you. Call their bluff.', 60, 1290); g.textAlign = 'right'; g.fillStyle = '#fff'; g.fillText(location.host, W - 60, 1290); return { c, says: says || info };
   }
   function open(res, place, laps) {

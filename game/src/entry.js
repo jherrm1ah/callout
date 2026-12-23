@@ -12,12 +12,12 @@
 
   // Card art per track: sky gradient, accent, class tag, a line of character.
   const ART = [
-    { sky: ['#f7b267', '#3a6f8f', '#0b2236'], acc: '#ffd18a', cls: 'GT · CIRCUIT', sub: 'Coastal Paradise', tag: 'Fast sweepers by the sea' },
+    { sky: ['#f7b267', '#3a6f8f', '#1f2022'], acc: '#ffd18a', cls: 'GT · CIRCUIT', sub: 'Coastal Paradise', tag: 'Fast sweepers by the sea' },
     { sky: ['#ffcf8a', '#c4622d', '#2a1208'], acc: '#ffb35c', cls: 'SPEEDWAY', sub: 'Mesa Desert Oval', tag: 'Flat out, banked, unforgiving' },
-    { sky: ['#e8f3ff', '#6d93c4', '#14233b'], acc: '#cfe6ff', cls: 'MOUNTAIN', sub: 'Alpine Pass', tag: 'Hairpins, drops and thin air' },
-    { sky: ['#ff4fd8', '#3b1a6b', '#07040f'], acc: '#ff7be5', cls: 'STREET', sub: 'Tokyo Night Circuit', tag: 'Walls close, lights brighter' },
+    { sky: ['#f2f3f5', '#6d93c4', '#222325'], acc: '#e3e4e6', cls: 'MOUNTAIN', sub: 'Alpine Pass', tag: 'Hairpins, drops and thin air' },
+    { sky: ['#ffb56a', '#3d2a1d', '#0a0807'], acc: '#ffc98a', cls: 'STREET', sub: 'Tokyo Night Circuit', tag: 'Walls close, lights brighter' },
     { sky: ['#b7e08a', '#2f6a3a', '#08170d'], acc: '#a8f08a', cls: 'RALLY', sub: 'Redwood Forest Stage', tag: 'Gravel, roots and tall trees' },
-    { sky: ['#c9b9a6', '#6b5a57', '#15161f'], acc: '#ffd9a0', cls: 'INDUSTRIAL', sub: 'Freight Yard Circuit', tag: 'A shortcut over the trains' },
+    { sky: ['#c9b9a6', '#6b5a57', '#161718'], acc: '#ffd9a0', cls: 'INDUSTRIAL', sub: 'Freight Yard Circuit', tag: 'A shortcut over the trains' },
     { sky: ['#ff9a5a', '#a4502f', '#1f0f18'], acc: '#ffd27a', cls: 'DESERT', sub: 'Sunset Desert Circuit', tag: 'Straight through a giant pyramid' }
   ];
   const TIMES = ['Day', 'Dusk', 'Night'];
@@ -51,14 +51,14 @@
   const st = document.createElement('style');
   st.textContent = `
     #entry{position:absolute;inset:0;z-index:70;display:none;flex-direction:column;color:#fff;
-      background:radial-gradient(120% 90% at 70% 0%,#2a2f3a 0%,#0c0f14 55%,#07090c 100%);font-family:inherit}
+      background:radial-gradient(120% 90% at 70% 0%,#2f3033 0%,#0f1011 55%,#090a0b 100%);font-family:inherit}
     #entry .hd{display:flex;align-items:center;gap:12px;padding:calc(14px + var(--t)) calc(22px + var(--r)) 6px calc(22px + var(--l))}
-    #entry .hd .ic{width:34px;height:34px;border-radius:50%;background:#fff;color:#0b1220;display:grid;place-items:center;font-size:17px}
+    #entry .hd .ic{width:34px;height:34px;border-radius:50%;background:#fff;color:#121314;display:grid;place-items:center;font-size:17px}
     #entry .hd h2{margin:0;font-size:17px;font-weight:600;letter-spacing:.3px}
     #entry .hd .x{margin-left:auto;padding:8px 16px;border-radius:8px}
     #entry .row{flex:1;display:flex;gap:16px;overflow-x:auto;padding:14px calc(22px + var(--r)) 18px calc(22px + var(--l));align-items:center;scroll-snap-type:x mandatory}
     #entry .card{flex:0 0 min(300px,78vw);height:min(470px,82%);display:flex;flex-direction:column;border-radius:6px;overflow:hidden;cursor:pointer;
-      background:#15181e;outline:2px solid transparent;transition:transform .15s,outline-color .15s;scroll-snap-align:center;box-shadow:0 12px 40px #0009}
+      background:#18191a;outline:2px solid transparent;transition:transform .15s,outline-color .15s;scroll-snap-align:center;box-shadow:0 12px 40px #0009}
     #entry .card:hover,#entry .card.sel{outline-color:#fff;transform:translateY(-3px)}
     #entry .art{position:relative;flex:1.35;min-height:0;overflow:hidden}
     #entry .art svg{position:absolute;inset:0;width:100%;height:100%}
@@ -74,7 +74,7 @@
     #entry .stats div:last-child{border-right:0;background:#ffffff08}
     #entry .stats small{display:block;font-size:10px;opacity:.6;white-space:nowrap}
     #entry .stats b{display:block;font-size:15px;font-weight:600;margin-top:3px;white-space:nowrap}
-    #entry .stats .best b{color:#7cc6ff}
+    #entry .stats .best b{color:#ffd23a}
     #entry .ft{padding:8px calc(22px + var(--r)) calc(10px + var(--b)) calc(22px + var(--l));font-size:12px;opacity:.75;border-top:1px solid #ffffff12;
       white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     /* A phone on its side: the card takes the whole height, so the track picture keeps its room. */

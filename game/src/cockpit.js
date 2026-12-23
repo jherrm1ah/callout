@@ -9,7 +9,7 @@
     b8v: { lea: 0x141517, two: 0x1c1d20, tr: 0xf2c200, seat: 0x1a1b1e, wh: 'gt', scr: '#ffb52e' },
     b8k: { lea: 0x1d1410, two: 0x3a1d16, tr: 0xb01818, seat: 0x33201a, wh: 'round', scr: '#ff5a3a' },
     b8z: { lea: 0x17181b, two: 0xb9bab8, tr: 0xa4aab2, seat: 0xd9d9d6, wh: 'flat', scr: '#7fd8ff' },
-    veyronis: { lea: 0x100c1c, two: 0x2a1a4a, tr: 0x8a3cff, seat: 0x1d1530, wh: 'gt', scr: '#b88cff' },
+    veyronis: { lea: 0x120f0c, two: 0x3a2a1e, tr: 0xb98a3c, seat: 0x1f1712, wh: 'gt', scr: '#ffcf8a' },
     auron: { lea: 0x15100d, two: 0x2b1b12, tr: 0xff6a00, seat: 0x2b1b12, wh: 'flat', scr: '#ff8a2a' },
     fiend: { lea: 0x101113, two: 0x1a1b1d, tr: 0xc3140f, seat: 0x151617, wh: 'round', scr: '#ff3b2a' },
     vanta: { lea: 0x101114, two: 0x26282c, tr: 0xff6a00, seat: 0x1a1b1e, wh: 'flat', scr: '#ff9a3a' },
@@ -41,12 +41,12 @@
   const F = (w, s, it) => `${it ? 'italic ' : ''}${w} ${s}px Inter,system-ui,sans-serif`;
   const tele = () => { const v0 = Q('v', 0), rpm = Q('RPM', 1000), gear = v0 < -.5 ? 'R' : Math.abs(v0) < .3 && rpm < 1300 ? 'N' : String(Q('G', 0) + 1); return { v: v0, kmh: Math.round(Math.abs(v0) * 3.6), rpm, f: clamp(rpm / 8000, 0, 1), gear, nit: clamp(Q('nitro', 0), 0, 1), tmp: Math.round(Q('temp', 60)), wear: Q('wear', 0) }; };
   function drawCluster(d, ac) {
-    const x = CL.x, W = 640, H = 240; x.fillStyle = '#030405'; x.fillRect(0, 0, W, H); const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, ac + '2e'); g.addColorStop(.6, ac + '08'); x.fillStyle = g; x.fillRect(0, 0, W, H);
-    const n = 44, red = 38; for (let i = 0; i < n; i++) { const on = i / n < d.f, h = 26 + 22 * Math.pow(i / n, 2); x.fillStyle = i >= red ? (on ? '#ff2a1c' : '#4a0f0c') : on ? ac : '#23262b'; x.fillRect(24 + i * 13.5, 70 - h, 9, h); }
-    x.fillStyle = '#8d949e'; x.font = F(600, 15); x.textAlign = 'center'; for (let k = 0; k <= 8; k++) x.fillText(k, 28 + k * 74, 90);
+    const x = CL.x, W = 640, H = 240; x.fillStyle = '#040506'; x.fillRect(0, 0, W, H); const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, ac + '2e'); g.addColorStop(.6, ac + '08'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+    const n = 44, red = 38; for (let i = 0; i < n; i++) { const on = i / n < d.f, h = 26 + 22 * Math.pow(i / n, 2); x.fillStyle = i >= red ? (on ? '#ff2a1c' : '#4a0f0c') : on ? ac : '#262729'; x.fillRect(24 + i * 13.5, 70 - h, 9, h); }
+    x.fillStyle = '#939496'; x.font = F(600, 15); x.textAlign = 'center'; for (let k = 0; k <= 8; k++) x.fillText(k, 28 + k * 74, 90);
     x.fillStyle = '#fff'; x.font = F(800, 112, 1); x.fillText(d.gear, W / 2, 204); x.textAlign = 'right'; x.font = F(700, 78, 1); x.fillText(d.kmh, 216, 180); x.font = F(600, 18); x.fillStyle = ac; x.fillText('km/h', 214, 208);
-    x.textAlign = 'left'; x.font = F(600, 17); x.fillStyle = '#8d949e'; x.fillText('TYRE', 430, 128); x.fillText('N2O', 430, 164); x.fillText('WEAR', 430, 200); x.fillStyle = d.tmp > 110 ? '#ff5a3a' : d.tmp < 70 ? '#7fb7ff' : '#e9ecf0'; x.font = F(700, 22); x.fillText(d.tmp + '°', 494, 130);
-    for (const [y, f, c] of [[150, d.nit, '#36c6ff'], [186, 1 - d.wear, '#7ee08a']]) { x.fillStyle = '#23262b'; x.fillRect(494, y, 118, 15); x.fillStyle = c; x.fillRect(494, y, 118 * clamp(f, 0, 1), 15); } CL.t.needsUpdate = true;
+    x.textAlign = 'left'; x.font = F(600, 17); x.fillStyle = '#939496'; x.fillText('TYRE', 430, 128); x.fillText('N2O', 430, 164); x.fillText('WEAR', 430, 200); x.fillStyle = d.tmp > 110 ? '#ff5a3a' : d.tmp < 70 ? '#7fb7ff' : '#e9ecf0'; x.font = F(700, 22); x.fillText(d.tmp + '°', 494, 130);
+    for (const [y, f, c] of [[150, d.nit, '#36c6ff'], [186, 1 - d.wear, '#7ee08a']]) { x.fillStyle = '#262729'; x.fillRect(494, y, 118, 15); x.fillStyle = c; x.fillRect(494, y, 118 * clamp(f, 0, 1), 15); } CL.t.needsUpdate = true;
   }
   let path = null; // the lap as a fitted outline, rebuilt when the track changes
   function lapPath() { const P = Q('P'), N = Q('N', 0); if (!P || !N) return null; const c = Q('curve'); if (path && path.c === c && path.n === N) return path; let a = 1e9, b = -1e9, e = 1e9, f = -1e9; for (let i = 0; i < N; i += 4) { a = Math.min(a, P[i].x); b = Math.max(b, P[i].x); e = Math.min(e, P[i].z); f = Math.max(f, P[i].z); } const pts = []; for (let i = 0; i < N; i += Math.max(1, N / 160 | 0)) pts.push([P[i].x, P[i].z]); return path = { c, n: N, pts, cx: (a + b) / 2, cz: (e + f) / 2, w: b - a, h: f - e }; }
@@ -60,12 +60,12 @@
     const x = MAP.x, W = 420, H = 300; x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = '#050403'; x.fillRect(0, 0, W, H); const g = x.createRadialGradient(W / 2, H / 2, 20, W / 2, H / 2, 260); g.addColorStop(0, ac + '40'); g.addColorStop(1, ac + '08'); x.fillStyle = g; x.fillRect(0, 0, W, H);
     x.strokeStyle = ac + '1c'; x.lineWidth = 1; for (let i = 0; i < W; i += 30) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, H); x.stroke(); } for (let i = 0; i < H; i += 30) { x.beginPath(); x.moveTo(0, i); x.lineTo(W, i); x.stroke(); }
     const AR = window.arena; x.save(); x.translate(W / 2, H / 2 + 6);
-    if (AR && AR.on) { const s = 118 / 72; x.strokeStyle = ac; x.lineWidth = 4; x.beginPath(); x.arc(0, 0, 118, 0, 7); x.stroke(); for (const f of AR.F) if (f.alive) { x.fillStyle = f.me ? '#fff' : f.side && f.side === AR.F[0].side ? '#4dd8ff' : '#ff4a3a'; x.beginPath(); x.arc(-f.x * s, -(f.z + 6000) * s, f.me ? 8 : 6, 0, 7); x.fill(); } }
+    if (AR && AR.on) { const s = 118 / 72; x.strokeStyle = ac; x.lineWidth = 4; x.beginPath(); x.arc(0, 0, 118, 0, 7); x.stroke(); for (const f of AR.F) if (f.alive) { x.fillStyle = f.me ? '#fff' : f.side && f.side === AR.F[0].side ? '#ffffff' : '#ff4a3a'; x.beginPath(); x.arc(-f.x * s, -(f.z + 6000) * s, f.me ? 8 : 6, 0, 7); x.fill(); } }
     else drawLap(x, W - 90, H - 96, [[ac + '55', 2.6], [ac, 1], ['#fff2dc', .35]], 7, '#fff', '#ff3b2a');
     x.restore(); x.fillStyle = ac; x.font = F(700, 17); x.textAlign = 'left'; x.fillText(AR && AR.on ? 'ARENA' : 'TRACK', 16, 26); x.textAlign = 'right'; x.fillText(AR && AR.on || Q('LAPS', 3) > 90 ? '' : `LAP ${lapNow()}/${Q('LAPS', 3)}`, W - 16, 26); if (Q('LAPS', 3) < 91) x.fillText(`P${Q('rank()', 1)}`, W - 16, H - 16); x.textAlign = 'left'; x.fillText(clock(Q('time', 0)), 16, H - 16); MAP.t.needsUpdate = true;
   }
   const lapNow = () => clamp(Math.floor(Q('prog', 0) / Q('N', 700)) + 1, 1, Q('LAPS', 3)), clock = (t) => `${t / 60 | 0}:${(t % 60).toFixed(1).padStart(4, '0')}`;
-  function drawWheelScreen(d, ac) { const x = WS.x; x.fillStyle = '#040506'; x.fillRect(0, 0, 256, 128); x.fillStyle = d.f > .9 ? '#ff2a1c' : ac; x.fillRect(0, 0, 256 * d.f, 12); x.fillStyle = '#fff'; x.textAlign = 'center'; x.font = F(800, 84, 1); x.fillText(d.gear, 128, 100); x.font = F(700, 26); x.textAlign = 'left'; x.fillText(d.kmh, 14, 70); x.textAlign = 'right'; x.fillText(d.tmp + '°', 244, 70); x.font = F(600, 13); x.fillStyle = '#8d949e'; x.fillText('TYRE', 244, 92); x.textAlign = 'left'; x.fillText('KM/H', 14, 92); WS.t.needsUpdate = true; }
+  function drawWheelScreen(d, ac) { const x = WS.x; x.fillStyle = '#050607'; x.fillRect(0, 0, 256, 128); x.fillStyle = d.f > .9 ? '#ff2a1c' : ac; x.fillRect(0, 0, 256 * d.f, 12); x.fillStyle = '#fff'; x.textAlign = 'center'; x.font = F(800, 84, 1); x.fillText(d.gear, 128, 100); x.font = F(700, 26); x.textAlign = 'left'; x.fillText(d.kmh, 14, 70); x.textAlign = 'right'; x.fillText(d.tmp + '°', 244, 70); x.font = F(600, 13); x.fillStyle = '#939496'; x.fillText('TYRE', 244, 92); x.textAlign = 'left'; x.fillText('KM/H', 14, 92); WS.t.needsUpdate = true; }
 
   // ------------------------------------------------------------------ the wheel (frame: x left, y up the rim, z away from the driver)
   const axisF = () => { const F0 = new X.Group(), bx = new V3(1, 0, 0), bz = axis.clone().normalize(), by = bz.clone().cross(bx).normalize(); F0.quaternion.setFromRotationMatrix(new X.Matrix4().makeBasis(bx, by, bz)); return F0; };
@@ -211,11 +211,11 @@ body.visor .vhide{display:none!important}
   function drawRim() {
     const x = rx; x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, H); const m = Math.min(W, H * 2), sx = Math.max(10, W * .5 - m * .485), top = H * .055, bot = H * .965, l = sx, r = W - sx, cx = W / 2;
     const hole = (g, keep) => { if (!keep) x.beginPath(); x.moveTo(l + g + W * .055, top + g + H * .02); x.bezierCurveTo(cx - W * .22, top + g - H * .022, cx + W * .22, top + g - H * .022, r - g - W * .055, top + g + H * .02); x.bezierCurveTo(r - g - W * .008, top + g + H * .06, r - g, H * .30, r - g, H * .46); x.bezierCurveTo(r - g, H * .74, r - g - W * .035, bot - g - H * .05, r - g - W * .12, bot - g); x.bezierCurveTo(cx + W * .24, bot - g + H * .055, cx + W * .13, bot - g + H * .03, cx + W * .075, bot - g - H * .015); x.bezierCurveTo(cx + W * .035, bot - g - H * .062, cx - W * .035, bot - g - H * .062, cx - W * .075, bot - g - H * .015); x.bezierCurveTo(cx - W * .13, bot - g + H * .03, cx - W * .24, bot - g + H * .055, l + g + W * .12, bot - g); x.bezierCurveTo(l + g + W * .035, bot - g - H * .05, l + g, H * .74, l + g, H * .46); x.bezierCurveTo(l + g, H * .30, l + g + W * .008, top + g + H * .06, l + g + W * .055, top + g + H * .02); x.closePath(); };
-    const ring = () => { x.fillStyle = '#060708'; x.beginPath(); x.rect(-20, -20, W + 40, H + 40); }; x.save();
+    const ring = () => { x.fillStyle = '#070809'; x.beginPath(); x.rect(-20, -20, W + 40, H + 40); }; x.save();
     // soft shadow onto the visor, then the solid lining
     x.shadowColor = 'rgba(0,0,0,.85)'; x.shadowBlur = H * .05 * dpr; ring(); hole(0, 1); x.fill('evenodd'); x.shadowBlur = 0; ring(); hole(0, 1); x.fill('evenodd'); x.clip('evenodd');
-    const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#15171a'); g.addColorStop(.12, '#0b0c0e'); g.addColorStop(.6, '#08090a'); g.addColorStop(1, '#17191d'); x.fillStyle = g; x.fillRect(0, 0, W, H);
-    x.globalAlpha = .10; x.strokeStyle = '#aab2bd'; x.lineWidth = 1; for (let i = -H; i < W; i += 5) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i + H, H); x.stroke(); x.beginPath(); x.moveTo(i + H, 0); x.lineTo(i, H); x.stroke(); } x.globalAlpha = 1; x.restore();
+    const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#171819'); g.addColorStop(.12, '#0c0d0e'); g.addColorStop(.6, '#090a0b'); g.addColorStop(1, '#191a1b'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+    x.globalAlpha = .10; x.strokeStyle = '#b1b2b4'; x.lineWidth = 1; for (let i = -H; i < W; i += 5) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i + H, H); x.stroke(); x.beginPath(); x.moveTo(i + H, 0); x.lineTo(i, H); x.stroke(); } x.globalAlpha = 1; x.restore();
     for (const [gr, w, c] of [[-5, 11, '#030303'], [-2.5, 2, 'rgba(150,162,176,.30)'], [-9, 1.2, 'rgba(255,255,255,.10)']]) { hole(gr); x.strokeStyle = c; x.lineWidth = w; x.stroke(); }
     // tint band and a faint curved reflection
     hole(0); x.save(); x.clip(); const b = x.createLinearGradient(0, top, 0, top + H * .15); b.addColorStop(0, 'rgba(8,20,34,.66)'); b.addColorStop(1, 'rgba(8,20,34,0)'); x.fillStyle = b; x.fillRect(0, 0, W, H * .3); const f = x.createLinearGradient(l, 0, l + W * .2, H * .25); f.addColorStop(0, 'rgba(170,215,255,.10)'); f.addColorStop(1, 'rgba(170,215,255,0)'); x.fillStyle = f; x.beginPath(); x.ellipse(l + W * .07, H * .42, W * .035, H * .34, .12, 0, 7); x.fill(); x.restore();

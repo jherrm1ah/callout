@@ -24,17 +24,17 @@
     { id: 'apex', n: 'APEX ARENA', d: 'The original. Open floor, four pillars for cover.', tag: 'ALL-ROUND', col: '#f2f5fa', tm: 2, wall: ['#c3261d', '#d8d6d0'], lamp: 0xfff1d6,
       solids: [...[[28, 28], [-28, 28], [28, -28], [-28, -28]].map(([a, b]) => pillar(a, b, 3.4, 'pillar')), ...quarter((a) => { const [x, z] = at(a, 27); return bar(x, z, 5, a, .7, 'wall'); })],
       pads: quarter((a) => pad(a, 47)), crates: [...quarter((a) => at(a, 13)), ...quarter((a) => at(a + 45, 57)), ...quarter((a) => at(a + 22, 36))], spawns: [30, 90, 150, 210, 270, 330].map((a) => inward(a)) },
-    { id: 'ring', n: 'THUNDER RING', d: 'A speed lane round the outside, a brawl in the middle. Eight boost pads.', tag: 'FASTEST', col: '#ffd23a', tm: 1, wall: ['#15171c', '#ffd23a'], lamp: 0xfff1d6, edge: [6, 1.4],
+    { id: 'ring', n: 'THUNDER RING', d: 'A speed lane round the outside, a brawl in the middle. Eight boost pads.', tag: 'FASTEST', col: '#ffd23a', tm: 1, wall: ['#171819', '#ffd23a'], lamp: 0xfff1d6, edge: [6, 1.4],
       solids: [...ringWalls(), pillar(0, 0, 4, 'pillar'), ...quarter((a) => { const [x, z] = at(a + 45, 27); return pillar(x, z, 2.4, 'pillar'); })],
       pads: [0, 45, 90, 135, 180, 225, 270, 315].map((a) => pad(a + 22, 59)), crates: [...quarter((a) => at(a, 20)), ...quarter((a) => at(a + 45, 47)), ...[90, 270].map((a) => at(a, 63)), ...[0, 180].map((a) => at(a, 63))], spawns: [30, 80, 130, 210, 260, 310].map((a) => along(a, 57)) },
     { id: 'foundry', n: 'THE FOUNDRY', d: 'Four pools of molten metal. Knock them in, stay out.', tag: 'DANGEROUS', col: '#ff7a1a', tm: 2, wall: ['#1b1c1f', '#e08a1e'], lamp: 0xffb070, edge: [7, 1.3],
       solids: [...[[25, 25], [-25, 25], [25, -25], [-25, -25]].map(([a, b]) => pillar(a, b, 3, 'crucible')), ...quarter((a) => { const [x, z] = at(a, 47); return bar(x, z, 9, a, .8, 'plate'); }), ...quarter((a) => { const [x, z] = at(a + 45, 17); return bar(x, z, 4, a + 45, .7, 'plate'); })],
       pools: quarter((a) => { const [x, z] = at(a, 27); return { x, z, r: 8 }; }),
       pads: quarter((a) => pad(a + 45, 54)), crates: [...quarter((a) => at(a, 12)), ...quarter((a) => at(a, 57)), ...quarter((a) => at(a + 45, 63))], spawns: [30, 62, 122, 210, 242, 302].map((a) => inward(a)) },
-    { id: 'dock', n: 'THE DOCKYARD', d: 'A maze of containers in the rain. Ambush, or get ambushed.', tag: 'TACTICAL', col: '#2f8be8', tm: 2, wx: 1, wall: ['#123a63', '#c9ced6'], lamp: 0xdfe9ff, edge: [5, 1.45],
+    { id: 'dock', n: 'THE DOCKYARD', d: 'A maze of containers in the rain. Ambush, or get ambushed.', tag: 'TACTICAL', col: '#e0a63a', tm: 2, wx: 1, wall: ['#4a3a20', '#cecfd1'], lamp: 0xdfe9ff, edge: [5, 1.45],
       solids: BOXES.map(([x, z, a, up], k) => bar(x, z, 4.8, a, 1.35, 'box', { up, c: k % 6 })),
       pads: quarter((a) => pad(a + 20, 62)), crates: [[0, 0], ...both([[10, 33], [-33, 8], [31, 16], [-20, 40], [52, 14], [14, 26]])], armour: [5, 6], spawns: [40, 90, 140, 220, 270, 320].map((a) => along(a, 62)) },
-    { id: 'frost', n: 'FROST BOWL', d: 'Polished ice. Everything slides, so aim early and ram hard.', tag: 'SLIPPERY', col: '#7fd8ff', tm: 2, ice: true, wall: ['#e9f4fb', '#4aa3d8'], lamp: 0xd6ecff, edge: [12, 1],
+    { id: 'frost', n: 'FROST BOWL', d: 'Polished ice. Everything slides, so aim early and ram hard.', tag: 'SLIPPERY', col: '#7fd8ff', tm: 2, ice: true, wall: ['#f2f3f5', '#4aa3d8'], lamp: 0xd6ecff, edge: [12, 1],
       solids: [pillar(0, 0, 5, 'berg'), ...[0, 60, 120, 180, 240, 300].map((a) => { const [x, z] = at(a, 36); return pillar(x, z, 2.6, 'ice'); }), ...[0, 60, 120, 180, 240, 300].map((a) => { const [x, z] = at(a, 58); return pillar(x, z, 2.2, 'ice'); })],
       pads: quarter((a) => pad(a + 30, 50)), crates: [...quarter((a) => at(a + 45, 17)), ...quarter((a) => at(a + 45, 57)), ...quarter((a) => at(a, 45))], spawns: [30, 90, 150, 210, 270, 330].map((a) => inward(a)) },
   ];
@@ -89,17 +89,17 @@
   // ---- the plan view: the radar in the fight and the cards on the entry screen
   function plan(c, m, size) {
     const s = size / (RW * 2 + 8), p = (x, z) => [size / 2 - x * s, size / 2 - z * s];
-    c.save(); c.beginPath(); c.arc(size / 2, size / 2, RW * s + 2, 0, 7); c.fillStyle = m.ice ? '#1d4a66d0' : '#0b1220c0'; c.fill(); c.strokeStyle = '#fff5'; c.lineWidth = size / 75; c.stroke();
+    c.save(); c.beginPath(); c.arc(size / 2, size / 2, RW * s + 2, 0, 7); c.fillStyle = m.ice ? '#424348d0' : '#121314c0'; c.fill(); c.strokeStyle = '#fff5'; c.lineWidth = size / 75; c.stroke();
     for (const o of m.pools) { const [a, b] = p(o.x, o.z); c.fillStyle = '#ff6a1a'; c.beginPath(); c.arc(a, b, o.r * s, 0, 7); c.fill(); }
-    c.lineCap = 'round'; for (const o of m.solids) { c.strokeStyle = o.k === 'box' ? '#c9d2de' : m.ice ? '#c8efff' : '#9a9b9e'; c.lineWidth = Math.max(size / 60, o.r * 2 * s); const [a, b] = p(o.x1, o.z1), [d, e] = p(o.x2 + .01, o.z2); c.beginPath(); c.moveTo(a, b); c.lineTo(d, e); c.stroke(); }
-    const k = size / 300; for (const o of m.pads) { const [a, b] = p(o.x, o.z); c.fillStyle = '#28f0ff'; c.fillRect(a - 4 * k, b - 4 * k, 8 * k, 8 * k); }
+    c.lineCap = 'round'; for (const o of m.solids) { c.strokeStyle = o.k === 'box' ? '#d1d2d4' : m.ice ? '#e8e9eb' : '#9a9b9e'; c.lineWidth = Math.max(size / 60, o.r * 2 * s); const [a, b] = p(o.x1, o.z1), [d, e] = p(o.x2 + .01, o.z2); c.beginPath(); c.moveTo(a, b); c.lineTo(d, e); c.stroke(); }
+    const k = size / 300; for (const o of m.pads) { const [a, b] = p(o.x, o.z); c.fillStyle = '#ffc21a'; c.fillRect(a - 4 * k, b - 4 * k, 8 * k, 8 * k); }
     c.restore();
   }
 
   // ---- how each one looks. x = { X: THREE, cv, std, glow, radial }
   function floor(m, { cv }) {
     return cv(2048, 2048, (c) => { c.scale(2, 2); const S = 1024;
-      const base = { apex: '#56575a', ring: '#3d3f43', foundry: '#3a3634', dock: '#4a4e52', frost: '#a9d3e8' }[m.id], q = S / (RW * 2 + 2), M = S / 2, circ = (r, col, w) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.arc(M, M, r * K * q, 0, 7); c.stroke(); };
+      const base = { apex: '#56575a', ring: '#3d3f43', foundry: '#3a3634', dock: '#4a4e52', frost: '#cccdcf' }[m.id], q = S / (RW * 2 + 2), M = S / 2, circ = (r, col, w) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.arc(M, M, r * K * q, 0, 7); c.stroke(); };
       c.fillStyle = base; c.fillRect(0, 0, S, S);
       for (let i = 0; i < 30000; i++) { const v = (m.ice ? 200 : m.id === 'foundry' ? 45 : 70) + Math.random() * 40 | 0; c.fillStyle = `rgba(${v},${v},${v + (m.ice ? 15 : 3)},${m.ice ? .25 : .35})`; c.fillRect(Math.random() * S, Math.random() * S, 2, 2); }
       c.lineCap = 'round';
@@ -119,10 +119,10 @@
   const barrier = (m, { cv, X }) => { const t = cv(2048, 128, (c, W, H) => {
     const dark = (h) => { const n = parseInt(h.slice(1), 16); return ((n >> 16) * .3 + (n >> 8 & 255) * .59 + (n & 255) * .11) < 140; }, ad = ['RIFT3', 'VIRT TECHNOLOGIES', 'STADIUM BATTLE', 'RIFT3'];
     for (let k = 0; k < 8; k++) { const x = k * 256, col = m.wall[k % 2]; c.fillStyle = col; c.fillRect(x, 0, 256, H); const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(255,255,255,.22)'); g.addColorStop(.12, 'rgba(255,255,255,0)'); g.addColorStop(.7, 'rgba(0,0,0,.05)'); g.addColorStop(1, 'rgba(0,0,0,.5)'); c.fillStyle = g; c.fillRect(x, 0, 256, H);
-      if (k % 2) { c.fillStyle = dark(col) ? '#fff' : '#10192c'; c.font = 'italic 900 46px Inter,Arial,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(ad[k >> 1], x + 128, 60, 226); }
+      if (k % 2) { c.fillStyle = dark(col) ? '#fff' : '#191a1b'; c.font = 'italic 900 46px Inter,Arial,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(ad[k >> 1], x + 128, 60, 226); }
       c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(x, 0, 3, H); for (const y of [16, 108]) for (const u of [14, 242]) { c.beginPath(); c.arc(x + u, y, 3.5, 0, 7); c.fill(); } }
     for (let i = 0; i < 60; i++) { c.strokeStyle = `rgba(12,12,14,${.1 + Math.random() * .3})`; c.lineWidth = 2 + Math.random() * 6; const x = Math.random() * W, y = 66 + Math.random() * 50; c.beginPath(); c.moveTo(x, y); c.lineTo(x + 30 + Math.random() * 150, y + (Math.random() - .5) * 12); c.stroke(); }
-    c.fillStyle = '#d5dae3'; c.fillRect(0, 0, W, 5);
+    c.fillStyle = '#dadbdd'; c.fillRect(0, 0, W, 5);
   }); t.wrapS = X.RepeatWrapping; t.repeat.set(-5, 1); return t; };
 
   /** Builds the solids, pools and pads of one arena into a group whose origin is the middle of the floor. */
@@ -131,13 +131,13 @@
     const hz = cv(128, 64, (c) => { c.fillStyle = m.id === 'ring' ? '#e8e6e0' : '#ffcf2e'; c.fillRect(0, 0, 128, 64); c.fillStyle = m.id === 'ring' ? '#c3261d' : '#111'; for (let x = -64; x < 128; x += 32) { c.beginPath(); c.moveTo(x, 64); c.lineTo(x + 16, 64); c.lineTo(x + 80, 0); c.lineTo(x + 64, 0); c.fill(); } }); hz.wrapS = X.RepeatWrapping; hz.repeat.set(4, 1);
     const tick = [], hazard = std({ map: hz }), stone = std({ color: 0x77787c, envMapIntensity: .3 }), steel = std({ color: 0x4b4744, metalness: .7, roughness: .45 }), hot = glow(0xff7a1a), neon = glow(new X.Color(m.col));
     const iceM = std({ color: 0xbfe8ff, roughness: .12, metalness: .05, transparent: true, opacity: .86, emissive: 0x1c6a96, emissiveIntensity: .35, flatShading: true });
-    const boxM = m.id !== 'dock' ? [] : ['#a8321f', '#1f5c8f', '#2f7a4d', '#c98a1c', '#6d7178', '#7a2f5c'].map((col, k) => { const paint = (label) => std({ roughness: .55, metalness: .35, map: cv(512, 128, (c) => { c.fillStyle = col; c.fillRect(0, 0, 512, 128); for (let x = 0; x < 512; x += 16) { c.fillStyle = 'rgba(0,0,0,.28)'; c.fillRect(x, 6, 6, 116); c.fillStyle = 'rgba(255,255,255,.12)'; c.fillRect(x + 7, 6, 3, 116); } for (let i = 0; i < 30; i++) { c.fillStyle = `rgba(70,35,15,${Math.random() * .4})`; c.fillRect(Math.random() * 512, Math.random() * 128, 3 + Math.random() * 14, 2 + Math.random() * 20); } if (label) { c.fillStyle = 'rgba(255,255,255,.88)'; c.font = '900 58px Inter,system-ui,sans-serif'; c.textAlign = 'center'; c.fillText(label, 256, 84); } }) }); const a = paint(['CALLOUT', 'APEX LINE', 'BLUFF CO', 'APEX LINE', 'CALLOUT', 'BRING IT'][k]), b = paint(''); return [b, b, b, b, a, a]; });
+    const boxM = m.id !== 'dock' ? [] : ['#a8321f', '#1f5c8f', '#2f7a4d', '#c98a1c', '#6d7178', '#5a4632'].map((col, k) => { const paint = (label) => std({ roughness: .55, metalness: .35, map: cv(512, 128, (c) => { c.fillStyle = col; c.fillRect(0, 0, 512, 128); for (let x = 0; x < 512; x += 16) { c.fillStyle = 'rgba(0,0,0,.28)'; c.fillRect(x, 6, 6, 116); c.fillStyle = 'rgba(255,255,255,.12)'; c.fillRect(x + 7, 6, 3, 116); } for (let i = 0; i < 30; i++) { c.fillStyle = `rgba(70,35,15,${Math.random() * .4})`; c.fillRect(Math.random() * 512, Math.random() * 128, 3 + Math.random() * 14, 2 + Math.random() * 20); } if (label) { c.fillStyle = 'rgba(255,255,255,.88)'; c.font = '900 58px Inter,system-ui,sans-serif'; c.textAlign = 'center'; c.fillText(label, 256, 84); } }) }); const a = paint(['CALLOUT', 'APEX LINE', 'BLUFF CO', 'APEX LINE', 'CALLOUT', 'BRING IT'][k]), b = paint(''); return [b, b, b, b, a, a]; });
     // Pillars are cast concrete with the arena's name on a printed band.
     let wm = null; const wrapM = () => wm = wm || std({ roughness: .85, envMapIntensity: .3, map: cv(1024, 512, (c, W, H) => {
       c.fillStyle = '#74767b'; c.fillRect(0, 0, W, H); for (let i = 0; i < 5000; i++) { const v = 90 + Math.random() * 60 | 0; c.fillStyle = `rgba(${v},${v},${v + 3},.35)`; c.fillRect(Math.random() * W, Math.random() * H, 3, 3); }
       for (let i = 0; i < 26; i++) { const x = Math.random() * W, g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(25,25,28,.4)'); g.addColorStop(1, 'rgba(25,25,28,0)'); c.fillStyle = g; c.fillRect(x, 0, 4 + Math.random() * 16, H * (.3 + Math.random() * .6)); }
       c.fillStyle = 'rgba(0,0,0,.4)'; for (const x of [0, 256, 512, 768]) c.fillRect(x, 0, 3, H); for (const y of [90, 395]) { c.fillRect(0, y, W, 2); for (let x = 40; x < W; x += 128) { c.beginPath(); c.arc(x, y - 22, 5, 0, 7); c.fill(); } }
-      c.fillStyle = '#0f1a30'; c.fillRect(0, 170, W, 150); c.fillStyle = '#fff'; c.fillRect(0, 170, W, 8); c.fillRect(0, 312, W, 8); c.font = 'italic 900 92px Inter,Arial,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; for (const x of [256, 768]) c.fillText('RIFT3', x, 248, 460);
+      c.fillStyle = '#191a1b'; c.fillRect(0, 170, W, 150); c.fillStyle = '#fff'; c.fillRect(0, 170, W, 8); c.fillRect(0, 312, W, 8); c.font = 'italic 900 92px Inter,Arial,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; for (const x of [256, 768]) c.fillText('RIFT3', x, 248, 460);
       for (let i = 0; i < 22; i++) { c.strokeStyle = `rgba(12,12,14,${.15 + Math.random() * .35})`; c.lineWidth = 2 + Math.random() * 6; const x = Math.random() * W, y = 330 + Math.random() * 150; c.beginPath(); c.moveTo(x, y); c.lineTo(x + 50 + Math.random() * 130, y + (Math.random() - .5) * 26); c.stroke(); }
     }) });
     for (const o of m.solids) {
@@ -160,7 +160,7 @@
       const g = new X.BufferGeometry(); g.setAttribute('position', new X.BufferAttribute(p, 3)); const s = new X.Points(g, new X.PointsMaterial({ color: 0xffffff, size: .24, transparent: true, opacity: .8, depthWrite: false })); s.frustumCulled = false; grp.add(s);
       tick.push((t) => { s.position.y = -(t * 2.8 % 30); s.position.x = Math.sin(t * .5) * 1.5; });     // two layers one above the other, sliding down together: nothing to send to the graphics chip
     }
-    const padT = cv(128, 256, (c) => { c.fillStyle = '#062a33'; c.fillRect(0, 0, 128, 256); c.fillStyle = '#28f0ff'; for (let y = 20; y < 256; y += 80) { c.beginPath(); c.moveTo(64, y); c.lineTo(118, y + 50); c.lineTo(96, y + 50); c.lineTo(64, y + 22); c.lineTo(32, y + 50); c.lineTo(10, y + 50); c.fill(); } }), padM = new X.MeshBasicMaterial({ map: padT, toneMapped: false, transparent: true, opacity: .9 });
+    const padT = cv(128, 256, (c) => { c.fillStyle = '#2a2208'; c.fillRect(0, 0, 128, 256); c.fillStyle = '#ffc21a'; for (let y = 20; y < 256; y += 80) { c.beginPath(); c.moveTo(64, y); c.lineTo(118, y + 50); c.lineTo(96, y + 50); c.lineTo(64, y + 22); c.lineTo(32, y + 50); c.lineTo(10, y + 50); c.fill(); } }), padM = new X.MeshBasicMaterial({ map: padT, toneMapped: false, transparent: true, opacity: .9 });
     for (const o of m.pads) { const p = new X.Mesh(new X.PlaneGeometry(7, 14), padM); p.rotation.order = 'YXZ'; p.rotation.set(-PI / 2, o.h + PI, 0); p.position.set(o.x, .06, o.z); grp.add(p); }
     return { grp, tick: (t, dt) => tick.forEach((f) => f(t, dt)) };
   }

@@ -7,7 +7,7 @@
   const day = () => new Date().toDateString(), clamp = (n) => Math.max(LOW, Math.min(TOP, Math.round(n)));
   let S = {}; try { S = JSON.parse(get(KEY) || '{}') || {}; } catch (e) {}
   S = { v: Number.isFinite(S.v) ? clamp(S.v) : START, n: S.n | 0, q: S.q | 0, warn: String(S.warn || '') };
-  const TIERS = [[90, 'Legend', '#7fe3a0'], [70, 'Solid', '#7cc4ff'], [55, 'Shaky', '#ffffff'], [0, 'Bails often', '#ff8a7a']];
+  const TIERS = [[90, 'Legend', '#7fe3a0'], [70, 'Solid', '#ffd23a'], [55, 'Shaky', '#ffffff'], [0, 'Bails often', '#ff8a7a']];
   const tier = (v) => TIERS.find((t) => v >= t[0]);
   const save = () => put(KEY, JSON.stringify(S));
   let open = false, note = '';

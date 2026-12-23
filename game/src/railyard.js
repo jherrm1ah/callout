@@ -111,7 +111,7 @@
 
     // Shortcut signs: board at the turn-in and chevrons through the arches.
     if (mid) {
-      const sign = paint(512, 128, (c) => { c.fillStyle = '#0d2a52'; c.fillRect(0, 0, 512, 128); c.strokeStyle = '#fff'; c.lineWidth = 6; c.strokeRect(6, 6, 500, 116); c.fillStyle = '#fff'; c.font = '800 46px Inter,system-ui,sans-serif'; c.textAlign = 'center'; c.fillText('RAILWAY SHORTCUT', 256, 62); c.font = '600 28px Inter,system-ui,sans-serif'; c.fillStyle = '#ffd23a'; c.fillText('CHOOSE AN ARCH  ◀ ▶', 256, 102); });
+      const sign = paint(512, 128, (c) => { c.fillStyle = '#191a1b'; c.fillRect(0, 0, 512, 128); c.strokeStyle = '#fff'; c.lineWidth = 6; c.strokeRect(6, 6, 500, 116); c.fillStyle = '#fff'; c.font = '800 46px Inter,system-ui,sans-serif'; c.textAlign = 'center'; c.fillText('RAILWAY SHORTCUT', 256, 62); c.font = '600 28px Inter,system-ui,sans-serif'; c.fillStyle = '#ffd23a'; c.fillText('CHOOSE AN ARCH  ◀ ▶', 256, 102); });
       const k = 10, p = SC.P2[k], d = SC.D2[k], side = -1, sx = p.x + d.z * side * (11 + SE), sz = p.z - d.x * side * (11 + SE);
       const s = new X.Mesh(new X.PlaneGeometry(8, 2), new X.MeshBasicMaterial({ map: sign, toneMapped: false, side: X.DoubleSide }));
       s.position.set(sx, 4.4, sz); s.rotation.y = Math.atan2(d.x, d.z) + Math.PI; S.add(s);
@@ -122,7 +122,7 @@
     }
 
     // Freight yard: container stacks and sheds.
-    const ccol = [0xa33b2c, 0x2b5b8c, 0x3d6b3a, 0xc4862a, 0x6f747b, 0x8a3a58, 0x1f3f5e, 0xb5b0a4];
+    const ccol = [0xa33b2c, 0x2b5b8c, 0x3d6b3a, 0xc4862a, 0x6f747b, 0x7a3a2c, 0x1f3f5e, 0xb5b0a4];
     const ctex = tex(128, 64, (c) => { c.fillStyle = '#fff'; c.fillRect(0, 0, 128, 64); for (let x = 0; x < 128; x += 6) { c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(x, 0, 2, 64); } c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(0, 0, 128, 3); c.fillRect(0, 61, 128, 3); for (let i = 0; i < 200; i++) { c.fillStyle = 'rgba(90,50,20,.12)'; c.fillRect(rnd() * 128, rnd() * 64, 3, 2); } }, 1, 1);
     const spots = [];
     // Stacks hug the circuit: pick a road sample, step out 22-90 m to one side.
@@ -179,11 +179,11 @@
     const q = new X.Object3D(), many = (geo, mat, L, f) => { const m = new X.InstancedMesh(geo, mat, L.length); L.forEach((o, k) => { q.rotation.set(0, 0, 0); q.scale.set(1, 1, 1); f(o); q.updateMatrix(); m.setMatrixAt(k, q.matrix); }); S.add(m); };
     const main = P.slice(), onMain = (x, z, r) => main.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < r * r), W2 = 8.7 + SE, R2 = 8.2 + EDGE;
     withPath(fp, fd, SC.len, () => { const n = SC.P2.length, lit = []; for (let k = 36; k < n - 34; k += 12) lit.push(k / (b - a)); NIGHTCITY.alley(W2, lit, (i, s) => onMain(P[i].x + D[i].z * s * W2, P[i].z - D[i].x * s * W2, R2), (i, o) => onMain(P[i].x + D[i].z * o, P[i].z - D[i].x * o, HW + 1.2)); });
-    const con = M({ color: 0x3a3d49, roughness: .9 }), neon = [0xff2fa8, 0x2fe0ff];
+    const con = M({ color: 0x3a3d49, roughness: .9 }), neon = [0xff3a2a, 0xfff1d6];
     bar.forEach((L, k) => { many(new X.BoxGeometry(.56, .16, 1), new X.MeshBasicMaterial({ color: neon[k], toneMapped: false }), L, (o) => { q.position.set(o.x, o.y + 2.2, o.z); q.rotation.y = o.r; q.scale.z = o.l; }); });
     many(new X.BoxGeometry(2 * (8.7 + SE), .3, .3), new X.MeshBasicMaterial({ color: 0xffc82f, toneMapped: false }), arch, (o) => { q.position.set(o.p.x, o.p.y + 6.4, o.p.z); q.rotation.y = o.r; });
     for (const s of [-1, 1]) many(new X.BoxGeometry(.35, 6.4, .35), con, arch, (o) => { q.position.set(o.p.x + Math.cos(o.r) * s * (8.7 + SE), o.p.y + 3.2, o.p.z - Math.sin(o.r) * s * (8.7 + SE)); });
-    const t = paint(512, 128, (c) => { c.fillStyle = '#10131c'; c.fillRect(0, 0, 512, 128); c.strokeStyle = '#ffc82f'; c.lineWidth = 6; c.strokeRect(6, 6, 500, 116); c.fillStyle = '#ffc82f'; c.font = '900 60px Inter,system-ui,sans-serif'; c.textAlign = 'center'; c.fillText('BACK ALLEY', 256, 70); c.font = '600 28px Inter,system-ui,sans-serif'; c.fillStyle = '#fff'; c.fillText('SHORT AND NARROW', 256, 106); });
+    const t = paint(512, 128, (c) => { c.fillStyle = '#131415'; c.fillRect(0, 0, 512, 128); c.strokeStyle = '#ffc82f'; c.lineWidth = 6; c.strokeRect(6, 6, 500, 116); c.fillStyle = '#ffc82f'; c.font = '900 60px Inter,system-ui,sans-serif'; c.textAlign = 'center'; c.fillText('BACK ALLEY', 256, 70); c.font = '600 28px Inter,system-ui,sans-serif'; c.fillStyle = '#fff'; c.fillText('SHORT AND NARROW', 256, 106); });
     const e = SC.P2[26], ed = SC.D2[26], sg = new X.Mesh(new X.PlaneGeometry(10, 2.5), new X.MeshBasicMaterial({ map: t, toneMapped: false, side: X.DoubleSide })); sg.position.set(e.x, e.y + 7.4, e.z); sg.rotation.y = Math.atan2(ed.x, ed.z) + Math.PI; S.add(sg);
   };
 
