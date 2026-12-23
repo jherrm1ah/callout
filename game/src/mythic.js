@@ -222,7 +222,7 @@
   const now = () => { const id = SK.shown(); return D.of(id) ? [id, level(id)] : null; };
   /** Looks at a level without owning it. */
   function look(id, l) { peek = D.of(id) ? l || 0 : 0; SK.look(id); SK.redo(); }
-  function wear(id, l) { peek = 0; if (l && l < lv(id)) cfg.My = l; else delete cfg.My; SK.wear(id); }
+  function wear(id, l) { if (!D.fits(id, curCar)) return; peek = 0; if (l && l < lv(id)) cfg.My = l; else delete cfg.My; SK.wear(id); }
   /** Opens the next level. 0: done. More: that many gems short. -1: nothing left. */
   function buy(id, core) { const l = lv(id), p = D.next(l); if (!D.of(id) || !p) return -1; if (core) { if (!st.cores) return 1; st.cores--; } else { if (WALLET.gems < p) return p - WALLET.gems; WALLET.take('gems', p, `mythic ${id} ${l + 1}`); } st.lv[id] = l + 1; keep(); return 0; }
   const cores = (n) => { st.cores += Math.max(0, n | 0); keep(); };
