@@ -46,7 +46,8 @@ Without Twilio keys, or when the page is opened without the server, the call hap
 
 ## Look and feel
 
-- **Race Entry**: Quick Play and the Map button open event cards for the six tracks, each with the real track outline, laps, field size, length and your best finishing time.
+- **Events**: three tabs, Races, Rivals and Action (`groups` in `game/src/modes.js`), and a button for Play with a Friend.
+- **Race Entry**: Quick Play, Circuit Race and the Map button open event cards for the six tracks, each with the real track outline, laps, field size, length and your best finishing time.
 - **Circuit**: a live timing tower at the start/finish line (positions, gaps, lap), floodlight towers around every track that light it at dusk and night, tail-light trails at night, a chequered flag on the gantry from the final lap, and fireworks when you finish.
 - **Effects** (Graphics: High, WebGL2): 4x anti-aliasing, bloom, a colour grade per time of day (crisp day, golden dusk, cool night with glowing lights), motion blur from 110 km/h, vignette and film grain. Toggle with **Effects** in the menu. If the frame rate drops below about 22 fps while racing, it switches itself off. `?fx=1` or `?fx=0` in the URL forces it.
 - **Realism**: circuit asphalt with aggregate, rubbered racing line, sealed cracks and white edge lines and dashed lane marks; a sky with a sun disc, haze and drifting clouds; a crowd in real clothing colours sitting in roof shade; reflections that dim at dusk and night; a dark leather dashboard. The chase camera swings with the car in corners and pulls back with speed.

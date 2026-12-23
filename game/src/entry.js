@@ -60,8 +60,6 @@
     #entry .card:hover,#entry .card.sel{outline-color:#fff;transform:translateY(-3px)}
     #entry .art{position:relative;flex:1.35;min-height:0;overflow:hidden}
     #entry .art svg{position:absolute;inset:0;width:100%;height:100%}
-    #entry .open{position:absolute;left:12px;top:12px;font-size:11px;background:#0008;padding:4px 9px;border-radius:12px}
-    #entry .open i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#3ad06a;margin-right:6px}
     #entry .cls{position:absolute;right:12px;top:10px;font-weight:900;font-style:italic;font-size:14px;letter-spacing:.5px}
     #entry .big{position:absolute;left:14px;bottom:30px;font-size:34px;font-weight:900;font-style:italic;letter-spacing:-.5px;line-height:1;text-shadow:0 2px 14px #0008}
     #entry .sub{position:absolute;left:15px;bottom:12px;font-size:12px;opacity:.9}
@@ -76,7 +74,21 @@
     #entry .stats b{display:block;font-size:15px;font-weight:600;margin-top:3px;white-space:nowrap}
     #entry .stats .best b{color:#7cc6ff}
     #entry .ft{padding:8px calc(22px + var(--r)) calc(10px + var(--b)) calc(22px + var(--l));font-size:12px;opacity:.75;border-top:1px solid #ffffff12;
-      white-space:nowrap;overflow:hidden;text-overflow:ellipsis}`;
+      white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    /* A phone on its side: the card takes the whole height, so the track picture keeps its room. */
+    #entry{container-type:size}
+    @container (max-height:460px){
+      #entry .hd{padding-top:calc(8px + var(--t));padding-bottom:0}
+      #entry .row{padding-top:8px;padding-bottom:calc(12px + var(--b))}
+      #entry .card{height:100%}
+      #entry .ft{display:none}
+      #entry .big{font-size:26px;bottom:26px}
+      #entry .sub{bottom:9px;font-size:11px}
+      #entry .mid{padding:6px 14px}
+      #entry .mid .go{font-size:20px}
+      #entry .stats div{padding:5px 10px 7px}
+      #entry .stats b{font-size:13px;margin-top:1px}
+    }`;
   document.head.appendChild(st);
 
   const root = document.createElement('div'); root.id = 'entry';
@@ -102,7 +114,6 @@
           <path d="${o.d}" fill="none" stroke="#fff" stroke-width="3.2" stroke-linejoin="round"/>
           <circle cx="${o.start[0]}" cy="${o.start[1]}" r="4.5" fill="${a.acc}" stroke="#000" stroke-width="1.5"/>` : ''}
         </svg>
-        <div class="open"><i></i>Race entry open</div>
         <div class="cls">▚ ${esc(a.cls)}</div>
         <div class="big">${esc(big)}</div>
         <div class="sub">${esc(m.n)} · ${esc(a.sub)}</div>

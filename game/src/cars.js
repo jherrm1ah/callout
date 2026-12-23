@@ -216,7 +216,6 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uLivC,lv);`;
   // Zones shared by the family, tuned by the spec.
   function zones(q) {
     const f = q.wf, r = q.wr, z = { arch: [[f, .428], [r, .432]], polys: [], lines: [] }, S = 'ax>.55', P = z.polys, T = 'vP.y>.45&&ax<.8';
-    const yd = .8;
     z.lines.push({ v: 'side', if: S, p: [[.72, .9], [.74, .55], [.66, .22], [-.36, .2]] }, { v: 'side', if: S, p: [[-.36, .2], [-.5, .45], [-.62, .62], [-.6, 1]] });      // door
     z.lines.push({ v: 'side', if: S, p: [[f + .455, .3], [f + .53, .62], [f + .5, .75]] }, { v: 'side', if: S, p: [[r - .46, .3], [r - .55, .62], [r - .5, 1]] });      // bumpers
     z.lines.push({ v: 'side', if: S, p: [[-.24, .655], [-.42, .665]] });                                                                                         // handle
@@ -458,7 +457,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uLivC,lv);`;
   }
 
   const ids = Object.keys(SPEC); window.CARLAB = { build, SPEC, WHEELS, wheelSet, plateTex, mergeParts, addAero, LIVERY, geoCache, bodyGeo: (id) => geoCache[id] || (build(id), geoCache[id]) };
-  for (const id of ids) { const mk = () => { (window.CONCB || {})[id] = 0; return build(id); }; if (id === 'veyronis') buildVey = mk; else if (id === 'auron') buildAuron = mk; else B8[id] = mk; }
+  for (const id of ids) B8[id] = () => build(id);
   // Rivals: NEONDAY, FRACTAL, KADA, ORBIT, VOLT drive the car whose skill they use in the arena.
   const RIVALS = ['b8k', 'auron', 'b8v', 'veyronis', 'b8z'];
   function skinBot(b, id) {
