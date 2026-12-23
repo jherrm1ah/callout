@@ -12,7 +12,7 @@
   /** Takes them out, or says no when there is not enough. */
   function take(cur, n, why) { n = whole(n); if (have(cur) < n) return false; if (n) move(cur, -n, why); return true; }
   const COIN = '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" style="vertical-align:-2px"><circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10.4 5.9a3 3 0 1 0 0 4.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
-  const GEM = '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" style="vertical-align:-2px"><path d="M4.4 2.2h7.2L15 6.4 8 14.4 1 6.4z" fill="#d6201f"/><path d="M4.4 2.2 6 6.4h4l1.6-4.2M1 6.4h14M6 6.4l2 8 2-8" fill="none" stroke="#fff" stroke-width=".9" stroke-linejoin="round"/></svg>';
+  const GEM = '<svg class="gm" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" style="vertical-align:-2px"><path d="M4.4 2.2h7.2L15 6.4 8 14.4 1 6.4z" fill="#d6201f"/><path d="M4.4 2.2 6 6.4h4l1.6-4.2M1 6.4h14M6 6.4l2 8 2-8" fill="none" stroke="#fff" stroke-width=".9" stroke-linejoin="round"/></svg>';
   window.WALLET = { give, take, have, ears, st, COIN, GEM, icon: (cur) => cur === 'gems' ? GEM : COIN, get coins() { return credits; }, get gems() { return st.g; }, get log() { return st.log; } };
   give('gems', 30, 'welcome', 'welcome');
 })();

@@ -80,6 +80,8 @@
   /** Puts something you own on the car you are in. */
   function use(id) { if (!own(id)) return false; if (isGun(id)) cfg.gun = id; else if (id === curCar) delete cfg.skl; else cfg.skl = id; st.fresh = st.fresh.filter((q) => q !== id); keep(); store(); return true; }
   /** Buys and fits. 0: done. More: that many coins short. -1: nothing to buy. */
+  /** Puts it in the Vault without fitting it. */
+  function add(id) { if (!isGun(id) && !D.isSkill(id) || own(id)) return false; (isGun(id) ? st.w : st.s).push(id); st.fresh.push(id); keep(); return true; }
   function buy(id) { if (!isGun(id) && !D.isSkill(id) || own(id)) return -1; const p = price(id); if (credits < p) return p - credits; WALLET.take('coins', p, 'arms ' + id); (isGun(id) ? st.w : st.s).push(id); use(id); return 0; }
 
   // ------------------------------------------------------------------ in the garage: up out of the roof, and firing at the far wall
@@ -100,5 +102,5 @@
   };
   setInterval(() => { if (on && (!garage || !/^(garage|market)$/.test(lscr))) { if (garage || !window.arena || !arena.on) hide(); else { on = ''; rig = null; } } }, 300);
 
-  window.ARMS = { D, W: D.WEAPONS, SKILLS: D.SKILLS, weapon: D.weapon, isGun, own, gun, skill, price, buy, use, show, hide, test, st, seen(id) { if (st.fresh.includes(id)) { st.fresh = st.fresh.filter((q) => q !== id); keep(); } }, get shown() { return on; }, get rig() { return rig; }, get sys() { return sys; } };
+  window.ARMS = { D, W: D.WEAPONS, SKILLS: D.SKILLS, weapon: D.weapon, isGun, own, gun, skill, price, buy, add, use, show, hide, test, st, seen(id) { if (st.fresh.includes(id)) { st.fresh = st.fresh.filter((q) => q !== id); keep(); } }, get shown() { return on; }, get rig() { return rig; }, get sys() { return sys; } };
 })();

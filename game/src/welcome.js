@@ -41,5 +41,5 @@
   setInterval(() => { const b = document.getElementById('bn'); if (!b || !garage || lscr !== 'home' || document.hidden) return; now++; fill(b); }, 6000);
   // Settings, More: the repair. The same button shows up on the loading screen when loading takes long.
   { const m = document.getElementById('m'), b = document.createElement('button'); let sure = 0; b.textContent = 'Fix game'; b.onclick = () => { if (b.disabled) return; if (Date.now() - sure > 4000) { sure = Date.now(); b.textContent = 'Tap again: gets the game files afresh'; setTimeout(() => { if (!b.disabled) b.textContent = 'Fix game'; }, 4000); return; } b.disabled = true; ASSETS.fix((p) => { b.textContent = `Fixing ${Math.round(p * 100)}%`; }); }; m.appendChild(b); }
-  window.LOGIN = { open, take, wait, st };
+  window.LOGIN = { open, take, wait, st, news: NEWS, quiet };
 })();

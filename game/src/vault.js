@@ -6,12 +6,12 @@
   if (!window.SKINS || !window.LOOKS || typeof gDraw !== 'function') return;
   const SK = window.SKINS, T = SK.D.TIERS, PIC = (window.PICS || {}).skins, OWNK = ['Paint', 'Finish', 'Livery', 'LiveryCol', 'hex'], A = 'pointer-events:auto;';
   const LOCK = '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M3.5 7h9v7h-9zM5.5 7V4.8a2.5 2.5 0 0 1 5 0V7" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg>';
-  const CATS = [['Cars', 'CARS'], ['Skins', 'SKINS'], ['Wheels', 'WHEELS'], ['Body', 'BODY'], ['Weapons', 'WEAPONS'], ['Skills', 'SKILLS'], ['Drivers', 'DRIVERS']], SHOP = [['Mythic', 'MYTHIC'], ['Skins', 'SKINS'], ['Weapons', 'WEAPONS'], ['Skills', 'SKILLS'], ['Upgrades', 'UPGRADES'], ['Drivers', 'DRIVERS']], MY = window.MYTHICDATA;
-  let sel = '', msg = '', shop = 'Skins', tier = 'all', geared = false; const AR = window.ARMS, GUNS = AR.D.WEAPONS;
+  const CATS = [['Cars', 'CARS'], ['Skins', 'SKINS'], ['Wheels', 'WHEELS'], ['Body', 'BODY'], ['Weapons', 'WEAPONS'], ['Skills', 'SKILLS'], ['Drivers', 'DRIVERS']], SHOP = [['Offers', 'OFFERS'], ['Mythic', 'MYTHIC'], ['Skins', 'SKINS'], ['Weapons', 'WEAPONS'], ['Skills', 'SKILLS'], ['Upgrades', 'UPGRADES'], ['Drivers', 'DRIVERS']], MY = window.MYTHICDATA;
+  let sel = '', msg = '', shop = 'Offers', tier = 'all', geared = false; const AR = window.ARMS, GUNS = AR.D.WEAPONS;
   const css = document.createElement('style'); css.textContent = `.vc{flex:1 1 0;min-height:0;max-height:46px;position:relative;border:0;border-left:4px solid #fff3;background:#121314c4;color:#fff;text-align:left;padding:0 10px;font:italic 800 12px Inter,system-ui,sans-serif;letter-spacing:.06em;border-radius:0 8px 8px 0}.vc.on{background:#fff;color:#121314;border-color:#d6201f}
 .sk{position:relative;overflow:hidden;border-radius:9px;padding:0;border:2px solid #ffffff2a;background-color:#2b2d31;color:#fff;text-align:left;flex:0 0 132px;height:76px}.sk.on{border-color:#fff}.sk b{position:absolute;left:0;right:0;bottom:0;padding:12px 7px 4px;font-size:11.5px;font-weight:800;line-height:1.15;background:linear-gradient(#0000,#000c);white-space:nowrap}.sk i{position:absolute;left:0;top:0;bottom:0;width:3px}
 .sk u{position:absolute;right:5px;top:5px;text-decoration:none;font:800 10px Inter,system-ui,sans-serif;background:#0d0e10d9;border-radius:5px;padding:3px 6px;display:flex;gap:4px;align-items:center}.sk.lk{filter:brightness(.82)}.sk.on{filter:none}.dot{position:absolute;right:7px;top:7px;width:8px;height:8px;border-radius:50%;background:#ff3b2f}
-.vbuy{border:0;border-radius:8px;width:100%;min-height:42px;font:900 14px Inter,system-ui,sans-serif;letter-spacing:.02em;background:#fff;color:#121314}.vbuy.r{background:#d6201f;color:#fff}.mlv{flex:1;min-width:0;height:34px;border-radius:7px;border:2px solid #ffffff2a;background:#2b2d31;color:#fff;font:900 14px Inter,system-ui,sans-serif;padding:0;position:relative}.mlv.has{background:#d6201f;border-color:#d6201f}.mlv.on{border-color:#fff}.vbuy:disabled{background:#3c3f45;color:#fff;opacity:1}`; document.head.appendChild(css);
+.vbuy{border:0;border-radius:8px;width:100%;min-height:42px;font:900 14px Inter,system-ui,sans-serif;letter-spacing:.02em;background:#fff;color:#121314}.vbuy.r{background:#d6201f;color:#fff}.vbuy.r .gm path:first-child,.sea .ok .gm path:first-child,.sea .r1 .gm path:first-child{fill:#fff}.vbuy.r .gm path:last-child,.sea .ok .gm path:last-child,.sea .r1 .gm path:last-child{stroke:#8f0d0c}.mlv{flex:1;min-width:0;height:34px;border-radius:7px;border:2px solid #ffffff2a;background:#2b2d31;color:#fff;font:900 14px Inter,system-ui,sans-serif;padding:0;position:relative}.mlv.has{background:#d6201f;border-color:#d6201f}.mlv.on{border-color:#fff}.vbuy:disabled{background:#3c3f45;color:#fff;opacity:1}`; document.head.appendChild(css);
 
   // ---- the paint a player mixed before there were skins stays theirs, on the card "My paint"
   const FAC = { veyronis: { Paint: 4, Finish: 1 }, auron: { Paint: 5, Finish: 0 } }, own1 = () => OWNK.some((k) => k !== 'hex' && cfg[k] != null && cfg[k] !== (FAC[curCar] || {})[k]);
@@ -125,6 +125,7 @@
     const HD = E('div', 'padding:8px 8px 0', null, P0), P = E('div', 'touch-action:pan-y;flex:1 1 0;min-height:0;overflow-y:auto;padding:8px', null, P0), grid = (w) => E('div', `display:grid;grid-template-columns:repeat(auto-fill,minmax(${w}px,1fr));gap:7px`, null, P), foot = () => E('div', 'padding:8px 10px;border-top:1px solid #fff2;background:#1a1b1e', null, P0);
     const say = (t) => E('div', `position:absolute;left:${LEFT};top:calc(60px + var(--t));max-width:calc(52% - 150px);font-size:12px;line-height:1.35;text-shadow:0 1px 6px #000`, t, GU);
     P.dataset.keep = shop;
+    if (shop === 'Offers') return window.OFFERS && OFFERS.shelf({ E, P, foot, say, gem, A, sel, msg, set: (id, m) => { sel = id; msg = m || ''; gDraw(); } });
     if (shop === 'Mythic') { // three skins across the top, the five levels under them: tap one to see it on the car
       const id = MY.of(sel) ? sel : MY.of(SK.worn()) ? SK.worn() : MY.LIST[0].id, m = MY.of(id), l = MYTHIC.lv(id), at = SK.trying === id || SK.trying == null && SK.worn() === id ? MYTHIC.level(id) : Math.min(MY.MAX, l || MY.MAX), top = E('div', 'display:grid;grid-template-columns:repeat(3,1fr);gap:6px', null, HD);
       for (const q of MY.LIST) card(E, q.id, q.id === id, top, 'width:100%;height:66px;flex:none'); if (SK.shown() !== id) queueMicrotask(() => { if (lscr === 'market' && shop === 'Mythic' && garage) MYTHIC.look(id, at); });
@@ -167,9 +168,9 @@
   const g0 = gDraw; gDraw = function () { const o = GU.querySelector('[data-keep]'), at = o && [o.dataset.keep + tier, o.scrollTop], r = g0.apply(this, arguments); if (at && at[1]) { const n = GU.querySelector('[data-keep]'); if (n && n.dataset.keep + tier === at[0]) n.scrollTop = at[1]; } return r; };
 
   const u0 = ui; ui = function () { if (!(garage && (lscr === 'garage' || lscr === 'market'))) leave(); return u0.apply(this, arguments); };
-  window.VAULT = { vault, market, cats, tap, buy, pic, wear, icon, name: NM,
+  window.VAULT = { vault, market, cats, tap, buy, pic, gunPic, wear, icon, gem, clunk, name: NM,
     /** Which picture the camera should make. */
-    get shot() { return lscr === 'garage' ? gtab : shop === 'Weapons' ? 'Guns' : shop === 'Upgrades' ? 'Parts' : shop === 'Mythic' ? 'Mythic' : 'Market'; },
+    get shot() { return lscr === 'garage' ? gtab : shop === 'Weapons' ? 'Guns' : shop === 'Upgrades' ? 'Parts' : shop === 'Mythic' || shop === 'Offers' ? 'Mythic' : 'Market'; },
     /** The Market, open at one thing or one kind of thing. */
     open(id, kind = 'Skins') { leave(); if (kind === 'Helmets') kind = 'Drivers'; if (kind === 'Skins' && MY.of(id)) kind = 'Mythic'; shop = kind; tier = 'all'; go2('market'); if (!id) return; if (kind === 'Skins' || kind === 'Mythic') tap(id); else { sel = id; gDraw(); } reveal(); }, get sel() { return sel; } };
 })();

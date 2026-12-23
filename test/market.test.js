@@ -7,3 +7,13 @@ test('the wheel lands as often as its printed odds say', () => { const n = M.SPI
 test('the racer of the week changes on Mondays', () => { const mon = M.racer('2026-12-21'), sun = M.racer('2026-12-27'), next = M.racer('2026-12-28'); assert.equal(mon.id, sun.id); assert.notEqual(sun.id, next.id); assert.deepEqual([mon.left, sun.left], [7, 1]); });
 test('bundles hold real things and have their own names', () => { for (const b of M.BUNDLES) { assert.ok(b.gems > 0 && b.has.length > 1); b.has.forEach(real); } assert.equal(new Set(M.BUNDLES.map((b) => b.id)).size, M.BUNDLES.length); });
 test('nothing can be bought with real money yet', () => { assert.equal(M.PACKS.on, false); assert.throws(() => { 'use strict'; M.PACKS.on = true; }); });
+test('a season remembers what was taken, and a new one starts empty', () => {
+  const s = M.mine({ n: 1, pts: 460, pass: true, f: [1, 1, 99, 'x'], p: [] }, '2026-12-23'); assert.deepEqual(s, { n: 1, pts: 460, pass: true, f: [1], p: [] });
+  assert.deepEqual(M.ready(s), [[1, true], [2, false], [2, true], [3, false], [3, true]]); assert.equal(M.ready({ ...s, pass: false }).length, 2);
+  assert.deepEqual(M.mine(s, '2027-02-05'), { n: 2, pts: 0, pass: false, f: [], p: [] }); assert.deepEqual(M.ready(M.mine('junk', '2026-12-23')), []);
+});
+test('a bundle only charges for what is missing', () => {
+  const b = M.bundle('gold'), v = (r) => r.coins || 1000; assert.equal(M.bundlePrice(b, v, () => false), b.gems); assert.equal(M.bundlePrice(b, v, () => true), 0);
+  const part = M.bundlePrice(b, v, (r) => !!r.skin); assert.ok(part > 0 && part < b.gems); const s = M.bundle('starter'); assert.equal(M.bundlePrice(s, v, (r) => !r.coins), 0, 'coins alone are not sold');
+});
+test('adverts are off, and an owned prize still pays something', () => { assert.equal(M.ADS.on, false); for (const k of ['skin', 'gun', 'skill', 'racer']) assert.ok(M.INSTEAD[k] > 0); });

@@ -19,6 +19,13 @@
   /** What a tier gives on the free row (pass false) or the pass row (pass true). */
   function reward(t, pass) { if (!(t >= 1 && t <= SEASON.tiers)) return null; const s = (pass ? PASS : FREE)[t]; if (s) return s; return pass ? t % 3 === 0 ? { gems: 15 } : { coins: 400 + 10 * t } : { coins: 150 + 10 * t }; }
 
+  /** One player's season out of whatever was saved: {n, pts, pass, f, p}. A new season starts empty. f and p: tiers already taken. */
+  function mine(s, day) { const n = season(day).n, ok = !!s && s.n === n, L = (a) => ok && Array.isArray(a) ? [...new Set(a.map(whole))].filter((t) => t >= 1 && t <= SEASON.tiers) : []; return { n, pts: ok ? whole(s.pts) : 0, pass: ok && !!s.pass, f: L(s && s.f), p: L(s && s.p) }; }
+  /** What is reached and not taken yet: [[tier, on the pass row?], ...]. */
+  function ready(s) { const L = []; for (let t = 1; t <= tier(s.pts); t++) { if (!s.f.includes(t)) L.push([t, false]); if (s.pass && !s.p.includes(t)) L.push([t, true]); } return L; }
+  /** Coins in place of a thing the player already has. */
+  const INSTEAD = { skin: 700, gun: 900, skill: 900, racer: 2000 };
+
   // ---- the daily spin: free, once a day, and the odds are printed on the wheel. It can never be bought.
   const SPIN = [{ coins: 200, w: 34 }, { coins: 400, w: 25 }, { coins: 800, w: 14 }, { gems: 5, w: 15 }, { gems: 15, w: 7 }, { skin: 1, w: 4 }, { gems: 60, w: 1 }];
   const all = SPIN.reduce((a, s) => a + s.w, 0), odds = (i) => SPIN[i].w / all;
@@ -37,6 +44,9 @@
     { id: 'gold', name: 'Mended Gold', line: 'Kintsugi, Bear at the wheel, and a railgun on the roof.', gems: 480, has: [{ skin: 'kintsugi' }, { racer: 'bear' }, { gun: 'needle' }] },
   ];
   const bundle = (id) => BUNDLES.find((b) => b.id === id) || null;
+  /** What a bundle costs somebody who already has parts of it: only the rest is paid for. value(r): coins; has(r): owned? 0 when nothing is left. */
+  function bundlePrice(b, value, has) { let all = 0, rest = 0; for (const r of b.has) { const v = value(r); all += v; if (r.coins || !has(r)) rest += v; } const left = b.has.some((r) => !r.coins && !has(r)); return !left ? 0 : Math.max(5, Math.round(b.gems * rest / all / 5) * 5); }
+  const ADS = Object.freeze({ on: false, coins: 150, day: 5 }); // a rewarded advert, by choice, never in a race
   const PACKS = Object.freeze({ on: false, list: Object.freeze([{ id: 'g100', gems: 100 }, { id: 'g550', gems: 550 }, { id: 'g1200', gems: 1200 }]) });
-  return { levelGems, SEASON, season, tier, reward, SPIN, odds, land, racer, cut, BUNDLES, bundle, PACKS };
+  return { levelGems, SEASON, season, tier, reward, mine, ready, INSTEAD, bundlePrice, ADS, SPIN, odds, land, racer, cut, BUNDLES, bundle, PACKS };
 });
