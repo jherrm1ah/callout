@@ -96,6 +96,10 @@ body:not(.arena-on) #stage.arr #hPos,body:not(.arena-on) #stage.arr #hProg,body:
   addEventListener('resize', () => setTimeout(arrange, 0)); let wasIn = false; setInterval(() => { if (inside !== wasIn) { wasIn = inside; arrange(); } }, 250);      // the helmet view keeps the map in its own corner
   const seen = (k) => k === 'fire' && document.body.classList.contains('gun-race') && $('grFire') || thing(k);        // gun races show their own fire button, which copies this one
   let arranging = false, stopArranging = null;
+  const at = (x, y) => $('stage').classList.contains('rot') ? [y, innerWidth - x] : [x, y];              // page to stage
+  const box = (e) => { const b = e.getBoundingClientRect(), p = at(b.left, b.top), q = at(b.right, b.bottom); return [Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.abs(p[0] - q[0]), Math.abs(p[1] - q[1])]; };
+  /** [x, y, w, h] on the stage of every button and read-out that shows now. */
+  const boxes = () => Object.keys(NAMES).map(seen).filter((e) => { if (!e || e.offsetWidth < 10 || !e.getClientRects().length) return false; const c = getComputedStyle(e); return c.visibility !== 'hidden' && +c.opacity > .05; }).map(box);
   // The buttons are moved over the real race screen: the paused race itself, or, from the garage, the car on the grid.
   let preview = false;
   const inMatch = () => !!(window.privateMatch && (privateMatch.state.active || privateMatch.state.battle));
@@ -103,8 +107,6 @@ body:not(.arena-on) #stage.arr #hPos,body:not(.arena-on) #stage.arr #hProg,body:
     if (arranging) return; preview = garage; if (preview) { garage = false; reset(); ui(); }
     const st = $('stage'), keep = JSON.stringify(place), bar = document.createElement('div'), veil = document.createElement('div');
     arranging = true; let sel = null, drag = null; veil.id = 'arrV'; bar.id = 'arrB'; st.append(veil, bar); st.classList.add('arr'); st.classList.toggle('arrG', preview); for (const k in NAMES) { const e = seen(k); if (e && e.offsetWidth > 9) e.classList.add('arrT'); } pg.style.display = 'none'; layout();
-    const at = (x, y) => st.classList.contains('rot') ? [y, innerWidth - x] : [x, y];              // page to stage
-    const box = (e) => { const b = e.getBoundingClientRect(), p = at(b.left, b.top), q = at(b.right, b.bottom); return [Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.abs(p[0] - q[0]), Math.abs(p[1] - q[1])]; };
     const keepIn = (k) => {                                                                         // never lose a button off the screen
       const e = seen(k), b = box(e), w = st.clientWidth, h = st.clientHeight, t = place[k]; if (!b[2] || !t) return;
       t[0] += (Math.max(0, -b[0]) - Math.max(0, b[0] + b[2] - w)) / w; t[1] += (Math.max(0, -b[1]) - Math.max(0, b[1] + b[3] - h)) / h; arrange();
@@ -181,7 +183,7 @@ ${touch ? '' : TOUCH}<h3>GAMEPAD</h3><p style="margin:0;opacity:.8">${padOn ? 'C
   }
   const open = () => { draw(); pg.style.display = 'block'; };
   try { btn('Controls', $('m'), open); } catch (e) {}
-  window.CONTROLS = { save: store, steer: steerNow, rate, open, label, bind, cfg: C, place, arrange: startArranging, get pad() { return padOn; } };
+  window.CONTROLS = { save: store, steer: steerNow, rate, open, label, bind, boxes, cfg: C, place, arrange: startArranging, get pad() { return padOn; } };
   if (window.arenaMount) window.arenaMount();       // its touch buttons can be arranged too
 setTimeout(arrange, 0);             // the pause button is made later
   layout(); requestAnimationFrame(frame);
