@@ -108,7 +108,7 @@ const gb=btn('Gearbox: Auto',$('m'),()=>{manual=!manual;gb.textContent='Gearbox:
 const gbox=document.createElement('div');gbox.id='gbox';gbox.style.cssText='position:absolute;right:calc(14px + var(--r));bottom:calc(175px + var(--b))';$('stage').appendChild(gbox);
 const dn=btn('Gear -',gbox,()=>{}),up=btn('Gear +',gbox,()=>{});dn.onpointerdown=()=>shift(-1);up.onpointerdown=()=>shift(1);up.style.display=dn.style.display='none';setTimeout(()=>{try{if(localStorage.getItem('apex-manual')=='1'&&!manual)gb.click()}catch(e){}},0);
 addEventListener('keydown',e=>{if(!manual||e.repeat)return;if(e.key=='e')shift(1);if(e.key=='q')shift(-1)});
-let LAPS=3;const bots=[],hud=document.createElement('div');hud.style.cssText='position:absolute;top:calc(8px + var(--t));left:50%;transform:translateX(-50%);text-align:center;font-size:12px;background:#121314aa;padding:3px 10px;border-radius:8px;white-space:nowrap';$('stage').appendChild(hud);
+let LAPS=2;const bots=[],hud=document.createElement('div');hud.style.cssText='position:absolute;top:calc(8px + var(--t));left:50%;transform:translateX(-50%);text-align:center;font-size:12px;background:#121314aa;padding:3px 10px;border-radius:8px;white-space:nowrap';$('stage').appendChild(hud);
 const map2=document.createElement('canvas');map2.width=map2.height=220;map2.style.cssText='position:absolute;top:calc(8px + var(--t));left:calc(12px + var(--l));width:96px;height:96px;background:#12131466;border-radius:50%;border:4px solid #52d273;border-right-color:#fff;border-bottom-color:#fff;pointer-events:none';$('stage').appendChild(map2);
 map2.id='hMap';hud.id='hProg';window.MM={x0:-160,sx:.5,z0:75,sz:.29};const mx=p=>110-(p.x-MM.x0)*MM.sx,mz=p=>110-(p.z-MM.z0)*MM.sz;
 let track=null;function drawMap(){if(!track){track=document.createElement('canvas');track.width=track.height=220;const t=track.getContext('2d');t.strokeStyle='#e5e6e8';t.lineWidth=9;t.beginPath();P.forEach((p,i)=>i?t.lineTo(mx(p),mz(p)):t.moveTo(mx(p),mz(p)));t.stroke()}const g=map2.getContext('2d');g.clearRect(0,0,220,220);g.drawImage(track,0,0);
@@ -146,7 +146,7 @@ const VS=Object.assign({p:'m',av:.9,cv:.9,an:1,co:1,sb:1},(()=>{try{return JSON.
 const vsave=()=>{try{localStorage.setItem('apex-voice',JSON.stringify(VS))}catch(e){}};
 const LT={m:`ann.intro=Welcome to Coastal Paradise. Conditions are good for racing.|Good day, and welcome to Coastal Paradise.
 ann.duel={n} and the Car Concept, side by side. One line. One winner.|A straight head-to-head. {n} against you.
-ann.field=Six cars on the grid. Three laps of Coastal Paradise.|The field is set for three laps.
+ann.field=Six cars on the grid. Two laps of Coastal Paradise.|The field is set for two laps.
 ann.start=The flag is down. They're away.|And the race is underway.
 ann.over={n} is passed. You move up to P{p}.|A clean pass. P{p} now.
 ann.lost={n} gets through. You drop to P{p}.|Position lost. P{p}.
@@ -171,7 +171,7 @@ coach.win=Outstanding drive. That's a win.|Win confirmed. Well done.
 coach.lose=Not today. We find the time next race.|Second place. Debrief and go again.`,
 f:`ann.intro=Good evening, and welcome to the Coastal Paradise circuit.|Welcome, everyone, to Coastal Paradise.
 ann.duel=Two cars on the line: {n} and the Car Concept.|{n} versus you. Nothing else on this road.
-ann.field=Six cars, three laps, one coastline.|The grid is complete. Three laps ahead.
+ann.field=Six cars, two laps, one coastline.|The grid is complete. Two laps ahead.
 ann.start=Flag down, and they launch together.|Lights out, and away we go.
 ann.over=That's a lovely move on {n}. P{p}.|Up to P{p}. {n} is behind.
 ann.lost={n} finds a way past. P{p} for you.|You lose a place to {n}.
@@ -196,7 +196,7 @@ coach.win=Brilliant. You won.|That's the win. Beautifully done.
 coach.lose=Second. We'll take that and learn from it.|Not quite. Next time.`,
 c:`ann.intro=Hello and welcome to the Coastal Paradise Grand Prix! What a setting!|Ladies and gentlemen, welcome to Coastal Paradise!
 ann.duel=It's {n} against the Car Concept! Head to head, winner takes all!|Two cars, one flag! {n} versus you!
-ann.field=Six cars on the grid and three big laps ahead!|The grid is full. Three laps of pure racing!
+ann.field=Six cars on the grid and two big laps ahead!|The grid is full. Two laps of pure racing!
 ann.start=And the flag drops! Here we go!|Go go go! They're off!
 ann.over=Wow! He's through! Past {n}, and up to P{p}!|What a move! P{p} now!
 ann.lost=Oh no! {n} snatches it! You're down to P{p}!|{n} dives through! P{p} for you!

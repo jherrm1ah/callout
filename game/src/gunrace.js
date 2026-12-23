@@ -1,10 +1,10 @@
 // Gun Race, three ways. The gun aims by itself, every hit knocks speed off a rival and makes them swerve, and the more
 // damage, the slower they drive and the more they smoke. Bullets and armour run out: at every stop on the road one box
 // holds bullets and the other armour.
-//   1 vs 1        three laps against one rival. Empty armour costs a few seconds, then the car carries on.
+//   1 vs 1        two laps against one rival. Empty armour costs a few seconds, then the car carries on.
 //   Hunted        five rivals chase you and shoot. Reach the end of two laps alive and you win. Empty armour is the end.
 //   Free for all  six cars, everyone shoots everyone, wrecked cars stay out. First home, or last car running, wins.
-//   Friends       two to four players over a private match (match.js): three laps, no rivals. Each phone looks after its
+//   Friends       two to four players over a private match (match.js): two laps, no rivals. Each phone looks after its
 //                 own armour; the one who shoots says who was hit. Empty armour costs a few seconds, first home wins.
 // In the last three your gun turns all the way round, so you can shoot at whoever is behind.
 // Exposes window.gunRace {pick(), go(rival), hunt(), brawl(), state}.
@@ -232,7 +232,7 @@ body.gun-race.touchui #gauge{right:calc(236px + var(--r));width:112px;height:112
       <div style="display:flex;align-items:center;justify-content:space-between"><b style="font-size:18px">Gun Race</b><button data-x style="padding:6px 14px;border-radius:8px">Close</button></div>
       <div style="font-size:12px;opacity:.8;margin:2px 0 8px">The gun aims by itself. Every hit slows a car down. Bullets run out: drive through the boxes on the road for more. Green boxes give armour back.</div>
       <div style="display:flex;gap:10px">${[['hunt', 'Hunted', 'Five rivals chase you and shoot. Stay alive for two laps and you win. Your gun can shoot behind you.', 'up to 750'], ['all', 'Free for all', 'Six cars, everyone shoots everyone. A wrecked car is out. First home or last one running wins.', '700']].map(([k, n, t, c]) => `<div style="flex:1;border:1px solid #ffffff22;border-radius:12px;padding:10px 12px;background:#222325;display:flex;flex-direction:column;gap:6px"><b style="font-size:15px">${n}</b><span style="font-size:11.5px;opacity:.85;line-height:1.35;flex:1">${t}</span><span style="font-size:11px;font-weight:700">Win ${c} coins</span><button data-m="${k}" style="padding:9px 18px;border-radius:9px;background:#fff;color:#121314;font-weight:800">Start</button></div>`).join('')}</div>
-      <div style="margin:12px 0 4px"><b style="font-size:15px">1 vs 1</b> <span style="font-size:11.5px;opacity:.8">Three laps. Empty armour stops a car for three seconds. Win 700 coins.</span></div>
+      <div style="margin:12px 0 4px"><b style="font-size:15px">1 vs 1</b> <span style="font-size:11.5px;opacity:.8">Two laps. Empty armour stops a car for three seconds. Win 700 coins.</span></div>
       ${Object.keys(RV.RIVALS).filter((n) => names.includes(n)).map((n) => `<div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid #ffffff14">${window.callout.badge(n)}<span style="flex:1;line-height:1.25"><b>${RV.who(n).name}</b><br><span style="font-size:11px;opacity:.7">${RV.GARAGE[n].car}</span></span><button data-r="${n}" style="padding:9px 18px;border-radius:9px;background:#fff;color:#121314;font-weight:800">Race</button></div>`).join('')}</div>`;
     pg.style.display = 'flex'; pg.querySelector('[data-x]').onclick = () => { pg.style.display = 'none'; };
     pg.querySelectorAll('[data-m]').forEach((b) => { b.onclick = () => { pg.style.display = 'none'; (b.dataset.m === 'hunt' ? hunt : brawl)(); }; });

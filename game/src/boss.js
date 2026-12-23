@@ -1,4 +1,4 @@
-// The boss. Beat each of the five rivals once in a duel and KANE's card unlocks: one on one, three laps, and KANE
+// The boss. Beat each of the five rivals once in a duel and KANE's card unlocks: one on one, two laps, and KANE
 // rings you first, then again, then again. Quicker than anyone, and the hardest to read (shared/rivals.js).
 (() => {
   if (!window.MODES || !window.callout || !window.LOOKS || !window.CARLAB) return;
@@ -7,7 +7,7 @@
   const rec = (() => { try { const r = JSON.parse(load('apex-boss') || '{}'); return { w: r.w | 0, l: r.l | 0 }; } catch (e) { return { w: 0, l: 0 }; } })();
   let calls = 0;
   const DEF = {
-    id: 'boss', name: 'Boss: KANE', laps: 3, duel: true, bots: [0], callAt: 9,
+    id: 'boss', name: 'Boss: KANE', laps: 2, duel: true, bots: [0], callAt: 9,
     begin() { const b = ALL[0]; names[0] = NAME; b.car = 'vanta'; LOOKS.dress(b, 'vanta', LOOKS.clean({ car: 'vanta', Paint: 4, Finish: 2, Rims: 0, Calipers: 0, Tint: 2, Glow: 6, plate: NAME })); },
     reset() { calls = 0; bots[0].top = TOP; },
     tick() {

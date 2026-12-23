@@ -5,7 +5,7 @@
   if (!window.MODES || !window.GHOST || !window.CARLAB) return;
   const X = THREE, G = window.GHOST, HZ = G.HZ, CO = window.callout, esc = CO.esc, wrap2 = (i) => ((i % N) + N) % N;
   const read = (k, d) => { try { const v = JSON.parse(load(k) || 'null'); return v && typeof v === 'object' ? v : d; } catch (e) { return d; } };
-  const mine = read('apex-ghosts', {}), sent = (Array.isArray(read('apex-sent', [])) ? read('apex-sent', []) : []).filter((s) => s && G.decode(s.g));
+  const mine = Object.fromEntries(Object.entries(read('apex-ghosts', {})).filter(([, g]) => G.decode(g))), sent = (Array.isArray(read('apex-sent', [])) ? read('apex-sent', []) : []).filter((s) => s && G.decode(s.g));
   const bestOf = (map) => mine[map] ? G.decode(mine[map]) : null, myName = () => G.cleanName(load('apex-name') || (window.DRIVERS ? DRIVERS.cur.name : ''));
   const myId = () => { let id = load('apex-id'); if (!/^[\w-]{16,64}$/.test(id || '')) { id = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join(''); save('apex-id', id); } return id; };
 
@@ -46,7 +46,7 @@
     mine[g.map] = text; save('apex-ghosts', JSON.stringify(mine)); T.fresh = true; if (T.from === 'best') show(prepare(G.decode(text)));
   }
   const def = (o) => ({
-    id: 'trial', name: o.weekly ? 'Weekly Challenge' : 'Time Trial', laps: 3, map: o.map, bots: [],
+    id: 'trial', name: o.weekly ? 'Weekly Challenge' : 'Time Trial', laps: 2, map: o.map, bots: [],
     begin() { T = { weekly: o.weekly, from: o.from, ghost: o.ghost, sent: o.sent, laps: [], wx, R: null }; wx = 0; },
     reset() { T.laps = []; T.lap = 0; T.t0 = null; T.pts = []; T.fresh = false; T.delta = null; T.paid = 0; T.px = x; T.pz = z; T.pt = 0; const g = T.from === 'best' ? bestOf(o.map) : T.ghost; show(prepare(g)); if (T.R) T.R.obj.visible = false; },
     tick() {
@@ -84,7 +84,7 @@
   const go = (o) => { const i = pg.el.querySelector('[data-n]'); if (i) save('apex-name', G.cleanName(i.value)); pg.shut(); setTimeout(() => MODES.start(def(o)), 30); };
   function open() {
     const S2 = sent.map((s, i) => { const g = G.decode(s.g); return `<div class="hl r" style="border-top:1px solid #ffffff66"><span><b>${esc(g.name)}</b> · ${G.TRACKS[g.map].n}<br><i>${G.clock(g.ms)} in the ${esc(CN[g.car] || CN.concept)}${s.beat ? ' · you beat it' : ''}</i></span><button data-del="${i}" aria-label="Remove">✕</button><button class="on" data-s="${i}">Race it</button></div>`; }).join('');
-    pg.open(`<div class="top"><b>Time Trial</b>${nameBox()}<button data-x>Close</button></div><p>Three laps alone against the ghost of your best lap. Send a lap to a friend and they race your ghost, whenever they like.</p>${S2}
+    pg.open(`<div class="top"><b>Time Trial</b>${nameBox()}<button data-x>Close</button></div><p>Two laps alone against the ghost of your best lap. Send a lap to a friend and they race your ghost, whenever they like.</p>${S2}
       ${G.TRACKS.map((t, i) => { const b = bestOf(i); return `<div class="r"><span>${t.n}<br><i>${b ? 'Your best ' + G.clock(b.ms) : 'No lap yet'}</i></span>${b ? `<button data-send="${i}">Send</button>` : ''}<button class="on" data-t="${i}">Race</button></div>`; }).join('')}`); wire();
     pg.el.querySelectorAll('[data-t]').forEach((b) => { b.onclick = () => go({ map: +b.dataset.t, from: 'best' }); });
     pg.el.querySelectorAll('[data-send]').forEach((b) => { b.onclick = () => { const i = pg.el.querySelector('[data-n]'); save('apex-name', G.cleanName(i.value)); share(mine[b.dataset.send]); }; });
@@ -94,13 +94,13 @@
   // A friend's link: #g=<lap>
   function incoming() {
     const m = /^#g=([\w.~-]+)$/.exec(location.hash); if (!m) return; history.replaceState(null, '', location.pathname + location.search); const g = G.decode(m[1]);
-    if (!g) return note2('That lap link is not complete. Ask for it again.');
+    if (!g) return note2(G.old(m[1]) ? 'That lap was driven on the old, shorter track. Ask your friend for a new one.' : 'That lap link is not complete. Ask for it again.');
     if (!sent.some((s) => s.g === m[1])) { sent.unshift({ g: m[1] }); sent.length = Math.min(sent.length, 5); save('apex-sent', JSON.stringify(sent)); } open();
   }
   const hello = () => { if (garage && !document.getElementById('ld') && $('go') && !$('go').disabled) incoming(); else setTimeout(hello, 400); }; if (/^#g=/.test(location.hash)) hello(); addEventListener('hashchange', () => { if (garage) incoming(); });
 
   // ------------------------------------------------------------------ the week
-  let board = null; const local = () => { const w = G.week(), s = read('apex-week', {}); return s.w === w ? s : { w }; };
+  let board = null; const local = () => { const w = G.week(), s = read('apex-week', {}); return s.w === w && s.g && G.decode(s.g) ? s : { w }; };
   const api = (text) => fetch('api/weekly', { method: text ? 'POST' : 'GET', headers: Object.assign({ 'X-Player': myId() }, text ? { 'Content-Type': 'application/json' } : {}), body: text ? JSON.stringify({ ghost: text }) : undefined }).then(async (r) => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'The board is not answering'); return board = j; });
   async function post(text) {
     const g = G.decode(text), l = local(); if (!g) return; if (!l.g || G.decode(l.g).ms > g.ms) { l.g = text; save('apex-week', JSON.stringify(l)); }
@@ -117,6 +117,6 @@
   }
   function openWeek() { week(); api().then(() => { if (pg.el.style.display !== 'none' && pg.el.querySelector('[data-w]') && document.activeElement !== pg.el.querySelector('[data-n]')) week(); }).catch((e) => { const n = pg.el.querySelector('[data-wait]'); if (n) n.textContent = 'The board is not answering right now. You can still race: your lap is saved and sent next time.'; }); }
 
-  MODES.extra.push(() => ['Time Trial', 'Alone against your own ghost. Send your lap to a friend and they race it.', `${G.TRACKS.length} TRACKS  |  3 LAPS`, open]);
+  MODES.extra.push(() => ['Time Trial', 'Alone against your own ghost. Send your lap to a friend and they race it.', `${G.TRACKS.length} TRACKS  |  2 LAPS`, open]);
   window.trial = { open, openWeek, start: (o) => MODES.start(def(o)), get state() { return T; }, ghosts: mine, sent };
 })();

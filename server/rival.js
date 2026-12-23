@@ -89,7 +89,7 @@ function raceLine(c, race, now) {
     const gap = Math.round(Math.abs(race.gap || 0));
     if (race.rivalPlace && race.place) parts.push(`You are P${race.rivalPlace}, the player is P${race.place}`);
     if (race.gap != null) parts.push(race.gap > 0 ? `you are ${gap} metres ahead of them` : `you are ${gap} metres behind them`);
-    if (race.lap) parts.push(`lap ${race.lap} of ${race.laps || 3}`);
+    if (race.lap) parts.push(`lap ${race.lap} of ${race.laps || 2}`);
     if (race.speed != null) parts.push(`their speed ${Math.round(race.speed)} km/h`);
     if (race.nitro != null) parts.push(`their nitro ${Math.round(race.nitro * 100)} percent`);
   }

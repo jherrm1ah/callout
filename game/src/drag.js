@@ -3,9 +3,9 @@
 // Rivals are timed against what your own car can do, so every car gets a fair race.
 (() => {
   if (!window.MODES || !window.callout) return;
-  const X = THREE, CO = window.callout, FOOT = 402.3, S0 = 458, SIDE = 3.4, NAMES5 = window.CALLOUT_RIVALS.FIVE, PACE = { MERCER: 1.015, BRANDT: .985, COLE: .96, HARLOW: .943, ROURKE: .927 };
+  const X = THREE, CO = window.callout, FOOT = 402.3, FROM = 2444, SIDE = 3.4, NAMES5 = window.CALLOUT_RIVALS.FIVE, PACE = { MERCER: 1.015, BRANDT: .985, COLE: .96, HARLOW: .943, ROURKE: .927 };
   const st = (() => { try { const s = JSON.parse(load('apex-drag') || '{}'); return { beat: Math.max(0, Math.min(5, s.beat | 0)), best: s.best && typeof s.best === 'object' ? s.best : {} }; } catch (e) { return { beat: 0, best: {} }; } })();
-  const GREEN = [7050, 7900], HOLD = [4300, 6100]; let M = null, set = null, def = null;
+  const GREEN = [7050, 7900], HOLD = [4300, 6100]; let M = null, set = null, def = null, S0 = 0;      // the strip starts FROM metres after the line, which is sample S0
 
   /** What this car does over the quarter with its own gearbox: metres covered every hundredth of a second. */
   function bench() {
@@ -17,6 +17,7 @@
 
   // ------------------------------------------------------------------ the strip: lines, lane divider, finish arch, start lights
   function dress() {
+    S0 = Math.round(FROM / m1());
     set = new X.Group(); const at = (d) => wrap(L0 + S0 + d / m1()), put = (o, d, off, up) => { const i = at(d); o.position.set(P[i].x + D[i].z * off, P[i].y + up, P[i].z - D[i].x * off); o.rotation.y = Math.atan2(D[i].x, D[i].z); set.add(o); return o; };
     const white = new X.MeshBasicMaterial({ color: 0xe9edf2 }), steel = new X.MeshStandardMaterial({ color: 0x23272e, metalness: .6, roughness: .4 }), flat = (w, l, m) => { const q = new X.Mesh(new X.PlaneGeometry(w, l).rotateX(-Math.PI / 2), m); q.receiveShadow = true; const g = new X.Group(); g.add(q); return g; };
     put(flat(14, .35, white), 2.6, 0, .035); for (let d = 14; d < FOOT; d += 14) put(flat(.16, 7, white), d, 0, .034);

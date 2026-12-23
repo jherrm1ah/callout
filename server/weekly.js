@@ -9,7 +9,7 @@ class Weekly {
   constructor(store, secret = '', now = Date.now) { this.store = store; this.secret = secret; this.now = now; }
   // The player's own random id never leaves the server: the board stores a hash of it.
   who(id) { return typeof id === 'string' && /^[\w-]{16,64}$/.test(id) ? crypto.createHmac('sha256', this.secret).update('wk:' + id).digest('base64url').slice(0, 16) : null; }
-  key(w) { return 'week:' + w; }
+  key(w) { return `week:${G.V}:${w}`; }
   async view(id) {
     const w = G.week(this.now()), rows = (await this.store.get(this.key(w))) || [], me = this.who(id), at = me ? rows.findIndex((r) => r.id === me) : -1;
     const show = (r, i) => ({ place: i + 1, name: r.name, car: r.car, ms: r.ms, me: r.id === me || undefined });

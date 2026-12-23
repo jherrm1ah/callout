@@ -359,7 +359,7 @@
     const rk = p => 1 + bots.filter(o => o.p > p).length + (prog > p ? 1 : 0);
     return { place: 1 + bots.filter(o => o.p > prog).length, rivalPlace: b ? rk(b.p) : undefined,
       gap: b ? Math.round((b.p - prog) * L) : undefined, lap: Math.max(1, Math.floor(prog / N) + 1),
-      laps: typeof LAPS !== 'undefined' ? LAPS : 3, speed: typeof v !== 'undefined' ? Math.round(Math.abs(v) * 3.6) : undefined,
+      laps: typeof LAPS !== 'undefined' ? LAPS : 2, speed: typeof v !== 'undefined' ? Math.round(Math.abs(v) * 3.6) : undefined,
       nitro: typeof nitro !== 'undefined' ? nitro : undefined };
   }
 

@@ -6,8 +6,8 @@
 //
 // Messages, JSON, client to server:
 //   hello {name, car}            who you are (first message)
-//   create {mode, map}           new room; mode 'versus', 'team', 'battle' (Stadium Battle), 'teambattle' (Stadium Battle, humans and AI allies against the rivals) 'gunrace' (a race with guns, players only), 'cashrun' (players only, most money banked wins) or 'chase' (Police Chase: one runs, the others drive the police cars, and it is somebody else's turn to run next time)
-//   join {code}                  join a room
+//   create {mode, map, v}        new room (v: the version of the tracks, GHOST.V in shared/ghost.js; everybody in a room needs the same roads); mode 'versus', 'team', 'battle' (Stadium Battle), 'teambattle' (Stadium Battle, humans and AI allies against the rivals) 'gunrace' (a race with guns, players only), 'cashrun' (players only, most money banked wins) or 'chase' (Police Chase: one runs, the others drive the police cars, and it is somebody else's turn to run next time)
+//   join {code, v}               join a room
 //   set {mode?, map?, runner?}   host changes the room; runner: the player who runs in the next chase
 //   start {}                     host starts a race (two or more players)
 //   s {d, ai?}                   your car state, relayed to the others
@@ -44,6 +44,8 @@ const cleanRep = (n) => Number.isFinite(n) ? Math.max(40, Math.min(100, Math.rou
 const cleanScore = (n) => Math.max(0, Math.min(100000, Math.round(Number(n)) || 0));
 const cleanMode = (m) => MODES.includes(m) ? m : 'versus';
 const cleanMap = (m) => Math.max(0, Math.min(20, m | 0));
+const cleanV = (v) => Math.max(1, Math.min(999, v | 0));                       // games from before there was a number are version 1
+const sameRoads = (r, v) => { if ((r.v || 1) !== cleanV(v)) throw err(409, (r.v || 1) > cleanV(v) ? 'The tracks are new since your version. Update the game to join this match.' : 'This match runs on an older version of the game. Your friend has to update first.'); };
 const cleanCode = (c) => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
 // People on one WiFi or hotspot reach us from the same public address (IPv6: the same /64).
 const netOf = (ip) => { const s = String(ip || '').toLowerCase().replace(/^::ffff:(?=\d+\.)/, ''); if (!s.includes(':')) return s; const [a, b] = s.split('::'), h = a ? a.split(':') : [], t = b ? b.split(':') : []; if (b !== undefined) while (h.length + t.length < 8) h.push('0'); return h.concat(t).slice(0, 4).map((x) => x.replace(/^0+(?=.)/, '')).join(':'); };
@@ -70,22 +72,23 @@ class Rooms {
     return { room, out: out || {} };
   }
   seat(p) { return { id: p.id, key: p.key, sid: p.sid, inst: p.inst, name: p.name, car: p.car, rep: p.rep, off: 0 }; }
-  async create(p, { mode, map }) {
+  async create(p, { mode, map, v }) {
     for (let k = 0; k < 8; k++) {
       const code = this.code(); let taken = false;
       const room = await this.store.upsert(this.key(code), ROOM_TTL, (r) => {
         taken = !!r; if (r) return r;
-        return { code, ver: 1, mode: cleanMode(mode), map: cleanMap(map), players: [this.seat(p)], host: p.id, race: null, round: 0 };
+        return { code, ver: 1, v: cleanV(v), mode: cleanMode(mode), map: cleanMap(map), players: [this.seat(p)], host: p.id, race: null, round: 0 };
       });
       if (!taken) return room;
     }
     throw err(503, 'Too many matches right now. Try again soon.');
   }
-  async join(p, code) {
+  async join(p, code, v) {
     const { room } = await this.change(code, (r, out) => {
       this.drop(r, out, (x) => this.expired(r, x));
       if (!r.players.length) return;
       if (r.players.some((x) => x.id === p.id)) return;
+      sameRoads(r, v);
       if (r.players.length >= this.maxPlayers) throw err(409, 'That match is full.');
       if (racing(r)) throw err(409, 'That match is racing. Join when the race ends.');
       r.players.push(this.seat(p));
@@ -184,7 +187,7 @@ class Rooms {
     return { round: r.round, mode: r.mode, order };
   }
   view(r) {
-    return { code: r.code, mode: r.mode, map: r.map, host: r.host, round: r.round, racing: racing(r), near: !!r.near, runner: r.mode === 'chase' ? this.runner(r) : undefined,
+    return { code: r.code, v: r.v || 1, mode: r.mode, map: r.map, host: r.host, round: r.round, racing: racing(r), near: !!r.near, runner: r.mode === 'chase' ? this.runner(r) : undefined,
       players: r.players.map((x) => ({ id: x.id, name: x.name, car: x.car, rep: x.rep, off: x.off ? true : undefined })) };
   }
 }
@@ -313,7 +316,7 @@ function attachMatches(server, { store = new MemoryStore(), log = console, metri
           if (!code) throw err(404, 'No match with that code. Check it and try again.');
           const n = await hubFor(code);                  // listen first, so nothing said after we join is missed
           try {
-            const seat = await rooms.join(p, code);
+            const seat = await rooms.join(p, code, m.v);
             await exit(); enter(n);
             metrics && metrics.inc('match_joins');
             await tell(n, [roomMsg(seat)], { room: seat });

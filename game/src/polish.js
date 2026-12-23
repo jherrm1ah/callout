@@ -36,7 +36,7 @@ body.res-on #stage>:not(.gl):not(#rs):not(#coCard):not(.keep){visibility:hidden}
   const rs = el('div', '', stage); rs.id = 'rs';
   const TITLES = ['Victory', 'So close', 'On the podium', 'Keep pushing', 'Tough race', 'Back of the pack'];
   let on = false, was = false, laps = [], lastLap = 1, mark = 0, lastT = 0, best0 = null, ang = 0, settled = 0;
-  const bestOf = () => { try { return (JSON.parse(get('apex-best') || '{}') || {})[typeof cur === 'number' ? cur : 0]; } catch (e) { return null; } };
+  const bestOf = () => { try { return (JSON.parse(get('apex-best2') || '{}') || {})[typeof cur === 'number' ? cur : 0]; } catch (e) { return null; } };
   function watchLaps() {
     if (time < lastT || time === 0) { laps = []; lastLap = 1; mark = 0; best0 = bestOf(); } lastT = time;
     if (lapN > lastLap) { laps.push(time - mark); mark = time; lastLap = lapN; }

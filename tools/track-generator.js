@@ -1,38 +1,43 @@
-const THREE=require('../game/vendor/three.min.js');
-function run(spec,S0,unk){ // spec segments; unk=[i,j] indices of two straights to solve
- const pts=[];let x=0,z=-S0,h=0,dist=0;const add=()=>pts.push([x,z,dist]);add();
- for(const sg of spec){
-  if(sg.s!=null){const n=Math.max(1,Math.round(sg.s/40));for(let k=1;k<=n;k++){x+=Math.sin(h)*sg.s/n;z+=Math.cos(h)*sg.s/n;dist+=sg.s/n;add()}}
-  else{const A=sg.a*Math.PI/180,len=Math.abs(A)*sg.r,n=Math.max(3,Math.round(len/12));for(let k=1;k<=n;k++){const hm=h-(A/n)*(k-.5);x+=Math.sin(hm)*len/n;z+=Math.cos(hm)*len/n;dist+=len/n;add()}h-=A}
- }
- return {pts,end:[x,z],h};
+// Draws the middle line of a track from a list of straights {s: metres} and bends {a: degrees, r: radius}; a < 0 turns left (+x at the
+// start). Two straights are marked u: their length is worked out so that the lap closes. Used by track-layouts.js.
+const THREE = require('../game/vendor/three.min.js');
+
+/** Walk the list from (x, z), looking along h. */
+function run(spec, x, z, h, step = 40) {
+  const pts = [[x, z]], marks = []; let d = 0; const go = (dir, l) => { x += Math.sin(dir) * l; z += Math.cos(dir) * l; d += l; pts.push([x, z]); };
+  for (const g of spec) {
+    marks.push(d);
+    if (g.s != null) { const n = Math.max(1, Math.round(g.s / step)); for (let k = 0; k < n; k++) go(h, g.s / n); continue; }
+    const A = g.a * Math.PI / 180, l = Math.abs(A) * g.r, n = Math.max(3, Math.round(l / 12)); for (let k = 1; k <= n; k++) go(h - A / n * (k - .5), l / n); h -= A;
+  }
+  return { pts, x, z, h, d, marks };
 }
-function solve(spec,S0,iA,iB){
- spec=spec.map(o=>({...o}));
- const r0=run(spec,S0);const gx=0-r0.end[0],gz=-S0-r0.end[1];
- // headings of the two straights
- let h=0;const hd=[];for(const sg of spec){hd.push(h);if(sg.a!=null)h-=sg.a*Math.PI/180}
- const a=[Math.sin(hd[iA]),Math.cos(hd[iA])],b=[Math.sin(hd[iB]),Math.cos(hd[iB])];
- const det=a[0]*b[1]-a[1]*b[0];const ea=(gx*b[1]-gz*b[0])/det,eb=(a[0]*gz-a[1]*gx)/det;
- spec[iA].s+=ea;spec[iB].s+=eb;return spec;
+/** Give the two straights marked u the lengths that end the lap at (ex, ez). */
+function close(spec, x, z, h, ex, ez) {
+  const u = spec.map((g, i) => g.u ? i : -1).filter((i) => i >= 0); if (u.length !== 2) throw new Error('two straights must be marked u');
+  spec = spec.map((g) => ({ ...g })); const r = run(spec, x, z, h), H = []; for (const g of spec) { H.push(h); if (g.a != null) h -= g.a * Math.PI / 180; }
+  const gx = ex - r.x, gz = ez - r.z, a = [Math.sin(H[u[0]]), Math.cos(H[u[0]])], b = [Math.sin(H[u[1]]), Math.cos(H[u[1]])], det = a[0] * b[1] - a[1] * b[0];
+  spec[u[0]].s += (gx * b[1] - gz * b[0]) / det; spec[u[1]].s += (a[0] * gz - a[1] * gx) / det; return spec;
 }
-function finish(spec,S0,iA,iB,elev,name){
- spec=solve(spec,S0,iA,iB);const r=run(spec,S0);
- const total=r.pts[r.pts.length-1][2];
- const ys=u=>{ // periodic catmull on keys
-  const K=elev,n=K.length;let i=0;while(i<n-1&&K[i+1][0]<=u)i++;const k0=K[(i-1+n)%n],k1=K[i],k2=K[(i+1)%n],k3=K[(i+2)%n];
-  const span=((k2[0]-k1[0])+1)%1||1,t=((u-k1[0])+1)%1/span;const a=k0[1],b=k1[1],c=k2[1],d=k3[1];
-  return .5*(2*b+(-a+c)*t+(2*a-5*b+4*c-d)*t*t+(-a+3*b-3*c+d)*t*t*t)};
- const P=r.pts.slice(0,-1).map(p=>[+p[0].toFixed(1),+(ys(p[2]/total)).toFixed(2),+p[1].toFixed(1)]);
- // checks
- const curve=new THREE.CatmullRomCurve3(P.map(p=>new THREE.Vector3(...p)),true),N=700,S=[];
- for(let k=0;k<N;k++)S.push(curve.getPointAt(k/N));
- const len=curve.getLength(),arc=len/N*5;let mr=1e9;
- for(let k=0;k<N;k++){const a=curve.getTangentAt(k/N),b=curve.getTangentAt(((k+5)%N)/N);const d=Math.acos(Math.max(-1,Math.min(1,a.x*b.x+a.z*b.z)));if(d>1e-4)mr=Math.min(mr,arc/d)}
- let md=1e9;for(let i=0;i<N;i++)for(let j=i+40;j<N-40+ (i<40?0:0);j++){if(j-i>N-40)continue;const dx=S[i].x-S[j].x,dz=S[i].z-S[j].z;md=Math.min(md,Math.hypot(dx,dz))}
- let ymin=1e9,ymax=-1e9;for(const p of S){ymin=Math.min(ymin,p.y);ymax=Math.max(ymax,p.y)}
- let bx=[1e9,-1e9,1e9,-1e9];for(const p of S){bx[0]=Math.min(bx[0],p.x);bx[1]=Math.max(bx[1],p.x);bx[2]=Math.min(bx[2],p.z);bx[3]=Math.max(bx[3],p.z)}
- console.log(name,'len',Math.round(len),'minR',Math.round(mr),'minSep',Math.round(md),'y',ymin.toFixed(0),ymax.toFixed(0),'box',bx.map(Math.round).join(','),'unk',spec[iA].s.toFixed(0),spec[iB].s.toFixed(0));
- return {name,pts:P,samples:S.map(p=>[p.x,p.z])};
+/** A smooth line through [part of the lap, height] pairs that ends as it begins. */
+function height(X, Y, u) {
+  const n = X.length, y = (j) => Y[(j + n) % n]; let i = 0; while (i < n - 1 && X[i + 1] <= u) i++;
+  const x1 = X[i], x2 = X[(i + 1) % n] + (i === n - 1 ? 1 : 0), x0 = X[(i - 1 + n) % n] - (i === 0 ? 1 : 0), x3 = X[(i + 2) % n] + (i >= n - 2 ? 1 : 0), t = (u - x1) / (x2 - x1);
+  const m1 = (y(i + 1) - y(i - 1)) / (x2 - x0) * (x2 - x1), m2 = (y(i + 2) - y(i)) / (x3 - x1) * (x2 - x1);
+  return y(i) * (1 + 2 * t) * (1 - t) ** 2 + m1 * t * (1 - t) ** 2 + y(i + 1) * t * t * (3 - 2 * t) + m2 * t * t * (t - 1);
 }
-module.exports={finish};
+/** The points of a whole lap: [x, y, z]. `before` is how far the first point lies before the start line. */
+function lap(spec, before, heights) {
+  const r = run(close(spec, 0, -before, 0, 0, -before), 0, -before, 0), P = r.pts.slice(0, -1), X = heights.map((e) => e[0]), Y = heights.map((e) => e[1]); let d = 0;
+  return P.map((p, i) => { if (i) d += Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]); return [+p[0].toFixed(1), +height(X, Y, d / r.d).toFixed(2), +p[1].toFixed(1)]; });
+}
+/** What matters for driving: length, tightest bend, how close two parts of the road come, steepest slope. */
+function check(pts) {
+  const c = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)), true); c.arcLengthDivisions = 1200;
+  const len = c.getLength(), N = Math.max(700, Math.round(len / 4.3)), S = [], D = [], m = len / N; for (let k = 0; k < N; k++) { S.push(c.getPointAt(k / N)); D.push(c.getTangentAt(k / N).setY(0).normalize()); }
+  let radius = 1e9, slope = 0, apart = 1e9;
+  for (let k = 0; k < N; k++) { const b = D[(k + 3) % N]; radius = Math.min(radius, 3 * m / Math.max(1e-5, Math.acos(Math.min(1, D[k].x * b.x + D[k].z * b.z)))); slope = Math.max(slope, Math.abs(S[(k + 3) % N].y - S[k].y) / (3 * m)); }
+  for (let i = 0; i < N; i += 2) for (let j = i + 2; j < N; j += 2) if (Math.min(j - i, N - j + i) * m >= 190) apart = Math.min(apart, Math.hypot(S[i].x - S[j].x, S[i].z - S[j].z));
+  return { length: +len.toFixed(1), samples: N, radius: Math.round(radius), apart: Math.round(apart), slope: +(slope * 100).toFixed(1) };
+}
+module.exports = { run, close, lap, check };

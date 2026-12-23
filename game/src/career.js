@@ -6,7 +6,7 @@
   // goal: [what to do, is it done? (finish info), start]
   const ROAD = [
     { who: 'HARLOW', map: 0, top: 43, line: 'So you want a career. Beat me round the coast once, and I will take you seriously.', goal: ['Win a Quick Race', (i) => i.id === 'first' && i.won, () => MODES.first()] },
-    { who: 'COLE', map: 4, top: 45, line: 'My forest, my rules. Show me one quick lap, and then we talk.', goal: ['Lap Redwood Rally in under 1:10', (i) => i.id === 'trial' && i.map === 4 && i.best < 70000, () => trial.start({ map: 4, from: 'best' })] },
+    { who: 'COLE', map: 4, top: 45, line: 'My forest, my rules. Show me one quick lap, and then we talk.', goal: ['Lap Redwood Rally in under 2:05', (i) => i.id === 'trial' && i.map === 4 && i.best < 125000, () => trial.start({ map: 4, from: 'best' })] },
     { who: 'BRANDT', map: 2, top: 46.5, traffic: [9], line: 'I do not race people who cannot change gear. A quarter mile, then the mountain. They have not closed the road for us, so watch for cars.', goal: ['Beat BRANDT in a Drag Race', (i) => i.id === 'drag' && i.won && i.rival === 'BRANDT', () => DRAG.start('BRANDT')] },
     { who: 'MERCER', map: 3, top: 47.5, traffic: [17, true], line: 'You drive like the road is empty. Show me the highway first. Then Tokyo, at rush hour, taxis and all.', goal: ['Score 5,000 in Highway Battle', (i) => i.id === 'highway' && i.score >= 5000, () => highway.start()] },
     { who: 'ROURKE', map: 5, top: 48.5, train: true, line: 'Lose the police once, and I will meet you at the yard. A freight train stands across the road there. I jump it. Do you?', goal: ['Escape a Police Chase', (i) => i.id === 'police' && i.escaped, () => police.start()] },
@@ -46,7 +46,7 @@
       <p>${st.c > 5 ? 'You beat everyone. Race any of them again.' : st.c === 5 ? '“You took your time. Come out to the desert.”' : `“${CO.esc(ROAD[st.c].line)}”`}</p>` + ROAD.map((r, k) => {
       const t = G.TRACKS[r.map].n; if (k > st.c) return row(r.who, `<br>${t}`, 0, '<em>Locked</em>'); if (k < st.c) return row(r.who, `<br>${t}`, 2, `<em style="color:#6dff8a">Beaten</em><button data-c="${k}" data-s="1">Again</button>`);
       return row(r.who, `<br>${st.s ? '✓ ' : '1. '}${r.goal[0]}<br>2. Duel at ${t}, two laps${r.train ? ', over the train' : r.traffic ? ', in traffic' : ''}`, 1, `<button class="on" data-c="${k}" data-s="${st.s}">${st.s ? 'Duel' : 'Start'}</button>`);
-    }).join('') + row('KANE', '<br>Mesa Speedway, three laps', st.c < 5 ? 0 : st.c === 5 ? 1 : 2, st.c < 5 ? '<em>Locked</em>' : `<button class="${st.c === 5 ? 'on' : ''}" data-c="5" data-s="0">${st.c === 5 ? 'Race' : 'Again'}</button>`));
+    }).join('') + row('KANE', '<br>Mesa Speedway, two laps', st.c < 5 ? 0 : st.c === 5 ? 1 : 2, st.c < 5 ? '<em>Locked</em>' : `<button class="${st.c === 5 ? 'on' : ''}" data-c="5" data-s="0">${st.c === 5 ? 'Race' : 'Again'}</button>`));
     wire(); pg.el.querySelectorAll('[data-c]').forEach((b) => { b.onclick = () => go(+b.dataset.c, +b.dataset.s); }); const h2 = pg.el.querySelector('.hl'); if (h2) h2.scrollIntoView({ block: 'nearest' });
     if (talk !== false && st.c < 5 && CO.mode() !== 'off') CO.speak(ROAD[st.c].line, ROAD[st.c].who);
   }

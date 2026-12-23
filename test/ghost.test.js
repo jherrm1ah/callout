@@ -19,17 +19,30 @@ test('a lap survives the trip through a link', () => {
 });
 
 test('laps nobody drove are refused', () => {
-  const ok = G.encode(lap(0, 34)), bits = ok.split('.');
-  for (const bad of ['', 'x', null, undefined, 5, {}, ok.slice(0, -30), ok + 'AAAA', '2' + ok.slice(1), '1.99.' + bits.slice(2).join('.'), [bits[0], bits[1], '9000', ...bits.slice(3)].join('.'), 'A'.repeat(1e5)]) assert.equal(G.decode(bad), null, String(bad).slice(0, 40));
-  assert.equal(G.decode(G.encode(lap(0, 8))), null, 'faster than any car');
-  const half = lap(0, 34); half.pts = half.pts.slice(0, 80); half.ms = 15800; assert.equal(G.decode(G.encode(half)), null, 'half a lap');
-  const evil = G.decode(G.encode(lap(0, 34, { name: '<img src=x>', car: '"><b>' }))); assert.ok(!evil || !/[<>"]/.test(evil.name + evil.car));
+  const ok = G.encode(lap(0, 78)), bits = ok.split('.');
+  for (const bad of ['', 'x', null, undefined, 5, {}, ok.slice(0, -30), ok + 'AAAA', '9' + ok.slice(1), G.V + '.99.' + bits.slice(2).join('.'), [bits[0], bits[1], '9000', ...bits.slice(3)].join('.'), 'A'.repeat(1e5)]) assert.equal(G.decode(bad), null, String(bad).slice(0, 40));
+  assert.equal(G.decode(G.encode(lap(0, 18))), null, 'faster than any car');
+  const half = lap(0, 78); half.pts = half.pts.slice(0, 180); half.ms = 35800; assert.equal(G.decode(G.encode(half)), null, 'half a lap');
+  const evil = G.decode(G.encode(lap(0, 78, { name: '<img src=x>', car: '"><b>' }))); assert.ok(!evil || !/[<>"]/.test(evil.name + evil.car));
+});
+
+test('laps from before the tracks changed are told apart from broken ones', () => {
+  const ok = G.encode(lap(0, 78)), was = '1' + ok.slice(1);
+  assert.equal(G.decode(was), null); assert.equal(G.old(was), true); assert.equal(G.old(ok), false); assert.equal(G.old('nonsense'), false); assert.equal(G.old(undefined), false);
 });
 
 test('the ghost code knows the same tracks as the game', () => {
   const src = fs.readFileSync(path.join(__dirname, '../game/src/index.html'), 'utf8');
   for (const t of G.TRACKS) assert.ok(src.includes(t.n) || fs.readdirSync(path.join(__dirname, '../game/src')).some((f) => f.endsWith('.js') && fs.readFileSync(path.join(__dirname, '../game/src', f), 'utf8').includes(t.n)), t.n);
   const now = Date.now(), w = G.week(now); assert.ok(G.weekEnds(w) > now && G.weekEnds(w) - now <= 7 * 864e5); assert.equal(G.week(G.weekEnds(w)), w + 1); assert.ok(G.TRACKS[G.weekMap(w)]);
+});
+
+test('every track is as long as the ghost code says', () => {
+  const T = require('../game/vendor/three.min.js'), src = fs.readFileSync(path.join(__dirname, '../game/src/tracks.js'), 'utf8'), w = {}, maps = [{}, {}, {}, {}, {}];
+  new Function('window', 'MAPS', src.replace(/\bTRACKS\b/g, (t, i) => (src[i - 1] === '.' ? t : 'window.TRACKS')))(w, maps); ['coast', 'mesa', 'alpine', 'tokyo', 'redwood', 'railyard', 'pyramid'].forEach((k, i) => {
+    const c = new T.CatmullRomCurve3(w.TRACKS[k].map((p) => new T.Vector3(...p)), true, 'centripetal'); c.arcLengthDivisions = 1200;
+    assert.ok(Math.abs(c.getLength() - G.TRACKS[i].len) < 2, `${k}: ${c.getLength()}`);
+  });
 });
 
 test('rivals remember, without giving their bluff away', () => {

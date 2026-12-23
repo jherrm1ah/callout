@@ -40,6 +40,15 @@ test('codes use the unambiguous alphabet', () => {
   for (let k = 0; k < 200; k++) { const c = r.code(); assert.match(c, new RegExp(`^[${CHARS}]{6}$`)); }
 });
 
+test('a match is only for games that have the same tracks', async () => {
+  const { app, url } = await boot(), a = client(url), b = client(url), c = client(url); await Promise.all([a, b, c].map((x) => x.open()));
+  a.send({ t: 'create', mode: 'versus', v: 2 }); const { room } = await a.next('room'); assert.equal(room.v, 2);
+  b.send({ t: 'join', code: room.code }); assert.match((await b.next('error')).error, /Update the game/);
+  c.send({ t: 'join', code: room.code, v: 3 }); assert.match((await c.next('error')).error, /older version/);
+  b.send({ t: 'join', code: room.code, v: 2 }); assert.equal((await b.next('room')).room.players.length, 2);
+  for (const x of [a, b, c]) x.close(); app.server.close();
+});
+
 test('create a match, join with the code, race and get a result', async () => {
   const { app, url } = await boot();
   const a = client(url), b = client(url);

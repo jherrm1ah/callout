@@ -8,21 +8,20 @@
   };
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   // Coastline's points live in the game's P until another map is loaded; keep a copy now.
-  const coast = typeof P !== 'undefined' && P.length ? P.map(p => [p.x, p.z]) : [];
 
   // Card art per track: sky gradient, accent, class tag, a line of character.
   const ART = [
-    { sky: ['#f7b267', '#3a6f8f', '#1f2022'], acc: '#ffd18a', cls: 'GT · CIRCUIT', sub: 'Coastal Paradise', tag: 'Fast sweepers by the sea' },
+    { sky: ['#f7b267', '#3a6f8f', '#1f2022'], acc: '#ffd18a', cls: 'GT · CIRCUIT', sub: 'Coastal Paradise', tag: 'Beach, cliffs and a bridge over the cove' },
     { sky: ['#ffcf8a', '#c4622d', '#2a1208'], acc: '#ffb35c', cls: 'SPEEDWAY', sub: 'Mesa Desert Oval', tag: 'Flat out, banked, unforgiving' },
     { sky: ['#f2f3f5', '#6d93c4', '#222325'], acc: '#e3e4e6', cls: 'MOUNTAIN', sub: 'Alpine Pass', tag: 'Hairpins, drops and thin air' },
     { sky: ['#ffb56a', '#3d2a1d', '#0a0807'], acc: '#ffc98a', cls: 'STREET', sub: 'Tokyo Night Circuit', tag: 'Walls close, lights brighter' },
-    { sky: ['#b7e08a', '#2f6a3a', '#08170d'], acc: '#a8f08a', cls: 'RALLY', sub: 'Redwood Forest Stage', tag: 'Gravel, roots and tall trees' },
-    { sky: ['#c9b9a6', '#6b5a57', '#161718'], acc: '#ffd9a0', cls: 'INDUSTRIAL', sub: 'Freight Yard Circuit', tag: 'A shortcut over the trains' },
+    { sky: ['#b7e08a', '#2f6a3a', '#08170d'], acc: '#a8f08a', cls: 'RALLY', sub: 'Redwood Forest Stage', tag: 'Between giant trees, and through a fallen one' },
+    { sky: ['#c9b9a6', '#6b5a57', '#161718'], acc: '#ffd9a0', cls: 'INDUSTRIAL', sub: 'Container Port Circuit', tag: 'Cranes, ships and a hidden shortcut' },
     { sky: ['#ff9a5a', '#a4502f', '#1f0f18'], acc: '#ffd27a', cls: 'DESERT', sub: 'Sunset Desert Circuit', tag: 'Straight through a giant pyramid' }
   ];
   const TIMES = ['Day', 'Dusk', 'Night'];
 
-  const points = i => MAPS[i] && MAPS[i].pts ? MAPS[i].pts.map(p => [p[0], p[2]]) : coast;
+  const points = i => MAPS[i].pts.map(p => [p[0], p[2]]);
   function lengthKm(pts) {
     let s = 0;
     for (let k = 0; k < pts.length; k++) { const a = pts[k], b = pts[(k + 1) % pts.length]; s += Math.hypot(b[0] - a[0], b[1] - a[1]); }
@@ -44,7 +43,7 @@
     return { d: d + 'Z', start: [((sx - x0) * k + ox).toFixed(1), ((sz - z0) * k + oz).toFixed(1)] };
   }
   const fmt = s => s == null ? '--' : `${Math.floor(s / 60)}:${(s % 60).toFixed(3).padStart(6, '0')}`;
-  const bests = () => { try { return JSON.parse(store.get('apex-best') || '{}'); } catch (e) { return {}; } };
+  const bests = () => { try { return JSON.parse(store.get('apex-best2') || '{}'); } catch (e) { return {}; } };
   const current = () => +(store.get('apex-map') || 0);
 
   // ---- styles -----------------------------------------------------------------------------
@@ -122,7 +121,7 @@
       </div>
       <div class="mid"><div><small>${esc(tod)} · ${esc(a.tag)}</small><b>Grid of ${cars}, rolling rivals</b></div><div class="go">START ›</div></div>
       <div class="stats">
-        <div><small>Laps</small><b>${typeof LAPS === 'number' ? LAPS : 3}</b></div>
+        <div><small>Laps</small><b>${typeof LAPS === 'number' ? LAPS : 2}</b></div>
         <div><small>Cars</small><b>${cars}</b></div>
         <div><small>Length</small><b>${pts.length ? lengthKm(pts).toFixed(2) + ' km' : '--'}</b></div>
         <div class="best"><small>Your best</small><b>${fmt(best)}</b></div>
@@ -167,7 +166,7 @@
     if (typeof done !== 'undefined') {
       if (done && !wasDone && !(window.MODES && MODES.on) && typeof time === 'number' && time > 10 && !(typeof duel !== 'undefined' && duel)) {
         const b = bests(), i = current();
-        if (b[i] == null || time < b[i]) { b[i] = +time.toFixed(3); store.set('apex-best', JSON.stringify(b)); }
+        if (b[i] == null || time < b[i]) { b[i] = +time.toFixed(3); store.set('apex-best2', JSON.stringify(b)); }
       }
       wasDone = !!done;
     }

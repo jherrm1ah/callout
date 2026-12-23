@@ -135,7 +135,7 @@ test('live call: ConversationRelay TwiML, a conversation with the rival, then th
   // the game reports the race while the call is on
   assert.strictEqual((await post(`/api/callout/${v.id}/race`, { key: 'nope', race: {} })).status, 404);
   assert.strictEqual((await post(`/api/callout/${v.id}/race`, { key: v.gameKey,
-    race: { place: 4, rivalPlace: 3, gap: 38.4, lap: 2, laps: 3, speed: 212, nitro: .4 } })).status, 204);
+    race: { place: 4, rivalPlace: 3, gap: 38.4, lap: 1, laps: 2, speed: 212, nitro: .4 } })).status, 204);
 
   const s = relay(v.id); await s.opened;
   s.send({ type: 'setup', callSid: 'CA9', sessionId: 'VX1', customParameters: {} });
@@ -158,7 +158,7 @@ test('live call: ConversationRelay TwiML, a conversation with the rival, then th
   const msgs = req.body.messages;
   assert.deepStrictEqual(msgs[0], { role: 'user', content: 'What makes you so sure?' });
   assert.strictEqual(msgs[1].role, 'system');
-  assert.match(msgs[1].content, /You are P3, the player is P4, you are 38 metres ahead of them, lap 2 of 3, their speed 212 km\/h, their nitro 40 percent/);
+  assert.match(msgs[1].content, /You are P3, the player is P4, you are 38 metres ahead of them, lap 1 of 2, their speed 212 km\/h, their nitro 40 percent/);
 
   // the player commits in a longer sentence: the model records it with the tool
   claude.replies.push({ choice: 'bluff' });

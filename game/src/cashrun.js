@@ -1,4 +1,4 @@
-// Cash Run: two to four friends, three laps, and the money decides. Cash lies on the road.
+// Cash Run: two to four friends, two laps, and the money decides. Cash lies on the road.
 // It only counts once it is in the bank: two marked lanes on every lap that empty the car while you are
 // in them, so slowing down banks more. Hit a friend from behind and you take half of what they carry. Whatever is still
 // in the car at the finish is lost. Once somebody is home, the others have 30 seconds.

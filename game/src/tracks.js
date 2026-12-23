@@ -1,6 +1,6 @@
 // The shape of every track: points on the middle of the road, x, height, z, in metres. The start line is at 0, 0 and the
 // first point is a little before it. Drawn with tools/track-layouts.js. Every phone must have the same points, or two
-// friends would race on different roads: a change here needs a new number in shared/ghost.js (TRACK_V) and new lengths there.
+// friends would race on different roads: a change here needs a new number in shared/ghost.js (V) and new lengths there.
 window.TRACKS = {
   // Coastline
   coast: [

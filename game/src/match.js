@@ -127,7 +127,7 @@
   const nearE = E('div', { class: 'card', style: 'margin-bottom:14px;border-color:#ffffff55' }); let nearL = [];
   function drawNear() {
     nearE.innerHTML = ''; nearE.append(E('b', { text: 'ON YOUR WIFI' }),
-      ...(nearL.length ? nearL.map((r) => E('div', { class: 'pl' }, [E('b', { text: r.name, style: 'margin:0' }), E('small', { text: `${modeName(r.mode)}, ${placeName(r)}, ${r.n}/4` }), E('button', { text: 'Join', style: 'margin-left:auto', on: { click: () => { M.err = r.ip ? 'Connecting…' : ''; if (r.ip) { redial(true, r); draw(); } connect().then(() => { send({ t: 'hello', name: myName(), car: g('curCar', 'concept'), rep: REP.v }); send({ t: 'join', code: r.code }); }).catch(() => { if (r.ip) { redial(true); M.err = 'Could not reach that phone. Check that you are both on the same WiFi or hotspot.'; draw(); connect().catch(() => {}); } }); } } })]))
+      ...(nearL.length ? nearL.map((r) => E('div', { class: 'pl' }, [E('b', { text: r.name, style: 'margin:0' }), E('small', { text: `${modeName(r.mode)}, ${placeName(r)}, ${r.n}/4` }), E('button', { text: 'Join', style: 'margin-left:auto', on: { click: () => { M.err = r.ip ? 'Connecting…' : ''; if (r.ip) { redial(true, r); draw(); } connect().then(() => { send({ t: 'hello', name: myName(), car: g('curCar', 'concept'), rep: REP.v }); send({ t: 'join', code: r.code, v: GHOST.V }); }).catch(() => { if (r.ip) { redial(true); M.err = 'Could not reach that phone. Check that you are both on the same WiFi or hotspot.'; draw(); connect().catch(() => {}); } }); } } })]))
         : [E('p', { text: 'Nobody yet. Be on the same WiFi or hotspot as your friend. ' + (LAN() ? 'One of you creates a match and it shows up here by itself. No internet needed.' : 'One of you creates a match and turns on Same WiFi, and it shows up here.'), style: 'margin:0' })]));
   }
   const look = () => { if (pm.style.display !== 'none' && !M.room) { if (LAN()) APP.scan(); else if (M.ws && M.ws.readyState === 1) send({ t: 'nearby' }); } };
@@ -141,6 +141,8 @@
       case 'pong': { const now = Date.now(), rtt = now - m.c; if (rtt < M.rtt) { M.rtt = rtt; M.offset = m.s - (m.c + rtt / 2); } break; }
       case 'error': M.err = m.error; draw(); break;
       case 'room':
+        // A phone with an older game does not know that the tracks have changed, so whoever is newer steps out.
+        if (m.room && (m.room.v || (LAN() ? 1 : GHOST.V)) !== GHOST.V) { send({ t: 'leave' }); M.room = null; M.err = 'Your friend has an older version of the game, and the tracks have changed since. Update both games to the newest one.'; M.screen = 'home'; draw(); break; }
         M.room = m.room; M.err = ''; if (APP) { APP.room(m.room); if (!m.room && APP.target) { redial(true); connect().catch(() => {}); } }
         if (!m.room) { M.screen = 'home'; M.runs.clear(); endMatch(); }
         else if (M.screen !== 'race' && M.screen !== 'result') M.screen = 'lobby';
@@ -156,7 +158,7 @@
   }
 
   // ---------------------------------------------------------------- screens
-  function open(code) { pm.style.display = 'flex'; if (code) { M.pendingJoin = code; if (LAN()) redial(false); } draw(); connect().then(() => { if (M.pendingJoin) { send({ t: 'join', code: M.pendingJoin }); M.pendingJoin = null; } }).catch(() => {}); }
+  function open(code) { pm.style.display = 'flex'; if (code) { M.pendingJoin = code; if (LAN()) redial(false); } draw(); connect().then(() => { if (M.pendingJoin) { send({ t: 'join', code: M.pendingJoin, v: GHOST.V }); M.pendingJoin = null; } }).catch(() => {}); }
   function close() { pm.style.display = 'none'; }
   function draw() {
     if (pm.style.display === 'none') return;
@@ -167,9 +169,9 @@
       drawNear();
       const name = E('input', { value: myName(), maxlength: 12, style: 'width:180px', 'aria-label': 'Your name' });
       name.addEventListener('change', () => { store.set('apex-name', name.value.toUpperCase().slice(0, 12)); send({ t: 'hello', name: name.value, car: g('curCar', 'concept'), rep: REP.v }); });
-      const mk = (mode) => () => { store.set('apex-name', name.value.toUpperCase().slice(0, 12)); connect().then(() => { send({ t: 'hello', name: name.value, car: g('curCar', 'concept'), rep: REP.v }); send({ t: 'create', mode, map: isBattle(mode) ? Math.max(0, arenas().findIndex((m) => m.id === store.get('apex-arena'))) : currentMap() }); }).catch(() => {}); };
+      const mk = (mode) => () => { store.set('apex-name', name.value.toUpperCase().slice(0, 12)); connect().then(() => { send({ t: 'hello', name: name.value, car: g('curCar', 'concept'), rep: REP.v }); send({ t: 'create', v: GHOST.V, mode, map: isBattle(mode) ? Math.max(0, arenas().findIndex((m) => m.id === store.get('apex-arena'))) : currentMap() }); }).catch(() => {}); };
       const code = E('input', { placeholder: 'CODE', maxlength: 6, 'aria-label': 'Match code' });
-      const join = () => { const c = code.value.trim(); if (c.length < 6) { M.err = 'Codes are six characters.'; draw(); return; } store.set('apex-name', name.value.toUpperCase().slice(0, 12)); connect().then(() => { send({ t: 'hello', name: name.value, car: g('curCar', 'concept'), rep: REP.v }); send({ t: 'join', code: c }); }).catch(() => {}); };
+      const join = () => { const c = code.value.trim(); if (c.length < 6) { M.err = 'Codes are six characters.'; draw(); return; } store.set('apex-name', name.value.toUpperCase().slice(0, 12)); connect().then(() => { send({ t: 'hello', name: name.value, car: g('curCar', 'concept'), rep: REP.v }); send({ t: 'join', code: c, v: GHOST.V }); }).catch(() => {}); };
       code.addEventListener('keydown', (e) => { if (e.key === 'Enter') join(); e.stopPropagation(); });
       name.addEventListener('keydown', (e) => e.stopPropagation());
       box.append(
