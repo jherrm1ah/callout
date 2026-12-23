@@ -13,6 +13,7 @@
   const OLD = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight', 'KeyC', 'KeyE', 'KeyQ', 'KeyP', 'KeyF']);
   const PADBTN = { nitro: 0, drift: 1, fire: 2, skill: 3, gearDown: 4, gearUp: 5, view: 8, pause: 9, call: 12 }; // standard layout: A B X Y LB RB View Menu, d-pad up
   const def = () => ({ keys: Object.fromEntries(Object.entries(ACT).map(([k, v]) => [k, v[1].slice()])), sens: 100, smooth: 100, dead: 12, touch: 'buttons', size: 100, auto: false, tilt: 25, rumble: true, opacity: 100 });
+  // `card`, the call card, is [x, y, size] of its middle instead, and missing while it finds its own place.
   const place = {};                               // button -> [dx, dy, size]: moved by that share of the screen's width and height
   try { const s = JSON.parse(load('apex-layout') || '{}'); for (const k in s) if (Array.isArray(s[k]) && s[k].length === 3 && s[k].every(Number.isFinite)) place[k] = s[k]; } catch (e) {}
   let C = def(); try { const s = JSON.parse(load('apex-controls') || '{}'), d = def(); for (const k in d) if (k !== 'keys' && typeof s[k] === typeof d[k]) C[k] = s[k]; for (const a in ACT) if (s.keys && Array.isArray(s.keys[a])) C.keys[a] = [0, 1].map((i) => String(s.keys[a][i] || '')); } catch (e) {}
@@ -79,15 +80,16 @@ body:not(.arena-on) #stage.arr #hPos,body:not(.arena-on) #stage.arr #hProg,body:
   }
   // ---- where each touch button sits: drag it anywhere, make it bigger or smaller
   const NAMES = { left: 'Steer left', right: 'Steer right', slide: 'Slide pad', up: 'Gas', down: 'Brake', drift: 'Drift', nitro: 'Nitro', fire: 'Fire', skill: 'Skill', view: 'View', pause: 'Pause', call: 'Call rival', gear: 'Gear − / +', shift: 'Shift',
-    map: 'Track map', info: 'Race info', order: 'Positions', dial: 'Speed dial', revs: 'Rev bar' };
-  const CARD = { map: 'hMap', info: 'hProg', order: 'hPos', dial: 'gauge', revs: 'dgb', shift: 'dgs' };      // the last two are the drag race's
+    map: 'Track map', info: 'Race info', order: 'Positions', dial: 'Speed dial', revs: 'Rev bar', card: 'Call card' };
+  const CARD = { card: 'coCard', map: 'hMap', info: 'hProg', order: 'hPos', dial: 'gauge', revs: 'dgb', shift: 'dgs' };      // the last two are the drag race's
   const thing = (k) => CARD[k] ? $(CARD[k]) : k === 'slide' ? slide : k === 'call' ? $('coCall') : k === 'pause' ? $('pz') : k === 'gear' ? $('gbox') : k === 'view' ? (typeof vb === 'undefined' ? null : vb) : document.querySelector(k === 'fire' || k === 'skill' ? `#arh [data-a=${k}]` : `[data-k=${k}]`);
   const outer = (k) => /^(left|right|up|down|drift|nitro|slide)$/.test(k) ? C.size / 100 : 1;      // these already carry the overall size
   const SEE = ['left', 'right', 'slide', 'up', 'down', 'drift', 'nitro', 'fire', 'skill', 'shift'];
   function arrange() {
     const w = $('stage').clientWidth, h = $('stage').clientHeight;
+    if (window.callout) callout.fit();
     for (const k in NAMES) {
-      const e = thing(k); if (!e) continue; const [dx, dy, s] = k === 'map' && inside && !garage ? [0, 0, 1] : place[k] || [0, 0, 1], o = outer(k);
+      const e = thing(k); if (!e || k === 'card') continue; const [dx, dy, s] = k === 'map' && inside && !garage ? [0, 0, 1] : place[k] || [0, 0, 1], o = outer(k);
       e.style.translate = dx || dy ? `${(dx * w / o).toFixed(1)}px ${(dy * h / o).toFixed(1)}px` : ''; e.style.scale = s === 1 ? '' : s;
       if (SEE.includes(k)) e.style.opacity = C.opacity === 100 ? '' : C.opacity / 100;
       if (k === 'fire' && $('grFire')) for (const q of ['translate', 'scale', 'opacity']) $('grFire').style[q] = e.style[q];      // the gun race's copy
@@ -99,16 +101,17 @@ body:not(.arena-on) #stage.arr #hPos,body:not(.arena-on) #stage.arr #hProg,body:
   const at = (x, y) => $('stage').classList.contains('rot') ? [y, innerWidth - x] : [x, y];              // page to stage
   const box = (e) => { const b = e.getBoundingClientRect(), p = at(b.left, b.top), q = at(b.right, b.bottom); return [Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.abs(p[0] - q[0]), Math.abs(p[1] - q[1])]; };
   /** [x, y, w, h] on the stage of every button and read-out that shows now. */
-  const boxes = () => Object.keys(NAMES).map(seen).filter((e) => { if (!e || e.offsetWidth < 10 || !e.getClientRects().length) return false; const c = getComputedStyle(e); return c.visibility !== 'hidden' && +c.opacity > .05; }).map(box);
+  const boxes = () => Object.keys(NAMES).filter((k) => k !== 'card').map(seen).filter((e) => { if (!e || e.offsetWidth < 10 || !e.getClientRects().length) return false; const c = getComputedStyle(e); return c.visibility !== 'hidden' && +c.opacity > .05; }).map(box);
   // The buttons are moved over the real race screen: the paused race itself, or, from the garage, the car on the grid.
   let preview = false;
   const inMatch = () => !!(window.privateMatch && (privateMatch.state.active || privateMatch.state.battle));
   function startArranging() {
     if (arranging) return; preview = garage; if (preview) { garage = false; reset(); ui(); }
     const st = $('stage'), keep = JSON.stringify(place), bar = document.createElement('div'), veil = document.createElement('div');
-    arranging = true; let sel = null, drag = null; veil.id = 'arrV'; bar.id = 'arrB'; st.append(veil, bar); st.classList.add('arr'); st.classList.toggle('arrG', preview); for (const k in NAMES) { const e = seen(k); if (e && e.offsetWidth > 9) e.classList.add('arrT'); } pg.style.display = 'none'; layout();
+    arranging = true; let sel = null, drag = null; veil.id = 'arrV'; bar.id = 'arrB'; st.append(veil, bar); st.classList.add('arr'); st.classList.toggle('arrG', preview); if (window.callout) callout.demo(true); for (const k in NAMES) { const e = seen(k); if (e && e.offsetWidth > 9) e.classList.add('arrT'); } pg.style.display = 'none'; layout();
+    const start = (k) => { if (place[k]) return; const b = k === 'card' && box(seen(k)); place[k] = b ? [(b[0] + b[2] / 2) / st.clientWidth, (b[1] + b[3] / 2) / st.clientHeight, 1] : [0, 0, 1]; };
     const keepIn = (k) => {                                                                         // never lose a button off the screen
-      const e = seen(k), b = box(e), w = st.clientWidth, h = st.clientHeight, t = place[k]; if (!b[2] || !t) return;
+      const e = seen(k), b = box(e), w = st.clientWidth, h = st.clientHeight, t = place[k]; if (!b[2] || !t) return; if (k === 'card') { t[0] = (b[0] + b[2] / 2) / w; t[1] = (b[1] + b[3] / 2) / h; return; }
       t[0] += (Math.max(0, -b[0]) - Math.max(0, b[0] + b[2] - w)) / w; t[1] += (Math.max(0, -b[1]) - Math.max(0, b[1] + b[3] - h)) / h; arrange();
     };
     const put = () => { try { save('apex-layout', JSON.stringify(place)); } catch (e) {} };
@@ -125,7 +128,7 @@ body:not(.arena-on) #stage.arr #hPos,body:not(.arena-on) #stage.arr #hProg,body:
     };
     const show = () => {
       mark(); bar.innerHTML = `<b>${sel ? NAMES[sel] : 'Drag anything'}</b><span class="g">${sel ? `<button data-z="-1" aria-label="Smaller">−</button><i>${Math.round((place[sel] || [0, 0, 1])[2] * 100)}%</i><button data-z="1" aria-label="Bigger">+</button>` : '<i>Tap one to resize it</i>'}</span><span class="g"><button data-c="reset">Reset</button><button data-c="undo">Cancel</button><button data-c="ok" class="on">Save</button></span>`;
-      bar.querySelectorAll('[data-z]').forEach((b) => { b.onclick = () => { const t = place[sel] = place[sel] || [0, 0, 1]; t[2] = Math.max(.6, Math.min(2, Math.round((t[2] + b.dataset.z * .1) * 10) / 10)); arrange(); keepIn(sel); show(); }; });
+      bar.querySelectorAll('[data-z]').forEach((b) => { b.onclick = () => { start(sel); const t = place[sel]; t[2] = Math.max(.6, Math.min(2, Math.round((t[2] + b.dataset.z * .1) * 10) / 10)); arrange(); keepIn(sel); show(); }; });
       bar.querySelector('[data-c=reset]').onclick = () => { for (const k in place) delete place[k]; sel = null; arrange(); show(); };
       bar.querySelector('[data-c=undo]').onclick = () => { for (const k in place) delete place[k]; Object.assign(place, JSON.parse(keep)); end(); };
       bar.querySelector('[data-c=ok]').onclick = () => { put(); end(); };
@@ -135,13 +138,13 @@ body:not(.arena-on) #stage.arr #hPos,body:not(.arena-on) #stage.arr #hProg,body:
     const dn = (e) => {
       if (!eat(e) || (drag && !e.isPrimary)) return; const [x, y] = at(e.clientX, e.clientY);
       const hit = keys().map((k) => { const b = box(seen(k)); return [k, Math.hypot(Math.max(b[0] - x, 0, x - b[0] - b[2]), Math.max(b[1] - y, 0, y - b[1] - b[3])), b[2] * b[3]]; }).filter((q) => q[1] < 14).sort((a, b) => a[1] - b[1] || a[2] - b[2])[0];
-      sel = hit ? hit[0] : null; if (hit) { place[sel] = place[sel] || [0, 0, 1]; drag = { id: e.pointerId, x, y, a: place[sel][0], b: place[sel][1] }; } show(); bar.style.opacity = drag ? .15 : '';
+      sel = hit ? hit[0] : null; if (hit) { start(sel); drag = { id: e.pointerId, x, y, a: place[sel][0], b: place[sel][1] }; } show(); bar.style.opacity = drag ? .15 : '';
     };
     const mvd = (e) => { if (!eat(e) || !drag || e.pointerId !== drag.id) return; const [x, y] = at(e.clientX, e.clientY), t = place[sel]; t[0] = drag.a + (x - drag.x) / st.clientWidth; t[1] = drag.b + (y - drag.y) / st.clientHeight; arrange(); keepIn(sel); };
     const upd = (e) => { if (eat(e) && drag && e.pointerId === drag.id) { drag = null; bar.style.opacity = ''; clear(); } }, EV = [['pointerdown', dn], ['pointermove', mvd], ['pointerup', upd], ['pointercancel', upd], ['click', eat]];
     for (const [n, f] of EV) st.addEventListener(n, f, true);
     function end() { for (const [n, f] of EV) st.removeEventListener(n, f, true); sel = null; mark(); for (const k in NAMES) { const e = seen(k); if (e) e.classList.remove('arrT'); }
-      arranging = false; stopArranging = null; veil.remove(); bar.remove(); st.classList.remove('arr', 'arrG'); const begun = run || inMatch() && preview;
+      arranging = false; stopArranging = null; if (window.callout) callout.demo(false); veil.remove(); bar.remove(); st.classList.remove('arr', 'arrG'); const begun = run || inMatch() && preview;
       if (preview && !begun) { garage = true; ui(); } preview = false; layout(); if (!begun) open();
     }
     stopArranging = end; show();
@@ -160,7 +163,7 @@ body:not(.arena-on) #stage.arr #hPos,body:not(.arena-on) #stage.arr #hProg,body:
   const pg = document.createElement('div'); pg.id = 'ctl'; $('stage').appendChild(pg);
   function draw(msg) {
     const top0 = pg.scrollTop, sl = (k, n, a, b, step, u) => `<div class="r"><span>${n}</span><input type="range" data-s="${k}" min="${a}" max="${b}" step="${step}" value="${C[k]}" aria-label="${n}"><span class="v">${C[k]}${u}</span></div>`;
-    const TOUCH = `<h3>TOUCH</h3><div class="r"><span>Steer with</span>${[['buttons', 'Buttons'], ['slide', 'Slide pad'], ['tilt', 'Tilt phone']].map(([k, n]) => `<button data-t="${k}" class="${C.touch === k ? 'on' : ''}">${n}</button>`).join('')}</div><div class="r"><span>Move and resize buttons</span><button data-arr class="on">Arrange buttons</button></div>${sl('size', 'All buttons size', 70, 150, 5, '%')}${sl('opacity', 'Button visibility', 20, 100, 5, '%')}${sl('tilt', 'Tilt for full lock', 10, 45, 1, '°')}<div class="r"><span>Auto accelerate</span><button data-auto class="${C.auto ? 'on' : ''}">${C.auto ? 'On' : 'Off'}</button></div>`;
+    const TOUCH = `<h3>TOUCH</h3><div class="r"><span>Steer with</span>${[['buttons', 'Buttons'], ['slide', 'Slide pad'], ['tilt', 'Tilt phone']].map(([k, n]) => `<button data-t="${k}" class="${C.touch === k ? 'on' : ''}">${n}</button>`).join('')}</div><div class="r"><span>Move and resize buttons and the call card</span><button data-arr class="on">Arrange buttons</button></div>${sl('size', 'All buttons size', 70, 150, 5, '%')}${sl('opacity', 'Button visibility', 20, 100, 5, '%')}${sl('tilt', 'Tilt for full lock', 10, 45, 1, '°')}<div class="r"><span>Auto accelerate</span><button data-auto class="${C.auto ? 'on' : ''}">${C.auto ? 'On' : 'Off'}</button></div>`;
     pg.innerHTML = `<div class="w"><div class="top"><h2>CONTROLS</h2><div><button data-reset>Reset</button> <button class="on" data-x>Done</button></div></div><div style="min-height:20px;color:#fff;margin-top:6px">${msg || (touch ? 'Set the game up the way you like to hold your phone.' : 'Click a key to change it. Each action can have two.')}</div>
 ${touch ? TOUCH : ''}<h3>STEERING</h3>${sl('sens', 'Steering sensitivity', 50, 200, 5, '%')}${sl('smooth', 'Steering speed (lower is smoother)', 40, 200, 10, '%')}${sl('dead', 'Gamepad stick dead zone', 0, 40, 1, '%')}
 <h3>KEYS</h3><div class="g">${Object.entries(ACT).map(([a, v]) => `<div class="r"><span>${v[0]}</span>${[0, 1].map((i) => `<button data-a="${a}" data-i="${i}">${nice(C.keys[a][i])}</button>`).join('')}</div>`).join('')}</div>
