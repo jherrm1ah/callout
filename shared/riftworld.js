@@ -1,0 +1,260 @@
+// The island of Riftfall, as plain numbers: 4 km by 4 km of land with a city, a desert, mountains, a forest, an industrial
+// harbour, an airport, a building site, villages, plains, a river with bridges, and roads that go underground. No pictures and
+// no three.js in here: the game draws it (riftmap.js), the match runs on it (riftsim.js), and a server can do the same.
+// x runs to the east, z to the south, y is up and the sea lies at 0. Everything is worked out from fixed seeds, so every phone
+// and every server gets the same island.
+(function (root, factory) { const api = factory(); if (typeof module === 'object' && module.exports) module.exports = api; else root.RIFTWORLD = api; })(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  const HALF = 2048, CELL = 8, NV = HALF * 2 / CELL + 1, HC = 32, HN = HALF * 2 / HC;      // the height grid, and the squares things are looked up in
+  const clamp = (n, a, b) => Math.max(a, Math.min(b, n)), sm = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }, mix = (a, b, t) => a + (b - a) * t;
+  const hash = (a, b) => { let n = (Math.imul(a, 374761393) + Math.imul(b, 668265263)) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
+  function vn(x, y) { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), w = g * g * (3 - 2 * g), a = hash(i, j), b = hash(i + 1, j), c = hash(i, j + 1), d = hash(i + 1, j + 1); return a + (b - a) * u + (c - a) * w + (a - b - c + d) * u * w; }
+  const fbm = (x, y, n) => { let s = 0, a = .5, t = 0; for (let k = 0; k < n; k++) { s += a * vn(x, y); t += a; x = x * 2.03 + 17.1; y = y * 2.03 + 9.7; a *= .5; } return s / t; };
+  const ridge = (x, y, n) => { let s = 0, a = .5, t = 0, w = 1; for (let k = 0; k < n; k++) { let r = 1 - Math.abs(2 * vn(x, y) - 1); r *= r; s += a * r * w; t += a; w = clamp(r * 1.6, 0, 1); x = x * 2.07 + 31.3; y = y * 2.07 + 11.9; a *= .5; } return s / t; };
+  /** A row of numbers from 0 to 1 that is the same every time for the same seed. */
+  const dice = (seed) => { let s = seed >>> 0 || 1; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+
+  // ------------------------------------------------------------------ the places
+  // flat: [half width, half depth, height, how softly it runs out]. tier: how good the crates are.
+  const PLACES = [
+    { id: 'city', n: 'Old City', x: 16, z: 16, r: 430, tier: 3, flat: [420, 420, 14, 80] },
+    { id: 'airport', n: 'Skyline Airport', x: 1120, z: -1080, r: 560, tier: 3, flat: [600, 250, 11, 90] },
+    { id: 'works', n: 'Ironworks', x: 1250, z: 170, r: 380, tier: 3, flat: [350, 300, 10, 90] },
+    { id: 'site', n: 'Tower Site', x: 548, z: 1250, r: 200, tier: 2, flat: [160, 160, 12, 70] },
+    { id: 'desert', n: 'Dry Sea', x: -1150, z: 1130, r: 520, tier: 2 },
+    { id: 'peaks', n: 'White Peaks', x: -1150, z: -1080, r: 560, tier: 2 },
+    { id: 'radar', n: 'Radar Station', x: -860, z: -860, r: 90, tier: 3 },
+    { id: 'forest', n: 'Blackpine Forest', x: 60, z: -1240, r: 480, tier: 1 },
+    { id: 'west', n: 'Westhollow', x: -1330, z: 60, r: 190, tier: 1 },
+    { id: 'south', n: 'Millbrook', x: 1250, z: 1330, r: 190, tier: 1 },
+    { id: 'plains', n: 'The Plains', x: -640, z: 330, r: 360, tier: 1 },
+  ];
+  const at = (id) => PLACES.find((p) => p.id === id);
+  // The river runs from the lake to the sea, everywhere as low as the sea.
+  const RIVER = [[-620, -690], [-380, -620], [-150, -555], [100, -545], [400, -515], [590, -400], [700, -230], [735, 20], [770, 260], [850, 620], [815, 1100], [800, 1456], [840, 1700], [900, 2050]], WIDE = 25;
+  // Roads: w is half the width. The transport truck drives along the ones with a name.
+  const ROADS = [
+    { id: 'main', w: 8, route: 'the coast road', pts: [[-1850, 70], [-1560, 80], [-1330, 60], [-1050, 30], [-760, 16], [-430, 16], [-200, 16], [16, 16], [230, 16], [460, 16], [630, 16], [735, 16], [840, 16], [960, 24], [1090, 60], [1250, 120], [1500, 150], [1690, 130], [1850, 120]] },
+    { id: 'north', w: 8, route: 'the north road', pts: [[16, -1850], [36, -1620], [16, -1400], [-10, -1150], [16, -900], [16, -700], [16, -545], [16, -420], [16, -200], [16, 16], [16, 230], [16, 440], [30, 640], [130, 860], [290, 1060], [365, 1220], [380, 1350], [370, 1456], [330, 1640], [300, 1850]] },
+    { id: 'ring', w: 6, pts: [[-1330, 60], [-1390, -160], [-1424, -400], [-1424, -580], [-1424, -740], [-1424, -1080], [-1424, -1420], [-1420, -1520], [-1310, -1640], [-1040, -1690], [-700, -1640], [-380, -1500], [16, -1400], [300, -1390], [450, -1290], [490, -1080], [560, -860], [740, -750], [1100, -745], [1480, -735], [1640, -560], [1660, -270], [1590, -40], [1500, 150], [1540, 420], [1650, 700], [1600, 1000], [1450, 1210], [1250, 1330], [1060, 1450], [940, 1456], [800, 1456], [660, 1456], [370, 1456], [80, 1500], [-250, 1470], [-600, 1330], [-880, 1190], [-1150, 1130], [-1390, 960], [-1480, 660], [-1410, 340], [-1330, 60]] },
+    { id: 'gap', w: 7, pts: [[400, -368], [400, -430], [400, -515], [400, -600], [410, -700], [460, -800], [560, -860]] },
+    { id: 'radar', w: 5, dirt: 1, pts: [[-368, -176], [-480, -260], [-700, -370], [-860, -470], [-960, -600], [-930, -730], [-860, -850]] },
+    { id: 'dunes', w: 6, dirt: 1, pts: [[-1150, 1130], [-960, 900], [-640, 640], [-368, 400]] },
+    { id: 'plain', w: 5, dirt: 1, pts: [[-1050, 30], [-880, 240], [-640, 330], [-600, 500], [-640, 640]] },
+  ];
+  // Where a car does not stand on the ground itself. ax: the way it runs; y0, y1: its height at the two ends.
+  // bridge: over the water. tube: a tunnel with rock over it. cut: an open ramp down into one. The heights marked null follow the land.
+  const DECKS = [
+    { k: 'bridge', id: 'coast bridge', x0: 632, x1: 840, z0: 8, z1: 24, ax: 'x' }, { k: 'bridge', id: 'north bridge', x0: 8, x1: 24, z0: -648, z1: -440, ax: 'z' }, { k: 'bridge', id: 'mill bridge', x0: 696, x1: 904, z0: 1448, z1: 1464, ax: 'x' },
+    { k: 'bridge', id: 'broken bridge', x0: 392, x1: 408, z0: -616, z1: -523, ax: 'z', gap: 1 }, { k: 'bridge', id: 'broken bridge', x0: 392, x1: 408, z0: -507, z1: -416, ax: 'z', gap: -1 },
+    { k: 'cut', id: 'underpass', x0: -184, x1: -168, z0: -360, z1: -280, ax: 'z', y0: 14, y1: 5 }, { k: 'tube', id: 'underpass', x0: -184, x1: -168, z0: -280, z1: 312, ax: 'z', y0: 5, y1: 5 }, { k: 'cut', id: 'underpass', x0: -184, x1: -168, z0: 312, z1: 392, ax: 'z', y0: 5, y1: 14 },
+    { k: 'tube', id: 'mountain tunnel', x0: -1432, x1: -1416, z0: -1424, z1: -736, ax: 'z' },
+  ];
+  const STREET = (k) => 16 + 96 * k, CITY = 384;                                                   // the city is a grid of nine streets by nine
+
+  // ------------------------------------------------------------------ the land without roads and river
+  function dune(x, z) { const w = Math.sin(x * .0061 + z * .0043) * 1.1 + Math.sin(z * .011 - x * .004) * .5, t = (x * .83 + z * .55) / 190 + w * .8, s = t - Math.floor(t); return (s < .7 ? sm(s / .7) : 1 - sm((s - .7) / .3)) * (.45 + .55 * vn(x * .004 + 3, z * .004)); }
+  const RAD = at('radar'), PEAK = at('peaks'), DES = at('desert'), FOR = at('forest');
+  function land(x, z) {
+    const e = Math.pow(x * x * x * x + z * z * z * z, .25), coast = 1890 + (fbm(x * .0023 + 5, z * .0023 + 9, 3) - .5) * 210, in1 = sm((coast - e) / 170);
+    let h = 11 + (fbm(x * .0026, z * .0026, 4) - .5) * 26;
+    const f = sm((620 - Math.hypot(x - FOR.x, z - FOR.z)) / 300); if (f) h += f * fbm(x * .0052 + 7, z * .0052, 3) * 34;
+    const d = sm((820 - Math.hypot(x - DES.x, z - DES.z)) / 260); if (d) h = mix(h, 8 + dune(x, z) * 17 + vn(x * .003, z * .003) * 6, d);
+    const m = sm((800 - Math.hypot(x - PEAK.x, z - PEAK.z)) / 640); if (m) h += Math.pow(m, 1.2) * (52 + 260 * ridge(x * .0021 + 3, z * .0021 + 1, 5));
+    for (const p of PLACES) if (p.flat) { const [a, b, y, s] = p.flat, q = Math.hypot(Math.max(0, Math.abs(x - p.x) - a), Math.max(0, Math.abs(z - p.z) - b)); if (q < s) h = mix(y, h, sm(q / s)); }
+    { const q = Math.hypot(x - RAD.x, z - RAD.z); if (q < 190) h = mix(RADY, h, sm((q - 62) / 128)); }
+    return mix(-15, h, in1);
+  }
+  let RADY = 0; RADY = 96;
+  function river(x, z) { let b = 1e12; for (let k = 0; k < RIVER.length - 1; k++) { const [ax, az] = RIVER[k], [bx, bz] = RIVER[k + 1], dx = bx - ax, dz = bz - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1), q = (x - ax - dx * t) ** 2 + (z - az - dz * t) ** 2; if (q < b) b = q; } return Math.min(Math.sqrt(b), Math.max(0, Math.hypot(x + 640, z + 700) - 105)); }
+  const sink = (h, d) => d > WIDE + 62 ? h : mix(-6.5, h, sm((d - WIDE + 9) / 62));
+
+  // ------------------------------------------------------------------ roads: a point every 8 m
+  function trace(road) {
+    const p = road.pts, out = []; const cr = (a, b, c, d, t) => .5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
+    for (let k = 0; k < p.length - 1; k++) { const a = p[Math.max(0, k - 1)], b = p[k], c = p[k + 1], d = p[Math.min(p.length - 1, k + 2)], L = Math.hypot(c[0] - b[0], c[1] - b[1]), n = Math.max(1, Math.round(L / 8)), dot = (b[0] === c[0] || b[1] === c[1]); for (let j = 0; j < n; j++) { const t = j / n; out.push(dot ? { x: mix(b[0], c[0], t), z: mix(b[1], c[1], t) } : { x: cr(a[0], b[0], c[0], d[0], t), z: cr(a[1], b[1], c[1], d[1], t) }); } }
+    out.push({ x: p[p.length - 1][0], z: p[p.length - 1][1] }); let s = 0; out.forEach((q, i) => { const a = out[Math.max(0, i - 1)], b = out[Math.min(out.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1; q.dx = (b.x - a.x) / l; q.dz = (b.z - a.z) / l; if (i) s += Math.hypot(q.x - a.x, q.z - a.z); q.s = s; }); return out;
+  }
+  const inDeck = (d, x, z, m = 0) => x >= d.x0 - m && x <= d.x1 + m && z >= d.z0 - m && z <= d.z1 + m;
+  const deckY = (d, x, z) => { const t = d.ax === 'x' ? (x - d.x0) / (d.x1 - d.x0) : (z - d.z0) / (d.z1 - d.z0); if (d.gap) { const u = d.gap > 0 ? t : 1 - t; return d.y0 + (d.y1 - d.y0) * t + sm((u - .55) / .45) * 3.4; } return d.y0 + (d.y1 - d.y0) * t; };
+
+  let W = null;
+  /** Works the island out, a slice at a time (it takes a phone about a second). Yields how far it is, 0 to 1. */
+  function* make() {
+    if (W) return W; const T = DECKS.map((d) => Object.assign({}, d)), roads = ROADS.map((r) => Object.assign({}, r, { p: trace(r) }));
+    // How high every road lies: the land under it, evened out. Tunnels run straight from mouth to mouth, seventeen metres under the hill there.
+    for (const d of T) if (d.k === 'tube' && d.y0 == null) { const c = (d.x0 + d.x1) / 2; d.y0 = land(c, d.z0) - 17; d.y1 = land(c, d.z1) - 17; }
+    const tube = (q) => T.find((d) => d.k === 'tube' && d.id === 'mountain tunnel' && inDeck(d, q.x, q.z));
+    for (const r of roads) {
+      let y = r.p.map((q) => { const t = tube(q); return t ? deckY(t, q.x, q.z) : Math.max(5, land(q.x, q.z)); }); const pin = r.p.map((q) => !!tube(q));
+      for (let pass = 0; pass < 4; pass++) { const s = [0]; for (const v of y) s.push(s[s.length - 1] + v); y = y.map((v, i) => { if (pin[i]) return v; const a = Math.max(0, i - 7), b = Math.min(y.length - 1, i + 7), k = Math.min(i - a, b - i); return (s[i + k + 1] - s[i - k]) / (2 * k + 1); }); }
+      for (let pass = 0; pass < 2; pass++) { const top = .95; for (let i = 1; i < y.length; i++) if (!pin[i]) y[i] = clamp(y[i], y[i - 1] - top, y[i - 1] + top); for (let i = y.length - 2; i >= 0; i--) if (!pin[i]) y[i] = clamp(y[i], y[i + 1] - top, y[i + 1] + top); }
+      r.p.forEach((q, i) => { q.y = y[i]; q.in = pin[i]; }); yield .05;
+    }
+    // Where two roads meet they have to agree.
+    const near = new Map(), key = (x, z) => (Math.floor((x + HALF) / 64) << 8) | Math.floor((z + HALF) / 64);
+    const meet = [[-1330, 60], [16, 16], [16, -1400], [1500, 150], [370, 1456], [560, -860], [-1050, 30], [-1150, 1130], [-640, 640]];
+    for (const [mx, mz] of meet) { const S = roads.map((r) => { let b = 1e9, bi = 0; r.p.forEach((q, i) => { const d = Math.hypot(q.x - mx, q.z - mz); if (d < b) { b = d; bi = i; } }); return b < 9 ? [r, bi] : null; }).filter(Boolean); if (S.length < 2) continue; const h = S.reduce((s, [r, i]) => s + r.p[i].y, 0) / S.length; for (const [r, i] of S) r.p.forEach((q, j) => { const k = 1 - sm(Math.abs(j - i) / 26); if (k > 0 && !q.in) q.y = mix(q.y, h, k); }); }
+    roads.forEach((r, ri) => r.p.forEach((q, i) => { q.r = ri; q.w = r.w; const k = key(q.x, q.z); (near.get(k) || near.set(k, []).get(k)).push(q); q.i = i; }));
+    /** The nearest bit of road within about 50 m: {d, y, q}. */
+    const NR = { d: 1e9, y: 0, q: null }; const roadAt = (x, z) => { let b = 1e12, q0 = null; const cx = Math.floor((x + HALF) / 64), cz = Math.floor((z + HALF) / 64); for (let a = cx - 1; a <= cx + 1; a++) for (let c = cz - 1; c <= cz + 1; c++) for (const q of near.get((a << 8) | c) || []) { const d = (q.x - x) ** 2 + (q.z - z) ** 2; if (d < b) { b = d; q0 = q; } } if (!q0) { NR.d = 1e9; NR.q = null; return NR; }
+      const t = (x - q0.x) * q0.dx + (z - q0.z) * q0.dz, P = roads[q0.r].p, n = P[clamp(q0.i + (t > 0 ? 1 : -1), 0, P.length - 1)]; NR.d = Math.abs((x - q0.x) * q0.dz - (z - q0.z) * q0.dx); if (Math.abs(t) > 9) NR.d = Math.sqrt(b); NR.y = mix(q0.y, n.y, clamp(Math.abs(t) / 8, 0, 1)); NR.q = q0; return NR; };
+    const Y = new Float32Array(NV * NV), wet = new Float32Array(NV * NV), mt = T.find((d) => d.id === 'mountain tunnel');
+    for (let j = 0, p = 0; j < NV; j++) { const z = j * CELL - HALF; for (let i = 0; i < NV; i++, p++) {
+      const x = i * CELL - HALF, rd = river(x, z); let h = land(x, z); wet[p] = rd;
+      const n = roadAt(x, z); if (n.q && !(n.q.in && !(z >= mt.z1 || z <= mt.z0))) { const e = n.d - n.q.w - 2.5; if (e < 34) h = mix(n.y - .02, h, sm(e / 34)); }
+      Y[p] = sink(h, rd);
+    } if (j % 16 === 0) yield .08 + .6 * j / NV; }
+    // Two squares stay open at each mouth of a tunnel, and all along the open ramps: there the drawn land has a hole.
+    const hole = new Set(), cellOf = (x, z) => Math.floor((z + HALF) / CELL) * (NV - 1) + Math.floor((x + HALF) / CELL);
+    for (const d of T) { if (d.k === 'cut') for (let z = d.z0 + 4; z < d.z1; z += 8) for (let x = d.x0 + 4; x < d.x1; x += 8) hole.add(cellOf(x, z)); if (d === mt) for (const z of [d.z0 + 4, d.z1 - 4]) for (let x = d.x0 + 4; x < d.x1; x += 8) hole.add(cellOf(x, z)); }
+    const fx = (x) => clamp((x + HALF) / CELL, 0, NV - 1.001), height = (x, z) => { const a = fx(x), b = fx(z), i = a | 0, j = b | 0, u = a - i, w = b - j, p = j * NV + i; return u + w < 1 ? Y[p] + (Y[p + 1] - Y[p]) * u + (Y[p + NV] - Y[p]) * w : Y[p + NV + 1] + (Y[p + NV] - Y[p + NV + 1]) * (1 - u) + (Y[p + 1] - Y[p + NV + 1]) * (1 - w); };
+    for (const d of T) if (d.y0 == null) { const c = [(d.x0 + d.x1) / 2, (d.z0 + d.z1) / 2]; const R = roads.find((r) => r.id === (d.id === 'coast bridge' ? 'main' : d.id === 'north bridge' ? 'north' : d.id === 'mill bridge' ? 'ring' : 'gap')), yAt = (x, z) => { let b = 1e9, y = 0; for (const q of R.p) { const e = Math.hypot(q.x - x, q.z - z); if (e < b) { b = e; y = q.y; } } return y; }; d.y0 = d.ax === 'x' ? yAt(d.x0, c[1]) : yAt(c[0], d.z0); d.y1 = d.ax === 'x' ? yAt(d.x1, c[1]) : yAt(c[0], d.z1); }
+    for (const r of roads) for (const q of r.p) for (const d of T) if (d.k === 'bridge' && inDeck(d, q.x, q.z)) { q.y = deckY(d, q.x, q.z); q.on = true; }
+    W = { HALF, CELL, NV, Y, wet, roads, decks: T, hole, height, roadAt, places: PLACES, river, solids: [], props: {}, buildings: [], crates: [], stations: [], ramps: [], routes: [] };
+    const hs = {}; for (const id of ['main', 'north', 'ring']) hs[id] = roads.find((r) => r.id === id).p; W.routes = [hs.main, hs.main.slice().reverse(), hs.north, hs.north.slice().reverse()];
+    yield .72; yield* fill(W); yield .92; nav(W); yield 1; return W;
+  }
+  function build() { const g = make(); let r = g.next(); while (!r.done) r = g.next(); return r.value; }
+
+  // ------------------------------------------------------------------ what stands on it
+  function* fill(w) {
+    const rnd = dice(20261224), vary = (a, b) => a + rnd() * (b - a), pick = (a) => a[rnd() * a.length | 0], cells = w.cells = Array.from({ length: HN * HN }, () => []);
+    const cellsOf = (x, z, r, f) => { const a = clamp(Math.floor((x - r + HALF) / HC), 0, HN - 1), b = clamp(Math.floor((x + r + HALF) / HC), 0, HN - 1), c = clamp(Math.floor((z - r + HALF) / HC), 0, HN - 1), d = clamp(Math.floor((z + r + HALF) / HC), 0, HN - 1); for (let j = c; j <= d; j++) for (let i = a; i <= b; i++) f(j * HN + i); };
+    /** Something a car cannot drive through: a box (half sizes a, b, turned by ry) or, with a = 0, a round thing of radius r. From y up to top. */
+    const solid = (k, x, z, a, b, ry, h, r = 0, y0) => { const y = y0 == null ? w.height(x, z) : y0, s = { k, x, z, a, b, c: Math.cos(ry), s: Math.sin(ry), ry, r, y: y0 == null ? y - 3 : y, top: y + h }; s.i = w.solids.push(s) - 1; cellsOf(x, z, Math.hypot(a, b) + r, (q) => cells[q].push(s)); return s; };
+    /** Is there room for something of radius r? It keeps off roads and water too. */
+    const free = (x, z, r, road = 3) => { const n = w.roadAt(x, z); if (n.q && n.d < n.q.w + r + road && !(n.q.in)) return false; if (w.height(x, z) < 2.2) return false; let ok = true; cellsOf(x, z, r + 2, (q) => { for (const s of cells[q]) if (ok && dist(s, x, z) < r) ok = false; }); for (const d of w.decks) if (d.k !== 'tube' && inDeck(d, x, z, r + 4)) return false; return ok; };
+    const prop = (t, x, z, ry = 0, s = 1, y, v = 0) => { (w.props[t] || (w.props[t] = [])).push({ x, y: y == null ? w.height(x, z) : y, z, ry, s, v }); };
+    const bld = (kind, x, z, a, b, ry, h, v = 0) => { const s = solid(kind, x, z, a, b, ry, h); w.buildings.push({ kind, x, z, a, b, ry, h, v, y: w.height(x, z) }); return s; };
+    const crate = (x, z, tier, y) => { w.crates.push({ x, z, y: y == null ? w.height(x, z) : y, tier }); };
+    const lot = (x, z, r, tier, n, spread) => { for (let k = 0, t = 0; k < n && t < 60; t++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * spread, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; if (free(px, pz, r, 0) && !w.crates.some((c) => Math.hypot(c.x - px, c.z - pz) < 14)) { crate(px, pz, tier); k++; } } };
+    const station = (x, z, ry = 0) => { w.stations.push({ x, z, ry, y: w.height(x, z), r: 8 }); for (const s of [-1, 1]) for (const e of [-1, 1]) { const px = x + Math.cos(ry) * s * 6.2 + Math.sin(ry) * e * 4.4, pz = z - Math.sin(ry) * s * 6.2 + Math.cos(ry) * e * 4.4; solid('post', px, pz, 0, 0, 0, 5, .28); } };
+
+    // The city: blocks between the streets, some of them empty, one with an open square and a workshop.
+    for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) {
+      const x = STREET(i - 4) + 48, z = STREET(j - 4) + 48, mid = 1 - Math.min(1, Math.hypot(x - 16, z - 16) / 460), kind = (i === 4 && j === 3) || (i === 2 && j === 5) || (i === 6 && j === 1) ? 'open' : rnd() < .1 ? 'open' : rnd() < .28 ? 'slab' : rnd() < .22 ? 'court' : 'four';
+      const tall = () => 14 + Math.pow(rnd(), 1.5) * 34 + Math.pow(mid, 1.6) * 62 * rnd();
+      if (kind === 'open') { for (let k = 0; k < 7; k++) { const px = x + vary(-32, 32), pz = z + vary(-32, 32); if (free(px, pz, 2.5, 0)) { prop('broad', px, pz, rnd() * 6, vary(7, 11)); solid('tree', px, pz, 0, 0, 0, 8, .4); } } lot(x, z, 3, 3, 2, 26); }
+      else if (kind === 'slab') { const t = rnd() < .5, h = tall(); bld('tower', x, z, t ? 36 : 17, t ? 17 : 36, 0, h, rnd() * 4 | 0); lot(x, z, 3, 3, 1, 37); }
+      else if (kind === 'court') { for (const [a, b, c, d] of [[0, -29, 37, 8], [-29, 6, 8, 25], [29, 6, 8, 25]]) bld('tower', x + a, z + b, c, d, 0, 13 + rnd() * 16, rnd() * 4 | 0); crate(x, z + 4, 3); }
+      else { for (const a of [-1, 1]) for (const b of [-1, 1]) { if (rnd() < .13) { prop('rubble', x + a * 20, z + b * 20, rnd() * 6, vary(9, 12)); solid('rubble', x + a * 20, z + b * 20, 0, 0, 0, 3, 8); continue; } bld('tower', x + a * 20, z + b * 20, vary(12, 15.5), vary(12, 15.5), 0, tall(), rnd() * 4 | 0); } if (rnd() < .55) crate(x, z, 3); }
+    }
+    for (let k = 0; k < 150; k++) { const s = rnd() < .5, q = STREET((rnd() * 9 | 0) - 4), o = vary(-CITY + 20, CITY - 20) + 16, off = pick([-4.6, 4.6, 5.2, -5.2]), x = s ? q + off : o, z = s ? o : q + off, n = w.roadAt(x, z); if ((n.q && n.d < 9) || w.decks.some((d) => inDeck(d, x, z, 9)) || w.solids.some((t) => t.k === 'wreck' && Math.hypot(t.x - x, t.z - z) < 13)) continue; const ry = (s ? 0 : Math.PI / 2) + vary(-.35, .35); prop('wreck', x, z, ry, 1, null, rnd() * 5 | 0); solid('wreck', x, z, 1, 2.1, ry, 1.4); }
+    station(x4(4) + 30, x4(3) + 48); function x4(k) { return STREET(k - 4); }
+    for (const [x, z] of [[-176, -120], [-176, 60], [-176, 200]]) crate(x, z, 3, 5);
+    for (const d of w.decks) if (d.k === 'cut') for (const s of [-1, 1]) solid('rail', (d.x0 + d.x1) / 2 + s * 8.4, (d.z0 + d.z1) / 2, .35, (d.z1 - d.z0) / 2, 0, 1.1, 0, 14);
+    yield .76;
+
+    // The airport: a runway, hangars you can drive into, the terminal, the tower and what is left of three planes.
+    for (const [x, half] of [[960, 120]]) bld('terminal', x, -905, half, 17, 0, 15); bld('control', 1140, -900, 4.5, 4.5, 0, 36);
+    for (let k = 0; k < 4; k++) { const x = 1290 + k * 105, z = -905; w.buildings.push({ kind: 'hangar', x, z, a: 34, b: 27, ry: 0, h: 17, v: k, y: w.height(x, z) }); solid('hangar', x - 34, z, .6, 27, 0, 12); solid('hangar', x + 34, z, .6, 27, 0, 12); solid('hangar', x, z + 27, 34, .6, 0, 16); crate(x - 12, z + 10, 3); if (k % 2) crate(x + 14, z + 4, 3); }
+    for (const [x, z, ry] of [[840, -1010, .35], [1180, -1020, -.5], [1560, -1035, 1.2]]) { w.buildings.push({ kind: 'plane', x, z, a: 3, b: 21, ry, h: 8, v: 0, y: w.height(x, z) }); solid('plane', x, z, 2.1, 19, ry, 6); crate(x + Math.cos(ry) * 11, z - Math.sin(ry) * 11, 3); }
+    for (const [x, z] of [[620, -1190], [900, -1200], [1300, -1190], [1650, -1200], [760, -930], [1240, -960]]) crate(x, z, 3); station(800, -905 + 60, 0);
+
+    // The ironworks: halls, tanks, chimneys and rows of containers on a loose grid.
+    for (let j = 0; j < 6; j++) for (let i = 0; i < 7; i++) {
+      const x = 945 + i * 100 + vary(-6, 6), z = -85 + j * 100 + vary(-6, 6), n = w.roadAt(x, z), u = rnd(); if (n.q && n.d < 48) { if (n.d > 24) lot(x, z, 3, 3, 1, 14); continue; }
+      if (u < .36) { const t = rnd() < .5; bld('hall', x, z, t ? 32 : 18, t ? 18 : 32, 0, vary(11, 16), rnd() * 3 | 0); lot(x, z, 3, 3, 1, 44); }
+      else if (u < .56) { for (const [a, b] of [[-15, -14], [15, -14], [-15, 16], [15, 16]]) if (rnd() < .85) { const r = vary(8, 11), h = vary(9, 15); w.buildings.push({ kind: 'tank', x: x + a, z: z + b, a: r, b: r, ry: 0, h, v: rnd() * 2 | 0, y: w.height(x, z) }); solid('tank', x + a, z + b, 0, 0, 0, h, r); } }
+      else if (u < .68) { const r = 19; w.buildings.push({ kind: 'cooling', x, z, a: r, b: r, ry: 0, h: 46, v: 0, y: w.height(x, z) }); solid('tank', x, z, 0, 0, 0, 46, r); }
+      else { for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) { if (rnd() < .22) continue; const px = x + b * 14.5, pz = z + a * 8.5, n1 = 1 + (rnd() * 3 | 0); for (let s = 0; s < n1; s++) prop('box', px, pz, 0, 1, w.height(px, pz) + s * 2.6, rnd() * 10 | 0); solid('box', px, pz, 6.1, 1.25, 0, n1 * 2.6); } if (rnd() < .8) lot(x, z, 2.6, 3, 1, 40); }
+    }
+    for (const [x, z] of [[1010, 330], [1330, -60], [1530, 260]]) { w.buildings.push({ kind: 'chimney', x, z, a: 3, b: 3, ry: 0, h: 62, v: 0, y: w.height(x, z) }); if (free(x, z, 3, 0)) solid('tank', x, z, 0, 0, 0, 62, 3); else w.buildings.pop(); } station(1180, 60);
+    yield .8;
+
+    // The building site: concrete frames to drive through, two cranes, heaps of earth.
+    for (const [x, z, nx, nz, f] of [[470, 1170, 5, 4, 5], [600, 1190, 4, 5, 3], [510, 1330, 6, 3, 2], [640, 1340, 3, 4, 6]]) { w.buildings.push({ kind: 'frame', x, z, a: nx, b: nz, ry: 0, h: f * 4.2, v: f, y: w.height(x, z) }); for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) solid('post', x + (i - (nx - 1) / 2) * 9, z + (j - (nz - 1) / 2) * 9, 0, 0, 0, f * 4.2, .55); crate(x + 4.5 * (nx % 2 ? 1 : 0), z + 4.5 * (nz % 2 ? 1 : 0), 2); }
+    for (const [x, z] of [[545, 1240], [690, 1270]]) { w.buildings.push({ kind: 'crane', x, z, a: 1.4, b: 1.4, ry: rnd() * 6, h: 58, v: 0, y: w.height(x, z) }); solid('post', x, z, 0, 0, 0, 58, 1.5); } lot(555, 1270, 3, 2, 5, 130); station(440, 1255);
+
+    // Two villages along their roads.
+    for (const id of ['west', 'south']) { const p = at(id); let n = 0; for (let t = 0; t < 700 && n < 26; t++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * 165, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d, q = w.roadAt(x, z), A = vary(4.4, 6.2), B = vary(3.8, 4.8); if (!q.q || q.d > 60 || !free(x, z, 10, 3)) continue; const ry = Math.atan2(q.q.dx, q.q.dz) + Math.PI / 2 + vary(-.12, .12); bld('house', x, z, A, B, ry, vary(3.4, 5.8), rnd() * 4 | 0); n++; } lot(p.x, p.z, 3, 1, 8, 150); }
+    { const x = -1262, z = 128; bld('church', x, z, 6, 11, 0, 9); } station(-1400, 84, 0); station(1310, 1290, .4);
+
+    // The radar station, the desert ruins, the plains.
+    { const p = RAD; for (const [a, b] of [[-26, 14], [24, 22]]) bld('house', p.x + a, p.z + b, 7, 4.5, .4, 4, 3); w.buildings.push({ kind: 'dish', x: p.x + 4, z: p.z - 26, a: 7, b: 7, ry: 2.4, h: 18, v: 0, y: w.height(p.x + 4, p.z - 26) }); solid('tank', p.x + 4, p.z - 26, 0, 0, 0, 14, 4); for (const [a, b] of [[-14, -14], [0, 26], [34, -4], [-34, 30]]) crate(p.x + a, p.z + b, 3); station(p.x - 38, p.z - 12); }
+    { const x = -1010, z = 1330, y = w.height(x, z); w.buildings.push({ kind: 'pyramid', x, z, a: 52, b: 52, ry: .3, h: 58, v: 0, y: y - 4 }); solid('pyramid', x, z, 50, 50, .3, 50); w.buildings.push({ kind: 'pyramid', x: -1260, z: 1390, a: 27, b: 27, ry: .1, h: 30, v: 0, y: w.height(-1260, 1390) - 3 }); solid('pyramid', -1260, 1390, 26, 26, .1, 26);
+      for (let k = 0; k < 46; k++) { const row = k % 2 ? 1 : -1, t = (k >> 1) * 11 - 120, px = -1240 + t * .8 + row * 9, pz = 1010 - t * .35 + row * 14; if (!free(px, pz, 2, 1)) continue; const h = rnd() < .5 ? vary(8, 11) : vary(2, 6); prop('column', px, pz, rnd() * 6, h, w.height(px, pz)); solid('post', px, pz, 0, 0, 0, h, 1.1); }
+      lot(-1240, 1020, 3, 2, 6, 150); lot(x, z, 3, 2, 3, 95); lot(DES.x, DES.z, 3, 2, 7, 420); station(-1080, 1080); }
+    lot(at('plains').x, at('plains').z, 3, 1, 8, 330); lot(FOR.x, FOR.z, 3, 1, 12, 430); lot(PEAK.x, PEAK.z, 3, 2, 8, 500); station(62, -1180); lot(1250, 760, 3, 1, 7, 300); lot(300, 760, 3, 1, 5, 230); lot(-420, -1000, 3, 1, 5, 260); lot(-900, -300, 3, 1, 5, 250);
+    for (const [x, z] of [[-1424, -1240], [-1424, -1080], [-1424, -920]]) { const d = w.decks.find((q) => q.id === 'mountain tunnel'); crate(x, z, 2, deckY(d, x, z)); }
+    yield .84;
+
+    // Kickers beside the roads and out in the open: x, z, the way they point, length, height.
+    for (const [x, z, ry, l, h] of [[-700, 60, 1.57, 14, 3], [-980, -40, -1.4, 13, 2.6], [-520, 420, .7, 15, 3.4], [1010, -1140, 1.57, 18, 4], [1420, -1150, -1.57, 18, 4], [620, 1290, 2.5, 13, 3.2], [-1330, 1160, .5, 16, 4], [-940, 1040, -2.2, 16, 4], [1420, 700, .2, 14, 3], [1250, 880, 2.8, 14, 3], [250, 720, -.6, 14, 3], [1120, 300, 1.57, 13, 3], [230, -1500, 1.2, 14, 3], [-560, -1240, 2, 14, 3]]) {
+      const n = w.roadAt(x, z); if (n.q && n.d < n.q.w + 4) continue; const y = w.height(x, z), r = { x, z, ry, l, h, y, w: 3.6, c: Math.cos(ry), s: Math.sin(ry), base: w.height(x - Math.sin(ry) * l / 2, z - Math.cos(ry) * l / 2) }; w.ramps.push(r); }
+    // Trees, rocks and bushes: what grows depends on where.
+    const kinds = (x, z, y) => { const m = Math.hypot(x - PEAK.x, z - PEAK.z), d = Math.hypot(x - DES.x, z - DES.z), f = Math.hypot(x - FOR.x, z - FOR.z); return d < 640 ? 'dry' : m < 640 ? y > 95 ? 'snow' : 'peak' : f < 520 ? 'wood' : 'open'; };
+    let n = 0; for (let t = 0; t < 16000 && n < 4300; t++) {
+      const x = vary(-1880, 1880), z = vary(-1880, 1880), y = w.height(x, z); if (y < 3.2) continue; const k = kinds(x, z, y), dens = vn(x * .006 + 40, z * .006), u = rnd(); if (k === 'open' && (dens < .56 || u < .25) || k === 'peak' && dens < .42 || k === 'snow' && u < .55 || k === 'dry' && u < .72 || k === 'wood' && dens < .22) continue;
+      if (PLACES.some((p) => p.flat && Math.abs(x - p.x) < p.flat[0] + 16 && Math.abs(z - p.z) < p.flat[1] + 16) || Math.hypot(x - RAD.x, z - RAD.z) < 70) continue; if (!free(x, z, 2.6, k === 'wood' ? 4 : 6) || w.ramps.some((r) => Math.hypot(r.x - x, r.z - z) < 34) || w.crates.some((c) => Math.hypot(c.x - x, c.z - z) < 6)) continue;
+      const e = 4, sl = Math.hypot(w.height(x + e, z) - w.height(x - e, z), w.height(x, z + e) - w.height(x, z - e)) / (2 * e); if (sl > .85) continue;
+      if (k === 'dry') { prop('cactus', x, z, rnd() * 6, vary(3, 6)); solid('tree', x, z, 0, 0, 0, 4, .35); } else { const s = k === 'open' ? vary(8, 14) : vary(11, 21); prop(k === 'snow' ? 'snowy' : k === 'open' ? (u < .8 ? 'broad' : 'pine') : u < .72 ? 'spruce' : 'pine', x, z, rnd() * 6, s, y - .3); solid('tree', x, z, 0, 0, 0, s, .42); } n++; if (t % 2500 === 0) yield .85 + t / 16000 * .05;
+    }
+    for (let t = 0, c = 0; t < 4000 && c < 620; t++) { const x = vary(-1880, 1880), z = vary(-1880, 1880), y = w.height(x, z); if (y < 1.5) continue; const k = kinds(x, z, y); if (k === 'open' && rnd() < .7 || k === 'wood' && rnd() < .5) continue; const s = Math.pow(rnd(), 2.2) * 4.2 + .9; if (PLACES.some((p) => p.flat && Math.abs(x - p.x) < p.flat[0] + 10 && Math.abs(z - p.z) < p.flat[1] + 10) || !free(x, z, s + 1, 5) || w.ramps.some((r) => Math.hypot(r.x - x, r.z - z) < 34)) continue; prop('rock', x, z, rnd() * 6, s, y, k === 'dry' ? 1 : k === 'snow' ? 2 : 0); if (s > 1.3) solid('rock', x, z, 0, 0, 0, s * .8, s * .82); c++; }
+    for (let t = 0, c = 0; t < 9000 && c < 2600; t++) { const x = vary(-1880, 1880), z = vary(-1880, 1880), y = w.height(x, z); if (y < 2.4) continue; const k = kinds(x, z, y); if (k === 'snow') continue; const q = w.roadAt(x, z); if (q.q && q.d < q.q.w + 2.2 || PLACES.some((p) => p.flat && Math.abs(x - p.x) < p.flat[0] && Math.abs(z - p.z) < p.flat[1])) continue; prop('bush', x, z, rnd() * 6, vary(.8, k === 'dry' ? 1.5 : 2.2), y - .1, k === 'dry' ? 1 : 0); c++; }
+    // Lamp posts (dark for years) along the two big roads.
+    for (const id of ['main', 'north']) { const P = w.roads.find((r) => r.id === id).p; for (let i = 6; i < P.length - 6; i += 7) { const q = P[i], s = i % 2 ? 1 : -1, x = q.x + q.dz * s * (q.w + 2.2), z = q.z - q.dx * s * (q.w + 2.2); if (w.decks.some((d) => inDeck(d, x, z, 6)) || Math.abs(x - 16) < CITY + 10 && Math.abs(z - 16) < CITY + 10 || rnd() < .25) continue; prop('lamp', x, z, Math.atan2(q.dx, q.dz) + (s > 0 ? -Math.PI / 2 : Math.PI / 2), 1); solid('post', x, z, 0, 0, 0, 8, .16); } }
+  }
+  /** How far a point is from the skin of a solid (below 0: inside). */
+  function dist(s, x, z) { const dx = x - s.x, dz = z - s.z; if (!s.a && !s.b) return Math.hypot(dx, dz) - s.r; const u = Math.abs(dx * s.c - dz * s.s) - s.a, v = Math.abs(dx * s.s + dz * s.c) - s.b; return u > 0 || v > 0 ? Math.hypot(Math.max(u, 0), Math.max(v, 0)) : Math.max(u, v); }
+
+  // ------------------------------------------------------------------ finding a way: squares of 32 m
+  function nav(w) {
+    const C = w.cost = new Float32Array(HN * HN), PX = w.wayX = new Float32Array(HN * HN), PZ = w.wayZ = new Float32Array(HN * HN), axis = w.axis = new Uint8Array(HN * HN);
+    for (let j = 0, p = 0; j < HN; j++) for (let i = 0; i < HN; i++, p++) {
+      const x = i * HC - HALF + HC / 2, z = j * HC - HALF + HC / 2, y = w.height(x, z); PX[p] = x; PZ[p] = z; let c = 1.7; const n = w.roadAt(x, z); if (n.q && !n.q.in && n.d < 22) { c = 1; if (n.d > 3) { PX[p] = n.q.x; PZ[p] = n.q.z; } } if (Math.abs(x - 16) < CITY && Math.abs(z - 16) < CITY && ((i % 3 === 0) || (j % 3 === 0) || true)) { const a = Math.abs(((x - 16) % 96 + 96) % 96), b = Math.abs(((z - 16) % 96 + 96) % 96); c = a < 1 || b < 1 ? 1 : 5; }
+      const s = Math.max(Math.abs(w.height(x + 14, z) - w.height(x - 14, z)), Math.abs(w.height(x, z + 14) - w.height(x, z - 14))) / 28; if (s > .42) c += (s - .42) * 16; if (s > .85) c = 0;
+      if (y < 1.6 || w.height(PX[p], PZ[p]) < 1.6) c = 0; if (c) for (const q of w.cells[p]) if (dist(q, PX[p], PZ[p]) < 2.6) { c = c === 1 ? 2.5 : 9; break; } C[p] = c;
+    }
+    // A bridge and a tunnel can only be crossed along their length, from the square before to the square after.
+    for (const d of w.decks) { if (d.gap || d.id === 'underpass') { if (d.k === 'cut') { const i = Math.floor(((d.x0 + d.x1) / 2 + HALF) / HC); for (let z = d.z0; z < d.z1; z += 16) C[Math.floor((z + HALF) / HC) * HN + i] = 0; } continue; }
+      const cx = (d.x0 + d.x1) / 2, cz = (d.z0 + d.z1) / 2; for (let t = (d.ax === 'x' ? d.x0 : d.z0) - 40; t <= (d.ax === 'x' ? d.x1 : d.z1) + 40; t += 8) { const x = d.ax === 'x' ? t : cx, z = d.ax === 'x' ? cz : t, i = Math.floor((x + HALF) / HC), j = Math.floor((z + HALF) / HC), p = j * HN + i, on = inDeck(d, x, z); C[p] = d.k === 'tube' ? 1.1 : 1; if (d.ax === 'x') PZ[p] = cz; else PX[p] = cx; if (on) axis[p] = d.ax === 'x' ? 1 : 2; } }
+  }
+  const G = { g: null, from: null, seen: null, run: 0 };
+  /** A way from a to b as a list of [x, z], or null. Costs a few milliseconds at most. */
+  function path(w, ax, az, bx, bz) {
+    const n = HN * HN, C = w.cost, cell = (x, z) => clamp(Math.floor((z + HALF) / HC), 0, HN - 1) * HN + clamp(Math.floor((x + HALF) / HC), 0, HN - 1); if (!G.g) { G.g = new Float32Array(n); G.from = new Int32Array(n); G.seen = new Uint32Array(n); }
+    const open = (c) => { if (C[c]) return c; const i = c % HN, j = c / HN | 0; for (let r = 1; r < 5; r++) for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) { const q = (j + b) * HN + i + a; if (i + a >= 0 && i + a < HN && j + b >= 0 && j + b < HN && C[q]) return q; } return -1; }, S = open(cell(ax, az)), E = open(cell(bx, bz)); if (S < 0 || E < 0) return null; if (S === E) return [[bx, bz]];
+    const run = ++G.run, heap = [], ex = E % HN, ez = E / HN | 0, est = (c) => 1.25 * Math.hypot(c % HN - ex, (c / HN | 0) - ez), push = (c, f) => { let i = heap.length; heap.push([f, c]); while (i) { const q = (i - 1) >> 1; if (heap[q][0] <= heap[i][0]) break; [heap[q], heap[i]] = [heap[i], heap[q]]; i = q; } }, pop = () => { const top = heap[0], e = heap.pop(); if (heap.length) { heap[0] = e; let i = 0; for (;;) { let a = i * 2 + 1; if (a >= heap.length) break; if (a + 1 < heap.length && heap[a + 1][0] < heap[a][0]) a++; if (heap[a][0] >= heap[i][0]) break; [heap[a], heap[i]] = [heap[i], heap[a]]; i = a; } } return top[1]; };
+    G.seen[S] = run; G.g[S] = 0; G.from[S] = -1; push(S, est(S)); let found = false, left = 40000;
+    while (heap.length && left--) { const c = pop(); if (c === E) { found = true; break; } const i = c % HN, j = c / HN | 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { if (!a && !b || i + a < 0 || i + a >= HN || j + b < 0 || j + b >= HN) continue; const q = (j + b) * HN + i + a; if (!C[q]) continue; const A = w.axis[q] || w.axis[c]; if (A && (a && b || A === 1 && b || A === 2 && a)) continue; if (a && b && (!C[j * HN + i + a] || !C[(j + b) * HN + i])) continue; const g = Math.fround(G.g[c] + (a && b ? 1.414 : 1) * (C[c] + C[q]) / 2); if (G.seen[q] === run && g >= G.g[q]) continue; G.seen[q] = run; G.g[q] = g; G.from[q] = c; push(q, g + est(q)); } }
+    if (!found) return null; const out = [[bx, bz]]; for (let c = G.from[E]; c !== S && c >= 0; c = G.from[c]) out.push([w.wayX[c], w.wayZ[c]]); return out.reverse();
+  }
+
+  // ------------------------------------------------------------------ what a car stands on and runs into
+  const U = { y: 0, d: null };
+  /** The ground under a car that is at height y just now: {y, d}. d is the bridge or tunnel it is on, if any. */
+  function floor(w, x, z, y) {
+    let h = w.height(x, z), d0 = null; for (const d of w.decks) { if (x < d.x0 || x > d.x1 || z < d.z0 || z > d.z1) continue; const f = deckY(d, x, z); if (d.k === 'bridge') { if (y > f - 2.6 && f > h - .6) { h = Math.max(h, f); d0 = d; } } else if (d.k === 'cut' || y < f + 7) { h = f; d0 = d; } }
+    if (!d0) for (const r of w.ramps) { const dx = x - r.x, dz = z - r.z; if (dx * dx + dz * dz > 200) continue; const u = dx * r.s + dz * r.c, o = dx * r.c - dz * r.s; if (Math.abs(o) < r.w && Math.abs(u) < r.l / 2) { const t = u / r.l + .5, f = r.base + t * t * r.h; if (f > h && y > f - 1.3) { h = f; d0 = r; } } }
+    U.y = h; U.d = d0; return U;
+  }
+  /** Pushes a round thing of radius r at height y out of whatever it is in. Calls hit(nx, nz, depth, solid) for each. Returns [x, z]. */
+  const O = [0, 0];
+  function push(w, x, z, y, r, hit) {
+    const c = w.cells[clamp(Math.floor((z + HALF) / HC), 0, HN - 1) * HN + clamp(Math.floor((x + HALF) / HC), 0, HN - 1)], i0 = Math.floor((x + HALF) / HC), j0 = Math.floor((z + HALF) / HC);
+    const one = (s) => { if (y > s.top - .3 || y + 1.4 < s.y) return; const dx = x - s.x, dz = z - s.z; let nx, nz, e; if (!s.a && !s.b) { const q = Math.hypot(dx, dz) || .001; e = q - s.r - r; if (e >= 0) return; nx = dx / q; nz = dz / q; } else { const u = dx * s.c - dz * s.s, v = dx * s.s + dz * s.c, cu = clamp(u, -s.a, s.a), cv = clamp(v, -s.b, s.b); let mu = u - cu, mv = v - cv, q = Math.hypot(mu, mv); if (q > 1e-6) { e = q - r; if (e >= 0) return; mu /= q; mv /= q; } else { const pu = s.a - Math.abs(u), pv = s.b - Math.abs(v); if (pu < pv) { mu = Math.sign(u) || 1; mv = 0; e = -pu - r; } else { mu = 0; mv = Math.sign(v) || 1; e = -pv - r; } } nx = mu * s.c + mv * s.s; nz = -mu * s.s + mv * s.c; } x -= nx * e; z -= nz * e; if (hit) hit(nx, nz, -e, s); };
+    if (c) for (const s of c) one(s); const ux = (x + HALF) / HC - i0, uz = (z + HALF) / HC - j0; if (ux < .1 || ux > .9 || uz < .1 || uz > .9) { const a = ux < .1 ? -1 : ux > .9 ? 1 : 0, b = uz < .1 ? -1 : uz > .9 ? 1 : 0; for (const [p, q] of [[a, 0], [0, b], [a, b]]) if (p || q) { const e = w.cells[(j0 + q) * HN + i0 + p]; if (e) for (const s of e) if (!c.includes(s)) one(s); } } O[0] = x; O[1] = z; return O;
+  }
+  /** Is something in the way between two points? Buildings and hills; a tree or a wreck does not count. */
+  function blocked(w, ax, ay, az, bx, by, bz) {
+    const dx = bx - ax, dy = by - ay, dz = bz - az, l = Math.hypot(dx, dz) || 1, n = Math.ceil(l / 14); for (let k = 1; k < n; k++) { const t = k / n; if (w.height(ax + dx * t, az + dz * t) > ay + dy * t + .4 && !w.decks.some((d) => d.k !== 'bridge' && inDeck(d, ax + dx * t, az + dz * t))) return true; }
+    let last = -1; for (let k = 0, m = Math.ceil(l / 12); k <= m; k++) { const t = k / m, c = clamp(Math.floor((az + dz * t + HALF) / HC), 0, HN - 1) * HN + clamp(Math.floor((ax + dx * t + HALF) / HC), 0, HN - 1); if (c === last) continue; last = c; for (const s of w.cells[c]) { if (s.top - s.y < 4.4 || s.k === 'tree' || s.k === 'post') continue; const u = cut(s, ax, az, dx, dz); if (u !== null && ay + dy * u < s.top) return true; } } return false;
+  }
+  /** Where a straight line first meets a solid, 0 to 1, or null. */
+  function cut(s, ax, az, dx, dz) {
+    const px = ax - s.x, pz = az - s.z; if (!s.a && !s.b) { const a = dx * dx + dz * dz, b = px * dx + pz * dz, c = px * px + pz * pz - s.r * s.r, q = b * b - a * c; if (q < 0 || a === 0) return null; const t = (-b - Math.sqrt(q)) / a; return t >= 0 && t <= 1 ? t : c < 0 ? 0 : null; }
+    const u = px * s.c - pz * s.s, v = px * s.s + pz * s.c, du = dx * s.c - dz * s.s, dv = dx * s.s + dz * s.c; let t0 = 0, t1 = 1; for (const [p, d, e] of [[u, du, s.a], [v, dv, s.b]]) { if (Math.abs(d) < 1e-9) { if (Math.abs(p) > e) return null; continue; } let a = (-e - p) / d, b = (e - p) / d; if (a > b) [a, b] = [b, a]; t0 = Math.max(t0, a); t1 = Math.min(t1, b); if (t0 > t1) return null; } return t0;
+  }
+  /** What a car runs into within len metres, straight on: {t, s, side}. side is where the thing's middle lies: 1 left, -1 right. */
+  const AH = { t: 0, s: null, side: 0 }, FAT = { a: 0, b: 0, r: 0, x: 0, z: 0, c: 1, s: 0 };
+  function ahead(w, x, z, y, dx, dz, len, r) {
+    AH.s = null; AH.t = 1; let last = -1; for (let k = 0; k <= 3; k++) { const c = clamp(Math.floor((z + dz * len * k / 3 + HALF) / HC), 0, HN - 1) * HN + clamp(Math.floor((x + dx * len * k / 3 + HALF) / HC), 0, HN - 1); if (c === last) continue; last = c;
+      for (const s of w.cells[c]) { if (y > s.top - .3 || y + 1.4 < s.y) continue; const box = s.a || s.b; FAT.x = s.x; FAT.z = s.z; FAT.c = s.c; FAT.s = s.s; FAT.a = box ? s.a + r : 0; FAT.b = box ? s.b + r : 0; FAT.r = box ? 0 : s.r + r; const t = cut(FAT, x, z, dx * len, dz * len); if (t !== null && t < AH.t) { AH.t = t; AH.s = s; AH.side = (s.x - x) * dz - (s.z - z) * dx > 0 ? 1 : -1; } } }
+    return AH.s ? AH : null;
+  }
+  /** The name of the place somebody is in, or the nearest road. */
+  const placeAt = (x, z) => { let b = null, bd = 1e9; for (const p of PLACES) { const d = Math.hypot(x - p.x, z - p.z) - p.r; if (d < bd && d < 60) { bd = d; b = p; } } return b; };
+  return { HALF, CELL, NV, HC, HN, PLACES, RIVER, WIDE, DECKS, CITY, STREET, clamp, sm, mix, hash, vn, fbm, dice, make, build, floor, push, blocked, ahead, cut, dist, path, deckY, inDeck, placeAt, get ready() { return !!W; }, get world() { return W; } };
+});

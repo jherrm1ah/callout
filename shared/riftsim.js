@@ -1,0 +1,205 @@
+// A match of Riftfall, start to finish: the carrier with everybody on board, the drop, crates, fights, the zone that closes,
+// squads, and who is left. It draws nothing and asks nothing of the browser, so the tests play whole matches with it and a
+// server can run it for real players: people send where they are (move), what they press (deploy, power, kit) and what they
+// hit (hit); everybody gets snapshot() and the events. Drivers without a person behind them are driven in here.
+(function (root, factory) { const api = factory(typeof module === 'object' && module.exports ? require('./riftworld') : root.RIFTWORLD, typeof module === 'object' && module.exports ? require('./arms') : root.ARMDATA); if (typeof module === 'object' && module.exports) module.exports = api; else root.RIFTSIM = api; })(typeof self !== 'undefined' ? self : this, function (WORLD, ARMS) {
+  'use strict';
+  const { clamp, mix, HALF } = WORLD, ang = (a) => Math.atan2(Math.sin(a), Math.cos(a)), hyp = Math.hypot;
+  // What every car is like out here. top: metres a second on asphalt. acc: how hard it pulls. hp: how much it takes.
+  // grip: how fast it turns. rough: how much of its speed it keeps off the road. mass: in a crash. kind: its ability.
+  const CARS = {
+    vanta: { top: 60, acc: 15, hp: 95, grip: 1.05, rough: .72, mass: 1, kind: 'scan' }, razor: { top: 63, acc: 16, hp: 85, grip: 1.1, rough: .68, mass: .95, kind: 'surge' },
+    mantis: { top: 58, acc: 15, hp: 95, grip: 1.15, rough: .74, mass: .95, kind: 'swarm' }, brute: { top: 50, acc: 12.5, hp: 140, grip: .9, rough: .86, mass: 1.35, kind: 'shock' },
+    kestrel: { top: 57, acc: 14.5, hp: 95, grip: 1.18, rough: .76, mass: .92, kind: 'scan' }, concept: { top: 55, acc: 14, hp: 115, grip: 1.02, rough: .82, mass: 1.1, kind: 'bulwark' },
+    fiend: { top: 56, acc: 17, hp: 120, grip: .85, rough: .78, mass: 1.25, kind: 'shock' }, veyronis: { top: 65, acc: 16, hp: 105, grip: .92, rough: .66, mass: 1.2, kind: 'swarm' },
+    auron: { top: 61, acc: 15.5, hp: 90, grip: 1.08, rough: .7, mass: 1, kind: 'surge' }, b8v: { top: 60, acc: 15, hp: 105, grip: 1, rough: .74, mass: 1.1, kind: 'emp' },
+    b8k: { top: 54, acc: 14, hp: 125, grip: .94, rough: .84, mass: 1.25, kind: 'bulwark' }, b8z: { top: 59, acc: 15, hp: 105, grip: 1.02, rough: .76, mass: 1.08, kind: 'emp' },
+  };
+  const POWERS = {
+    surge: { n: 'SURGE', d: 'Four seconds of pure speed. Ramming hits much harder.', cd: 32, last: 4 }, shock: { n: 'SHOCKWAVE', d: 'Throws back and hurts everybody close to you.', cd: 34, last: 0 },
+    emp: { n: 'EMP', d: 'Cars near you lose their weapon, their ability and their speed.', cd: 38, last: 0 }, bulwark: { n: 'BULWARK', d: 'Six seconds in which almost nothing gets through.', cd: 40, last: 6 },
+    scan: { n: 'SCAN', d: 'Shows everybody around you on the map, and fills your drum.', cd: 34, last: 9 }, swarm: { n: 'SWARM', d: 'Five small rockets for the car in front of you.', cd: 34, last: 0 },
+  };
+  // The zone: seconds of rest, seconds it takes to close, how wide it is after that, and what it costs to be outside, a second.
+  const ZONES = [[70, 60, 1300, 1], [45, 45, 760, 2], [40, 38, 400, 4], [28, 32, 200, 7], [22, 28, 90, 11], [16, 36, 6, 16]], WIDEST = 2950;
+  const HIT = 2.1, DRUM = 120, KITS = 3, KIT = 45, KITTIME = 3, BLEED = 28, TOW = 4, DECK = 2.6, PACE = 56, PARTS = ['engine', 'armour', 'tyres', 'gun'];
+  const RANK = { rattler: 0, breaker: 1, hammer: 1, furnace: 1, cutter: 2, hornets: 3, needle: 3 }, BY = [['rattler'], ['breaker', 'hammer', 'furnace'], ['cutter', 'hammer', 'breaker'], ['hornets', 'needle', 'cutter']];
+  const DROPS = [95, 185, 265, 335];
+  /** What a match is worth. Coins stay well under a thousand, like every other event. */
+  const reward = (r) => { const beat = r.teams > 1 ? (r.teams - r.place) / (r.teams - 1) : 0; return { coins: Math.min(990, Math.round((90 + 330 * beat + (r.place === 1 ? 260 : 0) + 45 * Math.min(6, r.kos)) / 10) * 10), points: Math.round((r.place === 1 ? 40 : 0) + 46 * beat - 16 + 4 * Math.min(8, r.kos)) }; };
+  const TIERS = [[0, 'Drifter'], [100, 'Scout'], [250, 'Raider'], [450, 'Outrider'], [700, 'Warlord'], [1000, 'Riftborn']], tier = (p) => { let k = 0; TIERS.forEach((t, i) => { if (p >= t[0]) k = i; }); return { n: TIERS[k][1], i: k, at: p - TIERS[k][0], of: k < TIERS.length - 1 ? TIERS[k + 1][0] - TIERS[k][0] : 0 }; };
+  /** Falls or rolls: puts something with y, vy, air on the ground at height f. Returns how hard it landed (metres a second), or 0. */
+  function settle(c, f, dt) {
+    if (c.air) { c.vy -= 14 * dt; c.y += c.vy * dt; c.fly = (c.fly || 0) + dt; if (c.y <= f) { const hit = -c.vy; c.y = f; c.vy = 0; c.air = false; c.fly = 0; return Math.max(.01, hit); } return 0; }
+    const up = (f - c.y) / Math.max(dt, .001); if (c.y - f > .22 && c.vy - up > 3.2) { c.air = true; c.fly = 0; c.vy = Math.min(c.vy, 13); c.y += c.vy * dt; if (c.y < f) { c.y = f; c.air = false; } return 0; }
+    c.vy = mix(c.vy, clamp(up, -20, 20), Math.min(1, dt * 12)); c.y = f; return 0;
+  }
+
+  /** opts: {seed, squad (1 to 4), route, cars: [{id, name, car, team, human}], hard: {harm, think}, world}. */
+  function create(opts) {
+    const w = opts.world || WORLD.build(), rnd = WORLD.dice((opts.seed >>> 0) || 1), rng = (a, b) => a + rnd() * (b - a), any = (a) => a[rnd() * a.length | 0], hard = Object.assign({ harm: 1, think: 1 }, opts.hard);
+    const ev = [], say = (t, o) => { if (ev.length < 600) ev.push(Object.assign({ t }, o)); };
+    const cars = opts.cars.map((o, i) => { const K = CARS[o.car] || CARS.vanta; return { id: o.id == null ? i : o.id, i, name: o.name, car: CARS[o.car] ? o.car : 'vanta', K, team: o.team == null ? i : o.team, human: !!o.human, x: 0, y: 0, z: 0, h: 0, v: 0, vy: 0, air: false, hp: K.hp, max: K.hp, armour: 0, weapon: 'rattler', ammo: DRUM, up: { engine: 0, armour: 0, tyres: 0, gun: 0 }, kits: 1, kitT: 0, state: 'truck', kos: 0, dmg: 0, dist: 0, place: 0, cd: 8, on: 0, emp: 0, seen: 0, last: null, lastT: -99, hurtT: -99, down: 0, tow: 0, wet: 0, bleed: 0, out: 0, gunT: 0, burst: 0, ai: { goal: '', gx: 0, gz: 0, path: null, k: 0, think: rnd(), stuck: 0, back: 0, foe: null, see: 0, turn: 0, want: 0, px: 0, pz: 0, pt: 0, home: null, late: rnd() } }; });
+    const by = new Map(cars.map((c) => [c.id, c])), teams = [...new Set(cars.map((c) => c.team))];
+    const crates = w.crates.map((c, i) => ({ i, x: c.x, y: c.y, z: c.z, tier: c.tier, open: false, own: null })), stations = w.stations.map((s) => ({ x: s.x, y: s.y, z: s.z, ry: s.ry, r: s.r, left: 150 })), falls = [];
+    const route = w.routes[(opts.route == null ? rnd() * w.routes.length | 0 : opts.route) % w.routes.length], L = route[route.length - 1], span = Math.abs(L.s - route[0].s);
+    const truck = { s: 0, x: 0, y: 0, z: 0, h: 0, v: PACE, span, open: false, gone: false, k: 0 };
+    const S = { w, cars, by, crates, stations, falls, truck, teams: teams.length, t: 0, over: false, winner: null, zone: { i: -1, t: 6, still: true, x: 0, z: 0, r: WIDEST, nx: 0, nz: 0, nr: WIDEST, fx: 0, fz: 0, fr: WIDEST, hurt: 0 }, dropped: 0, squad: opts.squad || 1 };
+    const Z = S.zone, alive = (c) => c.state === 'live' || c.state === 'truck' || c.state === 'down', sides = () => new Set(cars.filter((c) => c.state === 'live' || c.state === 'truck').map((c) => c.team)).size;
+    const land = (x, z) => w.height(x, z) > 3 && Math.abs(x) < 1800 && Math.abs(z) < 1800;
+
+    // ---------------------------------------------------------------- the carrier
+    function rideTo(s) { truck.s = s; const at = route[0].s < L.s ? route[0].s + s : route[0].s - s, up = route[0].s < L.s; let k = truck.k; while (k < route.length - 2 && (up ? route[k + 1].s < at : route[k + 1].s > at)) k++; truck.k = k; const a = route[k], b = route[k + 1], t = clamp((at - a.s) / ((b.s - a.s) || 1), 0, 1); truck.x = mix(a.x, b.x, t); truck.z = mix(a.z, b.z, t); truck.y = mix(a.y, b.y, t); const g = up ? 1 : -1, h = Math.atan2(mix(a.dx, b.dx, t) * g, mix(a.dz, b.dz, t) * g); truck.h = h; }
+    /** Where somebody waits on the carrier: rows of two. */
+    const seat = (c) => { const k = c.i, u = 9 - Math.floor(k / 2) * 4.9, o = k % 2 ? 1.5 : -1.5, s = Math.sin(truck.h), q = Math.cos(truck.h); c.x = truck.x + s * u + q * o; c.z = truck.z + q * u - s * o; c.y = truck.y + DECK; c.h = truck.h; c.v = truck.v; };
+    function deploy(id) {
+      const c = by.get(id); if (!c || c.state !== 'truck' || !truck.open || truck.gone) return false; const s = Math.sin(truck.h), q = Math.cos(truck.h), sd = -1; // the ramp is on the right
+      c.x = truck.x + s * -2 + q * sd * 8.2; c.z = truck.z + q * -2 - s * sd * 8.2; c.y = truck.y + DECK; c.h = ang(truck.h - .42); c.v = truck.v * .72; c.vy = 5; c.air = true; c.state = 'live'; c.at = S.t; c.ai.px = c.x; c.ai.pz = c.z; c.ai.pt = S.t; say('deploy', { id }); return true;
+    }
+
+    // ---------------------------------------------------------------- the zone
+    function pickNext() { const n = ZONES[Z.i]; if (!n) return; Z.nr = n[2]; let x = Z.x, z = Z.z; for (let k = 0; k < 80; k++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * Math.max(0, (Z.i ? Z.r : 1650) - n[2] * (Z.i ? 1 : .55)) * (k < 60 ? 1 : .4), px = Z.x + Math.sin(a) * d, pz = Z.z + Math.cos(a) * d; if (Z.i === 0 && hyp(px, pz) > 1050) continue; if (land(px, pz) && w.cost[Math.floor((pz + HALF) / 32) * WORLD.HN + Math.floor((px + HALF) / 32)] > 0) { x = px; z = pz; break; } } Z.nx = x; Z.nz = z; }
+    function zoneTick(dt) {
+      Z.t -= dt; const n = ZONES[Z.i]; if (n && !Z.still) { const k = clamp(1 - Z.t / n[1], 0, 1); Z.x = mix(Z.fx, Z.nx, k); Z.z = mix(Z.fz, Z.nz, k); Z.r = mix(Z.fr, Z.nr, k); }
+      if (Z.t > 0) return;
+      if (Z.i < 0) { Z.i = 0; Z.still = true; Z.t = ZONES[0][0]; Z.hurt = ZONES[0][3]; pickNext(); say('zone', { i: 0, k: 'soon' }); return; }
+      if (Z.still) { Z.still = false; Z.t = n[1]; Z.fx = Z.x; Z.fz = Z.z; Z.fr = Z.r; say('zone', { i: Z.i, k: 'close' }); return; }
+      if (Z.i < ZONES.length - 1) { Z.i++; Z.still = true; Z.t = ZONES[Z.i][0]; Z.hurt = ZONES[Z.i][3]; pickNext(); say('zone', { i: Z.i, k: 'soon' }); } else { Z.t = 1e9; Z.still = true; }
+    }
+    const outside = (c) => hyp(c.x - Z.x, c.z - Z.z) > Z.r;
+
+    // ---------------------------------------------------------------- harm
+    function hurt(c, n, from, how) {
+      if (c.state !== 'live' && c.state !== 'down' || S.over || !(n > 0)) return 0; const b = from == null ? null : by.get(from); if (b && b.team === c.team && b !== c) return 0; if (c.on > 0 && c.K.kind === 'bulwark') n *= .2; if (how !== 'zone' && how !== 'water') n *= 1 - .09 * c.up.armour;
+      let a = 0; if (how !== 'zone' && c.armour > 0) { a = Math.min(c.armour, n); c.armour -= a; } const h = n - a, was = c.hp; if (c.state === 'down') { c.bleed -= n * .4; if (c.bleed <= 0) out(c, b, how); return n; } c.hp -= h; c.hurtT = S.t; if (b && b !== c) { b.dmg += Math.min(n, was + a); c.last = b.id; c.lastT = S.t; c.lastHow = how; } if (c.kitT > 0 && how !== 'zone') c.kitT = 0; say('hurt', { id: c.id, by: b ? b.id : null, n, how, armour: a > h });
+      if (c.hp <= 0) { c.hp = 0; const k = b || (c.last != null && S.t - c.lastT < 12 ? by.get(c.last) : null); if (cars.some((q) => q !== c && q.team === c.team && q.state === 'live')) { c.state = 'down'; c.bleed = BLEED; c.tow = 0; c.kitT = 0; c.v *= .3; c.fell = k ? k.id : null; if (k) { k.kos++; c.scored = true; } say('down', { id: c.id, by: k ? k.id : null, how }); } else { out(c, k, how); for (const q of cars) if (q.team === c.team && q.state === 'down') out(q, by.get(q.fell) || k, how); } } return n;
+    }
+    function out(c, k, how) {
+      if (c.state === 'out') return; c.state = 'out'; c.out = S.t; c.place = sides() + (cars.some((q) => q !== c && q.team === c.team && (q.state === 'live' || q.state === 'truck')) ? 0 : 1); if (k && k !== c && !c.scored) k.kos++; c.killer = k ? k.id : null; c.how = how;
+      if (how !== 'water') drop(c); say('ko', { id: c.id, by: c.killer, how, place: c.place, left: cars.filter(alive).length }); for (const q of cars) if (q.team === c.team && q.state === 'out') q.place = Math.min(q.place, c.place); done();
+    }
+    function drop(c) { crates.push({ i: crates.length, x: c.x, y: c.y, z: c.z, tier: 0, open: false, own: { weapon: c.weapon, kits: c.kits, parts: PARTS.filter((p) => c.up[p] > 1) } }); say('crate', { i: crates.length - 1 }); }
+    function done() { const left = [...new Set(cars.filter((c) => c.state === 'live' || c.state === 'truck').map((c) => c.team))]; if (left.length > 1 || S.over) return; S.over = true; S.winner = left.length ? left[0] : null; for (const c of cars) if (c.team === S.winner) c.place = 1; say('end', { team: S.winner }); }
+
+    // ---------------------------------------------------------------- crates, drops, repairs
+    const give = (c, k) => {
+      if (k === 'armour') { c.armour = Math.min(50 + 25 * c.up.armour, c.armour + 40); return 'Armour'; } if (k === 'ammo') { c.ammo = Math.min(DRUM * 2, c.ammo + DRUM * .75); return 'Ammo'; } if (k === 'kit') { if (c.kits >= KITS) return give(c, 'armour'); c.kits++; return 'Repair kit'; }
+      if (k === 'part') { const o = PARTS.filter((p) => c.up[p] < 3); if (!o.length) return give(c, 'armour'); const p = any(o); return part(c, p); } return '';
+    };
+    const part = (c, p) => { if (c.up[p] >= 3) return give(c, 'armour'); c.up[p]++; return { engine: 'Engine', armour: 'Plating', tyres: 'Tyres', gun: 'Gun mount' }[p] + ' ' + 'I'.repeat(c.up[p]); };
+    const arm = (c, id) => { if (RANK[id] < RANK[c.weapon] || id === c.weapon) return give(c, 'ammo'); c.weapon = id; c.ammo = Math.max(c.ammo, DRUM); return ARMS.weapon(id).name; };
+    function open(c, b) {
+      b.open = true; const got = []; if (b.own) { got.push(arm(c, b.own.weapon), give(c, 'ammo'), give(c, 'armour')); if (b.own.kits) got.push(give(c, 'kit')); if (b.own.parts.length) got.push(part(c, any(b.own.parts))); }
+      else if (b.tier > 3) got.push(arm(c, any(BY[3].slice(0, 2))), give(c, 'part'), give(c, 'part'), give(c, 'armour'), give(c, 'armour'), give(c, 'kit')); else { const u = rnd(), k = clamp(b.tier - (u < .45 ? 1 : 0) + (u > .93 ? 1 : 0), 0, 3); got.push(rnd() < .62 ? arm(c, any(BY[k])) : give(c, 'ammo')); got.push(give(c, rnd() < .5 ? 'armour' : 'part')); if (rnd() < .22 + .16 * b.tier) got.push(give(c, rnd() < .5 ? 'kit' : 'part')); }
+      if (b.tier > 3) { c.hp = c.max; } say('loot', { id: c.id, i: b.i, got: got.filter(Boolean), big: b.tier > 3 });
+    }
+    function skyDrop() { let x = Z.nx, z = Z.nz; for (let k = 0; k < 60; k++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * Z.nr * .8, px = Z.nx + Math.sin(a) * d, pz = Z.nz + Math.cos(a) * d; if (land(px, pz) && !w.cells[Math.floor((pz + HALF) / 32) * WORLD.HN + Math.floor((px + HALF) / 32)].some((s) => WORLD.dist(s, px, pz) < 5)) { x = px; z = pz; break; } } const b = { i: crates.length, x, z, y: w.height(x, z), tier: 4, open: false, own: null, fall: 14 }; crates.push(b); falls.push(b); say('drop', { i: b.i, x, z }); }
+    function kit(id) { const c = by.get(id); if (!c || c.state !== 'live' || !c.kits || c.kitT > 0 || c.hp >= c.max) return false; c.kitT = KITTIME; return true; }
+
+    // ---------------------------------------------------------------- abilities
+    function power(id) {
+      const c = by.get(id); if (!c || c.state !== 'live' || c.cd > 0 || c.emp > 0) return false; const k = c.K.kind, P = POWERS[k]; c.cd = P.cd; c.on = P.last; say('power', { id, k });
+      if (k === 'shock') { for (const o of cars) if (o.state === 'live' && o.team !== c.team) { const d = hyp(o.x - c.x, o.z - c.z); if (d < 27) { const f = 1 - d / 34; hurt(o, 30 * f, id, 'shock'); shove(o, (o.x - c.x) / (d || 1) * 17 * f, (o.z - c.z) / (d || 1) * 17 * f, 4.5 * f); } } }
+      if (k === 'emp') for (const o of cars) if (o.state === 'live' && o.team !== c.team && hyp(o.x - c.x, o.z - c.z) < 36) { o.emp = 5; hurt(o, 9, id, 'emp'); say('emp', { id: o.id }); }
+      if (k === 'scan') c.ammo = Math.max(c.ammo, DRUM);
+      if (k === 'swarm') { const o = front(c, 105, .9); if (o) { say('swarm', { id, to: o.id }); S.later.push([S.t + .75, () => { if (o.state === 'live') hurt(o, 36, id, 'swarm'); }]); } else c.cd = 4; } return true;
+    }
+    S.later = [];
+    /** Pushes a car. People move themselves, so theirs goes out as an event. */
+    function shove(c, x, z, up) { if (c.human) say('shove', { id: c.id, x, z, up }); else { const s = Math.sin(c.h), q = Math.cos(c.h); c.v = clamp(c.v + x * s + z * q, -15, 75); c.sx = (c.sx || 0) + x; c.sz = (c.sz || 0) + z; if (up > 1) { c.vy = up; c.air = true; } } }
+    /** The nearest enemy ahead of a car, within a cone (c is the cosine of its half angle). */
+    function front(c, far, cone) { let b = null, bd = far; const s = Math.sin(c.h), q = Math.cos(c.h); for (const o of cars) { if (o.team === c.team || (o.state !== 'live' && o.state !== 'down')) continue; const dx = o.x - c.x, dz = o.z - c.z, d = hyp(dx, dz) * (o.state === 'down' ? 2 : 1); if (d < bd && (dx * s + dz * q) / (hyp(dx, dz) || 1) > cone) { bd = d; b = o; } } return b; }
+
+    // ---------------------------------------------------------------- the drivers nobody is behind
+    const roadY = (c) => { const n = w.roadAt(c.x, c.z); return n.q && n.d < n.q.w + 1 && !n.q.dirt || Math.abs(c.x - 16) < WORLD.CITY && Math.abs(c.z - 16) < WORLD.CITY; };
+    const speedOf = (c) => c.K.top * (1 + .05 * c.up.engine) * (c.onRoad ? 1 : Math.min(.96, c.K.rough + .06 * c.up.tyres)) * (c.on > 0 && c.K.kind === 'surge' ? 1.35 : 1) * (c.emp > 0 ? .55 : 1);
+    function goal(c, name, x, z) { const A = c.ai; if (A.goal === name && hyp(A.gx - x, A.gz - z) < (name === 'foe' ? 45 : 12) && (A.path || hyp(x - c.x, z - c.z) < 60)) return; A.goal = name; A.gx = x; A.gz = z; A.path = WORLD.path(w, c.x, c.z, x, z); A.k = 0; }
+    const lootFor = (c, far) => { let b = null, bd = far; const n = Z.i >= 0 && Z.nr < 1500; for (const q of crates) { if (q.open || q.fall > 0) continue; let d = hyp(q.x - c.x, q.z - c.z) * (q.tier > 3 ? .45 : 1.25 - .12 * q.tier); if (d > bd) continue; if (hyp(q.x - Z.nx, q.z - Z.nz) > Z.nr && n || hyp(q.x - Z.x, q.z - Z.z) > Z.r) continue; if (q.no && q.no[c.i] > S.t) continue; bd = d; b = q; } return b; };
+    function think(c) {
+      const A = c.ai, lead = cars.find((q) => q.team === c.team && q.human && q.state === 'live') || cars.find((q) => q.team === c.team && q !== c && q.state === 'live' && q.i < c.i); A.foe = null; const calm = S.t - (c.at || 0) < 70 && S.t - c.hurtT > 5; let bd = calm ? 38 : 150;
+      for (const o of cars) { if (o.team === c.team || o.state !== 'live') continue; const d = hyp(o.x - c.x, o.z - c.z); if (d > bd || o.human && S.t - (o.at || 0) < 14) continue; if (d > 24 && WORLD.blocked(w, c.x, c.y + 1.5, c.z, o.x, o.y + 1, o.z)) continue; bd = d; A.foe = o; }
+      if (c.kits && c.hp < c.max * .55 && !c.kitT && (!A.foe || bd > 90 || S.t - c.hurtT > 4)) kit(c.id);
+      const mate = cars.find((q) => q.team === c.team && q.state === 'down'); if (mate && hyp(mate.x - c.x, mate.z - c.z) < 260) return goal(c, 'mate', mate.x, mate.z);
+      const edge = hyp(c.x - Z.nx, c.z - Z.nz), n = Z.i >= 0; if (n && (outside(c) || edge > Z.nr * .92 && (!Z.still || Z.t < edge / 38 + 6 + 10 * A.late))) { if (A.goal !== 'zone' || hyp(A.gx - Z.nx, A.gz - Z.nz) > Z.nr) { let x = Z.nx, z = Z.nz; for (let k = 0; k < 12; k++) { const a = rnd() * 6.283, d = rnd() * Z.nr * .7, px = Z.nx + Math.sin(a) * d, pz = Z.nz + Math.cos(a) * d; if (land(px, pz)) { x = px; z = pz; break; } } goal(c, 'zone', x, z); } return; }
+      const weak = c.hp + c.armour < c.max * .4; if (A.foe && !(weak && bd > 45)) { if (bd > 34) return goal(c, 'foe', A.foe.x, A.foe.z); A.goal = 'close'; A.path = null; return; }
+      if (lead && hyp(lead.x - c.x, lead.z - c.z) > (lead.human ? 75 : 110)) return goal(c, 'lead', lead.x + rng(-14, 14), lead.z + rng(-14, 14));
+      if (c.hp < c.max * .5 && !c.kits) { let s = null, d = 420; for (const q of stations) { const e = hyp(q.x - c.x, q.z - c.z); if (q.left > 40 && e < d && hyp(q.x - Z.nx, q.z - Z.nz) < Z.nr) { d = e; s = q; } } if (s) return goal(c, 'repair', s.x, s.z); }
+      if (A.home && !A.been) { if (hyp(A.home.x - c.x, A.home.z - c.z) < 150) A.been = true; else return goal(c, 'home', A.home.x, A.home.z); }
+      const b = lootFor(c, lead ? 170 : 620); if (b) { A.box = b; return goal(c, 'loot', b.x, b.z); }
+      if (A.goal !== 'roam' || !A.path || hyp(A.gx - c.x, A.gz - c.z) < 40) { for (let k = 0; k < 10; k++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * Math.min(Z.nr * .85, 900), x = Z.nx + Math.sin(a) * d, z = Z.nz + Math.cos(a) * d; if (land(x, z)) return goal(c, 'roam', x, z); } }
+    }
+    function drive(c, dt) {
+      const A = c.ai, K = c.K; let tx, tz, want = speedOf(c), hold = false; c.onRoad = roadY(c); A.think -= dt; if (A.think <= 0) { A.think = .55 + rnd() * .5; think(c); }
+      const foe = A.foe && A.foe.state === 'live' ? A.foe : null;
+      if (A.goal === 'close' && foe) { const d = hyp(foe.x - c.x, foe.z - c.z), lead = Math.min(1.1, d / 45); tx = foe.x + Math.sin(foe.h) * foe.v * lead; tz = foe.z + Math.cos(foe.h) * foe.v * lead; if (c.K.mass > 1.15 || c.on > 0 && K.kind === 'surge') want = Math.min(want, foe.v + 16); else { const s = A.late < .5 ? 1 : -1; tx += Math.cos(foe.h) * s * 9; tz -= Math.sin(foe.h) * s * 9; want = clamp(foe.v + (d - 17) * .8, 7, want); } }
+      else if (A.path && A.path.length) {
+        let p = A.path[A.k], d = hyp(p[0] - c.x, p[1] - c.z); while (A.k < A.path.length - 1 && (d < 11 + c.v * .16 || hyp(A.path[A.k + 1][0] - c.x, A.path[A.k + 1][1] - c.z) < hyp(A.path[A.k + 1][0] - p[0], A.path[A.k + 1][1] - p[1]))) { A.k++; p = A.path[A.k]; d = hyp(p[0] - c.x, p[1] - c.z); } tx = p[0]; tz = p[1];
+        const last = A.k >= A.path.length - 1; if (!last) { const n = A.path[A.k + 1], t = Math.abs(ang(Math.atan2(n[0] - p[0], n[1] - p[1]) - Math.atan2(tx - c.x, tz - c.z))); if (t > .45) want = Math.min(want, mix(30, 13, clamp((t - .45) / 1.1, 0, 1)) + d * .45); } else { if (A.goal === 'loot' || A.goal === 'home' || A.goal === 'lead') want = Math.min(want, 9 + d * .55); if (A.goal === 'mate' || A.goal === 'repair') { want = Math.min(want, d * .45); hold = d < 5; } if (d < 7 && A.goal !== 'mate' && A.goal !== 'repair') { A.path = null; A.think = 0; } }
+      } else { tx = c.x + Math.sin(c.h) * 30; tz = c.z + Math.cos(c.h) * 30; want = Math.min(want, 18); }
+      let dh = ang(Math.atan2(tx - c.x, tz - c.z) - c.h); const near = hyp(tx - c.x, tz - c.z), s = Math.sin(c.h), q = Math.cos(c.h);
+      A.see -= dt; if (A.see <= 0) { A.see = .09; const len = 9 + Math.abs(c.v) * .62, a = !c.air && c.v > 2 && WORLD.ahead(w, c.x, c.z, c.y, s, q, len, 1.7); if (a) { const f = 1 - a.t; A.turn = -a.side * (.35 + f * 1.3); A.want = 9 + a.t * len * 1.25; } else { A.turn *= .5; A.want = 0; if (!c.air && w.height(c.x + s * len, c.z + q * len) < 1.2 && WORLD.floor(w, c.x + s * len, c.z + q * len, c.y).y < 1.2) A.want = 8; } }
+      if (A.turn && Math.abs(dh) < 1.5) dh = clamp(dh + A.turn, -1.6, 1.6); if (A.want) want = Math.min(want, A.want); if (Math.abs(dh) > .35) want = Math.min(want, mix(34, 11, clamp((Math.abs(dh) - .35) / 1.1, 0, 1)));
+      if (A.back > 0) { A.back -= dt; want = -9; dh = A.side; } if (hold) want = 0;
+      if (!c.air) {
+        const up = K.acc * (1 + .07 * c.up.engine) * (c.onRoad ? 1 : .86) * (1 - .8 * Math.max(0, c.v) / (speedOf(c) + 8)); c.v += clamp(want - c.v, -23 * dt, up * dt); const st = clamp(dh * 2.6, -1, 1), g = 1.05 * K.grip * (c.onRoad ? 1 : .88 + .04 * c.up.tyres), rate = Math.min(1.75 * Math.abs(c.v) / (Math.abs(c.v) + 7), 15.5 * g / Math.max(5, Math.abs(c.v))); A.yaw = mix(A.yaw || 0, st * rate * Math.sign(c.v || 1), Math.min(1, dt * 7)); c.h = ang(c.h + A.yaw * dt);
+      }
+      const x0 = c.x, z0 = c.z; c.x += Math.sin(c.h) * c.v * dt + (c.sx || 0) * dt; c.z += Math.cos(c.h) * c.v * dt + (c.sz || 0) * dt; c.sx = (c.sx || 0) * Math.max(0, 1 - 3 * dt); c.sz = (c.sz || 0) * Math.max(0, 1 - 3 * dt);
+      ground(c, dt); c.dist += hyp(c.x - x0, c.z - z0);
+      if (S.t - A.pt > 1.4) { const m = hyp(c.x - A.px, c.z - A.pz); if (m < 2.2 && Math.abs(want) > 5 && A.back <= 0 && !hold && c.emp <= 0) { A.back = .9 + rnd() * .6; A.side = rnd() < .5 ? -1 : 1; if (++A.stuck > 2) { A.stuck = 0; if (A.goal === 'loot' && A.box) { (A.box.no || (A.box.no = {}))[c.i] = S.t + 40; } A.path = null; A.goal = ''; A.think = .5; if (A.jam++ > 2) { A.jam = 0; free(c); } } } else if (m > 9) { A.stuck = 0; A.jam = 0; } A.px = c.x; A.pz = c.z; A.pt = S.t; }
+      if (near < 0) return; shootAI(c, foe, dt);
+    }
+    /** Somebody wedged where no driving helps is put on the nearest good spot. */
+    function free(c) { let b = null, bd = 1e9; const i0 = Math.floor((c.x + HALF) / 32), j0 = Math.floor((c.z + HALF) / 32); for (let j = j0 - 3; j <= j0 + 3; j++) for (let i = i0 - 3; i <= i0 + 3; i++) { const p = j * WORLD.HN + i; if (!(w.cost[p] > 0) || w.cost[p] > 3) continue; const d = hyp(w.wayX[p] - c.x, w.wayZ[p] - c.z); if (d < bd) { bd = d; b = p; } } if (b != null) { c.x = w.wayX[b]; c.z = w.wayZ[b]; c.y = WORLD.floor(w, c.x, c.z, w.height(c.x, c.z) + 1).y; c.v = 0; } }
+    function ground(c, dt) {
+      const p = WORLD.push(w, c.x, c.z, c.y, 1.45, (nx, nz, e, s) => { const into = -(Math.sin(c.h) * nx + Math.cos(c.h) * nz) * c.v; if (into > 2) { if (into > 13 && c.state === 'live') hurt(c, (into - 13) * .55, null, 'crash'); c.v -= into * .9 * Math.sign(c.v || 1) * (into > 6 ? 1 : .6); if (!c.human) c.h = ang(c.h + ((nx * Math.cos(c.h) - nz * Math.sin(c.h)) > 0 ? 1 : -1) * Math.min(.05, into * .006)); } }); c.x = p[0]; c.z = p[1]; const f = WORLD.floor(w, c.x, c.z, c.y); c.deck = f.d; settle(c, f.y, dt); if (c.y < -1.3) { c.wet += dt; c.v *= Math.max(0, 1 - 2.5 * dt); if (c.wet > 1.6) { c.wet = 0; hurt(c, 25, null, 'water'); if (c.state === 'live') free(c); } } else c.wet = 0;
+    }
+    function shootAI(c, foe, dt) {
+      c.gunT -= dt; if (!foe || c.emp > 0 || c.kitT > 0) return; const W = ARMS.weapon(c.weapon), dx = foe.x - c.x, dz = foe.z - c.z, d = hyp(dx, dz), far = W.reach * 1.1, A = c.ai, face = (dx * Math.sin(c.h) + dz * Math.cos(c.h)) / (d || 1);
+      if (c.cd <= 0 && c.hp < c.max * .95 && (d < 24 || (c.K.kind === 'swarm' && d < 90 && face > .9) || c.K.kind === 'surge' && d > 40 && d < 90 && face > .95) && rnd() < dt * 1.2) power(c.id);
+      if (d > far || face < .35) { A.lock = 0; return; } A.lock = (A.lock || 0) + dt; if (A.lock < (foe.human ? .85 * hard.think : .5)) return;
+      if (c.burst <= 0) { A.rest = (A.rest || 0) - dt; if (A.rest > 0) return; c.burst = rng(.7, 1.6); } c.burst -= dt; if (c.burst <= 0) A.rest = rng(.35, 1.1) * (foe.human ? hard.think : .8); if (c.gunT > 0 || c.ammo < W.use) { if (c.ammo < W.use) { c.dry = (c.dry || 0) + dt; if (c.dry > 6) { c.dry = 0; c.ammo = DRUM * .5; } } return; }
+      c.gunT = Math.max(W.cd, .11); c.ammo -= W.use * (c.gunT / W.cd); const aim = clamp(.74 - .42 * d / far - Math.min(.24, Math.abs(foe.v) * .0045) - (foe.air ? .15 : 0), .1, .8), yes = rnd() < aim; say('shot', { id: c.id, to: foe.id, w: c.weapon, hit: yes });
+      if (yes) { if (WORLD.blocked(w, c.x, c.y + 1.6, c.z, foe.x, foe.y + .9, foe.z)) return; hurt(foe, HIT * W.n * W.hit * (c.gunT / W.cd) * (W.n > 1 ? .55 : 1) * (1 + .12 * c.up.gun) * (foe.human ? hard.harm * .62 : .46), c.id, 'gun'); if (W.push) shove(foe, dx / d * W.push * .5, dz / d * W.push * .5, 0); }
+    }
+
+    // ---------------------------------------------------------------- cars against cars
+    function crashes() {
+      const A = cars; for (let i = 0; i < A.length; i++) { const a = A[i]; if (a.state !== 'live' && a.state !== 'down') continue; for (let j = i + 1; j < A.length; j++) { const b = A[j]; if (b.state !== 'live' && b.state !== 'down') continue; const dx = b.x - a.x, dz = b.z - a.z; if (dx > 4 || dx < -4 || dz > 4 || dz < -4 || Math.abs(a.y - b.y) > 1.6) continue; const d = hyp(dx, dz) || .01, r = 2.55; if (d >= r) continue;
+        const nx = dx / d, nz = dz / d, ma = a.K.mass, mb = b.K.mass, over = r - d, va = Math.sin(a.h) * a.v * nx + Math.cos(a.h) * a.v * nz, vb = Math.sin(b.h) * b.v * nx + Math.cos(b.h) * b.v * nz, close = va - vb;
+        const fa = a.human && b.human ? .5 : a.human ? 0 : b.human ? 1 : mb / (ma + mb); a.x -= nx * over * fa; a.z -= nz * over * fa; b.x += nx * over * (1 - fa); b.z += nz * over * (1 - fa); if (close < 1.5) continue;
+        const J = close * 1.15 * ma * mb / (ma + mb); shove(a, -nx * J / ma, -nz * J / ma, 0); shove(b, nx * J / mb, nz * J / mb, 0); if (close > 6 && S.t - (a.bump || -9) > .5) { a.bump = b.bump = S.t; const k = (c) => c.on > 0 && c.K.kind === 'surge' ? 2.4 : 1, base = (close - 5) * (a.human || b.human ? .85 : .5), onA = va < -vb; say('bump', { a: a.id, b: b.id, x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, n: close, nx, nz }); hurt(b, base * ma / mb * (onA ? .75 : 1.15) * k(a) * (b.human ? hard.harm : 1), a.id, 'ram'); hurt(a, base * mb / ma * (onA ? 1.15 : .75) * k(b) * (a.human ? hard.harm : 1), b.id, 'ram'); }
+      } }
+    }
+
+    // ---------------------------------------------------------------- one step
+    function tick(dt) {
+      if (S.over || !(dt > 0)) return; dt = Math.min(dt, .06); S.t += dt;
+      if (!truck.gone) { rideTo(Math.min(span, truck.s + PACE * dt)); if (!truck.open && truck.s > 200) { truck.open = true; say('open', {}); } for (const c of cars) if (c.state === 'truck') { seat(c); if (!c.human && truck.open && truck.s >= c.ai.jump) deploy(c.id); } if (truck.s > span - 130) { for (const c of cars) if (c.state === 'truck') deploy(c.id); truck.gone = true; say('gone', {}); } }
+      zoneTick(dt); while (S.dropped < DROPS.length && S.t > DROPS[S.dropped]) { S.dropped++; skyDrop(); } for (const b of falls) if (b.fall > 0) { b.fall -= dt; if (b.fall <= 0) { b.fall = 0; say('landed', { i: b.i }); } }
+      if (S.later.length) S.later = S.later.filter(([t, f]) => t > S.t || f());
+      for (const c of cars) {
+        if (c.state === 'live') { if (!c.human) drive(c, dt); c.cd = Math.max(0, c.cd - dt); c.on = Math.max(0, c.on - dt); c.emp = Math.max(0, c.emp - dt); if (c.kitT > 0) { c.kitT -= dt; if (c.kitT <= 0) { c.kitT = 0; c.kits--; c.hp = Math.min(c.max, c.hp + KIT); say('fixed', { id: c.id }); } }
+          for (const b of crates) if (!b.open && !(b.fall > 0)) { const dx = b.x - c.x, dz = b.z - c.z; if (dx * dx + dz * dz < (b.tier > 3 ? 30 : 13) && Math.abs(b.y - c.y) < 3.5) open(c, b); }
+          if (c.hp < c.max && Math.abs(c.v) < 9) for (const s of stations) if (s.left > 0 && hyp(s.x - c.x, s.z - c.z) < s.r) { const n = Math.min(16 * dt, c.max - c.hp, s.left); c.hp += n; s.left -= n; c.fix = S.t; }
+        } else if (c.state === 'down') { c.v *= Math.max(0, 1 - 2 * dt); if (!c.human) { c.x += Math.sin(c.h) * c.v * dt; c.z += Math.cos(c.h) * c.v * dt; ground(c, dt); } c.bleed -= dt; const m = cars.find((q) => q.team === c.team && q !== c && q.state === 'live' && hyp(q.x - c.x, q.z - c.z) < 8 && Math.abs(q.v) < 9); c.tow = m ? c.tow + dt : Math.max(0, c.tow - dt); if (c.tow > TOW) { c.state = 'live'; c.hp = c.max * .4; c.scored = false; c.bleed = 0; say('up', { id: c.id, by: m.id }); } else if (c.bleed <= 0) out(c, by.get(c.fell), 'gun'); }
+        if (Z.hurt && Z.i >= 0 && (c.state === 'live' || c.state === 'down') && outside(c)) { c.burn = (c.burn || 0) + dt; if (c.burn > .5) { hurt(c, Z.hurt * c.burn, null, 'zone'); c.burn = 0; } }
+      }
+      for (const s of stations) s.left = Math.min(150, s.left + dt * 1.2); crashes();
+    }
+
+    // ---------------------------------------------------------------- what people send
+    /** A person's own car. A jump further than any car can go is refused. */
+    function move(id, x, y, z, h, v, air) { const c = by.get(id); if (!c || !c.human || c.state !== 'live' && c.state !== 'down' || ![x, y, z, h, v].every(Number.isFinite)) return false; const d = hyp(x - c.x, z - c.z), was = c.moved == null ? S.t - .1 : c.moved; if (d > 14 + 110 * (S.t - was)) return false; c.moved = S.t; c.dist += d; c.x = x; c.y = y; c.z = z; c.h = h; c.v = v; c.air = !!air; return true; }
+    /** A person's bullet that found somebody: n bullets' worth. */
+    function hit(id, to, n, how) { const c = by.get(id), o = by.get(to); if (!c || !o || c.state !== 'live' || !(n > 0) || n > 40) return 0; if (hyp(c.x - o.x, c.z - o.z) > 220) return 0; return hurt(o, n * HIT * (1 + .12 * c.up.gun), id, how || 'gun'); }
+    const NUM = (n) => Math.round(n * 100) / 100;
+    /** Everything somebody else needs to draw this match, as small as it gets. */
+    const snapshot = () => ({ t: NUM(S.t), z: [Z.i, NUM(Z.t), Z.still ? 1 : 0, NUM(Z.x), NUM(Z.z), NUM(Z.r), NUM(Z.nx), NUM(Z.nz), Z.nr], k: truck.gone ? null : NUM(truck.s), c: cars.map((c) => [c.id, c.state[0], NUM(c.x), NUM(c.y), NUM(c.z), NUM(c.h), NUM(c.v), Math.ceil(c.hp), Math.ceil(c.armour), c.weapon, c.kos, c.on > 0 ? 1 : 0]), b: crates.filter((b) => b.open).map((b) => b.i) });
+
+    // Everybody picks a place to go: some like the good crates, some like it quiet. A squad goes together.
+    rideTo(0); cars.forEach(seat); const home = {}; for (const c of cars) if (!c.human) { const T = c.team; if (!home[T]) { const p = any(w.places.filter((q) => q.id !== 'radar' && q.id !== 'peaks')), a = rnd() * 6.283, d = rnd() * p.r * .55; home[T] = { x: p.x + Math.sin(a) * d, z: p.z + Math.cos(a) * d }; }
+      c.ai.home = home[T]; c.ai.jam = 0; let b = 1e9, bs = 0; for (const q of route) { const s = Math.abs(q.s - route[0].s); if (s < 230 || s > span - 160) continue; const d = hyp(q.x - home[T].x, q.z - home[T].z); if (d < b) { b = d; bs = s; } } c.ai.jump = clamp(bs - 60 + (c.i % 4) * 26 + rng(-60, 60), 215, span - 135); }
+    return Object.assign(S, { tick, move, hit, hurt: (id, n, from, how) => { const c = by.get(id); return c ? hurt(c, n, from, how) : 0; }, deploy, power, kit, front, outside, left: () => cars.filter(alive).length, sides, snapshot, speedOf, drain: () => ev.splice(0, ev.length), top: (c) => speedOf(c) });
+  }
+  return { create, CARS, POWERS, ZONES, WIDEST, HIT, DRUM, KIT, KITTIME, KITS, BLEED, TOW, DECK, PACE, reward, TIERS, tier, settle };
+});
