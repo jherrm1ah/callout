@@ -1,5 +1,5 @@
 // Photographs the cars for the loading screens and the skin cards, with the game's own models and paint.
-//   node build.js && node tools/shots.js cards|heroes|try [out folder] [car,skin,...]
+//   node build.js && node tools/shots.js cards|arms|heroes|try [out folder] [car,skin,...]
 // Needs Playwright with Chromium on the machine; nothing the game itself depends on.
 const fs = require('fs'), path = require('path'), http = require('http'); const { chromium } = require('playwright');
 const root = path.join(__dirname, '../dist'), out = process.argv[3] || path.join(__dirname, '../game/assets'), what = process.argv[2] || 'try', arg = (process.argv[4] || '').split(',').filter(Boolean);

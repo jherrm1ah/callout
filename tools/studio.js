@@ -1,5 +1,6 @@
 // Runs in the game's page (tools/shots.js puts it there): photographs one car in a photo studio, on nothing, so a
 // picture can be laid behind it. Same models, paint and skins as in the game. studio({car, skin, a, h, d, fov, aim, w, ht})
+// With `gun` it photographs that roof weapon by itself; the camera's height and aim then count from the roof.
 window.studio = (() => {
   const X = THREE; let R2 = null, env = null, S2 = null, floor = null, key = null;
   function open(w, h) {
@@ -17,10 +18,10 @@ window.studio = (() => {
     R2.setPixelRatio(1); R2.setSize(w, h, false);
   }
   let was = null;
-  return async function ({ car: id, skin, a = .7, h = .95, d = 7.2, fov = 26, aim = [0, .58, 0], w = 1600, ht = 900, roll = 0, turn = .28, shadow = .62, type = 'image/png', q }) {
+  return async function ({ car: id, skin, a = .7, h = .95, d = 7.2, fov = 26, aim = [0, .58, 0], w = 1600, ht = 900, roll = 0, turn = .28, shadow = .62, type = 'image/png', q, gun }) {
     if (curCar !== id) swapCar(id); if (window.GARAGE) GARAGE.stop(); if (skin != null) SKINS.look(skin); else SKINS.look('');
     for (let i = 0; i < 200 && !applied; i++) await new Promise((r) => setTimeout(r, 40)); for (const k in OPT) apply(k); if (skin != null) apply('Skin');
-    open(w, ht); if (was) S2.remove(was); const g = was = new X.Group(); g.add(bodyM.clone(true)); wheels.forEach((o, i) => { const c = o.clone(true); if (c.position.z > 0) c.rotation.y += turn; g.add(c); });
+    open(w, ht); if (was) S2.remove(was); const g = was = new X.Group(); if (gun) { const r = GUN.fit(g, id, null, gun); r.g.position.set(0, .01, 0); r.fl.visible = false; r.head.rotation.x = .02; if (r.lit) r.lit.color.setScalar(1.25); } else g.add(bodyM.clone(true)); if (!gun) wheels.forEach((o, i) => { const c = o.clone(true); if (c.position.z > 0) c.rotation.y += turn; g.add(c); });
     g.traverse((o) => { if (!o.isMesh) return; o.castShadow = !(o.material.transparent && o.material.opacity < .5); o.receiveShadow = true; o.layers.mask = 1; o.frustumCulled = false; if (o.name === 'uglow') o.visible = false; }); S2.add(g); floor.material.opacity = shadow;
     const cam2 = new X.PerspectiveCamera(fov, w / ht, .05, 60); cam2.position.set(Math.sin(a) * d, h, Math.cos(a) * d); cam2.up.set(Math.sin(roll), Math.cos(roll), 0); cam2.lookAt(...aim); CARLAB.SKT.value = 1;
     key.position.set(Math.sin(a - 1.1) * 5.5, 7, Math.cos(a - 1.1) * 5.5);

@@ -84,12 +84,12 @@
   // ---- looks over the network
   const N1 = { Paint: 1, Finish: 1, Rims: 1, Calipers: 1, Tint: 1, Livery: 1, LiveryCol: 1, Wheels: 1, Aero: 1, Glow: 1 };
   const txt = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9 ]/g, '').slice(0, 8);
-  function look() { const o = { car: curCar }; for (const k in N1) if (cfg[k] != null) o[k] = cfg[k]; if (cfg.hex != null) o.hex = cfg.hex; if (window.SKINS && SKINS.worn()) o.Skin = SKINS.worn(); if (cfg.plate) o.plate = txt(cfg.plate); if (cfg.gear) o.gear = Object.assign({}, cfg.gear); return o; }
+  function look() { const o = { car: curCar }; for (const k in N1) if (cfg[k] != null) o[k] = cfg[k]; if (cfg.hex != null) o.hex = cfg.hex; if (window.SKINS && SKINS.worn()) o.Skin = SKINS.worn(); if (cfg.plate) o.plate = txt(cfg.plate); if (cfg.gear) o.gear = Object.assign({}, cfg.gear); if (window.ARMS) { o.gun = ARMS.gun(); o.skl = ARMS.skill(); } return o; }
   function clean(d) {
     const o = {}; if (!d || typeof d !== 'object') return o; if (d.car === 'concept' || LAB.SPEC[d.car]) o.car = d.car;
     for (const k in N1) if (Number.isInteger(d[k]) && OPT[k][d[k]]) o[k] = d[k];
     if (Number.isInteger(d.hex) && d.hex >= 0 && d.hex <= 0xffffff) o.hex = d.hex; o.plate = txt(d.plate); if (typeof d.Skin === 'string' && window.SKINS && SKINS.of(d.Skin)) o.Skin = d.Skin;
-    o.gear = {}; for (const k of ['shield', 'armour', 'ram', 'rack']) o.gear[k] = Math.max(0, Math.min(3, (d.gear || {})[k] | 0)); return o;
+    o.gear = {}; for (const k of ['shield', 'armour', 'ram', 'rack']) o.gear[k] = Math.max(0, Math.min(3, (d.gear || {})[k] | 0)); if (window.ARMS) { if (ARMS.isGun(d.gun)) o.gun = d.gun; if (ARMS.D.isSkill(d.skl)) o.skl = d.skl; } return o;
   }
   // Rebuild a rival's car as `id` and give it a look (already cleaned).
   function dress(b, id, L) {

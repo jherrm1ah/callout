@@ -28,7 +28,9 @@ body.gun-race.touchui #gauge{right:calc(236px + var(--r));width:112px;height:112
   let msgT = 0; const msg = (t, sub, col) => { const m = q('.m'); m.innerHTML = `${t}<small>${sub || ''}</small>`; m.style.color = col || '#fff'; m.style.opacity = 1; msgT = performance.now() + 1700; };
 
   // ------------------------------------------------------------------ getting ready
-  const carOf = (rival) => RV.who(rival).car || 'concept';
+  const carOf = (rival) => RV.who(rival).car || 'concept', roof = (f) => !f.b ? ARMS.gun() : f.id ? (f.b.look || {}).gun || 'rattler' : FAR[arena.ROOF[f.b.car || carOf(f.name)]] || arena.ROOF[f.b.car || carOf(f.name)] || 'rattler';
+  // On the road the gaps are wider than in the arena: short weapons reach further, and rivals leave them at home.
+  const FAR = { furnace: 'hammer', breaker: 'hornets' }, more = (w) => w.reach < 45 ? 1.6 : 1;
   function boxes() {
     const grp = new X.Group(), list = [], crate = new X.BoxGeometry(.95, .6, .62), lid = new X.BoxGeometry(1, .08, .67), halo = new X.TorusGeometry(.95, .05, 8, 28).rotateX(Math.PI / 2);
     const c = document.createElement('canvas'); c.width = 128; c.height = 80; const g = c.getContext('2d'); g.fillStyle = '#3d4738'; g.fillRect(0, 0, 128, 80); g.fillStyle = '#ecedef'; g.font = '900 25px sans-serif'; g.textAlign = 'center'; g.fillText('BULLETS', 64, 34, 116); for (let k = 0; k < 7; k++) { g.fillStyle = '#d8a546'; g.fillRect(20 + k * 13, 50, 7, 20); g.fillStyle = '#b06a35'; g.fillRect(20 + k * 13, 44, 7, 7); }
@@ -44,8 +46,8 @@ body.gun-race.touchui #gauge{right:calc(236px + var(--r));width:112px;height:112
   }
   function setup(mode, list) {                                      // list: [[rival, its name], ...]
     const root = new X.Group(); S.add(root); smokes(root);
-    const side = (g, id, b, name) => ({ g, b, name, rig: GU.fit(g, id), hp: 100, rds: mode === 'duel' ? START : 120, dead: 0, safe: 0, out: false, t: 0, rest: 1 + Math.random() * 2, x: 0, y: 0, z: 0, h: 0, v: 0, hit: -1e9, last: -9, run: 0, side: 1, sting: 0, gr: b ? b.gr || 0 : 0 });
-    const me = side(car, curCar, null, 'YOU'), foes = list.map(([b, name, id]) => Object.assign(side(b.g, b.car || carOf(name), b, name), { id, pend: 0, ny: 0, np: 0, nt: 0 }));
+    const side = (g, id, b, name, fid) => ({ g, b, name, rig: GU.fit(g, id, null, roof({ b, name, id: fid })), hp: 100, burn: 0, rds: mode === 'duel' ? START : 120, dead: 0, safe: 0, out: false, t: 0, rest: 1 + Math.random() * 2, x: 0, y: 0, z: 0, h: 0, v: 0, hit: -1e9, last: -9, run: 0, side: 1, sting: 0, gr: b ? b.gr || 0 : 0 });
+    const me = side(car, curCar, null, 'YOU'), foes = list.map(([b, name, id]) => Object.assign(side(b.g, b.car || carOf(name), b, name, id), { id, pend: 0, ny: 0, np: 0, nt: 0 }));
     G = { mode, name: foes[0].name, root, sys: GU.system(root), box: boxes(), me, foes, F: [me, ...foes], it: foes[0], b: foes[0].b, wrecks: [0, 0], over: 0, seen: foes[0], ring: 0 };
     for (const f of G.F) f.rig.up = -.3; hudE.style.display = 'block'; document.body.classList.add('gun-race'); K.fire = false; GU.ready(); setTimeout(() => G && GU.deploy(), 600); q('.k').style.display = mode === 'duel' ? 'none' : ''; q('.k small').textContent = mode === 'hunt' ? 'HUNTERS' : mode === 'net' ? 'KNOCKOUTS' : 'RIVALS';
     fb.style.display = typeof touch !== 'undefined' && touch ? '' : 'none'; const a = document.querySelector('#arh [data-a=fire]'); if (a) for (const k of ['translate', 'scale', 'opacity']) fb.style[k] = a.style[k];
@@ -81,7 +83,7 @@ body.gun-race.touchui #gauge{right:calc(236px + var(--r));width:112px;height:112
   function heard(id, d) {
     if (!net()) return; const by = foe(id), m = G.me; if (!by) return;
     if (d.k === 'gh' && d.to === M.id) {
-      if (!live(m) || m.safe > 0 || done || count > 0) return; const n = Math.max(0, Math.min(8, d.n | 0)); if (!n) return;
+      if (!live(m) || m.safe > 0 || done || count > 0) return; const n = Math.max(0, Math.min(18, +d.n || 0)); if (!n) return;
       m.hp -= HIT.net * n; v *= 1 - .012 * n; shake = Math.max(shake, .1); GU.own(Math.random() < .5 ? 'ping' : 'thud', .5); if (m.hp > 0) return;
       m.hp = 0; m.cap = Math.abs(v); m.dead = DEAD; G.wrecks[1]++; GU.own('slam', .8); shake = .6; msg('ENGINE HIT', `${esc(by.name)} got you. Repairing`, '#ff5a4a');
       M.ko.set(id, (M.ko.get(id) || 0) + 1); privateMatch.send({ t: 'e', d: { k: 'gw', by: id } });
@@ -91,41 +93,49 @@ body.gun-race.touchui #gauge{right:calc(236px + var(--r));width:112px;height:112
     }
   }
   const esc = (s) => String(s).replace(/[&<>"]/g, '');
-  function regear(b) { const f = net() && G.foes.find((q) => q.b === b); if (!f) return; const up = f.rig.up; GU.remove(f.g); f.rig = GU.fit(f.g, (b.look || {}).car || b.car || 'concept'); f.rig.up = up; }
+  function regear(b) { const f = net() && G.foes.find((q) => q.b === b); if (!f) return; const up = f.rig.up; GU.remove(f.g); f.rig = GU.fit(f.g, (b.look || {}).car || b.car || 'concept', null, roof(f)); f.rig.up = up; }
 
-  function hurt(f, by) {
-    if (G.mode === 'net') { if (f !== G.me && by === G.me && live(f)) { f.pend++; f.hit = performance.now(); G.seen = f; } return; }     // their phone takes it from here
-    if (!live(f) || f.safe > 0 || done) return; const me = f === G.me, mine = by === G.me; f.hp -= me ? TAKEN[G.mode] : mine ? HIT[G.mode] : 1.3; if (me) shake = Math.max(shake, .06);
-    else { f.sting = Math.min(1, f.sting + (mine ? .14 : .05)); if (mine) { f.hit = performance.now(); G.seen = f; } if (time - f.last > 1.2) { f.run = 0; f.side = f.b.off > 0 ? -1 : 1; } f.last = time; f.run++; if (f.run % 9 === 0) f.side = -f.side; }
+  // Measured on the road: what each weapon does in a rival's hands, evened out, so that no rival is harder for what they carry.
+  const EVEN = { hammer: .85, hornets: .75, needle: .7, cutter: 1.3 };
+  /** n: how hard, in bullets of the machine gun. */
+  function hurt(f, by, n = 1) {
+    if (G.mode === 'net') { if (f !== G.me && by === G.me && live(f)) { f.pend += n; f.hit = performance.now(); G.seen = f; } return; }     // their phone takes it from here
+    if (!live(f) || f.safe > 0 || done) return; const me = f === G.me, mine = by === G.me; f.hp -= n * (me ? TAKEN[G.mode] * (EVEN[by.rig.arm.id] || 1) : mine ? HIT[G.mode] : 1.3); if (me) shake = Math.max(shake, Math.min(.4, .05 + n * .02));
+    else { f.sting = Math.min(1, f.sting + (mine ? .14 : .05) * Math.min(5, n)); if (mine) { f.hit = performance.now(); G.seen = f; } if (time - f.last > 1.2) { f.run = 0; f.side = f.b.off > 0 ? -1 : 1; } f.last = time; f.run++; if (f.run % 9 === 0) f.side = -f.side; }
     if (f.hp > 0) return; f.hp = 0; f.cap = Math.abs(f.v); f.dead = DEAD; if (mine || me) G.wrecks[mine ? 0 : 1]++; f.out = G.mode !== 'duel';
     if (me) { GU.own('slam', .8); shake = .6; if (f.out) { msg('WRECKED', `${by.name} got you`, '#ff5a4a'); G.over = time + 1.7; } else msg('ENGINE HIT', 'Repairing. Green boxes give armour', '#ff5a4a'); return; }
-    const n = alive(), money = f.out ? 50 : 30; if (mine) { credits += money; save('apex-credits', credits); GU.own('slam', .5); msg(`${f.name} IS OUT${f.out ? '' : ' OF ACTION'}`, `+${money} credits. ${f.out ? n ? n + ' left' : 'That was the last one' : 'Go!'}`, '#fff'); } else msg(`${f.name} IS OUT`, `${by.name} got them. ${n} left`, '#fff');
-    if (f.out && !n) G.over = time + 1.6;
+    const rest = alive(), money = f.out ? 50 : 30; if (mine) { credits += money; save('apex-credits', credits); GU.own('slam', .5); msg(`${f.name} IS OUT${f.out ? '' : ' OF ACTION'}`, `+${money} credits. ${f.out ? rest ? rest + ' left' : 'That was the last one' : 'Go!'}`, '#fff'); } else msg(`${f.name} IS OUT`, `${by.name} got them. ${rest} left`, '#fff');
+    if (f.out && !rest) G.over = time + 1.6;
   }
   /** Who a gun holds on to. Rivals look ahead; in the big fights yours looks ahead first and then all round. */
   function target(f) {
-    const mine = f === G.me, far = mine ? 75 : 55, wide = (o) => f.rig.lock === o ? .8 : .62; let best = null, bd = 1e9;
+    const mine = f === G.me, far = Math.min(mine ? 75 : 55, f.rig.arm.reach * more(f.rig.arm) - 1), wide = (o) => f.rig.lock === o ? .8 : .62; let best = null, bd = 1e9;
     for (const o of G.mode === 'hunt' && !mine ? [G.me] : G.F) { if (o === f || !live(o)) continue; const d = Math.hypot(o.x - f.x, o.z - f.z) - (f.rig.lock === o ? 6 : 0); if (d < bd && sees(f, o, wide(o), far)) { bd = d; best = o; } }
     if (best || !mine || G.mode === 'duel') return best;
-    for (const o of G.foes) { if (!live(o)) continue; const d = Math.hypot(o.x - f.x, o.z - f.z) - (f.rig.lock === o ? 6 : 0); if (d < bd && sees(f, o, 4, 60)) { bd = d; best = o; } } return best;
+    for (const o of G.foes) { if (!live(o)) continue; const d = Math.hypot(o.x - f.x, o.z - f.z) - (f.rig.lock === o ? 6 : 0); if (d < bd && sees(f, o, 4, Math.min(60, far))) { bd = d; best = o; } } return best;
   }
   let sndT = 0;
+  /** Somebody else's shot, as loud as it is near. */
+  function far2(f) { const d = Math.hypot(G.me.x - f.x, G.me.z - f.z), w = f.rig.arm; if (d > 130 || performance.now() - sndT < 55) return; sndT = performance.now(); GU.own(w.snd, Math.min(.45, 6 / Math.max(8, d)) * (w.kind === 'beam' ? .7 : 1), .94); }
+  const ahead = (f) => { let best = null, bd = 90; for (const o of G.F) { if (o === f || !live(o)) continue; const d = Math.hypot(o.x - f.x, o.z - f.z); if (d < bd && Math.abs(ang(Math.atan2(o.x - f.x, o.z - f.z) - f.h - f.rig.yaw)) < .25) { bd = d; best = o; } } return best; };
   function gun(f, dt) {
     if (f.id) {                                                              // a friend's gun does what their phone says
       const rig = f.rig, on = f.nt > 0 && live(f); f.nt = Math.max(0, f.nt - dt); GU.aim(rig, on ? f.ny : 0, on ? f.np : 0, dt, on && rig.up >= 1); rig.cd -= dt; if (!on || rig.up < 1 || rig.cd > 0) return;
-      rig.cd = .092; G.sys.shoot(rig, { x: f.x, y: f.y, z: f.z, h: f.h, vx: Math.sin(f.h) * f.v, vz: Math.cos(f.h) * f.v }, f, { speed: SPEED, range: 95, spread: .009 }); const d = Math.hypot(G.me.x - f.x, G.me.z - f.z); if (d < 130 && performance.now() - sndT > 55) { sndT = performance.now(); GU.own('shot', Math.min(.45, 6 / Math.max(8, d)), .94); } return;
+      rig.cd = rig.arm.cd; G.sys.shoot(rig, { x: f.x, y: f.y, z: f.z, h: f.h, vx: Math.sin(f.h) * f.v, vz: Math.cos(f.h) * f.v }, f, { speed: SPEED, spread: .009, at: ahead(f), far: more(rig.arm) }); far2(f); return;
     }
-    const mine = f === G.me, rig = f.rig, ok = live(f) && f.rds > 0, o = rig.lock = ok ? target(f) : null;
+    const mine = f === G.me, rig = f.rig, w = rig.arm, ok = live(f) && f.rds >= w.use, o = rig.lock = ok ? target(f) : null;
     if (mine) { if (K.fire && ok) f.t = Math.max(f.t, .1); }
     else if (o && o.safe <= 0 && (G.mode === 'duel' || time > 4)) { f.rest -= dt; if (f.rest <= 0) { if (G.mode === 'hunt' && G.foes.filter((q) => q !== f && q.t > 0).length > 1) f.rest = .4; else { f.t = .7 + Math.random() * .5; f.rest = f.t + (1.4 + Math.random() * 1.8) * (G.mode === 'hunt' ? 2.2 : 1); } } }
     let yaw = 0, pit = 0; const vx = Math.sin(f.h) * f.v, vz = Math.cos(f.h) * f.v;
-    if (o) { const p = GU.lead(f.x, f.z, o.x, o.z, Math.sin(o.h) * o.v - vx, Math.cos(o.h) * o.v - vz, SPEED); yaw = ang(Math.atan2(p[0] - f.x, p[1] - f.z) - f.h); pit = Math.atan2(o.y + .75 - f.y - rig.y - .37, Math.max(4, Math.hypot(o.x - f.x, o.z - f.z) - 1)); }
+    if (o) { const p = GU.lead(f.x, f.z, o.x, o.z, Math.sin(o.h) * o.v - vx, Math.cos(o.h) * o.v - vz, SPEED * w.speed); yaw = ang(Math.atan2(p[0] - f.x, p[1] - f.z) - f.h); pit = Math.atan2(o.y + .75 - f.y - rig.y - .37, Math.max(4, Math.hypot(o.x - f.x, o.z - f.z) - 1)); }
     const firing = ok && f.t > 0 && rig.up >= 1 && (G.mode === 'duel' || Math.abs(ang(yaw - rig.yaw)) < .3);
-    f.firing = firing; f.pit = pit; GU.aim(rig, yaw, pit, dt, firing); f.t = Math.max(0, f.t - dt); rig.cd -= dt; if (!firing || rig.cd > 0) return;
-    rig.cd = .092; f.rds--; G.sys.shoot(rig, { x: f.x, y: f.y, z: f.z, h: f.h, vx, vz }, f, { speed: SPEED, range: 95, spread: mine ? .009 : .035 });
-    if (mine) { GU.own('shot', .5); shake = Math.max(shake, .04); if (!f.rds) { GU.own('empty', .8); msg('OUT OF BULLETS', 'Drive through a bullet box', '#ff6a5a'); } }
-    else if (performance.now() - sndT > 55) { const d = Math.hypot(G.me.x - f.x, G.me.z - f.z); if (d < 130) { sndT = performance.now(); GU.own('shot', Math.min(.45, 6 / Math.max(8, d)), .94); } }
+    f.firing = firing; f.pit = pit; GU.aim(rig, yaw, pit, dt, firing); f.t = Math.max(0, f.t - dt); rig.cd -= dt; if (!firing || rig.cd > 0 || w.kind === 'rail' && o && Math.abs(ang(yaw - rig.yaw)) > .04) return;
+    rig.cd = w.cd; f.rds = Math.max(0, f.rds - w.use); G.sys.shoot(rig, { x: f.x, y: f.y, z: f.z, h: f.h, vx, vz }, f, { speed: SPEED, spread: mine ? .009 : .035, at: o, far: more(w) });
+    if (mine) { GU.own(w.snd, w.kind === 'beam' ? .34 : .5); shake = Math.max(shake, w.kind === 'beam' || w.kind === 'flame' ? .02 : w.cd > .5 ? .14 : w.cd > .2 ? .08 : .04); if (f.rds < w.use) { GU.own('empty', .8); msg(w.unit === 'bullets' ? 'OUT OF BULLETS' : 'EMPTY', 'Drive through a bullet box', '#ff6a5a'); } }
+    else far2(f);
   }
+  /** A shot arriving: sparks, and a ring of steel if it is about you. */
+  function mark(s, o, px, pz) { const close = o === G.me || s.o === G.me; if (s.k === 'flame') return; if (close || near2(o)) G.sys.spark(px, s.y, pz, (s.o === G.me ? 1.7 : .9) * (s.k === 'shell' ? 1.4 : 1)); if (close && s.k !== 'beam' && Math.random() < .4) GU.own(Math.random() < .5 ? 'ping' : 'thud', o === G.me ? .5 : .25); }
   const near2 = (f) => Math.hypot(f.x - G.me.x, f.z - G.me.z) < 130;
   function tick(dt) {
     const me = G.me, i = wrap(idx), go = count <= 0 && !done, m = len / N; me.x = x; me.z = z; me.y = P[i].y; me.h = h; me.v = v;
@@ -154,21 +164,25 @@ body.gun-race.touchui #gauge{right:calc(236px + var(--r));width:112px;height:112
     if (go) for (const f of G.F) if (live(f) && f.hp < 70 && Math.random() < dt * (6 + (70 - f.hp) * .3) && near2(f)) smoke(f, f.hp < 30 ? 0x17181a : 0x6d7176);
     fade(dt); for (const f of G.F) if (go) gun(f, dt); else GU.aim(f.rig, 0, 0, dt, false);
     G.sys.tick(dt, (s, x0, z0, x1, z1) => {
-      const dx = x1 - x0, dz = z1 - z0, L = dx * dx + dz * dz || 1e-6;
+      const dx = x1 - x0, dz = z1 - z0, L = dx * dx + dz * dz || 1e-6, wide = 1.35 + (s.k === 'flame' ? .8 : 0); let to = null, tu = 2;
       for (const o of G.F) {
-        if (o === s.o || G.mode === 'hunt' && o !== me && s.o !== me) continue; const u = Math.max(0, Math.min(1, ((o.x - x0) * dx + (o.z - z0) * dz) / L)), d = Math.hypot(o.x - x0 - dx * u, o.z - z0 - dz * u); if (d > 1.35 || Math.abs(s.y - o.y - .8) > 1.6) continue;
-        const close = o === me || s.o === me; if (close || near2(o)) G.sys.spark(x0 + dx * u, s.y, z0 + dz * u, s.o === me ? 1.7 : .9); if (close && Math.random() < .4) GU.own(Math.random() < .5 ? 'ping' : 'thud', o === me ? .5 : .25); hurt(o, s.o); return true;
-      } return false;
-    });
+        if (o === s.o || G.mode === 'hunt' && o !== me && s.o !== me) continue; const u = Math.max(0, Math.min(1, ((o.x - x0) * dx + (o.z - z0) * dz) / L)), d = Math.hypot(o.x - x0 - dx * u, o.z - z0 - dz * u); if (d > wide || Math.abs(s.y - o.y - .8) > 1.6) continue;
+        if (s.hits && s.arm.pierce) { if (!s.hits.includes(o)) { s.hits.push(o); mark(s, o, x0 + dx * u, z0 + dz * u); G.sys.burst(o.x, o.y + .8, o.z, .5); hurt(o, s.o, s.d); } } else if (u < tu) { tu = u; to = o; }
+      }
+      if (!to) return false; const px = x0 + dx * tu, pz = z0 + dz * tu; s.u = tu; if (s.k === 'rocket') { s.x = px; s.z = pz; s.on = to; return true; }
+      mark(s, to, px, pz); hurt(to, s.o, s.d); if (s.arm.burn) { to.burn = s.arm.burn; to.by = s.o; } return true;
+    }, (s, px, py, pz) => { const d0 = Math.hypot(me.x - px, me.z - pz); if (d0 < 120) GU.own('blast', Math.min(.7, 9 / Math.max(9, d0))); if (d0 < 20) shake = Math.max(shake, .2 * (1 - d0 / 20));
+      for (const o of G.F) { if (o === s.o || G.mode === 'hunt' && o !== me && s.o !== me) continue; const d = Math.hypot(o.x - px, o.z - pz); if (o === s.on) hurt(o, s.o, s.d); else if (d < s.arm.blast) hurt(o, s.o, s.d * .6 * (1 - d / s.arm.blast)); } });
+    for (const f of G.F) if (f.burn > 0) { f.burn -= dt; if (!live(f)) { f.burn = 0; continue; } f.bt = (f.bt || 0) + dt; if (near2(f) && Math.random() < dt * 26) { const a = Math.random() * 6.3; G.sys.puff('fire', f.x + Math.sin(a) * .9, f.y + .7 + Math.random() * .5, f.z + Math.cos(a) * 1.4, Math.sin(f.h) * f.v * .8, 2, Math.cos(f.h) * f.v * .8, .5, 1.3, .4); } if (f.bt >= .4) { f.bt = 0; hurt(f, f.by, .7); } }
     for (const c of G.box.list) {
       if (c.t > 0) { c.t -= dt; c.b.visible = c.t <= 0; continue; } c.up.rotation.y += dt * 1.6;
       for (const f of G.F) if (!f.out && Math.hypot(f.x - c.b.position.x, f.z - c.b.position.z) < 2.6) {
         if (c.arm && (f.dead || f.hp >= 100)) continue;              // nothing to mend: it stays for later
         c.t = 6; c.b.visible = false; if (f.id) break;
         if (c.arm) { const was = f.hp; f.hp = Math.min(100, f.hp + PLATE); if (f === me) { GU.own('clamp', .7); msg(`+${Math.round(f.hp - was)} ARMOUR`, f.hp >= 100 ? 'Fully armoured' : `${Math.round(f.hp)}%`, '#6dff8a'); } break; }
-        f.rds = Math.min(MAXR, f.rds + BOX); if (f === me) { GU.own('load', .7); msg(`+${BOX} BULLETS`, ''); } break; }
+        f.rds = Math.min(MAXR, f.rds + BOX); if (f === me) { GU.own('load', .7); msg(f.rig.arm.unit === 'bullets' ? `+${BOX} BULLETS` : 'RELOADED', ''); } break; }
     }
-    if (G.mode === 'net' && performance.now() - G.sent > 150) { G.sent = performance.now(); for (const f of G.foes) if (f.pend) { privateMatch.send({ t: 'e', d: { k: 'gh', to: f.id, n: Math.min(8, f.pend) } }); f.pend = 0; } }
+    if (G.mode === 'net' && performance.now() - G.sent > 150) { G.sent = performance.now(); for (const f of G.foes) if (f.pend > .05) { privateMatch.send({ t: 'e', d: { k: 'gh', to: f.id, n: r2(Math.min(18, f.pend)) } }); f.pend = 0; } }
     if (G.over && time > G.over && go) { G.over = 0; G.ended = true; MODES.finish(); }
   }
 
@@ -201,7 +215,7 @@ body.gun-race.touchui #gauge{right:calc(236px + var(--r));width:112px;height:112
       if (garage || (G.mode === 'net' ? !(M.active && M.room && M.room.mode === 'gunrace') : G.mode === 'duel' ? !garageCall.duel : !(window.MODES && MODES.on))) end();
       else {
         const m = G.me, W = st.clientWidth, H = st.clientHeight, show = run && !done; hudE.style.display = show ? 'block' : 'none'; m.rig.g.visible = !inside; const L = m.rig.lock; if (L) G.seen = L; const T = G.seen, now = performance.now();
-        if (q('.r span').textContent !== T.name) q('.r span').textContent = T.name; bars[0].style.width = m.hp + '%'; bars[1].style.width = T.hp + '%'; q('.n b').textContent = m.rds; q('.n').style.color = m.rds <= 15 ? '#ff6a5a' : '#fff'; if (G.mode !== 'duel') q('.k b').textContent = G.mode === 'net' ? G.wrecks[0] : alive(); if (now > msgT) q('.m').style.opacity = 0;
+        if (q('.r span').textContent !== T.name) q('.r span').textContent = T.name; bars[0].style.width = m.hp + '%'; bars[1].style.width = T.hp + '%'; { const w = m.rig.arm, t = w.unit === 'fuel' || w.unit === 'charge' ? Math.round(m.rds) : ARMDATA.shots(w, m.rds), u = w.unit.toUpperCase(); if (q('.n b').textContent !== '' + t) q('.n b').textContent = t; if (q('.n small').textContent !== u) q('.n small').textContent = u; } q('.n').style.color = m.rds <= 15 ? '#ff6a5a' : '#fff'; if (G.mode !== 'duel') q('.k b').textContent = G.mode === 'net' ? G.wrecks[0] : alive(); if (now > msgT) q('.m').style.opacity = 0;
         const on = (f) => { v3.set(f.x, f.y + .8, f.z).project(cam); return v3.z < 1 && Math.abs(v3.x) < 1.05; }; let l = ''; if (show && L) l = on(L) ? GU.mark((v3.x + 1) / 2 * W, (1 - v3.y) / 2 * H, Math.hypot(L.x - m.x, L.z - m.z), m.t > 0) : `<div class="bk${m.t > 0 ? ' on' : ''}">▼ ${L.name} ${Math.round(Math.hypot(L.x - m.x, L.z - m.z))} m</div>`;
         let hot = false; if (show) for (const f of G.foes) if (now - f.hit < 160) { hot = hot || f === T; if (live(f) && on(f)) l += `<div class="hx" style="left:${((v3.x + 1) / 2 * W).toFixed(1)}px;top:${((1 - v3.y) / 2 * H).toFixed(1)}px"></div>`; } hudE.classList.toggle('hot', hot); q('.lk').innerHTML = l;
       }
