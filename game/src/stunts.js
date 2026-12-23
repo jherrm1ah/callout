@@ -11,15 +11,15 @@
   const LR = 8, LZ = 30, LO = 6, LW = 3.1;                                  // the loop: radius, how far forward it goes, the lane it starts in, half its width
   // Where on the lap (0 to 1 from the start line). Lanes: + is left. A `train` site is a plain jump until a career race puts the train there.
   const SITES = {
-    0: [{ k: 'jump', u: .945, o: 7.4, w: 2.8 }, { k: 'tunnel', u: .5, u2: .6, look: 'coast' }],
-    1: [{ k: 'loop', u: .46 }, { k: 'jump', u: .7, o: -7.4, w: 2.8 }],
-    2: [{ k: 'tunnel', u: .6, u2: .705, look: 'alp' }],
-    3: [{ k: 'sky', u: .485 }, { k: 'tunnel', u: .685, u2: .785, look: 'neon' }],
-    4: [{ k: 'jump', u: .605, o: 7.4, w: 2.8, train: 1 }],
-    5: [{ k: 'train', u: .745 }],
+    0: [{ k: 'tunnel', u: .456, u2: .534, look: 'coast' }, { k: 'jump', u: .643, o: 7.4, w: 2.8 }, { k: 'jump', u: .878, o: -7.4, w: 2.8 }],
+    1: [{ k: 'loop', u: .334 }, { k: 'jump', u: .635, o: -7.4, w: 2.8 }, { k: 'jump', u: .785, o: 7.4, w: 2.8 }],
+    2: [{ k: 'jump', u: .403, o: -7.4, w: 2.8 }, { k: 'tunnel', u: .5425, u2: .614, look: 'alp' }],
+    3: [{ k: 'sky', u: .294 }, { k: 'jump', u: .511, o: 7.4, w: 2.8 }, { k: 'tunnel', u: .7546, u2: .832, look: 'neon' }],
+    4: [{ k: 'tunnel', u: .176, u2: .1915, look: 'log' }, { k: 'jump', u: .474, o: 7.4, w: 2.8, train: 1 }, { k: 'jump', u: .801, o: -7.4, w: 2.8 }],
+    5: [{ k: 'jump', u: .336, o: 7.4, w: 2.8 }, { k: 'train', u: .5218 }],
   };
-  const sites = () => (window.MAPTH && MAPTH.sites) || SITES[map()] || [];
-  const trainOn = () => !!(window.MODES && MODES.on && MODES.on.train), map = () => MAPS.indexOf(window.MAPTH) < 0 ? 0 : MAPS.indexOf(window.MAPTH);
+  const sites = () => window.MAPTH ? MAPTH.sites || SITES[map()] || [] : [];
+  const trainOn = () => !!(window.MODES && MODES.on && MODES.on.train), map = () => Math.max(0, MAPS.indexOf(window.MAPTH));
   const off = () => garage || (window.arena && arena.on) || (window.MODES && MODES.on && /^(drag|highway|police)$/.test(MODES.on.id));
 
   let W = null, key = '';                                                  // what is built: {root, list, cars}
@@ -97,7 +97,7 @@
   }
   const LOOK = { coast: [0x9a8d7a, 0xffe2b0, 0xffe2b0, 'CLIFF TUNNEL'], alp: [0x7d838b, 0xffd9a0, 0xffd9a0, 'ALPINE TUNNEL'], neon: [0x23252f, 0xff3a2a, 0xfff1d6, 'NEON TUNNEL'], tomb: [0xffffff, 0xffe2b0, 0xffb347, ''] };
   function addTunnel(root, s) {
-    s.i = L0 + s.u * N; s.j = L0 + s.u2 * N; const L = (s.j - s.i) * metre(), n = Math.ceil(L / 6), [wall, c1, c2, name] = LOOK[s.look], w = HW + 1.6, prof = [[-w, -.3], [-w, 3.4]]; for (let a = 1; a < 10; a++) { const q = Math.PI * a / 10; prof.push([-w * Math.cos(q), 3.4 + 4.6 * Math.sin(q)]); } prof.push([w, 3.4], [w, -.3]);
+    s.i = L0 + s.u * N; s.j = L0 + s.u2 * N; if (s.look === 'log') return void root.add(...REDWOOD.log(s.i, (s.j - s.i) * metre(), sheet)); const L = (s.j - s.i) * metre(), n = Math.ceil(L / 6), [wall, c1, c2, name] = LOOK[s.look], w = HW + 1.6, prof = [[-w, -.3], [-w, 3.4]]; for (let a = 1; a < 10; a++) { const q = Math.PI * a / 10; prof.push([-w * Math.cos(q), 3.4 + 4.6 * Math.sin(q)]); } prof.push([w, 3.4], [w, -.3]);
     const tomb = s.look === 'tomb', tex = tomb ? DESERT.inside() : pic(256, 256, (g) => { g.fillStyle = '#c9c9c9'; g.fillRect(0, 0, 256, 256); for (let k = 0; k < 2600; k++) { const v = 150 + Math.random() * 80 | 0; g.fillStyle = `rgba(${v},${v},${v},.5)`; g.fillRect(Math.random() * 256, Math.random() * 256, 3, 2); } g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, 0, 256, 7); g.fillRect(0, 128, 256, 4); }, 1, 1);
     const inner = std(tomb ? { map: tex, emissive: 0xffffff, emissiveMap: DESERT.inside(true), emissiveIntensity: .95 } : { map: tex, color: wall, emissive: wall, emissiveIntensity: .16 }); root.add(sheet(s.i, n, (k) => prof.map(([o, y]) => [o, y, L * k / n]), inner, (k, j, m) => [j / (m - 1) * 4, k]));
     // Two lines of light along the ceiling, one along each wall, and a lit frame at both ends.
@@ -108,8 +108,8 @@
     if (tomb) return;                                                      // a whole pyramid stands on it: desert.js
     const nm = pic(512, 64, (g) => { g.fillStyle = '#11141c'; g.fillRect(0, 0, 512, 64); g.fillStyle = s.look === 'neon' ? '#ffb08a' : '#fff'; g.font = '900 44px sans-serif'; g.textAlign = 'center'; g.fillText(name, 256, 48, 490); }), a = at(s.i), t = new X.Mesh(new X.PlaneGeometry(10, 1.25), new X.MeshBasicMaterial({ map: nm, toneMapped: false })); t.position.copy(spot(s.i - .15 / metre(), 0, 9.1)); t.rotation.y = Math.atan2(a.dx, a.dz) + Math.PI; root.add(t);
     // Out in the open the mountain, or the city, goes over the top.
-    const alp = s.look === 'alp' && window.VALLEY, ov = alp ? [[-22, 11.6], [-16, 12.4], [-12.5, 12.3], [0, 13], [12.5, 12.3], [16, 12.4], [22, 11.6]] : s.look === 'coast' ? [[-16, -7], [-14.6, 5], [-12, 9.4], [0, 10.4], [12, 11], [20, 9], [30, 3]] : [[-w - 2.4, -.3], [-w - 2.4, 9.8], [0, 9.9], [w + 2.4, 9.8], [w + 2.4, -.3]];
-    root.add(sheet(s.i, n, (k) => ov.map(([o, y], j) => [o, y + (s.look === 'neon' ? 0 : Math.sin(k * 2.3 + j * 1.7) * .5), .6 + (L - 1.2) * k / n]), alp ? VALLEY.skin() : std({ color: s.look === 'coast' ? 0x7b7d5e : 0x2a2c38, flatShading: true }), alp ? () => [0, 0] : null));
+    const hill = s.look === 'alp' ? window.VALLEY : s.look === 'coast' ? window.COAST : null, ov = hill ? [[-22, 11.6], [-16, 12.4], [-12.5, 12.3], [0, 13], [12.5, 12.3], [16, 12.4], [22, 11.6]] : [[-w - 2.4, -.3], [-w - 2.4, 9.8], [0, 9.9], [w + 2.4, 9.8], [w + 2.4, -.3]];
+    root.add(sheet(s.i, n, (k) => ov.map(([o, y], j) => [o, y + (s.look === 'neon' ? 0 : Math.sin(k * 2.3 + j * 1.7) * .5), .6 + (L - 1.2) * k / n]), hill ? hill.skin() : std({ color: 0x2a2c38, flatShading: true }), hill ? () => [0, 0] : null));
   }
   function build() {
     if (W) { S.remove(W.root); const seen = new Set(); W.root.traverse((o) => { if (!o.isMesh) return; o.geometry.dispose(); if (!seen.has(o.material)) { seen.add(o.material); for (const t of [o.material.map, o.material.emissiveMap]) if (t) t.dispose(); o.material.dispose(); } }); }

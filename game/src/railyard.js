@@ -17,9 +17,6 @@
   const X = THREE;
   const g = (k, d) => { try { const r = eval(k); return r === undefined ? d : r; } catch (e) { return d; } };
 
-  const PTS = [[0, 0, -200], [0, 0, 0], [0, 0, 180], [20, 0, 280], [90, 0, 335], [220, 0, 345], [380, 0, 340], [520, 0, 345], [620, 0, 365],
-    [665, 0, 410], [640, 0, 455], [560, 0, 470], [420, 0, 465], [280, 0, 470], [150, 0, 480], [40, 0, 500], [-80, 0, 470], [-160, 0, 390],
-    [-190, 0, 250], [-180, 0, 80], [-170, 0, -80], [-150, 0, -220], [-90, 0, -290], [-20, 0, -280]];
   const RAIL_Z = 405, RAIL_X0 = -400, RAIL_X1 = 850, DECK_Y = 8.6;
   const SE = 1.5;   // the shortcut is narrower than the circuit: 8.5 m either side
 
@@ -163,7 +160,7 @@
     S.add(tr); SC.train = { group: tr, cars, pass: -1 };
   }
 
-  const DEF = { n: 'Railyard', tm: 1, fog: [0xc9c2b4, 0xc08a6a, 0x121624], pts: PTS, build };
+  const DEF = { n: 'Railyard', tm: 1, fog: [0xc9c2b4, 0xc08a6a, 0x121624], pts: TRACKS.railyard, build };
   MAPS.push(DEF);
 
   // Tokyo's back alley: off the side street, between the towers and out on the avenue. Short, narrow and not for the timid.

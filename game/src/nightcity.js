@@ -215,12 +215,12 @@ totalEmissiveRadiance+=(c*1.5+uSky)*F;diffuseColor.rgb*=1.-.35*F;}` : ''}}`);
 
   // ------------------------------------------------------------------ what only Tokyo Streets has
   const TOKYO = {
-    under: [[.683, .787]], signs: [.13, .345, .88],
+    under: [[.7526, .834]], signs: [.0788, .2092, .423, .699, .879],
     more(G, copies, basic, red) {
       const metal = new X.MeshStandardMaterial({ color: 0x4a5058, roughness: .5, metalness: .6 }), bars = [], neon = [], put = (list) => (q, k) => { const [p, ry, w, h, d, o, y] = list[k]; q.position.set(p.x + Math.cos(ry) * o, p.y + y, p.z - Math.sin(ry) * o); q.rotation.y = ry; q.scale.set(w, h, d); }, e = W(15);
       // the start: a gantry for the big screen; further on, arches of light over the road
       const s0 = L0 / N * len, gate = (s, y, glows) => { const p = at(s, 0), ry = head(s); bars.push([p, ry, .5, y, .5, -e, y / 2], [p, ry, .5, y, .5, e, y / 2], [p, ry, e * 2 + .5, .5, .6, 0, y]); glows.forEach(([w, o, dy, c]) => neon.push([p, ry, w, .16, .2, o, y + dy, c])); };
-      gate(s0, 9.2, [[e * 2, 0, .34, 0xfff1d6], [e * 2, 0, -.34, 0xff3a2a]]); [.055, .2, .27, .42, .63, .83, .945].forEach((u, k) => gate(s0 + u * len, 8.7, [[e * 2, 0, .36, k % 2 ? 0xff3a2a : 0xfff1d6], [e * 2, 0, -.36, k % 2 ? 0xfff1d6 : 0xff3a2a]]));
+      gate(s0, 9.2, [[e * 2, 0, .34, 0xfff1d6], [e * 2, 0, -.34, 0xff3a2a]]); [.0334, .1213, .1636, .2546, .4395, .5445, .6302, .7131, .8513, .926].forEach((u, k) => gate(s0 + u * len, 8.7, [[e * 2, 0, .36, k % 2 ? 0xff3a2a : 0xfff1d6], [e * 2, 0, -.36, k % 2 ? 0xfff1d6 : 0xff3a2a]]));
       const box = new X.BoxGeometry(1, 1, 1); G.add(copies(box, metal, bars.length, put(bars))); const tint = (m, f) => { const c = new X.Color(); for (let k = 0; k < m.count; k++) m.setColorAt(k, c.set(f(k))); G.add(m); };
       tint(copies(box, basic({ color: 0xffffff, toneMapped: false }), neon.length, put(neon)), (k) => neon[k][7]);
       // the broadcast tower, red and white and lit from below, at the end of the start straight

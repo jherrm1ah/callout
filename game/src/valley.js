@@ -64,25 +64,25 @@
   const HAZE = '#ifdef USE_FOG\nfloat far2=fogFar>500.?fogFar*2.5:fogFar;gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,smoothstep(fogNear*.6,far2,fogDepth)*(fogFar>500.?.9:1.));\n#endif';
   /**
    * Work the paint out once and keep it as a picture laid over the whole land. `paint` is GLSL that sets `vec3 c` from W (the place) and
-   * n (which way it faces). While racing the ground only looks its colour up, and adds a little grain close by.
+   * n (which way it faces), and may put a number of its own in A. While racing the ground only looks its colour up, and adds a little grain close by.
    */
   function bake(geo, tex, paint, size, L) {
     const rt = new X.WebGLRenderTarget(size, size, { minFilter: X.LinearMipmapLinearFilter, magFilter: X.LinearFilter, generateMipmaps: true, depthBuffer: false, stencilBuffer: false }); rt.texture.anisotropy = 4;
     const m = new X.ShaderMaterial({ side: X.DoubleSide, depthTest: false, depthWrite: false, uniforms: { uT: { value: tex }, uL: { value: L } },
-      vertexShader: PLACE + 'varying vec3 vW,vG;void main(){vW=position;vG=normal;gl_Position=vec4(pl(position.x-uL.x)*2.-1.,pl(position.z-uL.y)*2.-1.,0.,1.);}',
-      fragmentShader: 'uniform sampler2D uT;varying vec3 vW,vG;void main(){vec3 W=vW,n=normalize(vG),c;\n' + paint + '\ngl_FragColor=vec4(sqrt(clamp(c,0.,1.)),1.);}' });
+      vertexShader: PLACE + 'varying vec3 vW,vG;varying vec2 vU;void main(){vW=position;vG=normal;vU=uv;gl_Position=vec4(pl(position.x-uL.x)*2.-1.,pl(position.z-uL.y)*2.-1.,0.,1.);}',
+      fragmentShader: 'uniform sampler2D uT;uniform vec4 uL;varying vec3 vW,vG;varying vec2 vU;void main(){float A=1.;vec3 W=vW,n=normalize(vG),c;\n' + paint + '\ngl_FragColor=vec4(sqrt(clamp(c,0.,1.)),A);}' });
     const sc = new X.Scene(), q = new X.Mesh(geo, m); q.frustumCulled = false; sc.add(q);
     const draw = () => { const w = R.getRenderTarget(); R.setRenderTarget(rt); R.render(sc, flat); R.setRenderTarget(w); }; const lost = () => setTimeout(draw, 0); R.domElement.addEventListener('webglcontextrestored', lost);
     draw(); geo.addEventListener('dispose', () => { rt.dispose(); m.dispose(); R.domElement.removeEventListener('webglcontextrestored', lost); }); return rt.texture;
   }
   const flat = new X.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   /** The land while racing: the picture from `bake`, grain close by, and gravel where uv.x says the edge of the road is. */
-  function ground(name, tex, map, L, gravel, wall, o) {
+  function ground(name, tex, map, L, gravel, wall, o, uni) {
     const m = new X.MeshLambertMaterial(Object.assign({ side: X.DoubleSide }, o)); m.customProgramCacheKey = () => 'valley-' + name;
     m.onBeforeCompile = (sh) => {
-      sh.uniforms.uT = { value: tex }; sh.uniforms.uM = { value: map }; sh.uniforms.uL = { value: L };
+      sh.uniforms.uT = { value: tex }; sh.uniforms.uM = { value: map }; sh.uniforms.uL = { value: L }; Object.assign(sh.uniforms, uni);
       sh.vertexShader = PLACE + 'varying vec3 vW;varying float vV;varying vec2 vP;\n' + sh.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;vV=uv.x;vP=vec2(pl(vW.x-uL.x),pl(vW.z-uL.y));');
-      sh.fragmentShader = 'uniform sampler2D uT;uniform sampler2D uM;varying vec3 vW;varying float vV;varying vec2 vP;\n' + LIT(sh.fragmentShader).replace('#include <map_fragment>', `{vec3 c=texture2D(uM,vP).rgb;c*=c;vec3 n=abs(normalize(cross(dFdx(vW),dFdy(vW))));vec4 e=texture2D(uT,(n.y>.62?vW.xz:n.x>n.z?vW.zy:vW.xy)*.13);float l=dot(c,vec3(.4)),k=1.-smoothstep(30.,170.,fogDepth);
+      sh.fragmentShader = Object.keys(uni || {}).map((k) => `uniform float ${k};`).join('') + 'uniform sampler2D uT;uniform sampler2D uM;varying vec3 vW;varying float vV;varying vec2 vP;\n' + LIT(sh.fragmentShader).replace('#include <map_fragment>', `{vec3 c=texture2D(uM,vP).rgb;c*=c;vec3 n=abs(normalize(cross(dFdx(vW),dFdy(vW))));vec4 e=texture2D(uT,(n.y>.62?vW.xz:n.x>n.z?vW.zy:vW.xy)*.13);float l=dot(c,vec3(.4)),k=1.-smoothstep(30.,170.,fogDepth);
         c*=mix(1.,n.y>.62?.42+1.16*e.r:${name==='mesa'?'1.':'.3+1.6*e.b'},k*(1.-min(.8,l)));${wall}${gravel}diffuseColor.rgb=c*diffuse;}`).replace('#include <fog_fragment>', HAZE);
     }; return m;
   }
@@ -164,14 +164,14 @@
   function leaves(map) { const m = new X.MeshLambertMaterial({ map, alphaTest: .42, side: X.DoubleSide }); m.customProgramCacheKey = () => 'valley-leaves'; m.onBeforeCompile = (sh) => { sh.fragmentShader = LIT(sh.fragmentShader).replace('#include <fog_fragment>', HAZE); }; return m; }
 
   // ------------------------------------------------------------------ Alpine Switchbacks
-  const TUN = [.6, .705], BR = [.722, .858], DROP = 30;                      // the tunnel (stunts.js), the bridge, and how high it stands
+  const TUN = [.5425, .614], BR = [.7223, .854], DROP = 30;                      // the tunnel (stunts.js), the bridge, and how high it stands
   const inTun = (u) => u >= TUN[0] - .0005 && u <= TUN[1] + .0005;
   let skin = null, again = null;
   function alpine() {
-    seed = 11; const cx = -120, cz = -18, tex = alpTex(), L = new X.Vector4(cx, cz, 330, 1350);
+    seed = 11; const cx = -170, cz = -8, tex = alpTex(), L = new X.Vector4(cx, cz, 550, 1650);
     const m1 = metre(), end = 26 / len; roadIn((i) => { const u = uOf(i); return DROP * sm((u - BR[0]) / end) * sm((BR[1] - u) / end); });
     const far = (x, z, d) => {
-      const north = sm((z - 90) / 150), east = sm((x + 60) / 120), flat = mix(mix(-36, -11, east), 12 + clamp((-40 - x) / 160, 0, 1) * 48, north) + (fbm(x * .011, z * .011, 3) - .5) * 16;
+      const north = sm((z - 280) / 180), east = sm((x + 60) / 120), flat = mix(mix(-36, -11, east), 12 + clamp((-46 - x) / 185, 0, 1) * 48, north) + (fbm(x * .011, z * .011, 3) - .5) * 16;
       const up = sm((d - mix(150, 26, north)) / mix(520, 380, north)); return flat + up * (70 + 370 * ridge(x * .0021 + 3.1, z * .0021 + 8.4)) + sm((d - 60) / 200) * (ridge(x * .009, z * .009, 3) - .4) * 34;
     };
     const H = (x, z) => {
@@ -180,7 +180,7 @@
       if (inTun(u)) h = Math.max(h, mix(P[q.i].y + 12.6 + (vn(x * .09, z * .09) - .3) * 3, h, sm((d - 17) / 40)));
       return h;
     };
-    const land = sheetFar(H, null, [108, 144, 180][gfx] || 144, 330, 1350, cx, cz, (q) => inTun(uOf(q.i)) && q.d < 21 ? 26 : 9 * (1 - sm((q.d - 45) / 11)));
+    const land = sheetFar(H, null, [128, 168, 208][gfx] || 168, 550, 1650, cx, cz, (q) => inTun(uOf(q.i)) && q.d < 21 ? 26 : 9 * (1 - sm((q.d - 45) / 11)));
     const map = bake(land.geometry, tex, ALP, [1024, 1536, 2048][gfx] || 1024, L); again = () => ground('alp', tex, map, L, ALPG, ALPW); skin = again(); land.finish(skin);
     // Next to the road the land follows it exactly; further out it is the same land as the big sheet, which lies just under it there.
     const cols = [16, 20.5, 26, 33, 42, 52, 62];
@@ -203,15 +203,15 @@
 
     // The forest: thick on the slopes, open on the meadows, snow on the trees up high.
     const T = [[], [], [], []], px = alpTex().image, big = (x, z) => { const S0 = px.width, a = ((Math.floor(x * S0) % S0) + S0) % S0, b = ((Math.floor(z * S0) % S0) + S0) % S0; return px.data[(b * S0 + a) * 4 + 3] / 255; };
-    const want = gfx < 1 ? 1500 : 3400; for (let k = 0, n = 0; n < want && k < want * 7; k++) {
-      let x, z; if (k % 5 < 3) { const i = rnd() * N | 0, o = (rnd() < .5 ? -1 : 1) * (13.6 + 62 * Math.pow(rnd(), 1.3)); x = P[i].x + D[i].z * o; z = P[i].z - D[i].x * o; } else { x = cx + vary(-1, 1) * 420; z = cz + vary(-1, 1) * 470; }
+    const want = gfx < 1 ? 2000 : 4600; for (let k = 0, n = 0; n < want && k < want * 7; k++) {
+      let x, z; if (k % 5 < 3) { const i = rnd() * N | 0, o = (rnd() < .5 ? -1 : 1) * (13.6 + 62 * Math.pow(rnd(), 1.3)); x = P[i].x + D[i].z * o; z = P[i].z - D[i].x * o; } else { x = cx + vary(-1, 1) * 480; z = cz + vary(-1, 1) * 700; }
       const h = H(x, z), i = q0.i, d = q0.d, u = uOf(i), on = low[i] > 2; if (d < (on ? 3 : 15.2) || inTun(u) && d < 21 || Math.abs(x) < 36 && Math.abs(z) < 120) continue; if (h > (d > 70 ? 66 : 128)) continue;
       const slope = Math.hypot(H(x + 4, z) - h, H(x, z + 4) - h) / 4; if (slope > .95) continue; const dens = big(x * .0021, z * .0021) + (big(x * .013 + .31, z * .013 + .31) - .5) * .3 + slope * .16; if (dens < .415 && rnd() > .1) continue;
       const tall = vary(8.5, 17) * (h > 60 ? .8 : 1), snow = h > 47 + (rnd() - .5) * 14, kind = snow ? 3 : h < 12 && rnd() < .42 ? 2 : rnd() < .2 ? 1 : 0; if (on && P[i].y - h < tall + 2 && d < 19) continue; T[kind].push([x, h, z, kind === 2 ? tall * .82 : tall]); n++;
     }
     const lf = leaves(trees()); [[0, .25, .5], [.25, .5, .5], [.5, .75, .56], [.75, 1, .5]].forEach(([a, b, w], k) => many(cross(a, b), lf, T[k], (d, [x, y, z, h], j, c) => { d.position.set(x, y - .4, z); d.rotation.y = j * 2.4; d.scale.set(h * w, h, h * w); const v = .72 + .5 * rnd(); c.setRGB(v * (.95 + rnd() * .16), v, v * (.86 + rnd() * .2)); }));
     // Boulders.
-    const B = []; for (let k = 0; B.length < 150 && k < 1500; k++) { const i = rnd() * N | 0, o = (rnd() < .5 ? -1 : 1) * vary(14.5, 60), x = P[i].x + D[i].z * o, z = P[i].z - D[i].x * o, h = H(x, z); if (q0.d < 14.4 || inTun(uOf(q0.i)) && q0.d < 24 || Math.abs(x) < 36 && Math.abs(z) < 120) continue; if (Math.hypot(H(x + 3, z) - h, H(x, z + 3) - h) > 2.4) continue; B.push([x, h, z]); }
+    const B = []; for (let k = 0; B.length < 230 && k < 2300; k++) { const i = rnd() * N | 0, o = (rnd() < .5 ? -1 : 1) * vary(14.5, 60), x = P[i].x + D[i].z * o, z = P[i].z - D[i].x * o, h = H(x, z); if (q0.d < 14.4 || inTun(uOf(q0.i)) && q0.d < 24 || Math.abs(x) < 36 && Math.abs(z) < 120) continue; if (Math.hypot(H(x + 3, z) - h, H(x, z + 3) - h) > 2.4) continue; B.push([x, h, z]); }
     many(new X.DodecahedronGeometry(1, 0), stone('alprock', tex, 'float r=texture2D(uT,vec2(W.x+W.z,W.y)*.09).b,g=texture2D(uT,W.xz*.07).a;c=mix(vec3(.08,.085,.09),vec3(.34,.34,.33),r);c=mix(c,vec3(.09,.13,.035),smoothstep(.5,.85,n.y)*smoothstep(.4,.6,g)*.8);c=mix(c,vec3(.74,.79,.86),smoothstep(40.,52.,W.y)*smoothstep(.35,.7,n.y));'), B, (d, [x, y, z]) => { const s = vary(.5, 1.5) * (rnd() < .16 ? 2.4 : 1); d.position.set(x, y + s * .1, z); d.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3); d.scale.set(s * vary(.9, 1.5), s * .8, s); });
   }
   // ------------------------------------------------------------------ Mesa Speedway (and the Grand Prix, which runs on a wider, longer version of it)
@@ -247,7 +247,7 @@
     seed = 23; const tex = mesTex(), m1 = metre(), DEEP = 25; roadIn(null); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const p of P) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); }
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, half = Math.max(x1 - x0, z1 - z0) / 2 + 130, L = new X.Vector4(cx, cz, half, half + 1000);
     // What stands beside the road, stretch by stretch: rock on both sides, rock on one and a drop on the other, or open sand. Clear of the start, the loop and the ramps.
-    const wall = [new Float32Array(N), new Float32Array(N)], drop = [new Float32Array(N), new Float32Array(N)], free = [[0, 215, 215]]; for (const s of def.sites || [{ k: 'loop', u: .46 }, { k: 'jump', u: .7 }]) free.push([s.u * len, s.k === 'loop' ? 95 : 110, s.k === 'loop' ? 95 : 75]);
+    const wall = [new Float32Array(N), new Float32Array(N)], drop = [new Float32Array(N), new Float32Array(N)], free = [[0, 215, 215]]; for (const s of def.sites || STUNT.sites[1]) free.push([s.u * len, s.k === 'loop' ? 95 : 110, s.k === 'loop' ? 95 : 75]);
     const clear = (m) => free.some(([a, b, c]) => { const d = ((m - a) % len + len * 1.5) % len - len / 2; return d > -b && d < c; }), plan = []; let last = -1;
     for (let m = 0; m < len;) { const l = vary(150, 290); let k = rnd() * 5 | 0; if (k === last) k = (k + 1) % 5; last = k; plan.push([m, k]); m += l; }
     const kind = (m) => { let k = 0; for (const p of plan) if (p[0] <= m) k = p[1]; return k; };                       // 0, 1: a cutting; 2: rock left; 3: rock right; 4: open sand on the left, rock on the right
@@ -259,7 +259,7 @@
     /** The land without the rock right beside the road. */
     const bare = (x, z, q) => { const s = side(q), i = q.i, w = wall[s][i], f = drop[s][i], away = clamp((q.d - HW - 3) / 22, 0, 1) * (1 - f * sm((17 - Math.abs(q.d - HW - 46)) / 8)); return q.y - .08 - DEEP * f * fall(q.d) + away * ((fbm(x * .03, z * .03, 3) - .38) * mix(15, 3, Math.max(w, f)) + (vn(x * .13, z * .13) - .5) * 1.1); };
     const H = (x, z) => { const q = road(x, z), d = q.d; if (d > 178) return G(x, z, d); const s = side(q), top = wall[s][q.i] * tall[s][q.i] * sm((d - foot[s][q.i]) / 7); return mix(bare(x, z, q) + top, G(x, z, d), sm((d - HW - 57) / 74)); };
-    const land = sheetFar(H, null, [108, 144, 180][gfx] || 144, half, half + 1000, cx, cz, (q) => q.d < HW + 14 ? 30 : 9 * (1 - sm((q.d - HW - 57) / 11)));
+    const land = sheetFar(H, null, [128, 168, 208][gfx] || 168, half, half + 1000, cx, cz, (q) => q.d < HW + 14 ? 30 : 9 * (1 - sm((q.d - HW - 57) / 11)));
     const map = bake(land.geometry, tex, MESA, [1024, 1536, 2048][gfx] || 1024, L), gm = ground('mesa', tex, map, L, MESAG, MESAW); land.finish(gm);
     // The rock beside the road: three steps, each with a ledge, never quite straight. Then the land behind it.
     const cm = stone('cliff', tex, CLIFF), J = (i, k, a) => (hash(i, k) - .5) * a, up = [0, 0, .02, .06, .3, .35, .65, .7, .985, 1.01], outs = [HW + 14, HW + 22, HW + 31, HW + 39, HW + 53, HW + 60, HW + 72];
@@ -276,7 +276,7 @@
     many(new X.ExtrudeGeometry(hole, { depth: 3, bevelEnabled: false, curveSegments: 6 }), new X.MeshLambertMaterial({ color: 0xa8937a }), PT, mouth); many(new X.PlaneGeometry(16, 11).translate(0, 3, .3), new X.MeshBasicMaterial({ color: 0x0c0906 }), PT, mouth);
     // Boulders at the foot of the rock, scrub everywhere, a cactus here and there.
     const B = [], V = [[], [], []], put = (n, o0, o1, f) => { for (let k = 0, c = 0; c < n && k < n * 6; k++) { const i = rnd() * N | 0, s = rnd() < .5 ? -1 : 1, o = o0 + (o1 - o0) * Math.pow(rnd(), 1.4), x = P[i].x + D[i].z * o * s, z = P[i].z - D[i].x * o * s, h = H(x, z), q = q0, w = wall[side(q)][q.i], b = foot[side(q)][q.i]; if (q.d < HW + 3.2 || w > .05 && q.d > b - 1 && q.d < b + 11 || Math.abs(x) < 40 && Math.abs(z) < 130 || w <= .05 && drop[side(q)][q.i] > .05 && q.d < HW + 13) continue; const d = q.d, i2 = q.i; const e = Math.hypot(H(x + 3, z) - h, H(x, z + 3) - h) / 3; if (e > .8) continue; if (Math.abs(d - HW - 46) < 6 && drop[o * s > 0 ? 1 : 0][i2] > .3) continue; f(x, h, z); c++; } };
-    put(gfx < 1 ? 900 : 2600, HW + 3.4, 120, (x, y, z) => V[rnd() < .66 ? 0 : 1].push([x, y, z, vary(.55, 1.45) * (rnd() < .12 ? 1.6 : 1)])); put(70, HW + 5, 130, (x, y, z) => V[2].push([x, y, z, vary(3.4, 6.4)])); put(230, HW + 3.6, 90, (x, y, z) => B.push([x, y, z]));
+    put(gfx < 1 ? 1100 : 3400, HW + 3.4, 120, (x, y, z) => V[rnd() < .66 ? 0 : 1].push([x, y, z, vary(.55, 1.45) * (rnd() < .12 ? 1.6 : 1)])); put(70, HW + 5, 130, (x, y, z) => V[2].push([x, y, z, vary(3.4, 6.4)])); put(230, HW + 3.6, 90, (x, y, z) => B.push([x, y, z]));
     const lf = leaves(scrub()); V.forEach((l, k) => many(k < 2 ? tuft(k / 3, (k + 1) / 3) : cross(k / 3, (k + 1) / 3), lf, l, (d, [x, y, z, h], j, c) => { d.position.set(x, y - .08, z); d.rotation.y = j * 2.4; d.scale.set(h * (k === 2 ? 1 : 1.25), h, h * (k === 2 ? 1 : 1.25)); const v = .75 + .5 * rnd(); c.setRGB(v * 1.04, v, v * .92); }));
     many(new X.DodecahedronGeometry(1, 0), cm, B, (d, [x, y, z]) => { const s = vary(.35, 1.3) * (rnd() < .14 ? 2.6 : 1); d.position.set(x, y + s * .15, z); d.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3); d.scale.set(s * vary(.9, 1.6), s * .8, s); });
   }
@@ -286,5 +286,7 @@
   MAPS[1].fog = [0xe9cfa4, 0xd9935c, 0x15131a]; MAPS[1].hor = [.93, .8, .58, .92];                    // golden dust low in the air
   MAPS[1].build = function () { MAPKIT.common({ dust: 0xfff0de, ground: () => mesa(this) }); };
 
-  window.VALLEY = { /** The mountain's own colour, for the piece of it over the tunnel (stunts.js). */ skin: () => again && again() };
+  window.VALLEY = { /** The mountain's own colour, for the piece of it over the tunnel (stunts.js). */ skin: () => again && again(),
+    /** What a landscape is made of, for the other countries (coast.js, redwood.js). */
+    kit: { rnd, vary, reseed: (n) => { seed = n; }, clamp, sm, mix, hash, vn, fbm, ridge, pic, four, cloudy, crowns, trees, scrub, concrete, bake, ground, stone, leaves, LIT, HAZE, PLACE, SIDE, roadIn, road, near: q0, uOf, metre, sheetFar, rows, beam, many, cross, tuft, dim, alpTex, low: () => low } };
 })();
