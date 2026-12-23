@@ -7,7 +7,7 @@
 (() => {
   if (!window.MODES || !window.highway || !window.callout || !window.LOOKS || !window.CHASEKIT) return;
   const X = THREE, CO = window.callout, T = highway.kit, KIT = window.CHASEKIT, NAME = 'DISPATCH', DRIVER = 'RIGGS', clamp = (n, a, b) => Math.max(a, Math.min(b, n)), ease = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
-  const TRAFFIC = [0, 5, 9, 13, 17, 20], STAR = [0, 0, 22, 48, 80], { FL, LONG, RAMP } = KIT.DIM;                    // cars on the road at each star, and the second each star comes
+  const TRAFFIC = [0, 14, 20, 25, 30, 35], STAR = [0, 0, 22, 48, 80], { FL, LONG, RAMP } = KIT.DIM;                    // cars on the road at each star, and the second each star comes
   const LANE = 0, TV = 25, WAIT = [75, 65], FIRST = 1150;                    // the truck: its lane, its speed, how long it waits, how far off it is when it rings
   // The tell, like every rival has one: a lie comes with care for you.
   const TRUE_ = ['Spike strip coming up on your {s}. Keep {o}.', 'We have spikes across the {s} side. Use the {o}.', 'Driver, the {s} half of the road is closed ahead. Stay {o}.'];
@@ -33,20 +33,25 @@
     if (!kitMesh) build(); const K = kitMesh; if (K.spare.length) { const o = K.spare.pop(); o.g.visible = true; S.add(o.g); return o; }
     const b = { g: new X.Group(), ws: [], skin: null }, g = b.g; LOOKS.dress(b, CAR, LOOKS.clean({ car: CAR, Paint: 4, Finish: 0, Rims: 0, Tint: 1, Glow: 0, plate: 'POLICE' })); g.updateMatrixWorld(true);
     const add = (geo, m, px, py, pz, ry = 0) => { const o = new X.Mesh(geo, m); o.position.set(px, py, pz); o.rotation.y = ry; g.add(o); return o; }, top = probe(g, new X.Vector3(.1, 4, -.35), new X.Vector3(0, -1, 0)), y = top ? top.y : 1.35;
-    for (const s of [-1, 1]) { const w = probe(g, new X.Vector3(s * 3, .72, -.1), new X.Vector3(-s, 0, 0)); add(new X.PlaneGeometry(1.25, .31), K.text, s * ((w ? Math.abs(w.x) : .95) + .02), .72, -.1, s * Math.PI / 2); }
-    add(new X.BoxGeometry(1.16, .05, .24), K.base, 0, y + .04, -.35); const bar = [-1, 1].map((s) => { const m = new X.MeshBasicMaterial({ color: 0 }); add(new X.BoxGeometry(.5, .1, .2), m, s * .3, y + .11, -.35); const h = new X.Sprite(new X.SpriteMaterial({ map: K.halo, color: s > 0 ? 0x2a5cff : 0xff2a1c, blending: X.AdditiveBlending, depthWrite: false, transparent: true })); h.position.set(s * .3, y + .16, -.35); h.scale.setScalar(2.2); g.add(h); return [m, h, s > 0 ? 0x4d7bff : 0xff4534]; });
-    g.rotation.order = 'YXZ'; S.add(g); return { g, bar, ws: b.ws };
+    for (const s of [-1, 1]) { const w = probe(g, new X.Vector3(s * 3, .72, -.1), new X.Vector3(-s, 0, 0)); add(new X.PlaneGeometry(1.25, .31), K.text, s * ((w ? Math.abs(w.x) : .95) + .02), .72, -.1, s * Math.PI / 2).userData.live = 1; }
+    add(new X.BoxGeometry(1.16, .05, .24), K.base, 0, y + .04, -.35); const bar = [-1, 1].map((s) => { const m = new X.MeshBasicMaterial({ color: 0 }); add(new X.BoxGeometry(.5, .1, .2), m, s * .3, y + .11, -.35).userData.live = 1; const h = new X.Sprite(new X.SpriteMaterial({ map: K.halo, color: s > 0 ? 0x2a5cff : 0xff2a1c, blending: X.AdditiveBlending, depthWrite: false, transparent: true })); h.position.set(s * .3, y + .16, -.35); h.scale.setScalar(2.2); g.add(h); return [m, h, s > 0 ? 0x4d7bff : 0xff4534]; });
+    g.rotation.order = 'YXZ'; S.add(g); const u = { g, bar, ws: b.ws }; smooth.others.push(u); smooth.ready(u); return u;               // from here on it gets lighter with distance, as rivals do
+  }
+  /** The nearest patrol car's lamps on the road, the barriers and the houses: red and blue in turn, softly, so the street does not flicker. */
+  function glare(off) {
+    const U = NIGHTCITY.U; NIGHTCITY.wet(); let c = null, b = 60; if (!off) for (const o of cops) { const q = o.g.position, d = Math.hypot(q.x - x, q.z - z); if (d < b) { b = d; c = o; } }
+    if (!c) { U.uCopC.value.setRGB(0, 0, 0); return; } const s = Math.sin(performance.now() / 150), k = Math.min(1, (60 - b) / 25); U.uCop.value.copy(c.g.position); U.uCop.value.y += 1.7; U.uCopC.value.setRGB(.95 * Math.max(0, s) * k, .06 * k, 1.1 * Math.max(0, -s) * k);
   }
   function place(c) {
     const p = L0 + c.p, i = wrap(p), j = wrap(p + 1), f = p - Math.floor(p), dx = D[i].x, dz = D[i].z;
     c.g.position.set(P[i].x + (P[j].x - P[i].x) * f + dz * c.off, P[i].y + (P[j].y - P[i].y) * f, P[i].z + (P[j].z - P[i].z) * f - dx * c.off); c.g.rotation.set(-Math.atan((P[j].y - P[i].y) * N / len), Math.atan2(dx, dz) + Math.atan2(c.vy, Math.max(8, c.v)) + (c.yaw || 0), 0);
     const t = performance.now() / 85 + c.k * 3 | 0; c.bar.forEach(([m, h, col], s) => { const on = (t >> 2) % 2 === s && t % 2 === 0; m.color.setHex(on ? col : 0x120606); h.visible = on; });
   }
-  const fresh = (k, p) => Object.assign({ k, p, off: k % 2 ? 4 : -4, v: v + 6, vy: 0, cool: 3 }, patrol());
+  const fresh = (k, p) => Object.assign({ k, p, off: k % 2 ? 4 : -4, v: v + 6, vy: 0, cool: 3 }, ((u) => ({ unit: u, g: u.g, bar: u.bar, ws: u.ws }))(patrol()));
   function chase(dt, me, off, m) {
     const cars = T.cars, calm = M.truck && M.truck.open && (M.truck.p - me) * m < 130 && (M.truck.p - me) * m > -30; M.near = 1e9; let close = 0;
     for (const c of cops) {
-      let gap = (me - c.p) * m; if (gap > 170) { c.p = me + (230 + c.k * 40) / m; c.v = 24; c.off = T.LANES[Math.random() * 4 | 0]; gap = (me - c.p) * m; }      // lost: another unit joins from ahead
+      let gap = (me - c.p) * m; if (gap > 170) { c.p = me + (230 + c.k * 40) / m; c.v = 24; c.off = T.LANES[Math.random() * T.LANES.length | 0]; gap = (me - c.p) * m; }      // lost: another unit joins from ahead
       const i = wrap(L0 + c.p), bend = 1 - Math.min((1 - D[i].dot(D[wrap(i + Math.round(130 / m))])) * .7, .32), ram = !calm && (time + c.k * 2.7) % 9 < 2, slot = ram ? 0 : (calm ? 18 : 11.5) + c.k * 6.5;
       let want = gap < 0 ? Math.min(26, v) : Math.min(v + clamp((gap - slot) * .35, -6, 11), Math.max(47 + 2 * M.stars, v + 5)) * bend, to = clamp(off + (c.k % 2 ? 1 : -1) * (off * (c.k % 2 ? 1 : -1) > edge() - 3 ? -1 : 1) * (ram ? 2.3 : c.k ? 3.4 : 1.2), -edge(), edge()); if (gap < -60) to = c.off;
       for (const o of cars) if (o.on) { const d = (o.p - c.p) * m; if (d > -3 && d < 30 && Math.abs(o.off - c.off) < 2.5) { const s = o.off > 5 ? -1 : o.off < -5 ? 1 : c.off >= o.off ? 1 : -1; to = o.off + s * 3; if (d < 9) want = Math.min(want, o.v); } }
@@ -61,6 +66,7 @@
       }
       place(c); for (const w of c.ws) w.rotation.x += c.v * dt / .36;
     }
+    glare();
     // Letting the truck come by means driving slower than it does, so near it they need you a good deal slower.
     const wait = M.truck && M.truck.open && Math.abs(M.truck.p - T.fr()) * T.m1() < 170;
     if (!M.in) M.bust = clamp(M.bust + (close && v < (wait ? 13 : 23) ? .17 + .1 * Math.min(3, close) : -.07) * dt, 0, 1);
@@ -124,7 +130,7 @@
     while (blocks.length && (me - blocks[0].p) * m > 90) unblock(blocks.shift());
   }
   function unblock(B) { for (const c of B.cars) back(c); for (const b of B.bars) S.remove(b.g); bits = bits.filter((q) => !B.bars.some((b) => b.g === q.g)); T.stop(null); }
-  const back = (c) => { S.remove(c.g); kitMesh.spare.push({ g: c.g, bar: c.bar, ws: c.ws }); };
+  const back = (c) => { S.remove(c.g); kitMesh.spare.push(c.unit || c); };
 
   // ------------------------------------------------------------------ the truck
   function ringUp() {
@@ -200,7 +206,7 @@
     begin() { T.open(); document.body.classList.add('chase'); },
     reset() {
       document.body.classList.remove('esc'); clear(); M = { stars: 1, top: 1, hp: 100, bust: 0, near: 99, flat: 0, spiked: 0, passes: 0, shot: 0, smashed: 0, missed: 0, busted: false, free: false, said: false, truck: null, in: null, heli: null, spike: 1e9, block: 1e9, ring: 1e9, next: 1e9 };
-      T.fill(TRAFFIC[1]); cops = [fresh(0, prog - 26 / T.m1())]; cops[0].v = 0; cops.forEach(place);
+      T.fill(TRAFFIC[1], NIGHTCITY.LANES); cops = [fresh(0, prog - 26 / T.m1())]; cops[0].v = 0; cops.forEach(place);
     },
     tick(dt) {
       document.body.classList.toggle('ring', CO.card.style.display !== 'none'); if (M.busted || M.free) return; const m = T.m1(), me = T.fr(), off = T.side(); if (!M.said && time > .4) { M.said = true; GUN.ready(); beat(); MODES.say('Run', 'Stay free and the stars go up', '#fff', 3000); }
@@ -219,7 +225,7 @@
       const t = M.truck && M.truck.open ? M.truck : null, d = t ? Math.round(Math.abs(t.p - me) * m) : 0; MODES.strip(M.in ? [] : [[STARS(), 'WANTED', '#ffd27a']].concat(t ? [[d + ' m', t.p > me ? 'TRUCK' : 'TRUCK BEHIND', '#39ff88'], [clock(Math.max(0, t.left)), 'IT LEAVES IN', t.left < 15 ? '#ff7a6a' : '']] : [[clock(time), 'ON THE RUN']], [[Math.ceil(M.hp) + '%', 'CAR', M.hp < 35 ? '#ff7a6a' : ''], [Math.round(M.bust * 100) + '%', 'BUSTED', M.bust > .5 ? '#ff7a6a' : '']]));
       if (!M.in && (M.bust >= 1 || M.hp <= 0)) { M.busted = true; M.wrecked = M.hp <= 0; MODES.finish(); }
     },
-    end() { document.body.classList.remove('chase', 'esc', 'ring'); hush(); clear(); T.keep(-1); T.stop(null); T.close(); M = null; },
+    end() { document.body.classList.remove('chase', 'esc', 'ring'); hush(); clear(); glare(true); T.keep(-1); T.stop(null); T.close(); M = null; },
     shots: ['air', 'side', 'air', 'air'],                                    // for the replay: never a camera where the truck drives
     hud: () => ' ', sub: () => M ? `${'★'.repeat(M.stars)}  ·  ${clock(time)} on the run` : '',
     info: () => ({ won: M.free, escaped: M.free, level: M.top }), extras: () => cops.map((c) => c.g).concat(M && M.heli ? [heli.g] : [], M && M.truck ? [truck.g] : [], blocks.flatMap((B) => B.cars.map((c) => c.g))),
@@ -238,7 +244,7 @@
   let ready = false, lining = false;
   function start() {
     if (MODES.busy() || lining) return false; if (ready) return MODES.start(DEF); lining = true; try { audio(); } catch (e) {} const jobs = Array.from({ length: 9 }, () => () => { made1.push(patrol()); }), made1 = [];
-    jobs.push(beat, ...GUN.recordings().map((k) => () => GUN.make(k)), () => { truck = truck || KIT.truck(); }, () => { if (!heli) { heli = KIT.heli(); guns = GUN.system(S); S.remove(guns.root); } }, () => { const g = [KIT.barrier(), truck.g, heli.g, heli.cone, heli.pool, heli.ring, guns.root]; g.forEach((o) => S.add(o)); try { R.compile(S, cam); for (const o of g) o.traverse((q) => { if (q.material && q.material.map) R.initTexture(q.material.map); }); } catch (e) {} g.forEach((o) => S.remove(o)); });
+    jobs.push(...NIGHTCITY.jobs(), beat, ...GUN.recordings().map((k) => () => GUN.make(k)), () => { truck = truck || KIT.truck(); }, () => { if (!heli) { heli = KIT.heli(); guns = GUN.system(S); S.remove(guns.root); } }, () => { const g = [KIT.barrier(), truck.g, heli.g, heli.cone, heli.pool, heli.ring, guns.root]; g.forEach((o) => S.add(o)); try { R.compile(S, cam); for (const o of g) o.traverse((q) => { if (q.material && q.material.map) R.initTexture(q.material.map); }); } catch (e) {} g.forEach((o) => S.remove(o)); });
     const n = jobs.length, tidy = () => { made1.splice(0).forEach(back); lining = false; }; (function next() {
       if (MODES.busy()) return tidy(); if (!jobs.length) { tidy(); ready = true; MODES.start(DEF); return; }
       MODES.toast(`The police are getting ready  ${Math.round((1 - jobs.length / n) * 100)}%`, 700); const till = performance.now() + 60; do jobs.shift()(); while (jobs.length && performance.now() < till); made1.forEach((c) => { c.g.visible = false; }); requestAnimationFrame(next);

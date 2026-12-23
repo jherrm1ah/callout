@@ -25,12 +25,8 @@
 
   // ------------------------------------------------------------------ the city
   const B0 = .745, B1 = .925, HWC = 12.5, over = (i) => { const u = (((i % N) + N) % N) / N; return sm((u - B0) / .02) * sm((B1 - u) / .02); };
-  const TRACK = Object.assign({}, MAPS[3], {
-    n: 'Night City', pts: PTS, hw: HWC, many: 460, sites: [],
-    ground(i, o) { const k = over(i); return P[i].y - .05 - k * sm((Math.abs(o) - 7.2) / 2.6) * (P[i].y + 2.2); },
-    open: (i) => over(i) > 0,
-    build() { MAPS[3].build.call(this); bridge(); [.065, .235, .4, .61, .69].forEach(flyover); },
-  });
+  const CROSS = [.065, .235, .4, .61, .69];
+  const TRACK = { n: 'Night City', tm: 2, fog: [0x6a7390, 0x4a2f5a, 0x14121e], pts: PTS, hw: HWC, street: true, build() { NIGHTCITY.build(over, CROSS); bridge(); CROSS.forEach(flyover); } };
   const at = (i, o, y) => { i = ((Math.round(i) % N) + N) % N; return new X.Vector3(P[i].x + D[i].z * o, P[i].y + (y || 0), P[i].z - D[i].x * o); };
   const std = (o) => new X.MeshStandardMaterial(Object.assign({ roughness: .8 }, o)), lit = (c) => new X.MeshBasicMaterial({ color: c, toneMapped: false });
   /** Many copies of one shape in one draw. put(helper, k) places copy k. */
@@ -51,10 +47,13 @@
   }
   let sign1 = null;
   function flyover(u) {
-    const i = Math.round(u * N), ry = Math.atan2(D[i].x, D[i].z) + (u * 97 % 1 - .5) * .5, g = new X.Group(), conc = std({ color: 0x565c68 }); g.position.copy(at(i, 0)); g.rotation.y = ry;
-    const box = (w, h, d, m, x, y, z) => { const o = new X.Mesh(new X.BoxGeometry(w, h, d), m); o.position.set(x, y, z); g.add(o); return o; }; box(150, 1.4, 12, conc, 0, 11.2, 0); for (const z of [-5.9, 5.9]) { box(150, .9, .3, conc, 0, 12.3, z); box(150, .12, .08, lit(z < 0 ? 0x4dd8ff : 0xff4fa3), 0, 11.1, z * 1.03); } for (const s of [-1, 1]) for (const d of [HWC + 5, HWC + 32]) box(2.2, 11, 5, conc, s * d, 5.2, 0);
+    const i = Math.round(u * N), ry = Math.atan2(D[i].x, D[i].z) + (u * 97 % 1 - .5) * .5, g = new X.Group(), G = []; g.position.copy(at(i, 0)); g.rotation.y = ry;
+    const box = (w, h, d, x, y, z) => { const b = new X.BoxGeometry(w, h, d).translate(x, y, z), p = b.attributes.position, n = b.attributes.normal, t = b.attributes.uv; for (let k = 0; k < p.count; k++) { const side = Math.abs(n.getX(k)) > .5; t.setXY(k, (side ? p.getZ(k) : p.getX(k)) / 7, (Math.abs(n.getY(k)) > .5 ? p.getZ(k) : p.getY(k)) / 5); } G.push(b); };      // concrete at its real size on every face
+    box(150, 1.4, 12, 0, 11.2, 0); for (const z of [-5.9, 5.9]) { box(150, .9, .3, 0, 12.3, z); box(150, .5, 1.1, 0, 10.4, z * .72); const l = new X.Mesh(new X.BoxGeometry(150, .1, .08), lit(z < 0 ? 0x2f86a0 : 0xa03a68)); l.position.set(0, 11.1, z * 1.03); g.add(l); }
+    for (const s of [-1, 1]) for (const d of [HWC + 5, HWC + 32]) { box(2, 9.6, 3.4, s * d, 4.6, 0); box(3.4, 1.2, 9.4, s * d, 9.9, 0); box(3, .9, 4.4, s * d, .3, 0); }
+    g.add(new X.Mesh(X.BufferGeometryUtils.mergeBufferGeometries(G), NIGHTCITY.concrete()));
     if (!sign1) { const c = document.createElement('canvas'); c.width = 1024; c.height = 128; const q = c.getContext('2d'); q.fillStyle = '#0a5c3a'; q.fillRect(0, 0, 1024, 128); q.strokeStyle = '#fff'; q.lineWidth = 6; q.strokeRect(8, 8, 1008, 112); q.fillStyle = '#fff'; q.font = '800 60px Inter,sans-serif'; q.textBaseline = 'middle'; q.fillText('NIGHT CITY', 40, 68); q.textAlign = 'right'; q.fillText('BRIDGE  ↑', 984, 68); sign1 = new X.CanvasTexture(c); }
-    const p = new X.Mesh(new X.PlaneGeometry(16, 2), new X.MeshBasicMaterial({ map: sign1 })); p.position.set(0, 9.4, -6.2); p.rotation.y = PI; g.add(p); S.add(g);
+    const p = new X.Mesh(new X.PlaneGeometry(16, 2), new X.MeshBasicMaterial({ map: sign1, color: 0xb8b8b8 })); p.position.set(0, 9.4, -6.2); p.rotation.y = PI; g.add(p); S.add(g);
   }
 
   // ------------------------------------------------------------------ building blocks: many coloured parts, one mesh

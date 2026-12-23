@@ -109,7 +109,7 @@ body.touchui #gauge{right:calc(150px + var(--r));width:136px;height:136px;bottom
     const cur = g('curve'); if (cur === lastCurve) return; lastCurve = cur;
     S.traverse((o) => {
       const m = o.isMesh && o.material, im = m && m.map && m.map.image;
-      if (im && im.width >= 512 && im.height === 1024 && !m.bumpMap) { m.bumpMap = m.map; m.bumpScale = .018; m.needsUpdate = true; }
+      if (im && im.width >= 512 && im.height === 1024 && m.isMeshStandardMaterial && !m.bumpMap) { m.bumpMap = m.map; m.bumpScale = .018; m.needsUpdate = true; }
     });
   }
 

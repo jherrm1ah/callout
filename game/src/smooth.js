@@ -76,6 +76,8 @@
     const r = new X.BufferGeometry(); for (const nm in g.attributes) { yield; const s = g.attributes[nm], z = s.itemSize, arr = new Float32Array(keep.length * z); keep.forEach((v0, j) => { for (let q = 0; q < z; q++) arr[j * z + q] = q === 0 ? s.getX(v0) : q === 1 ? s.getY(v0) : q === 2 ? s.getZ(v0) : s.getW(v0); }); r.setAttribute(nm, new X.BufferAttribute(arr, z)); }
     r.setIndex(out); r.boundingSphere = g.boundingSphere && g.boundingSphere.clone(); return r;
   }
+  // Cars that are no rivals (patrol cars) but cost as much to draw: {g, ws}, put in by the event that owns them.
+  const others = [], field = () => others.length ? [...bots, ...others.filter((b) => b.g.parent)] : bots, known = (f) => bots.some(f) || others.some(f);
   const lows = new WeakMap(), sc3 = new X.Vector3(), tris = (g) => (g.index ? g.index.count : g.attributes.position ? g.attributes.position.count : 0) / 3;
   const MID = .045, LOW = .085, FAR = 38, HIDE = .007, seen = new Map();
   // Two simpler versions of each large part: one for a rival close by on a phone, one for the distance. Made in slices.
@@ -86,7 +88,7 @@
   function parts(b) {                                                    // the car's meshes with their sizes, listed again when it is restyled
     const c = seen.get(b), T = now(); if (c && T < c.until) return c.list;
     const L = []; b.g.traverse((o) => {
-      if (!o.isMesh || o.userData.far || o.userData.joined || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material) || !o.geometry.attributes.position) return;
+      if (!o.isMesh || o.userData.far || o.userData.joined || o.userData.live || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material) || !o.geometry.attributes.position) return;   // live: its colour changes all the time
       if (o.userData.full && o.geometry !== o.userData.full && !Object.values(lows.get(o.userData.full) || {}).includes(o.geometry)) o.userData.full = null;   // restyled
       const full = o.userData.full || o.geometry; if (!full.boundingSphere) full.computeBoundingSphere(); o.getWorldScale(sc3);
       const r = full.boundingSphere.radius * Math.max(sc3.x, sc3.y, sc3.z), big = tris(full) > 3000 && !Object.keys(full.morphAttributes || {}).length; if (big && !lows.has(full) && !asked.has(full)) { asked.add(full); slices.push(simplify(full)); }
@@ -118,9 +120,9 @@
     const g = new X.BufferGeometry(); g.setAttribute('position', new X.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new X.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new X.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeBoundingSphere(); return g;
   }
   function* work() {
-    const b = jobs.shift(), L = b && bots.includes(b) && parts(b); if (!L) return; const k = sig(b, L); if (made.has(k)) return;
+    const b = jobs.shift(), L = b && known((q) => q === b) && parts(b); if (!L) return; const k = sig(b, L); if (made.has(k)) return;
     let g = null; made.set(k, null); try { g = yield* build(b, L); } catch (e) {} made.set(k, g);
-    if (made.size > 24) for (const [q, o] of made) if (q !== k && !bots.some((c) => c.far && c.far.geometry === o)) { if (o) o.dispose(); made.delete(q); break; }
+    if (made.size > 24) for (const [q, o] of made) if (q !== k && !known((c) => c.far && c.far.geometry === o)) { if (o) o.dispose(); made.delete(q); break; }
   }
   function farMesh(b, L) {
     if (b.sigT !== L) { b.sigT = L; b.sig = sig(b, L); if (!made.has(b.sig) && !jobs.includes(b)) { jobs.push(b); slices.push(work()); } }
@@ -170,7 +172,7 @@
     if (J.sets) for (const e of J.sets) for (const q of e.L) if (!near16(q.M, local(q.o, e.mv))) { q.o.userData.moves = 1; J.key = J.want = ''; }
     const s = joinSort(root, movers); if (s.key === J.want) return;
     if (J.key) undo(J); J.want = s.key; slices.push(fill(J, s.sets, s.key));
-    for (const [q, K] of joins) if (q !== root && q !== car && !bots.some((b) => b.g === q)) { undo(K); joins.delete(q); }
+    for (const [q, K] of joins) if (q !== root && q !== car && !known((b) => b.g === q)) { undo(K); joins.delete(q); }
   }
 
   // ---- soft shadows under the cars when the real ones are off
@@ -184,7 +186,7 @@
     }
     soft.visible = on; if (!on) return; let n = 0;
     const put1 = (o) => { if (n < 17) { const up = o.userData.lift || 0, q = up ? (level = level || new X.Quaternion()).setFromAxisAngle(Y1 = Y1 || new X.Vector3(0, 1, 0), o.rotation.y) : o.quaternion; spot.set(0, .035 - up, 0).applyQuaternion(q).add(o.position); flat.compose(spot, q, one); soft.setMatrixAt(n++, flat); } };
-    if (car.visible) put1(car); for (const b of bots) if (b.g.visible && b.g.position.distanceToSquared(cam.position) < 6400) put1(b.g);
+    if (car.visible) put1(car); for (const b of field()) if (b.g.visible && b.g.position.distanceToSquared(cam.position) < 6400) put1(b.g);
     soft.count = n; soft.instanceMatrix.needsUpdate = true;
   }
 
@@ -237,11 +239,11 @@
 
   let tick = 0;
   /** One rival a frame, two when the field is big. */
-  function cars() { one2(tick); if (bots.length > 6) one2(tick + (bots.length >> 1)); }
-  function one2(t) {
-    const k = bots.length && t % bots.length, b = bots[k]; if (!b || !b.g.visible) return;
+  function cars() { const F = field(), n = F.length; one2(tick, F); if (n > 6) one2(tick + (n >> 1), F); }
+  function one2(t, field) {
+    const b = field[field.length && t % field.length]; if (!b || !b.g.visible) return;
     const d = b.g.position.distanceTo(cam.position) * (cam.fov ? cam.fov / 60 : 1), near = garage || (typeof cer !== 'undefined' && cer);
-    const L = parts(b), F = PLAINCAR && farMesh(b, L), rank2 = bots.reduce((n, o) => n + (o !== b && o.g.visible && o.g.position.distanceToSquared(cam.position) < b.g.position.distanceToSquared(cam.position) ? 1 : 0), 0),
+    const L = parts(b), F = PLAINCAR && farMesh(b, L), rank2 = field.reduce((n, o) => n + (o !== b && o.g.visible && o.g.position.distanceToSquared(cam.position) < b.g.position.distanceToSquared(cam.position) ? 1 : 0), 0),
       // In a bunch only the nearest rivals are worth all their parts; the picture would stutter exactly when it is busiest.
       reach = gfx === 2 ? (rank2 < 2 ? 38 : 22) : (gfx === 1 ? 18 : 13) - (rank2 < 1 ? 0 : rank2 < 2 ? 4 : 8), far = !!F && !near && d > (F.visible ? reach - 3 : reach); if (F) F.visible = far; if (!garage) gloss(L); if (X.Mesh) join(b.g, b.ws || [], !near && !far);
     for (const q of L) {
@@ -262,5 +264,5 @@
     if (tick % 45 === 0) shade();
   }
   if (typeof btn === 'function' && typeof $ === 'function' && $('m')) { const name = () => 'Frame rate: ' + (only30 ? 'Steady 30' : 'Auto'), q = btn('Frame rate', $('m'), () => { only30 = !only30; put('apex-rate', only30 ? '30' : 'auto'); if (!only30) { half = false; put('apex-half', 0); } best = -1; lock = 0; clear(); q.textContent = name(); }); q.textContent = name(); }
-  window.smooth = { frame: each, ready, skip, covered, get warm() { return warmed === 2; }, arena(G0) { slices.push(warmArena(G0)); }, thin, judge, get steady() { return slowly(); }, get refresh() { return refresh; }, get level() { return at; }, get levels() { return list; }, get base() { return base; }, get waiting() { return asked.size; } };
+  window.smooth = { frame: each, ready, others, skip, covered, get warm() { return warmed === 2; }, arena(G0) { slices.push(warmArena(G0)); }, thin, judge, get steady() { return slowly(); }, get refresh() { return refresh; }, get level() { return at; }, get levels() { return list; }, get base() { return base; }, get waiting() { return asked.size; } };
 })();
