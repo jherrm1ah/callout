@@ -96,7 +96,7 @@ body.gun-race.touchui #gauge{right:calc(236px + var(--r));width:112px;height:112
   function regear(b) { const f = net() && G.foes.find((q) => q.b === b); if (!f) return; const up = f.rig.up; GU.remove(f.g); f.rig = GU.fit(f.g, (b.look || {}).car || b.car || 'concept', null, roof(f)); f.rig.up = up; }
 
   // Measured on the road: what each weapon does in a rival's hands, evened out, so that no rival is harder for what they carry.
-  const EVEN = { hammer: .85, hornets: .75, needle: .7, cutter: 1.3 };
+  const EVEN = { breaker: .55, hammer: .85, hornets: .75, needle: .7, cutter: 1.3 };
   /** n: how hard, in bullets of the machine gun. */
   function hurt(f, by, n = 1) {
     if (G.mode === 'net') { if (f !== G.me && by === G.me && live(f)) { f.pend += n; f.hit = performance.now(); G.seen = f; } return; }     // their phone takes it from here
