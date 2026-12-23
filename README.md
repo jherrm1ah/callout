@@ -83,6 +83,7 @@ Without Twilio keys, or when the page is opened without the server, the call hap
 - **Challenges** (`game/src/challenges.js`): the second tab of the Career page. The race of the week, today's three missions (`shared/daily.js`, `game/src/missions.js`) and six challenges with a twist: Freight Run, Loop the Mesa, High Road, One Tank, Clean Lines and Last Car Out.
 - **Stunts** (`game/src/stunts.js`): glowing twisted ramps at the edge of the road on Coastline, Mesa and Redwood that throw the car into a barrel roll, a loop on Mesa, tunnels on Coastline, Alpine and Tokyo, and in Tokyo a split: a skyway over the street that ends in a drop, or the street below. In ROURKE's career duel and in Freight Run a freight train stands across the road and the ramp in front of it is the only way on. Rivals and friends' cars are lifted the same way, worked out from where they are on the road, so nothing extra is sent.
 - **Tokyo's back alley** (`game/src/railyard.js`): a second shortcut, short and narrow, between the towers.
+- **Two landscapes** (`game/src/valley.js`): **Alpine Switchbacks** runs through deep forest, under snowy rock walls and out of the tunnel onto a high concrete bridge; **Mesa Speedway** (and the Grand Prix on it) cuts through a canyon with layered cliffs, with another road far below. The land's colours are worked out once when the map loads and kept as one picture, so a race only looks them up.
 - **Pyramid Run** (`game/src/desert.js`, seventh circuit): a desert at sunset. The road goes right through a giant pyramid, past ruins and palms, with sand ramps to jump.
 - **Tokyo Streets** has the wet road, the lit shops and the houses of the Police Chase city (`game/src/nightcity.js`).
 - **Traffic in races**: some career races and the Rush Hour challenges have everyday traffic on the track (`highway.road` in `game/src/highway.js`); rivals steer round it too.
@@ -189,6 +190,7 @@ The bodies, heads and hands start from [MakeHuman](http://www.makehumancommunity
 - `game/src/index.html`: RIFT3 game source. Asset slots are `@ASSET_n@` placeholders.
 - `game/assets/`: the binary assets (HDR sky, textures, car GLB, engine/SFX WAVs, car thumbnails). `build.js` names and packs them. `game/vendor/`: three.js r128 (MIT).
 - `game/src/callout.js`: the in-game side of rival calls (phone card, trigger, effects, on-screen phone).
+- `game/src/shock.js`: what a shockwave looks like: the front, the swirl behind it, the sparks and pieces off the cars it reaches.
 - `game/src/gun.js`: the car gun for the arena and the Gun Race: turret model, auto aim, bullets, brass, and the gun and metal sounds.
 - `game/src/gunrace.js`: the Gun Race event, also between friends. `game/src/cashrun.js`: Cash Run.
 - `game/src/garagecall.js`: the garage challenge: when a rival rings, the offer after the call, the duel and its prize.
