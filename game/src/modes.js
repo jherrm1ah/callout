@@ -23,11 +23,14 @@
     if (def.tops) bots.forEach((b, i) => { b.top = def.tops[i] || b.top; });
     mb.textContent = 'Mode: ' + def.name; document.body.classList.toggle('solo', !bots.length); reset(); startRace(); return true;
   }
-  function end() {
+  function end(stay) {
     const m = M, k = keep; M = keep = null; try { if (m.traffic) highway.road.close(); if (m.end) m.end(); } catch (e) { console.warn('mode end', e); }
+    if (k.lent) { LAPS = k.laps; if (m.map && typeof m.map === 'object' && !stay) loadMap(mapNow()); return; }
     LAPS = k.laps; ALL.splice(0, ALL.length, ...k.all); names.splice(0, names.length, ...k.names); setMode(k.duel); ALL.forEach((b, i) => { b.top = k.tops[i]; }); mb.textContent = k.label; document.body.classList.remove('solo');
     if (m.map && typeof m.map === 'object') loadMap(mapNow());
   }
+  /** A match with friends can run a mode too (duo.js): the race, the strip and the read-outs follow it, the cars stay as the match set them up. Null gives it back; stay: the next race loads its own track. */
+  function lend(def, stay) { if (M && keep.lent) end(stay || !!def); if (!def) return; keep = { lent: true, laps: LAPS }; M = def; if (def.begin) def.begin(); }
   /** Finish now, wherever the car is (for races against the clock). */
   function finish() { LAPS = 0; lapN = 0; prog = Math.max(prog, 0); }
 
@@ -91,7 +94,7 @@ body.res-on #mtoast{bottom:auto!important;top:calc(14px + var(--t))}body.solo #h
     count1('finish', Object.assign({ id: M ? M.id : window.gunRace && document.body.classList.contains('gun-race') ? 'gun' : duel ? 'duel' : 'circuit', place, rivals: bots.length, time, map: mapNow(), won: bots.length > 0 && place === 1 }, M && M.info ? M.info(place) : {})); return n;
   }
 
-  window.MODES = { toast, ears, count: count1, busy, start, finish, cards, groups, extra, fresh, say, strip, page, send, money, mapNow, FIRST, first: () => start(FIRST),
+  window.MODES = { toast, ears, count: count1, busy, start, lend, finish, cards, groups, extra, fresh, say, strip, page, send, money, mapNow, FIRST, first: () => start(FIRST),
     get on() { return M; }, get quiet() { return !!(M && M.quiet); }, get callAt() { return M ? M.callAt : 0; },
     hud: () => M && M.hud ? M.hud() : '', sub: () => M && M.sub ? M.sub() : '', pay, result: (place, laps) => M && M.result ? M.result(place, laps) : null };
 })();

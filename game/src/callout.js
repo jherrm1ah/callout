@@ -259,7 +259,7 @@
   }
 
   function fire(round) {
-    if (S.active || !run || done || !bots.length) return;
+    if (still || S.active || !run || done || !bots.length) return;
     const mode = effectiveMode();
     if (mode === 'off') return;
     round = round === 2 ? 2 : 1;
@@ -276,10 +276,12 @@
   }
 
   /** The player rings the nearest rival mid-race: once per race, in place of the rival's own first call if that is still to come. */
-  const canCall = () => run && !done && count <= 0 && !S.active && !S.called && !inGarage() && effectiveMode() !== 'off' &&
+  let still = false;                       // no calls from rivals for now (duo.js: only the police ring)
+  let caller = null;                       // {can(), go()}: somebody else answers the call button (duo.js: a friend)
+  const canCall = () => caller ? caller.can() : !still && run && !done && count <= 0 && !S.active && !S.called && !inGarage() && effectiveMode() !== 'off' &&
     !(window.arena && window.arena.on) && !(window.privateMatch && window.privateMatch.state.active) && bots.length > 0;
   function callRival() {
-    if (!canCall()) return;
+    if (!canCall()) return; if (caller) return caller.go();
     S.called = S.fired = true; const r = pickRival(), mode = effectiveMode();
     const c = S.active = { botIndex: r.i, rival: r.name, context: r.context, status: 'dialing', t0: performance.now(), round: 1, out: true };
     if (mode === 'phone') phoneCall(c); else browserCall(c);
@@ -516,5 +518,5 @@
     requestAnimationFrame(tick);
   }
   requestAnimationFrame(tick);
-  window.callout = { fire, callRival, arenaCall, garageCall, hangUp, showCard, demo, fit, speak, card, who, esc, state: S, mode: effectiveMode };
+  window.callout = { fire, callRival, arenaCall, garageCall, hangUp, showCard, demo, fit, speak, card, who, esc, state: S, mode: effectiveMode, set caller(c) { caller = c; }, set still(b) { still = b; } };
 })();

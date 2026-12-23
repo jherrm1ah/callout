@@ -6,13 +6,13 @@
 //
 // Messages, JSON, client to server:
 //   hello {name, car}            who you are (first message)
-//   create {mode, map}           new room; mode 'versus', 'team', 'battle' (Stadium Battle), 'teambattle' (Stadium Battle, humans and AI allies against the rivals) 'gunrace' (a race with guns, players only) or 'cashrun' (players only, most money banked wins)
+//   create {mode, map}           new room; mode 'versus', 'team', 'battle' (Stadium Battle), 'teambattle' (Stadium Battle, humans and AI allies against the rivals) 'gunrace' (a race with guns, players only), 'cashrun' (players only, most money banked wins) or 'chase' (Police Chase: one runs, the others drive the police cars, and it is somebody else's turn to run next time)
 //   join {code}                  join a room
-//   set {mode?, map?}            host changes the room
+//   set {mode?, map?, runner?}   host changes the room; runner: the player who runs in the next chase
 //   start {}                     host starts a race (two or more players)
 //   s {d, ai?}                   your car state, relayed to the others
-//   fin {time, place, score?}    you crossed the line, your place in the field, and in a Cash Run the money you banked
-//   e {d}                        a Stadium Battle, Gun Race or Cash Run event, relayed to the others
+//   fin {time, place, score?}    you crossed the line, your place in the field, and in a Cash Run the money you banked. In a chase only the runner sends it: score 1 for getting away, 0 for caught
+//   e {d}                        a Stadium Battle, Gun Race, Cash Run or Police Chase event, relayed to the others
 //   near {on}                    host: let people on the same WiFi or hotspot see and join this room (off until asked)
 //   nearby {}                    which such rooms are there? Answer: nearby {list}
 //   ping {c}                     clock sync
@@ -32,7 +32,7 @@ const crypto = require('crypto');
 const { MemoryStore } = require('./store');
 
 const CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I/L
-const MODES = ['versus', 'team', 'battle', 'teambattle', 'gunrace', 'cashrun'];
+const MODES = ['versus', 'team', 'battle', 'teambattle', 'gunrace', 'cashrun', 'chase'];
 const ROOM_TTL = 2 * 3600;
 
 function cleanName(s) {
@@ -53,8 +53,8 @@ const racing = (room) => !!(room.race && !room.race.over);
 
 /** Room records. Every change is one atomic update, so any instance can make it. Each raises room.ver. */
 class Rooms {
-  constructor({ store = new MemoryStore(), maxPlayers = 4, startDelayMs = 4000, raceGraceMs = 15000, lobbyGraceMs = 90000, now = () => Date.now() } = {}) {
-    Object.assign(this, { store, maxPlayers, startDelayMs, raceGraceMs, lobbyGraceMs, now });
+  constructor({ store = new MemoryStore(), maxPlayers = 4, startDelayMs = 4000, cityMs = 3500, raceGraceMs = 15000, lobbyGraceMs = 90000, now = () => Date.now() } = {}) {
+    Object.assign(this, { store, maxPlayers, startDelayMs, cityMs, raceGraceMs, lobbyGraceMs, now });
   }
   code() { let c = ''; for (const x of crypto.randomBytes(6)) c += CHARS[x % CHARS.length]; return c; }
   key(code) { return 'match:' + code; }
@@ -127,6 +127,7 @@ class Rooms {
       if (r.host === p.id && !racing(r)) {
         if (MODES.includes(m.mode)) { r.mode = m.mode; out.ok = true; }
         if (m.map != null) { r.map = cleanMap(m.map); out.ok = true; }
+        if (m.runner != null && r.players.some((q) => q.id === m.runner)) { r.runner = m.runner; out.ok = true; }
       }
     });
   }
@@ -155,29 +156,35 @@ class Rooms {
       r.players = r.players.filter((x) => !x.off);
       r.round++;
       r.race = { at: this.now() + this.startDelayMs, times: {}, over: false };
+      if (r.mode === 'chase') { r.race.at += this.cityMs; r.race.runner = this.runner(r); }      // the city takes a moment to build
     });
     if (!room) throw err(403, 'Only the host can start.');
     return room;
   }
+  /** Who runs in the next chase: the one whose turn it is, or the host. */
+  runner(r) { return r.players.some((x) => x.id === r.runner) ? r.runner : r.host; }
   finish(code, id, time, score) {
     const t = Number(time);
     return this.change(code, (r, out) => {
-      if (!racing(r) || !(t > 0 && t < 3600) || !r.players.some((x) => x.id === id)) return;
-      if (r.race.times[id] == null) { r.race.times[id] = t; if (r.mode === 'cashrun') (r.race.scores = r.race.scores || {})[id] = cleanScore(score); }
+      if (!racing(r) || !(t > 0 && t < 3600) || !r.players.some((x) => x.id === id) || (r.race.runner && r.race.runner !== id)) return;
+      if (r.race.times[id] == null) { r.race.times[id] = t; if (r.mode === 'cashrun' || r.mode === 'chase') (r.race.scores = r.race.scores || {})[id] = cleanScore(score); }
       this.settle(r, out);
     });
   }
-  // A race ends when every player still in the room has finished. Only the change that ends it carries the result.
+  // A race ends when every player still in the room has finished, a chase when the runner has or is gone. Only the change that ends it carries the result.
   settle(r, out) {
-    if (!racing(r) || !r.players.every((x) => r.race.times[x.id] != null)) return;
+    const ran = racing(r) && r.race.runner; if (!racing(r)) return;
+    if (ran ? r.race.times[ran] == null && r.players.some((x) => x.id === ran) : !r.players.every((x) => r.race.times[x.id] != null)) return;
     r.race.over = true; out.result = this.result(r);
+    if (ran) { const i = r.players.findIndex((x) => x.id === ran); r.runner = r.players[(i + 1) % r.players.length].id; }      // everybody gets a turn
   }
   result(r) {
     const s = r.mode === 'cashrun' && r.race.scores, order = Object.entries(r.race.times).sort((a, b) => (s ? (s[b[0]] || 0) - (s[a[0]] || 0) : 0) || a[1] - b[1]).map(([id, time]) => (s ? { id, time, score: s[id] || 0 } : { id, time }));
+    if (r.race.runner) return { round: r.round, mode: r.mode, runner: r.race.runner, free: (r.race.scores || {})[r.race.runner] > 0, order };
     return { round: r.round, mode: r.mode, order };
   }
   view(r) {
-    return { code: r.code, mode: r.mode, map: r.map, host: r.host, round: r.round, racing: racing(r), near: !!r.near,
+    return { code: r.code, mode: r.mode, map: r.map, host: r.host, round: r.round, racing: racing(r), near: !!r.near, runner: r.mode === 'chase' ? this.runner(r) : undefined,
       players: r.players.map((x) => ({ id: x.id, name: x.name, car: x.car, rep: x.rep, off: x.off ? true : undefined })) };
   }
 }
@@ -330,7 +337,7 @@ function attachMatches(server, { store = new MemoryStore(), log = console, metri
           else if (room.race && room.race.over && m.open) send({ t: 'result', result: rooms.result(room) });
           break;
         }
-        case 'set': if (h) { if (m.car != null) p.car = cleanCar(m.car); const c = await rooms.edit(h.code, p, { mode: m.mode, map: m.map, car: m.car }); if (c.out.ok) await announce(h, c); } break;
+        case 'set': if (h) { if (m.car != null) p.car = cleanCar(m.car); const c = await rooms.edit(h.code, p, { mode: m.mode, map: m.map, car: m.car, runner: m.runner }); if (c.out.ok) await announce(h, c); } break;
         case 'car': if (h) { p.car = cleanCar(m.car); await announce(h, await rooms.edit(h.code, p, { car: 1 })); } break;
         case 'start': {
           if (!h) throw err(403, 'Only the host can start.');
@@ -342,7 +349,7 @@ function attachMatches(server, { store = new MemoryStore(), log = console, metri
           if (!h) break;
           await tell(h, [{ t: 'fin', id: p.id, time: Number(m.time) || 0, place: Math.max(0, Math.min(99, m.place | 0)), score: m.score == null ? undefined : cleanScore(m.score) }], { except: p.id });
           const c = await rooms.finish(h.code, p.id, m.time, m.score);
-          if (c.room && c.out.result) await tell(h, [{ t: 'result', result: c.out.result }], { room: c.room });
+          if (c.room && c.out.result) await tell(h, [...(c.room.mode === 'chase' ? [roomMsg(c.room)] : []), { t: 'result', result: c.out.result }], { room: c.room });      // a chase: also who runs next
           break;
         }
         case 'near': if (h) { const c = await rooms.setNear(p, h.code, ip, !!m.on); if (c.out.ok) await announce(h, c); } break;
@@ -350,7 +357,7 @@ function attachMatches(server, { store = new MemoryStore(), log = console, metri
         case 'leave': await exit(); send({ t: 'room', room: null }); break;
       }
     }
-    const startMsg = (room) => ({ t: 'start', at: room.race.at, now: Date.now(), round: room.round, room: rooms.view(room) });
+    const startMsg = (room) => ({ t: 'start', at: room.race.at, now: Date.now(), round: room.round, runner: room.race.runner, room: rooms.view(room) });
 
     ws.on('message', (buf) => {
       // Token bucket: about 30 messages a second, bursts of 40.

@@ -154,6 +154,30 @@ test('cash run: the money decides, the clock breaks a tie', async () => {
   a.close(); b.close(); app.server.close();
 });
 
+test('police chase: the runner decides when it is over, and the next one is somebody else\'s turn', async () => {
+  const { app, url } = await boot(); 
+  const a = client(url), b = client(url);
+  await Promise.all([a.open(), b.open()]);
+  a.send({ t: 'hello', name: 'JAY' }); const ha = await a.next('hello');
+  b.send({ t: 'hello', name: 'SAM' }); const hb = await b.next('hello');
+  a.send({ t: 'create', mode: 'chase' }); const made = await a.next('room'); assert.equal(made.room.mode, 'chase'); assert.equal(made.room.runner, ha.id);
+  b.send({ t: 'join', code: made.room.code }); await a.next('room', (m) => m.room.players.length === 2);
+  // the host picks who runs, a guest cannot, and a stranger is no choice
+  a.send({ t: 'set', runner: hb.id }); await a.next('room', (m) => m.room.runner === hb.id);
+  b.send({ t: 'set', runner: ha.id }); a.send({ t: 'set', runner: 'nobody' }); a.send({ t: 'set', runner: ha.id }); await a.next('room', (m) => m.room.runner === ha.id);
+  a.send({ t: 'start' }); const go = await b.next('start'); assert.equal(go.runner, ha.id); assert.ok(go.at - go.now > 4000);
+  b.send({ t: 'e', d: { k: 'ram', w: 1 } }); assert.equal((await a.next('e')).d.k, 'ram');
+  b.send({ t: 'fin', time: 20, place: 1, score: 1 });                      // the police cannot end it
+  a.send({ t: 'fin', time: 131.5, place: 4, score: 1 }); assert.equal((await b.next('fin', (m) => m.id === ha.id)).score, 1);
+  const res = (await b.next('result')).result; assert.equal(res.runner, ha.id); assert.equal(res.free, true); assert.deepEqual(res.order.map((x) => x.id), [ha.id]);
+  await b.next('room', (m) => m.room.runner === hb.id && !m.room.racing);
+  // the runner walks out: that is the end of it
+  a.send({ t: 'start' }); assert.equal((await a.next('start', (m) => m.round === 2)).runner, hb.id);
+  b.send({ t: 'leave' }); const r2 = (await a.next('result', (m) => m.result.round === 2)).result; assert.equal(r2.free, false); assert.deepEqual(r2.order, []);
+  await a.next('room', (m) => m.room.players.length === 1 && m.room.runner === ha.id);
+  a.close(); b.close(); app.server.close();
+});
+
 test('bad codes, full rooms and a player dropping out', async () => {
   const { app, url } = await boot();
   const cs = [0, 1, 2, 3, 4].map(() => client(url));

@@ -100,8 +100,16 @@ else if(vK>2.5)totalEmissiveRadiance+=diffuseColor.rgb*(.12+uNight*1.7);`).repla
       c.cruise = (KINDS[k].slow ? 20 : 23) + l * 4.8 / (LANES.length - 1) + Math.random() * 3; c.v = c.cruise; return true;
     } c.on = false; return false;
   }
+  // The other phone runs the traffic (duo.js): here the cars only follow what it last said, and are smoothed in between.
+  let feed = false;
+  function hear(L) {
+    feed = true; const m = m1(); while (cars.length < L.length) cars.push({ on: false, dl: 0 }); cars.length = L.length;
+    L.forEach((a, i) => { const c = cars[i]; if (!Array.isArray(a) || a.length < 6 || !a.every(Number.isFinite) || !KINDS[a[3]]) { c.on = false; return; } const [p, o, w, k, hue, s] = a; if (!c.on || c.k !== k || Math.abs(p - c.p) * m > 30) Object.assign(c, { on: true, p, off: o, k, vy: 0, hit: 0, haz: 0, rot: 0, rv: 0, dl: 0 }); Object.assign(c, { sp: p, so: o, age: 0, v: w, col: hue & 0xffffff, br: s & 1, lane: 1, to: s & 4 ? 0 : s & 8 ? 2 : 1, blink: s & 12 ? .5 : 0 }); if (s & 2) c.haz = .5; });
+  }
+  const report = () => cars.map((c) => c.on ? [+c.p.toFixed(2), +c.off.toFixed(1), +c.v.toFixed(1), c.k, c.col, (c.br ? 1 : 0) + (c.haz > 0 ? 2 : 0) + (c.blink > 0 ? c.to < c.lane ? 4 : 8 : 0)] : 0);
   function traffic(dt, me, off) {
     const m = m1(), L = cars.filter((c) => c.on);
+    if (feed) { for (const c of L) { c.age += dt; c.p += c.v * dt / m; const e = c.sp + c.v * Math.min(1, c.age) / m - c.p; c.p += Math.abs(e) * m > 14 ? e : e * Math.min(1, dt * 4); c.off += (c.so - c.off) * Math.min(1, dt * 5); if (c.hit > 0) c.hit -= dt; if (c.haz > 0) c.haz -= dt; if (c.rot || c.rv) { c.rv += (-c.rot * 16 - c.rv * 3.4) * dt; c.rot += c.rv * dt; } } return; }
     for (const c of cars) {
       if (!c.on || (c.p - me) * m < -BACK || (c.p - me) * m > AHEAD + 160) { put(c, AHEAD * (.75 + Math.random() * .3)); continue; }
       if (wall != null && c.p < wall && (wall - c.p) * m < 26) { put(c, AHEAD * (.9 + Math.random() * .3)); continue; }
@@ -153,11 +161,11 @@ else if(vK>2.5)totalEmissiveRadiance+=diffuseColor.rgb*(.12+uNight*1.7);`).repla
   }
   // Traffic for other events (police.js) and for the replay.
   const kit = { LANES, KINDS, fr, side, m1, roll, get cars() { return cars; },
-    open() { if (!fleet) build(); S.add(fleet.root); fleet.root.visible = true; return fleet; }, close() { if (fleet) { fleet.root.visible = false; S.remove(fleet.root); } cars = []; },
+    open() { if (!fleet) build(); S.add(fleet.root); fleet.root.visible = true; return fleet; }, close() { if (fleet) { fleet.root.visible = false; S.remove(fleet.root); } cars = []; feed = false; }, hear, report,
     /** Up to n cars on the road; new ones join far ahead. */
     more(n) { while (cars.length < n) cars.push({ on: false, dl: 0 }); }, keep(lane) { shut = lane; }, stop(p) { wall = p; }, clear(lane, a, b) { for (const c of cars) if (c.on && (c.lane === lane || c.to === lane) && c.p > a && c.p < b) c.on = false; },
     /** n cars, in four lanes, or in the lanes given (a city street, with taxis and buses). */
-    fill(n, row, from = 70) { shut = -1; wall = null; bars = []; lap = len; city = !!row; if (from !== 70 && window.STUNT) for (const s of STUNT.list) if (s.k === 'sky') { const a = ((s.i - L0) % N + N) % N * m1(); bars.push([a, a + 62, 1]); } LANES.splice(0, LANES.length, ...(row || ROW.map((o) => o * HW / 10.5))); cars = Array.from({ length: n }, () => ({ on: false, dl: 0 })); meP = prog; cars.forEach((c, i) => put(c, from + i * (AHEAD - from + 30) / Math.max(1, n), true)); paintCars(); },
+    fill(n, row, from = 70) { feed = false; shut = -1; wall = null; bars = []; lap = len; city = !!row; if (from !== 70 && window.STUNT) for (const s of STUNT.list) if (s.k === 'sky') { const a = ((s.i - L0) % N + N) % N * m1(); bars.push([a, a + 62, 1]); } LANES.splice(0, LANES.length, ...(row || ROW.map((o) => o * HW / 10.5))); cars = Array.from({ length: n }, () => ({ on: false, dl: 0 })); meP = prog; cars.forEach((c, i) => put(c, from + i * (AHEAD - from + 30) / Math.max(1, n), true)); paintCars(); },
     snap: () => cars.filter((c) => c.on).map((c) => ({ on: true, p: c.p, off: c.off, v: c.v, vy: c.vy, k: c.k, col: c.col, blink: c.blink, br: c.br, haz: c.haz, rot: c.rot, lane: c.lane, to: c.to })), show(list, me) { hold = !!list; if (list) paintCars(list, me); } };
 
   /** An open road under any race: a mode with traffic: [cars, in a city?] gets this (modes.js). Rivals go round the cars too (racecraft.js). */
