@@ -4,6 +4,7 @@
   if (!window.MYTHIC || !window.FORGE) return;
   const X = THREE, V3 = X.Vector3, PI = Math.PI, F = window.FORGE, LAB = window.CARLAB, Q = MYTHIC.kit, { put, pivot, orb, mat, light, glow, spokes, ring, dot, both, bg, poly, line, spots, decal, rnd, ease, cl } = Q, RP = F.RAMP;
   const lit = (on, at, w = 0) => `rgb(${Math.round(255 * cl(on))},${Math.round(255 * cl(on) * cl(at))},${w | 0})`, black = (g) => { g.fillStyle = '#000'; g.fillRect(-2.5, -2, 5, 4); }, nose = (x) => cl((2.45 - x) / 4.95);
+  const lay = (v) => ease(.1, .5, v); // how far a ring has tipped over
   const mix = (a, b, t) => '#' + new X.Color(a).lerp(new X.Color(b), cl(t)).getHexString();
   /** A blade lies along x; this turns it to run back along the car, standing up. */
   const back = (g) => g.rotateY(PI / 2), backF = (L) => L.map(([x, y, z, a, b, c, w]) => [z, y, -x, c, b, -a, w]);
@@ -138,9 +139,9 @@
       // Three golden blades over the nose.
       const n = pivot(K, 0, 0, 0, [0, .3, .5], .34, null, { front: true, glow: 1 }); for (const x of [-.3, 0, .3]) { const t = S.top(x, 1.72), A = F.sabre(x ? .5 : .72, x ? .085 : .11, -.03); const m = new X.Group(); m.position.set(t.x, t.y + .012, t.z + .16); m.rotation.set(.14, -x * .5, 0); n.add(m); put(m, back(F.blade(A, .018)), M.trim); }
       if (l < 5) return;
-      // The sun ring, and rays that stand round it.
-      const yc = 1.42, zc = zR + .42, R0 = .5, h = pivot(K, 0, yc, zc, [0, 1.2, -.3], .5, (o, q) => { o.rotation.z += q.dt * (.35 + 1.2 * q.open); }, { glow: 1 }); put(h, new X.TorusGeometry(R0, .02, 6, 60), M.trim); put(h, new X.TorusGeometry(R0 - .06, .007, 6, 60), M.lit); put(h, F.ticks(R0 - .12, R0 - .085, 60, .008), M.lit); for (let i = 0; i < 16; i++) { const a = i / 16 * PI * 2, L = i % 2 ? .16 : i % 4 ? .24 : .36; put(h, F.blade([[0, .032, 0, -.032], [L * .3, .04, 0, -.04], [L, .004, 0, -.004]], .012).translate(R0 + .02, 0, 0).rotateZ(a), i % 2 ? M.shell : M.trim); }
-      const c = pivot(K, 0, yc, zc, [0, 1.2, -.3], .62, (o, q) => { o.userData.ring.rotation.z = -q.t * .9; }); orb(c, M, 'gold', .12, { n: 48 }); c.add(F.flames([0, 1, 2, 3, 4, 5, 6].map((i) => { const a = i / 7 * PI * 2; return [Math.cos(a) * .1, Math.sin(a) * .1, 0, Math.cos(a) * .2, Math.sin(a) * .2 + .05, 0, .12]; }), 'gold'));
+      // The sun ring, and rays that stand round it. At speed it tips over flat, so the road ahead stays in sight.
+      const yc = 1.42, zc = zR + .42, R0 = .5, h = pivot(K, 0, yc, zc, [0, 1.2, -.3], .5, (o, q) => { o.rotation.z += q.dt * (.35 + 1.2 * q.open); o.rotation.x = -1.32 * lay(q.open); o.position.y = o.userData.home.y - .22 * lay(q.open); }, { glow: 1 }); put(h, new X.TorusGeometry(R0, .02, 6, 60), M.trim); put(h, new X.TorusGeometry(R0 - .06, .007, 6, 60), M.lit); put(h, F.ticks(R0 - .12, R0 - .085, 60, .008), M.lit); for (let i = 0; i < 16; i++) { const a = i / 16 * PI * 2, L = i % 2 ? .16 : i % 4 ? .24 : .36; put(h, F.blade([[0, .032, 0, -.032], [L * .3, .04, 0, -.04], [L, .004, 0, -.004]], .012).translate(R0 + .02, 0, 0).rotateZ(a), i % 2 ? M.shell : M.trim); }
+      const c = pivot(K, 0, yc, zc, [0, 1.2, -.3], .62, (o, q) => { o.userData.ring.rotation.z = -q.t * .9; o.position.y = o.userData.home.y - .24 * lay(q.open); }); orb(c, M, 'gold', .12, { n: 48 }); c.add(F.flames([0, 1, 2, 3, 4, 5, 6].map((i) => { const a = i / 7 * PI * 2; return [Math.cos(a) * .1, Math.sin(a) * .1, 0, Math.cos(a) * .2, Math.sin(a) * .2 + .05, 0, .12]; }), 'gold'));
       // Behind the blades, the same wings in light: bright along the spine, nothing at the rim and the tip.
       const LM = sheen(); for (const s of [-1, 1]) { const r = S.top(s * .68, -1.28), o = pivot(K, r.x + s * .06, r.y, r.z - .06, [s * .8, .5, -.5], .7, (o, q) => { o.rotation.z = -s * (.34 - .3 * q.open - .24 * q.brake); o.rotation.x = .1 + .16 * q.open + .4 * q.brake + .02 * Math.sin(q.t * 2); o.rotation.y = -s * (.16 + .26 * q.open); }), m = put(o, lightWing(9, 2.1, .14, .2, .13, s * .006), LM); m.userData.fx = 'light'; m.castShadow = false; m.renderOrder = 2; if (s < 0) m.userData.own = LM; }
     },
