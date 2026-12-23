@@ -58,7 +58,7 @@
     const off = CO.mode() === 'off';
     book2.innerHTML = `<div style="width:min(560px,calc(100% - 28px));max-height:calc(100% - 20px);overflow:auto;touch-action:pan-y;box-sizing:border-box;background:#191a1b;border:1px solid #ffffff22;border-radius:16px;padding:12px 14px">
       <div style="display:flex;align-items:center;justify-content:space-between"><b style="font-size:18px">Call a rival</b><button data-x style="padding:6px 14px;border-radius:8px">Close</button></div>
-      <div style="font-size:12px;opacity:.8;margin:2px 0 8px">${off ? 'Rival calls are off, so go straight to the race. Turn calls on in Settings, Rival calls.' : 'Are they as fast as they say? Call first for a bigger prize, or just race them.'}</div>
+      <div style="font-size:12px;opacity:.8;margin:2px 0 8px">${off ? 'Rival calls are off, so go straight to the race. Turn calls on in Settings, Rival calls.' : 'Are they as fast as they say? Read them right on the phone for a bigger prize, or just race them.'}</div>
       ${Object.keys(RV.RIVALS).filter(n => names.includes(n)).map(n => `<div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid #ffffff14">
         ${CO.badge(n)}
         <span style="flex:1;line-height:1.25"><b>${CO.esc(RV.who(n).name)}</b><br><span style="font-size:11px;opacity:.7">${CO.esc(RV.GARAGE[n].car)}${score(n) ? ' · ' + score(n) : ''}${heat(n)}</span></span>
