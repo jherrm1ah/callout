@@ -26,7 +26,7 @@
   function tap(id) { sel = id; msg = ''; if (window.GARAGE && GARAGE.face) GARAGE.face(); SK.seen(id); if (MY.of(id)) MYTHIC.look(id, MYTHIC.lv(id) ? MYTHIC.shown(id) : MY.MAX); else if (id[0] === '-') SK.look(''); else SK.look(id === SK.worn() ? null : id); gDraw(); }
   /** After a jump from elsewhere: the open card comes into sight. */
   const reveal = () => queueMicrotask(() => { const c = GU.querySelector('.sk.on'); let p = c && c.parentElement; while (p && p !== GU.parentElement && p.scrollHeight <= p.clientHeight + 2 && p.scrollWidth <= p.clientWidth + 2) p = p.parentElement; if (!p || p === GU.parentElement) return; const a = c.getBoundingClientRect(), dy = c.offsetTop - p.clientHeight / 2 + c.offsetHeight / 2, dx = c.offsetLeft - p.clientWidth / 2 + c.offsetWidth / 2; if (a.width) { p.scrollTop = Math.max(0, dy); p.scrollLeft = Math.max(0, dx); } });
-  function leave() { sel = ''; msg = ''; if (window.MYTHIC) MYTHIC.unpeek(); if (SK.trying != null) SK.look(null); AR.hide(); if (geared) { geared = false; if (!window.arena || !arena.on) { try { GEARKIT.remove(car); GUN.remove(car); } catch (e) {} } } }
+  function leave() { sel = ''; msg = ''; if (window.MYTHPAGE) MYTHPAGE.leave(); if (window.MYTHIC) MYTHIC.unpeek(); if (SK.trying != null) SK.look(null); AR.hide(); if (geared) { geared = false; if (!window.arena || !arena.on) { try { GEARKIT.remove(car); GUN.remove(car); } catch (e) {} } } }
 
   function buy(id) {
     const lack = SK.buy(id); if (lack < 0) return; if (lack) { msg = `You need ${lack.toLocaleString()} more. A race win pays up to 990.`; return gDraw(); }
@@ -45,7 +45,7 @@
   }
   const hex = (c) => { const p = c.Paint === LOOKS.CUSTOM ? (c.hex != null ? c.hex : 0x38f2c8) : (OPT.Paint[c.Paint] || [0, 0x8d9096])[1]; return '#' + p.toString(16).padStart(6, '0'); };
   const tag = (E, s, box) => E('div', `font:800 10px Inter,system-ui,sans-serif;letter-spacing:.14em;color:${s.tier ? T[s.tier][1] : '#ffcf5a'}`, s.tier ? T[s.tier][0].toUpperCase() : 'MYTHIC', box);
-  const myPic = (id, l) => `<div style="position:absolute;left:0;right:0;top:0;aspect-ratio:48/25;background:url(${PICS.mythic}) ${(l - 1) * 25}% ${MY.LIST.findIndex((m) => m.id === id) * 50}% / 500% 300%"></div>`;
+  const myPic = (id, l) => `<div style="position:absolute;left:0;right:0;top:0;aspect-ratio:48/25;background:url(${PICS.mythic}) ${(l - 1) * 25}% ${MY.LIST.findIndex((m) => m.id === id) * 100 / (MY.LIST.length - 1)}% / 500% ${MY.LIST.length * 100}%"></div>`;
   const gem = (n) => `<span style="display:inline-flex;align-items:center;gap:5px;vertical-align:middle">${WALLET.GEM}${n.toLocaleString()}</span>`;
 
   /** The kinds, down the left side. */
@@ -104,7 +104,7 @@
         const w = E('div', 'display:flex;gap:6px', null, R0), b = E('button', A, '', w); b.className = 'vbuy'; if (at <= l) { if (id === worn()) { b.textContent = 'ON CAR'; b.disabled = true; } else { b.textContent = 'PUT IT ON'; b.onclick = () => { MYTHIC.wear(id, at); clunk(); gDraw(); }; } } if (l < MY.MAX) { const n = at > l ? b : E('button', A, '', w); n.className = 'vbuy r'; n.textContent = at > l ? `OPEN LEVEL ${l + 1}` : `LEVEL ${l + 1}`; n.onclick = () => VAULT.open(id, 'Mythic'); } listOf(); return;
       }
       const b = E('button', A, '', R0); b.className = 'vbuy'; if (id === worn()) { b.textContent = 'ON YOUR CAR'; b.disabled = true; } else if (has) { b.textContent = 'PUT IT ON'; b.onclick = () => { wear(id); gDraw(); }; } else if (MY.of(id)) { b.className = 'vbuy r'; b.textContent = 'IN THE MARKET'; b.onclick = () => VAULT.open(id, 'Mythic'); } else if (s.price) { b.className = 'vbuy r'; b.textContent = `IN THE MARKET  ${SK.price(id).toLocaleString()}`; b.onclick = () => VAULT.open(id); } else { b.className = 'vbuy r'; b.textContent = 'DAILY REWARDS'; b.onclick = () => window.LOGIN && LOGIN.open(); }
-      function listOf() { const C = strip(GU, E), M = MY.LIST.map((m) => m.id), list = ['-factory', ...(mine() ? ['-mine'] : []), ...M.filter(SK.own), ...SK.st.own.slice().reverse(), ...M.filter((q) => !SK.own(q)), ...SK.LIST.filter((q) => !SK.own(q.id)).map((q) => q.id)]; for (const q of list) card(E, q, q === id, C); }
+      function listOf() { const C = strip(GU, E), M = MY.LIST.filter((m) => MY.fits(m.id, curCar)).map((m) => m.id), list = ['-factory', ...(mine() ? ['-mine'] : []), ...M.filter(SK.own), ...SK.st.own.slice().reverse(), ...M.filter((q) => !SK.own(q)), ...SK.LIST.filter((q) => !SK.own(q.id)).map((q) => q.id)]; for (const q of list) card(E, q, q === id, C); }
       listOf(); return;
     }
     if (gtab === 'Weapons' || gtab === 'Skills') {
@@ -121,22 +121,12 @@
   // ---- the Market
   function market(GU, E, BT) {
     const goto = (k) => { shop = k; GU.at = ''; if (lscr !== 'market') go2('market'); else gDraw(); }; rail(GU, E, SHOP, shop, goto);
+    if (shop === 'Mythic' && window.MYTHPAGE) return MYTHPAGE.page({ GU, E, LEFT, gem, sel, msg, clunk, set: (id, m) => { sel = id; msg = m || ''; gDraw(); } });
     const W = 'min(400px,48%)', d = SK.deal(), ds = SK.of(d.id), P0 = E('div', A + `position:absolute;right:calc(12px + var(--r));top:calc(56px + var(--t));bottom:calc(56px + var(--b));width:${W};box-sizing:border-box;display:flex;flex-direction:column;background:#121314e0;border:1px solid #fff2;border-radius:10px;overflow:hidden`, null, GU);
     const HD = E('div', 'padding:8px 8px 0', null, P0), P = E('div', 'touch-action:pan-y;flex:1 1 0;min-height:0;overflow-y:auto;padding:8px', null, P0), grid = (w) => E('div', `display:grid;grid-template-columns:repeat(auto-fill,minmax(${w}px,1fr));gap:7px`, null, P), foot = () => E('div', 'padding:8px 10px;border-top:1px solid #fff2;background:#1a1b1e', null, P0);
     const say = (t) => E('div', `position:absolute;left:${LEFT};top:calc(60px + var(--t));max-width:calc(52% - 150px);font-size:12px;line-height:1.35;text-shadow:0 1px 6px #000`, t, GU);
     P.dataset.keep = shop;
     if (shop === 'Offers') return window.OFFERS && OFFERS.shelf({ E, P, foot, say, gem, A, sel, msg, set: (id, m) => { sel = id; msg = m || ''; gDraw(); } });
-    if (shop === 'Mythic') { // three skins across the top, the five levels under them: tap one to see it on the car
-      const id = MY.of(sel) ? sel : MY.of(SK.worn()) ? SK.worn() : MY.LIST[0].id, m = MY.of(id), l = MYTHIC.lv(id), at = SK.trying === id || SK.trying == null && SK.worn() === id ? MYTHIC.level(id) : Math.min(MY.MAX, l || MY.MAX), top = E('div', 'display:grid;grid-template-columns:repeat(3,1fr);gap:6px', null, HD);
-      for (const q of MY.LIST) card(E, q.id, q.id === id, top, 'width:100%;height:66px;flex:none'); if (SK.shown() !== id) queueMicrotask(() => { if (lscr === 'market' && shop === 'Mythic' && garage) MYTHIC.look(id, at); });
-      const r = E('div', 'display:grid;grid-template-columns:repeat(5,1fr);gap:6px', null, P);
-      MY.STEPS.forEach((t, i) => { const has = i < l, q = E('button', A, null, r); q.className = 'mlv' + (has ? ' has' : '') + (i + 1 === at ? ' on' : ''); q.style.height = '46px'; q.dataset.lvl = i + 1; q.setAttribute('aria-label', `Level ${i + 1}: ${t}`); E('div', 'font-size:16px;line-height:1.1', String(i + 1), q); E('div', 'font-size:10.5px;font-weight:800;margin-top:2px', null, q).innerHTML = has ? 'Open' : gem(MY.COST[i]); q.onclick = () => { msg = ''; sel = id; MYTHIC.look(id, i + 1); if (window.GARAGE) GARAGE.face(i > 1 ? 2.45 : .82); if (i > 3) setTimeout(MYTHIC.enter, 60); gDraw(); }; });
-      const B = foot(), cost = MY.next(l), h = E('div', 'display:flex;align-items:baseline;gap:8px;flex-wrap:wrap', null, B); E('div', 'font-size:18px;font-weight:900;font-style:italic;line-height:1.1', m.name, h); E('div', 'font:800 10px Inter,system-ui,sans-serif;letter-spacing:.12em;color:#ffcf5a', `LEVEL ${at}: ${MY.STEPS[at - 1].toUpperCase()}`, h); E('div', 'font-size:12px;line-height:1.3;margin:2px 0 7px;opacity:.9', msg || m.what[at - 1], B); const row = E('div', 'display:flex;gap:6px', null, B);
-      const open1 = (core) => { try { audio(); } catch (e) {} const lack = MYTHIC.buy(id, core); if (lack < 0) return; if (lack) msg = `You need ${lack.toLocaleString()} more gems. You get gems for every new level and in the season.`; else { sel = id; MYTHIC.wear(id); MYTHIC.look(id, l + 1); clunk(); if (window.GARAGE) GARAGE.face(l > 1 ? 2.45 : .82); if (l + 1 === MY.MAX) setTimeout(MYTHIC.enter, 60); msg = `Level ${l + 1} is open, and on your ${CN[curCar]}. Your other cars can wear it too.`; } gDraw(); };
-      if (cost) { const b = E('button', A, null, row); b.className = 'vbuy r'; b.dataset.mbuy = id; b.innerHTML = `LEVEL ${l + 1} &nbsp;${gem(cost).replace(/var\(--gem[^)]*\)/g, '#fff')}`; if (WALLET.gems < cost) b.style.background = '#5b5c63'; b.onclick = () => open1(false); if (MYTHIC.st.cores) { const c = E('button', A, `USE A CORE (${MYTHIC.st.cores})`, row); c.className = 'vbuy'; c.dataset.core = id; c.onclick = () => open1(true); } }
-      if (l && at <= l && (SK.worn() !== id || MYTHIC.shown(id) !== at)) { const w = E('button', A, 'PUT IT ON', row); w.className = 'vbuy'; w.dataset.mwear = id; w.onclick = () => { MYTHIC.wear(id, at); clunk(); msg = `On your ${CN[curCar]} now.`; gDraw(); }; } else if (!cost) { const w = E('button', A, 'ON YOUR CAR', row); w.className = 'vbuy'; w.disabled = true; }
-      say('Five levels, opened one after the other. Tap a level to see it on your car.'); return;
-    }
     if (shop === 'Weapons' || shop === 'Skills') {
       const gun = shop === 'Weapons', id = pickOf(gun), g = grid(108); for (const q of known(gun)) card2(E, q, q === id, g, 'width:100%;height:' + (gun ? 72 : 66) + 'px'); detail(E, BT, id, foot()); if (gun) AR.show(id); say(gun ? 'For the arena and Gun Race. Buy it once, use it on any car.' : 'For the arena. Every car has its own; the others you buy once and use on any car.'); return;
     }
@@ -170,7 +160,7 @@
   const u0 = ui; ui = function () { if (!(garage && (lscr === 'garage' || lscr === 'market'))) leave(); return u0.apply(this, arguments); };
   window.VAULT = { vault, market, cats, tap, buy, pic, gunPic, wear, icon, gem, clunk, name: NM,
     /** Which picture the camera should make. */
-    get shot() { return lscr === 'garage' ? gtab : shop === 'Weapons' ? 'Guns' : shop === 'Upgrades' ? 'Parts' : shop === 'Mythic' || shop === 'Offers' ? 'Mythic' : 'Market'; },
+    get shot() { return lscr === 'garage' ? gtab : shop === 'Weapons' ? 'Guns' : shop === 'Upgrades' ? 'Parts' : shop === 'Mythic' ? 'Mythic' : shop === 'Offers' ? 'Offers' : 'Market'; },
     /** The Market, open at one thing or one kind of thing. */
-    open(id, kind = 'Skins') { leave(); if (kind === 'Helmets') kind = 'Drivers'; if (kind === 'Skins' && MY.of(id)) kind = 'Mythic'; shop = kind; tier = 'all'; go2('market'); if (!id) return; if (kind === 'Skins' || kind === 'Mythic') tap(id); else { sel = id; gDraw(); } reveal(); }, get sel() { return sel; } };
+    open(id, kind = 'Skins') { leave(); if (kind === 'Helmets') kind = 'Drivers'; if (kind === 'Skins' && MY.of(id)) kind = 'Mythic'; shop = kind; tier = 'all'; go2('market'); if (!id) return; if (kind === 'Mythic') { sel = id; gDraw(); } else if (kind === 'Skins') tap(id); else { sel = id; gDraw(); } reveal(); }, get sel() { return sel; } };
 })();

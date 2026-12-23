@@ -64,7 +64,7 @@
   /** shell and trim: the two solids; lit: the part that glows and beats. */
   const MATS = {
     wyrm: (h) => ({ shell: F.rock(0x2c1d1a, h, 3), trim: F.rock(0xe6d3b4, h, .3, { metalness: .1, roughness: .55 }), web: F.rock(0x5a1210, h, 1.1, { metalness: 0, roughness: .9, envMapIntensity: .4, side: X.DoubleSide }) }),
-    tempest: (h) => ({ shell: std({ color: 0xeef1f4, metalness: .2, roughness: .2, side: X.DoubleSide }), trim: std({ color: 0x1b1f26, metalness: .7, roughness: .35 }) }),
+    tempest: (h) => ({ shell: std({ color: 0xeef1f4, metalness: .2, roughness: .2 }), trim: std({ color: 0x1b1f26, metalness: .7, roughness: .35 }) }),
     ronin: (h) => ({ shell: std({ color: 0xa5121a, metalness: .3, roughness: .26, side: X.DoubleSide }), trim: std({ color: 0xc9983c, metalness: .95, roughness: .28 }), web: std({ color: 0xd6dade, metalness: 1, roughness: .16 }) }),
   };
   const mat = (id) => mats[id] || (mats[id] = (() => { const h = D.of(id).hue, m = MATS[id](h); m.lit = glow(...h, 2.1); m.lit.userData.base = m.lit.color.clone(); return m; })());
@@ -186,7 +186,7 @@
   const SHOWS = {}; // {skin: {win | enter: {make(C, s, add), play(C, s, t, dt, a)}}}: what a skin adds to the shows
   function begin(C, kind, len) {
     endShow(C); const h = D.of(C.id).hue, w8 = C.id === 'tempest' ? .5 : 1, G = new X.Group(); G.name = 'mythshow'; G.userData.keep = true; const own = []; const add = (g, m) => { const o = new X.Mesh(g, m); o.frustumCulled = false; G.add(o); own.push(m); return o; };
-    const s = C.show = { kind, t: 0, len, G, own, rings: [0, 1, 2].map(() => { const o = add(new X.RingGeometry(.93, 1, 72).rotateX(-PI / 2), light(h, 1.6 * w8)); o.position.y = .05; o.visible = false; return o; }), pillar: add(new X.CylinderGeometry(1.7, 1.9, 5, 40, 1, true).translate(0, 2.5, 0), light(h, .7 * w8, { map: ramp() })), hit: {} }; s.pillar.scale.set(1, .001, 1.35);
+    const s = C.show = { kind, t: 0, len, G, own, rings: [0, 1, 2].map(() => { const o = add(new X.RingGeometry(.93, 1, 72).rotateX(-PI / 2), light(h, 1.6 * w8)); o.position.y = .05; o.visible = false; return o; }), pillar: add(new X.CylinderGeometry(1.7, 1.9, 5, 40, 1, true).translate(0, 2.5, 0), light(h, .7 * w8, { map: ramp(), side: X.BackSide })), hit: {} }; s.pillar.scale.set(1, .001, 1.35);
     if (kind === 'win') {
       if (C.id === 'wyrm') { const m = light(h, 1.5, { map: ramp() }); s.fire = [0, 1].map((k) => { const pos = [], uv = [], idx = [], n = 60; for (let i = 0; i <= n; i++) { const u = i / n, a = k * PI + u * PI * 3.2, r = 2.1 - .9 * u, y = .1 + u * 3.6, w = .42 * Math.sin(PI * Math.min(1, u * 1.05 + .04)); pos.push(Math.cos(a) * r, y - w, Math.sin(a) * r * 1.35, Math.cos(a) * r, y + w, Math.sin(a) * r * 1.35); uv.push(0, .15, 0, .75); if (i < n) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); } const g = new X.BufferGeometry(); g.setAttribute('position', new X.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new X.Float32BufferAttribute(uv, 2)); g.setIndex(idx); return add(g, m); }); }
       if (C.id === 'tempest') { s.sky = bolt(5, 12, h); own.push(s.sky.material); G.add(s.sky); }
@@ -200,7 +200,7 @@
   function perform(C, dt) {
     const s = C.show, W = (SHOWS[C.id] || {})[s.kind]; s.t += dt; const t = s.t; if (t > s.len) return endShow(C); const pop = (i, at, r, len) => { const o = s.rings[i], u = (t - at) / len; o.visible = u > 0 && u < 1; if (!o.visible) return; const e = 1 - (1 - u) ** 3; o.scale.set(1 + r * e, 1, 1.2 + r * e); o.material.opacity = (1 - u) ** 1.5; };
     if (s.kind === 'enter') { wipe(C, t < 1.25 ? 2.5 - 5.1 * ease(.1, 1.25, t) : -9); C.on = ease(.45, 2.1, t); pop(0, .05, 2.4, .8); pop(1, 1.9, 4.5, .9); const p = ease(1.75, 2.0, t) * (1 - ease(2.05, 2.8, t)); s.pillar.scale.y = .001 + p; s.pillar.material.opacity = p; if (W) W.play(C, s, t, dt, 1); return; }
-    C.on = 1; const T = t % 1.6; for (let i = 0; i < 3; i++) pop(i, Math.floor(t / 1.6) * 1.6 + i * .16, 6, 1.1); const a = Math.min(1, t * 3) * cl((s.len - t) / 1.2); s.pillar.scale.y = .001 + a * (.8 + .1 * Math.sin(t * 13)); s.pillar.material.opacity = a * .36;
+    C.on = 1; const T = t % 1.6; for (let i = 0; i < 3; i++) pop(i, Math.floor(t / 1.6) * 1.6 + i * .16, 6, 1.1); const a = Math.min(1, t * 3) * cl((s.len - t) / 1.2); s.pillar.scale.y = .001 + a * (.8 + .1 * Math.sin(t * 13)); s.pillar.material.opacity = a * .2;
     if (W) W.play(C, s, t, dt, a);
     if (s.fire) s.fire.forEach((f) => { f.rotation.y = -t * 3.4; f.scale.set(1, .4 + .6 * a, 1); f.material.opacity = a; });
     if (s.sky && t > (s.next || 0)) { s.next = t + rnd(.06, .22); s.sky.visible = t < s.len - .8; for (let i = 0; i < 5; i++) { const b = rnd(0, PI * 2), r = rnd(1.6, 3.2), x = Math.cos(b) * r, z = Math.sin(b) * r * 1.3; if (Math.random() < .55) s.sky.userData.draw(i, [x + rnd(-1, 1), 7, z + rnd(-1, 1)], [x, 0, z], .3, .035); } s.sky.userData.done(); }

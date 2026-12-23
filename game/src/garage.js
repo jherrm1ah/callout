@@ -133,6 +133,7 @@
   }
   const P0 = new X.Vector3(), L0 = new X.Vector3(), BIAS = new X.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1);
   function mirror() {
+    if (API.alt) return;
     if (gfx < 2 || view2 === 4) { U.on.value = 0; return; }
     const c = R.domElement, w = Math.min(960, c.width >> 1), h = Math.max(1, Math.round(w * c.height / c.width));
     if (!mir) mir = new X.WebGLRenderTarget(w, h, { minFilter: X.LinearFilter, magFilter: X.LinearFilter, encoding: X.sRGBEncoding }); else if (mir.width !== w || mir.height !== h) mir.setSize(w, h);
@@ -197,15 +198,16 @@
   S.onBeforeRender = function () {
     if (show && !garage) stop(); // left for a race halfway through
     if (!garage || !built || back) return; const hid = []; for (const o of S.children) if (o.visible && !o.isLight && !keep.has(o) && !o.userData.garage && !(o.children.length === 1 && o.children[0].isLight)) { let lit = false; o.traverse((q) => { if (q.isLight) lit = true; }); if (!lit) { o.visible = false; hid.push(o); } }
-    back = { hid, e: S.environment, s: sun.intensity, c: sun.color.getHex(), h: hemi.intensity, b: beam.intensity, sky: sky.visible }; S.environment = env(); shine(true); sun.intensity = .8 * lit; sun.color.set(0xf4f7ff); hemi.intensity = .32 * lit; beam.intensity = 0; sky.visible = false;
+    const alt = API.alt || null; if (alt) { alt.visible = true; room.visible = false; if (API.altTick) { const t = performance.now(); API.altTick(Math.min(.05, (t - (API.altAt || t)) / 1000)); API.altAt = t; } } // the Mythic page brings a stage of its own
+    back = { hid, alt, e: S.environment, s: sun.intensity, c: sun.color.getHex(), h: hemi.intensity, b: beam.intensity, sky: sky.visible }; S.environment = env(); shine(true); sun.intensity = .8 * lit; sun.color.set(0xf4f7ff); hemi.intensity = .32 * lit; beam.intensity = 0; sky.visible = false; if (alt) { sun.intensity = 1.9; hemi.intensity = .75; }
   };
-  S.onAfterRender = function () { if (!back) return; for (const o of back.hid) o.visible = true; S.environment = back.e; shine(false); sun.intensity = back.s; sun.color.setHex(back.c); hemi.intensity = back.h; beam.intensity = back.b; sky.visible = back.sky; back = null; };
+  S.onAfterRender = function () { if (!back) return; if (back.alt) { back.alt.visible = false; room.visible = true; } for (const o of back.hid) o.visible = true; S.environment = back.e; shine(false); sun.intensity = back.s; sun.color.setHex(back.c); hemi.intensity = back.h; beam.intensity = back.b; sky.visible = back.sky; back = null; };
 
   // ---- camera: glides to what you are changing, zooms with the wheel or a pinch ---------------
   const SHOT = { // a: angle, r: distance, y: height, t: point looked at (car frame), fov
     home: { r: 6.8, y: .95, t: [0, .62, 0], fov: 42, dx: -.5, dy: .48 }, Cars: { r: 7.2, y: 1.45, t: [0, .55, 0], fov: 41, dx: .85, dy: -.42 }, Skins: { r: 6.4, y: 1.5, t: [0, .55, 0], fov: 41, dx: .5, dy: -.42 }, Body: { a: 2.55, r: 6.2, y: 1.55, t: [0, .65, -.3], fov: 41, dx: .95, dy: -.36 },
     Wheels: { a: 1.12, r: 4.3, y: .80, t: [.75, .42, 1.1], fov: 40, dx: .72, dy: -.20 }, Weapons: { a: .62, r: 4.7, y: 2.25, t: [0, 1.05, 0], fov: 40, dx: .45, dy: -.28 }, Skills: { r: 6.8, y: 1.45, t: [0, .55, 0], fov: 41, dx: .5, dy: -.42 },
-    Mythic: { a: .82, r: 8.8, y: 1.9, t: [0, .7, 0], fov: 43, dx: 1.95, dy: -.12 }, Market: { r: 8.8, y: 1.6, t: [0, .55, 0], fov: 41, dx: 1.35, dy: -.12 }, Guns: { a: .62, r: 6.2, y: 2.5, t: [0, 1.0, 0], fov: 40, dx: .95, dy: -.05 }, Parts: { a: .45, r: 8.2, y: 2.3, t: [0, .5, .3], fov: 41, dx: 1.3, dy: -.1 } };
+    Offers: { a: .82, r: 8.8, y: 1.9, t: [0, .7, 0], fov: 43, dx: 1.95, dy: -.12 }, Mythic: { a: .82, r: 8.6, y: 1.5, t: [0, .82, 0], fov: 43, dx: -1.15, dy: .52 }, Market: { r: 8.8, y: 1.6, t: [0, .55, 0], fov: 41, dx: 1.35, dy: -.12 }, Guns: { a: .62, r: 6.2, y: 2.5, t: [0, 1.0, 0], fov: 40, dx: .95, dy: -.05 }, Parts: { a: .45, r: 8.2, y: 2.3, t: [0, .5, .3], fov: 41, dx: 1.3, dy: -.1 } };
   const cur = {}; let shot = '', aim = null, zoom = 1, wasDrag = null, pinch = 0, built = false; const touches = new Map(), RT = new X.Vector3(), UPV = new X.Vector3(), PP = new X.Vector3(), TT = new X.Vector3();
   const setZoom = (z) => { zoom = Math.max(.55, Math.min(1.18, z)); };
   R.domElement.addEventListener('wheel', (e) => { if (garage) { e.preventDefault(); setZoom(zoom * Math.exp(e.deltaY * .0012)); idle = 0; } }, { passive: false });
