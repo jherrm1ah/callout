@@ -108,8 +108,8 @@
     if (tomb) return;                                                      // a whole pyramid stands on it: desert.js
     const nm = pic(512, 64, (g) => { g.fillStyle = '#11141c'; g.fillRect(0, 0, 512, 64); g.fillStyle = s.look === 'neon' ? '#ffb08a' : '#fff'; g.font = '900 44px sans-serif'; g.textAlign = 'center'; g.fillText(name, 256, 48, 490); }), a = at(s.i), t = new X.Mesh(new X.PlaneGeometry(10, 1.25), new X.MeshBasicMaterial({ map: nm, toneMapped: false })); t.position.copy(spot(s.i - .15 / metre(), 0, 9.1)); t.rotation.y = Math.atan2(a.dx, a.dz) + Math.PI; root.add(t);
     // Out in the open the mountain, or the city, goes over the top.
-    const ov = s.look === 'alp' ? [[-34, 15], [-24, 14], [-13, 12.6], [0, 11.6], [13, 9.6], [19, 3], [24, -9]] : s.look === 'coast' ? [[-16, -7], [-14.6, 5], [-12, 9.4], [0, 10.4], [12, 11], [20, 9], [30, 3]] : [[-w - 2.4, -.3], [-w - 2.4, 9.8], [0, 9.9], [w + 2.4, 9.8], [w + 2.4, -.3]];
-    root.add(sheet(s.i, n, (k) => ov.map(([o, y], j) => [o, y + (s.look === 'neon' ? 0 : Math.sin(k * 2.3 + j * 1.7) * .5), .6 + (L - 1.2) * k / n]), std({ color: s.look === 'alp' ? 0xe4ebf2 : s.look === 'coast' ? 0x7b7d5e : 0x2a2c38, flatShading: true })));
+    const alp = s.look === 'alp' && window.VALLEY, ov = alp ? [[-22, 11.6], [-16, 12.4], [-12.5, 12.3], [0, 13], [12.5, 12.3], [16, 12.4], [22, 11.6]] : s.look === 'coast' ? [[-16, -7], [-14.6, 5], [-12, 9.4], [0, 10.4], [12, 11], [20, 9], [30, 3]] : [[-w - 2.4, -.3], [-w - 2.4, 9.8], [0, 9.9], [w + 2.4, 9.8], [w + 2.4, -.3]];
+    root.add(sheet(s.i, n, (k) => ov.map(([o, y], j) => [o, y + (s.look === 'neon' ? 0 : Math.sin(k * 2.3 + j * 1.7) * .5), .6 + (L - 1.2) * k / n]), alp ? VALLEY.skin() : std({ color: s.look === 'coast' ? 0x7b7d5e : 0x2a2c38, flatShading: true }), alp ? () => [0, 0] : null));
   }
   function build() {
     if (W) { S.remove(W.root); const seen = new Set(); W.root.traverse((o) => { if (!o.isMesh) return; o.geometry.dispose(); if (!seen.has(o.material)) { seen.add(o.material); if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); }

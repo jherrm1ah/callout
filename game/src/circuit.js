@@ -84,6 +84,7 @@
       if (road.some(r => Math.hypot(r.x - at.x, r.z - at.z) < 13 + EDGE)) continue;
       if (Math.hypot(at.x, at.z) < 30) continue;   // leave the start line to the gantry and tower
       const gy = groundY(at.x, at.z, p.y);
+      if (Math.abs(gy - p.y) > 9) continue;        // on a cliff, or far below a bridge: no place for a pole
       const face = Math.atan2(-nrm.x * side, -nrm.z * side);   // turn towards the track
       m.compose(pos.set(at.x, gy + 11, at.z), q.setFromEuler(e.set(0, face, 0)), one); fl.pole.setMatrixAt(c, m);
       const hp = new X.Vector3(at.x, gy + 22, at.z);
