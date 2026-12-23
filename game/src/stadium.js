@@ -87,7 +87,7 @@
   const comboName = (a, b) => a === b ? 'DOUBLE ' + (SK[a] || SK.concept).n : COMBO[[a, b].sort().join('+')] || pairName(a, b);
   const WP = {
     missile: { n: 'MISSILES', a: 2, col: '#ff5d3a' }, gun: { n: 'MACHINE GUN', a: 1, col: '#ffd23a' }, mines: { n: 'MINES', a: 3, col: '#ff3a6a' },
-    shield: { n: 'SHIELD', a: 1, col: '#5fb8ff' }, shock: { n: 'SHOCKWAVE', a: 1, col: '#9dffb0' },
+    shield: { n: 'SHIELD', a: 1, col: '#5fb8ff' }, shock: { n: 'SHOCKWAVE', a: 1, col: '#ff5a4a' },
   };
   const RV = window.CALLOUT_RIVALS;
 
@@ -175,7 +175,7 @@
   // Build the shaders for the skills now, while the gates are shut, so none is built in the middle of the fight.
   let warmed = null;
   function warm() {
-    if (warmed) return; warmed = new X.Group(); const vis = G0.visible; G0.visible = true;
+    if (warmed) return; if (!AR.wave) AR.wave = window.SHOCK.system(G0); warmed = new X.Group(); const vis = G0.visible; G0.visible = true;
     try {
       warmed.add(mechKit(), swordMesh(), new X.Mesh(AR.missileG, AR.missileM), new X.Mesh(AR.mineG, AR.mineM), new X.Mesh(AR.mineG, AR.mineL), new X.Mesh(AR.shieldG, AR.shieldM));
       warmed.add(new X.Mesh(AR.mineG, new X.MeshBasicMaterial({ transparent: true, toneMapped: false, blending: X.AdditiveBlending, side: X.DoubleSide })), new X.Mesh(AR.mineG, new X.MeshBasicMaterial({ transparent: true, toneMapped: false })));
@@ -366,12 +366,18 @@
       AR.mines.push({ m, l, o: f, x: mx, z: mz, arm: .7, t: 0 }); sfx('mine', mx, mz); f.ammo--;
     } else if (w === 'shield') { f.shield = 6; f.ammo--; sfx('shield', f.x, f.z); }
     else if (w === 'shock') {
-      f.ammo--; sfx('shock', f.x, f.z); ring(f.x, f.z, 16, 0x9dffb0, .45);
+      f.ammo--; sfx('shock', f.x, f.z); wave(f, 16);
       for (const o of enemies(f)) { const dx = o.x - f.x, dz = o.z - f.z, d = Math.hypot(dx, dz); if (d < 16) { damage(o, 20 * (1 - d / 24), f, 'the shockwave'); knock(o, dx / (d || 1) * 22, dz / (d || 1) * 22); } }
     }
     if (f.ammo <= 0 && w !== 'gun') idleW(f);
   }
   function knock(f, kx, kz) { if (f.titan > 0) { kx *= .35; kz *= .35; } f.kx += kx; f.kz += kz; }
+  // The shockwave's picture (shock.js): every car it will throw lights up and sheds sparks as the front gets to it.
+  function wave(f, r) {
+    if (!AR.wave) return; const me = AR.F[0], d = Math.hypot(me.x - f.x, me.z - f.z);
+    AR.wave.go(f.x, f.z, r, enemies(f).filter((o) => o.alive && !o.gone && Math.hypot(o.x - f.x, o.z - f.z) < r), (o) => { puff(o.x, 1 + o.lift, o.z, 5, .28, 'glow'); if (o.me) shake = Math.max(g('shake', 0), .5); });
+    AR.flash.position.set(f.x, 2.4, f.z); AR.flash.color.set(0xff6a50); AR.flash.intensity = 7; if (d < 40) shake = Math.max(g('shake', 0), .3 * (1 - d / 40));
+  }
   const rings = [];
   const ringG = new X.TorusGeometry(1, .18, 6, 40);
   function ring(x0, z0, r, col, dur) { const m = new X.Mesh(ringG, new X.MeshBasicMaterial({ color: col, transparent: true, toneMapped: false, blending: X.AdditiveBlending, depthWrite: false })); m.rotation.x = PI / 2; m.position.set(x0, .6, z0); G0.add(m); rings.push({ m, r, t: 0, d: dur }); }
@@ -413,7 +419,7 @@
   // FIRE pressed: with the gun it keeps shooting for as long as it is held.
   function trigger() { const me = AR.F[0]; if (!me) return; if (!me.w && me.alive && AR.count <= 0) window.GUN.own('empty', .7); fire(me); }
   function weaponsTick(dt) {
-    cracksTick(dt); beamsTick(dt);
+    cracksTick(dt); beamsTick(dt); if (AR.wave) AR.wave.tick(dt);
     gunsTick(dt);
     for (let i = AR.proj.length - 1; i >= 0; i--) {
       const p = AR.proj[i]; p.life -= dt;
@@ -546,7 +552,7 @@
     sfx('whoosh', f.x, f.z, 1.2); puff(f.x, 1, f.z, 7, .5, 'glow'); ring(f.x, f.z, 5, 0xf2f4f6, .3);
     if (tg && owns(f)) { let nx = tg.x - Math.sin(tg.h) * 6, nz = tg.z - Math.cos(tg.h) * 6; { const q = AS.clear(MAP, lx(nx), lz(nz), 2.6); nx = AX + q[0]; nz = AZ + q[1]; }
       const hh = Math.atan2(tg.x - nx, tg.z - nz); f.x = nx; f.z = nz; f.h = hh; f.kx = f.kz = 0; f.inv = Math.max(f.inv, .5); if (f.me) { x = nx; z = nz; h = va = hh; v = Math.max(v, 16); window._cy = hh; } else f.v = Math.max(f.v, 16); }
-    setTimeout(() => { if (!AR.on || !f.alive) return; sfx('shock', f.x, f.z); puff(f.x, 1, f.z, 8, .4, 'glow'); ring(f.x, f.z, 10, 0xf2f4f6, .4); for (const o of enemies(f)) { const dx = o.x - f.x, dz = o.z - f.z, d = Math.hypot(dx, dz); if (d < 10) { damage(o, 24 + 4 * f.slv, f, 'Phase Strike'); knock(o, dx / (d || 1) * 13, dz / (d || 1) * 13); } } }, 260);
+    setTimeout(() => { if (!AR.on || !f.alive) return; sfx('shock', f.x, f.z); puff(f.x, 1, f.z, 8, .4, 'glow'); wave(f, 10); for (const o of enemies(f)) { const dx = o.x - f.x, dz = o.z - f.z, d = Math.hypot(dx, dz); if (d < 10) { damage(o, 24 + 4 * f.slv, f, 'Phase Strike'); knock(o, dx / (d || 1) * 13, dz / (d || 1) * 13); } } }, 260);
   }
   // Razor: a beam that follows the nose.
   const beams = [];
@@ -583,7 +589,7 @@
   }
   function cracksTick(dt) { for (let i = cracks.length - 1; i >= 0; i--) { const k = cracks[i]; k.t += dt; const u = Math.min(1, k.t / .35); k.m.geometry.setDrawRange(0, Math.floor(u * k.n / 6) * 6); k.m0.geometry.setDrawRange(0, Math.floor(u * k.n / 6) * 6); while (k.e < u * k.L) { puff(k.x0 + k.s * k.e, .8, k.z0 + k.c * k.e, 3, .5); if (k.e % 9 < 3) puff(k.x0 + k.s * k.e, .6, k.z0 + k.c * k.e, 5, .7, 'smoke'); k.e += 3; } k.m0.material.opacity = k.m.material.opacity = Math.max(0, 1 - Math.max(0, k.t - 1.4) / 1.4); k.m.material.color.setRGB(1, .35 * Math.max(.1, 1 - k.t * .4), .1 * Math.max(0, 1 - k.t)); if (k.t > 2.8) { for (const o of [k.m, k.m0]) { G0.remove(o); o.geometry.dispose(); o.material.dispose(); } cracks.splice(i, 1); } } }
   function titan(f) { f.titan = 8 + f.slv; f.cannon = 1; sfx('servo', f.x, f.z, 1.2); if (!f.kit) { f.kit = mechKit(); f.g.add(f.kit); } f.kit.visible = true; setTimeout(() => { if (f.titan > 0) stomp(f); }, 650); }
-  function stomp(f) { sfx('stomp', f.x, f.z, 1.3); ring(f.x, f.z, 12, 0xff9a2e, .4); for (const o of enemies(f)) { const dx = o.x - f.x, dz = o.z - f.z, d = Math.hypot(dx, dz); if (d < 12) { damage(o, 16 * (1 - d / 18), f, 'the Titan stomp'); knock(o, dx / (d || 1) * 18, dz / (d || 1) * 18); } } puff(f.x, .5, f.z, 9, .6, 'smoke'); }
+  function stomp(f) { sfx('stomp', f.x, f.z, 1.3); wave(f, 12); for (const o of enemies(f)) { const dx = o.x - f.x, dz = o.z - f.z, d = Math.hypot(dx, dz); if (d < 12) { damage(o, 16 * (1 - d / 18), f, 'the Titan stomp'); knock(o, dx / (d || 1) * 18, dz / (d || 1) * 18); } } puff(f.x, .5, f.z, 9, .6, 'smoke'); }
   function liftModel(f, hgt) {
     for (const c of f.g.children) { if (c === f.kit || c.userData.arShield) continue; if (c.userData.by == null) c.userData.by = c.position.y; c.position.y = c.userData.by + hgt; }
   }
@@ -1137,7 +1143,7 @@ body.arena-on.arena-tch #coCard .ch{margin-top:6px}body.arena-on.arena-tch #coCa
   }
   function leave(quiet) {
     if (!AR.on) return; AR.on = false; G0.visible = false; document.body.classList.remove('arena-on', 'arena-call'); clearTimeout(callTimer); callTimer = 0; hudEl.style.display = 'none'; resEl.style.display = 'none';
-    for (const f of AR.F) { if (window.GEARKIT) window.GEARKIT.remove(f.g); window.GUN.remove(f.g); f.rig = null; } if (AR.sys) AR.sys.clear(); K.fire = false;
+    for (const f of AR.F) { if (window.GEARKIT) window.GEARKIT.remove(f.g); window.GUN.remove(f.g); f.rig = null; } if (AR.sys) AR.sys.clear(); if (AR.wave) AR.wave.clear(); K.fire = false;
     for (const f of AR.F) { for (const w of (f.me ? g('wheels', []) : (f.b && f.b.ws) || [])) w.visible = true; if (f.kit) { f.g.remove(f.kit); f.kit = null; } liftModel(f, 0); if (f.sh) { f.g.remove(f.sh); f.sh = null; } if (f.b) f.b.g.rotation.set(0, 0, 0); }
     for (const p of AR.proj) G0.remove(p.m); for (const m of AR.mines) G0.remove(m.m); for (const s of AR.swords) G0.remove(s.s); for (const w of AR.wells) G0.remove(w.grp); for (const e of AR.fx) e.end(); for (const r of rings) G0.remove(r.m);
     AR.proj = []; AR.mines = []; AR.swords = []; AR.wells = []; AR.fx = []; rings.length = 0; for (const c of AR.combos) G0.remove(c.grp); AR.combos = [];

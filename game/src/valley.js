@@ -60,6 +60,7 @@
   // ------------------------------------------------------------------ the ground's own paint
   /** Where a place lies on the big sheet, 0 to 1: even squares in the middle, wider ones towards the horizon (the same sum as `sheetFar`). */
   const PLACE = 'uniform vec4 uL;float pl(float d){float a=abs(d);return sign(d)*(a<uL.z?a/uL.z*.62:.62+.38*pow((a-uL.z)/(uL.w-uL.z),.588235))*.5+.5;}';
+  const LIT = (f) => f.replace('( gl_FrontFacing ) ? vLightFront : vLightBack', 'vLightFront').replace('( gl_FrontFacing ) ? vIndirectFront : vIndirectBack', 'vIndirectFront');      // the same light on both sides, so a sliver seen edge-on never flickers dark
   const HAZE = '#ifdef USE_FOG\nfloat far2=fogFar>500.?fogFar*2.5:fogFar;gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,smoothstep(fogNear*.6,far2,fogDepth)*(fogFar>500.?.9:1.));\n#endif';
   /**
    * Work the paint out once and keep it as a picture laid over the whole land. `paint` is GLSL that sets `vec3 c` from W (the place) and
@@ -81,15 +82,15 @@
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uT = { value: tex }; sh.uniforms.uM = { value: map }; sh.uniforms.uL = { value: L };
       sh.vertexShader = PLACE + 'varying vec3 vW;varying float vV;varying vec2 vP;\n' + sh.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;vV=uv.x;vP=vec2(pl(vW.x-uL.x),pl(vW.z-uL.y));');
-      sh.fragmentShader = 'uniform sampler2D uT;uniform sampler2D uM;varying vec3 vW;varying float vV;varying vec2 vP;\n' + sh.fragmentShader.replace('#include <map_fragment>', `{vec3 c=texture2D(uM,vP).rgb;c*=c;vec3 n=abs(normalize(cross(dFdx(vW),dFdy(vW))));vec4 e=texture2D(uT,(n.y>.62?vW.xz:n.x>n.z?vW.zy:vW.xy)*.13);float l=dot(c,vec3(.4)),k=1.-smoothstep(30.,170.,fogDepth);
-        c*=mix(1.,n.y>.62?.42+1.16*e.r:.3+1.6*e.b,k*(1.-min(.8,l)));${wall}${gravel}diffuseColor.rgb=c;}`).replace('#include <fog_fragment>', HAZE);
+      sh.fragmentShader = 'uniform sampler2D uT;uniform sampler2D uM;varying vec3 vW;varying float vV;varying vec2 vP;\n' + LIT(sh.fragmentShader).replace('#include <map_fragment>', `{vec3 c=texture2D(uM,vP).rgb;c*=c;vec3 n=abs(normalize(cross(dFdx(vW),dFdy(vW))));vec4 e=texture2D(uT,(n.y>.62?vW.xz:n.x>n.z?vW.zy:vW.xy)*.13);float l=dot(c,vec3(.4)),k=1.-smoothstep(30.,170.,fogDepth);
+        c*=mix(1.,n.y>.62?.42+1.16*e.r:${name==='mesa'?'1.':'.3+1.6*e.b'},k*(1.-min(.8,l)));${wall}${gravel}diffuseColor.rgb=c*diffuse;}`).replace('#include <fog_fragment>', HAZE);
     }; return m;
   }
   /** Loose rocks and small things: their own paint, worked out from where they stand. */
   function stone(name, tex, paint) {
     const m = new X.MeshLambertMaterial({ side: X.DoubleSide }); m.customProgramCacheKey = () => 'valley-' + name;
     m.onBeforeCompile = (sh) => { sh.uniforms.uT = { value: tex }; sh.vertexShader = 'varying vec3 vW;varying vec3 vG;varying float vV;\n' + sh.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\n#ifdef USE_INSTANCING\nmat4 gm=modelMatrix*instanceMatrix;\n#else\nmat4 gm=modelMatrix;\n#endif\nvW=(gm*vec4(transformed,1.)).xyz;vG=normalize(mat3(gm)*normal);vV=uv.x;');
-      sh.fragmentShader = 'uniform sampler2D uT;varying vec3 vW;varying vec3 vG;varying float vV;\n' + sh.fragmentShader.replace('#include <map_fragment>', `{vec3 W=vW,n=normalize(vG),c;float V=vV;\n${paint}\ndiffuseColor.rgb=c;}`).replace('#include <fog_fragment>', HAZE); }; return m;
+      sh.fragmentShader = 'uniform sampler2D uT;varying vec3 vW;varying vec3 vG;varying float vV;\n' + LIT(sh.fragmentShader).replace('#include <map_fragment>', `{vec3 W=vW,n=normalize(vG),c;float V=vV;\n${paint}\ndiffuseColor.rgb=c*diffuse;}`).replace('#include <fog_fragment>', HAZE); }; return m;
   }
   // Steep faces are painted from the side, so the picture is never pulled out of shape.
   const SIDE = (name, k) => `vec3 ${name}w=abs(n);${name}w=${name}w*${name}w;float ${name}=texture2D(uT,W.zy*${k}).b*${name}w.x/(${name}w.x+${name}w.z+.001)+texture2D(uT,W.xy*${k}).b*${name}w.z/(${name}w.x+${name}w.z+.001);`;
@@ -131,15 +132,20 @@
     const I = new Uint32Array(n * n * 6); for (let j = 0, p = 0; j < n; j++) for (let i = 0; i < n; i++, p += 6) { const a = j * (n + 1) + i, b = a + n + 1; if ((i + j) & 1) { I[p] = a; I[p + 1] = b; I[p + 2] = a + 1; I[p + 3] = a + 1; I[p + 4] = b; I[p + 5] = b + 1; } else { I[p] = a; I[p + 1] = b; I[p + 2] = b + 1; I[p + 3] = a; I[p + 4] = b + 1; I[p + 5] = a + 1; } }
     const g = new X.BufferGeometry(); g.setAttribute('position', new X.BufferAttribute(V, 3)); g.setAttribute('uv', new X.BufferAttribute(new Float32Array((n + 1) * (n + 1) * 2), 2)); g.setIndex(new X.BufferAttribute(I, 1)); g.computeVertexNormals(); const m = new X.Mesh(g, mat || undefined); S.add(m);
     // Painted and lit as the land really is; only then pushed down where the finer land beside the road covers it.
-    m.sink = () => { for (let k = 0; k < Y.length; k++) V[k * 3 + 1] -= Y[k]; g.attributes.position.needsUpdate = true; }; return m;
+    // Then it is cut into tiles, so what lies behind you or off to the side is not drawn, and it is drawn after everything that may hide it.
+    m.finish = (mat) => { for (let k = 0; k < Y.length; k++) V[k * 3 + 1] -= Y[k]; g.attributes.position.needsUpdate = true; S.remove(m); const T1 = 6, w = Math.ceil(n / T1), box = new X.Box3(), v3 = new X.Vector3();
+      for (let tj = 0; tj < T1; tj++) for (let ti = 0; ti < T1; ti++) { const out = []; box.makeEmpty(); for (let j = tj * w; j < Math.min(n, (tj + 1) * w); j++) for (let i = ti * w; i < Math.min(n, (ti + 1) * w); i++) { const p = (j * n + i) * 6; for (let q = 0; q < 6; q++) { const a = I[p + q]; out.push(a); box.expandByPoint(v3.set(V[a * 3], V[a * 3 + 1], V[a * 3 + 2])); } }
+        const t = new X.BufferGeometry(); for (const k in g.attributes) t.setAttribute(k, g.attributes[k]); t.setIndex(new X.BufferAttribute(new Uint32Array(out), 1)); t.boundingSphere = box.getBoundingSphere(new X.Sphere()); const o = dim(new X.Mesh(t, mat)); o.renderOrder = 2; if (!ti && !tj) t.addEventListener('dispose', () => g.dispose()); S.add(o); } }; return m;
   }
   /** Rows across the road, from fn(i, side) => [[offset, height above the road, edge 0..1, pushed down by], ...]. `crisp` keeps the corners between the columns sharp. */
   function rows(i0, i1, side, fn, mat, crisp) {
     const V = [], U = [], I = [], Z = []; let c = 0; const R = i1 - i0;
     for (let k = 0; k <= R; k++) { const i = ((i0 + k) % N + N) % N, r = fn(i, side), d = D[i], p = P[i]; const put = ([o, y, e, z]) => { const w = o * side; Z.push(z || 0); V.push(p.x + d.z * w, p.y + y, p.z - d.x * w); U.push(e || 0, 0); }; c = r.length; if (crisp) for (let j = 0; j < c - 1; j++) { put(r[j]); put(r[j + 1]); } else r.forEach(put); }
     const add = (a, b, w) => (side > 0 ? I.push(a, a + w, b, b, a + w, b + w) : I.push(a, b, a + w, b, b + w, a + w)); if (crisp) { const w = (c - 1) * 2; for (let k = 0; k < R; k++) for (let j = 0; j < c - 1; j++) add(k * w + j * 2, k * w + j * 2 + 1, w); } else for (let k = 0; k < R; k++) for (let j = 0; j < c - 1; j++) add(k * c + j, k * c + j + 1, c);
-    const g = new X.BufferGeometry(); g.setAttribute('position', new X.Float32BufferAttribute(V, 3)); g.setAttribute('uv', new X.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); const a = g.attributes.position; Z.forEach((z, k) => z && a.setY(k, a.getY(k) - z)); const m = new X.Mesh(g, mat); m.receiveShadow = true; S.add(m); return m;
+    const g = new X.BufferGeometry(); g.setAttribute('position', new X.Float32BufferAttribute(V, 3)); g.setAttribute('uv', new X.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); const a = g.attributes.position; Z.forEach((z, k) => z && a.setY(k, a.getY(k) - z)); const m = dim(new X.Mesh(g, mat)); m.receiveShadow = true; S.add(m); return m;
   }
+  /** Land, rock and leaves go darker at night, so the headlights have something to do. */
+  const dim = (m) => { if (m.material && m.material.customProgramCacheKey && String(m.material.customProgramCacheKey()).startsWith('valley')) m.onBeforeRender = () => { m.material.color.setScalar(tm === 2 ? .5 : 1); }; return m; };
   /** A shape pulled along the road from sample i0 to i1: prof is a list of corners [offset, height]. */
   function beam(i0, i1, prof, mat, tile = 5) {
     const V = [], U = [], I = [], n = prof.length, along = metre(), L = [0]; for (let j = 1; j < n; j++) L.push(L[j - 1] + Math.hypot(prof[j][0] - prof[j - 1][0], prof[j][1] - prof[j - 1][1]));
@@ -147,12 +153,15 @@
     const w = (n - 1) * 2; for (let k = 0; k < i1 - i0; k++) for (let j = 0; j < n - 1; j++) { const a = k * w + j * 2; I.push(a, a + w, a + 1, a + 1, a + w, a + w + 1); }
     const g = new X.BufferGeometry(); g.setAttribute('position', new X.Float32BufferAttribute(V, 3)); g.setAttribute('uv', new X.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); const m = new X.Mesh(g, mat); m.receiveShadow = true; S.add(m); return m;
   }
-  function many(geo, mat, list, fn) { const im = new X.InstancedMesh(geo, mat, Math.max(1, list.length)), d = new X.Object3D(), c = new X.Color(); im.count = list.length; list.forEach((a, k) => { d.position.set(0, 0, 0); d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1); c.setRGB(1, 1, 1); fn(d, a, k, c); d.updateMatrix(); im.setMatrixAt(k, d.matrix); im.setColorAt(k, c); }); im.raycast = () => {}; im.frustumCulled = false; S.add(im); return im; }
+  function many(geo, mat, list, fn) { const im = new X.InstancedMesh(geo, mat, Math.max(1, list.length)), d = new X.Object3D(), c = new X.Color(); im.count = list.length; dim(im); list.forEach((a, k) => { d.position.set(0, 0, 0); d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1); c.setRGB(1, 1, 1); fn(d, a, k, c); d.updateMatrix(); im.setMatrixAt(k, d.matrix); im.setColorAt(k, c); }); im.raycast = () => {}; im.frustumCulled = false; S.add(im); return im; }
   /** Two flat pictures crossed, lit as if the whole thing faced the sky, so neither side goes black. u0..u1: which part of the picture. */
   function cross(u0, u1) { const V = [], U = [], Q = [], I = []; for (const [a, b] of [[1, 0], [0, 1]]) { const k = V.length / 3; for (const [s, y] of [[-.5, 0], [.5, 0], [.5, 1], [-.5, 1]]) { V.push(s * a, y, s * b); U.push(s < 0 ? u0 : u1, y); Q.push(0, 1, 0); } I.push(k, k + 1, k + 2, k, k + 2, k + 3); }
     const g = new X.BufferGeometry(); g.setAttribute('position', new X.Float32BufferAttribute(V, 3)); g.setAttribute('uv', new X.Float32BufferAttribute(U, 2)); g.setAttribute('normal', new X.Float32BufferAttribute(Q, 3)); g.setIndex(I); return g; }
+  /** Three pictures around a middle, each leaning outwards, so a bush looks full from above too. */
+  function tuft(u0, u1) { const V = [], U = [], Q = [], I = []; for (let j = 0; j < 3; j++) { const a = j * TAU / 3, c = Math.cos(a), s = Math.sin(a), k = V.length / 3; for (const [w, y] of [[-.5, 0], [.5, 0], [.5, 1], [-.5, 1]]) { const o = -.12 + y * .46; V.push(w * c - o * s, y * .9, w * s + o * c); U.push(w < 0 ? u0 : u1, y); Q.push(0, 1, 0); } I.push(k, k + 1, k + 2, k, k + 2, k + 3); }
+    const g = new X.BufferGeometry(); g.setAttribute('position', new X.Float32BufferAttribute(V, 3)); g.setAttribute('uv', new X.Float32BufferAttribute(U, 2)); g.setAttribute('normal', new X.Float32BufferAttribute(Q, 3)); g.setIndex(I); return g; }
   /** Leaves: lit from both sides alike, and fading into the haze as slowly as the hills behind them. */
-  function leaves(map) { const m = new X.MeshLambertMaterial({ map, alphaTest: .42, side: X.DoubleSide }); m.customProgramCacheKey = () => 'valley-leaves'; m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('( gl_FrontFacing ) ? vLightFront : vLightBack', 'vLightFront').replace('( gl_FrontFacing ) ? vIndirectFront : vIndirectBack', 'vIndirectFront').replace('#include <fog_fragment>', HAZE); }; return m; }
+  function leaves(map) { const m = new X.MeshLambertMaterial({ map, alphaTest: .42, side: X.DoubleSide }); m.customProgramCacheKey = () => 'valley-leaves'; m.onBeforeCompile = (sh) => { sh.fragmentShader = LIT(sh.fragmentShader).replace('#include <fog_fragment>', HAZE); }; return m; }
 
   // ------------------------------------------------------------------ Alpine Switchbacks
   const TUN = [.6, .705], BR = [.722, .858], DROP = 30;                      // the tunnel (stunts.js), the bridge, and how high it stands
@@ -171,8 +180,8 @@
       if (inTun(u)) h = Math.max(h, mix(P[q.i].y + 12.6 + (vn(x * .09, z * .09) - .3) * 3, h, sm((d - 17) / 40)));
       return h;
     };
-    const land = sheetFar(H, null, gfx < 1 ? 120 : 176, 330, 1350, cx, cz, (q) => inTun(uOf(q.i)) && q.d < 21 ? 26 : 9 * (1 - sm((q.d - 45) / 11)));
-    const map = bake(land.geometry, tex, ALP, [1024, 1536, 2048][gfx] || 1024, L); again = () => ground('alp', tex, map, L, ALPG, ALPW); land.material = skin = again(); land.sink();
+    const land = sheetFar(H, null, [108, 144, 180][gfx] || 144, 330, 1350, cx, cz, (q) => inTun(uOf(q.i)) && q.d < 21 ? 26 : 9 * (1 - sm((q.d - 45) / 11)));
+    const map = bake(land.geometry, tex, ALP, [1024, 1536, 2048][gfx] || 1024, L); again = () => ground('alp', tex, map, L, ALPG, ALPW); skin = again(); land.finish(skin);
     // Next to the road the land follows it exactly; further out it is the same land as the big sheet, which lies just under it there.
     const cols = [16, 20.5, 26, 33, 42, 52, 62];
     for (const s of [-1, 1]) rows(0, N, s, (i) => { const u = uOf(i), t = inTun(u), b = low[i]; const out = [[10.4, -.04 - b, b > 1 ? 0 : 1], [12.35, -.07 - b, b > 1 ? 0 : 1], [12.55, t ? 12.2 : -.1 - b, t || b > 1 ? 0 : .8]]; for (const o of cols) { const w = o * s, x = P[i].x + D[i].z * w, z = P[i].z - D[i].x * w; const h = H(x, z); out.push([o, h - P[i].y, 0, (o > 60 ? 3 : 0) + clamp((o - q0.d - .5) * .4, 0, 5)]); } return out; }, skin);   // past the middle between two stretches of road it dives under the other one's land
@@ -205,8 +214,77 @@
     const B = []; for (let k = 0; B.length < 150 && k < 1500; k++) { const i = rnd() * N | 0, o = (rnd() < .5 ? -1 : 1) * vary(14.5, 60), x = P[i].x + D[i].z * o, z = P[i].z - D[i].x * o, h = H(x, z); if (q0.d < 14.4 || inTun(uOf(q0.i)) && q0.d < 24 || Math.abs(x) < 36 && Math.abs(z) < 120) continue; if (Math.hypot(H(x + 3, z) - h, H(x, z + 3) - h) > 2.4) continue; B.push([x, h, z]); }
     many(new X.DodecahedronGeometry(1, 0), stone('alprock', tex, 'float r=texture2D(uT,vec2(W.x+W.z,W.y)*.09).b,g=texture2D(uT,W.xz*.07).a;c=mix(vec3(.08,.085,.09),vec3(.34,.34,.33),r);c=mix(c,vec3(.09,.13,.035),smoothstep(.5,.85,n.y)*smoothstep(.4,.6,g)*.8);c=mix(c,vec3(.74,.79,.86),smoothstep(40.,52.,W.y)*smoothstep(.35,.7,n.y));'), B, (d, [x, y, z]) => { const s = vary(.5, 1.5) * (rnd() < .16 ? 2.4 : 1); d.position.set(x, y + s * .1, z); d.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3); d.scale.set(s * vary(.9, 1.5), s * .8, s); });
   }
+  // ------------------------------------------------------------------ Mesa Speedway (and the Grand Prix, which runs on a wider, longer version of it)
+  function mesTex() {
+    if (mesT) return mesT; const S0 = 256, bands = []; for (let k = 0; k < 256;) { const w = 3 + (hash(k, 5) * 15 | 0), v = .16 + .8 * hash(k, 9); for (let j = 0; j < w && k < 256; j++, k++) bands.push(v); }
+    return mesT = four(S0, (u, v) => .5 + .2 * Math.sin((v * 22 + 1.3 * vn(u * 6, v * 6, 6)) * TAU) * vn(u * 7, v * 7, 7) + (vn(u * 128, v * 128, 128) - .5) * .5,
+      // Weathered faces: upright cracks, broken here and there by a level one.
+      (u, v) => { const w = vn(u * 8, v * 8, 8), a = vn(u * 46 + w, v * 6, 46), b = vn(u * 7, v * 38 + w * 2, 38); return .16 + .3 * vn(u * 20, v * 34, 340) + .2 * hash(u * 256, v * 256) + .26 * Math.pow(a, .7) + .3 * Math.pow(b, .7); },
+      // Layers of rock, one colour to a layer.
+      (u, v, x, y) => { const j = (y + Math.round(3.4 * Math.sin(u * TAU * 2) + 2.4 * Math.sin(u * TAU * 5 + 1)) + 512) % 256; return bands[j] * .84 + .16 * vn(u * 40, v * 60, 1000); }, cloudy);
+  }
+  // Colours from the layer a place lies in; sand wherever it is flat enough to stay.
+  const LAYER = `vec2 hq=abs(n.x)>abs(n.z)?W.zy:W.xy;float lay=texture2D(uT,vec2((W.x+W.z)*.0016,W.y*.0128)).b,crk=texture2D(uT,hq*.052).g;
+    vec3 rock=mix(vec3(.2,.075,.032),vec3(.46,.225,.095),lay);rock=mix(rock,vec3(.6,.37,.19),smoothstep(.78,.9,lay)*.75);rock*=.36+1.2*crk;`;
+  const MESA = `
+    float big=texture2D(uT,W.xz*.0019).a,mid=texture2D(uT,W.xz*.011+.27).a,g=texture2D(uT,W.xz*.045).r;${LAYER}
+    vec3 sand=mix(vec3(.33,.18,.08),vec3(.5,.305,.15),mid*.8+big*.3)*(.66+.5*g);
+    sand=mix(sand,vec3(.17,.15,.065),smoothstep(.44,.64,big+(mid-.5)*.7)*.62);
+    c=mix(rock,sand,smoothstep(.72,.86,n.y+(mid-.5)*.12));
+    c*=1.+.7*max(0.,-dot(n,vec3(-.68,.39,.62)));`;
+  const MESAG = 'c=mix(c,vec3(.36,.235,.135)*(.6+.8*e.r),smoothstep(.35,.95,vV+(e.a-.5)*.5)*.8);', MESAW = 'float lay=texture2D(uT,vec2((vW.x+vW.z)*.0016,vW.y*.0128)).b;vec3 rk=mix(vec3(.2,.075,.032),vec3(.46,.225,.095),lay);rk=mix(rk,vec3(.6,.37,.19),smoothstep(.78,.9,lay)*.75);c=mix(c,rk*(.36+1.2*e.g),k*(1.-smoothstep(.45,.66,n.y)));';
+  const CLIFF = `n=n.y<0.?-n:n;float mid=texture2D(uT,W.xz*.011+.27).a,g=texture2D(uT,W.xz*.13).r;${LAYER}
+    vec3 sand=mix(vec3(.33,.18,.08),vec3(.5,.305,.15),mid*.8+.15)*(.46+.95*g);sand=mix(sand,vec3(.36,.235,.135)*(.6+.8*g),smoothstep(.35,.95,V)*.8);
+    c=mix(rock,sand,smoothstep(.6,.86,n.y+(crk-.5)*.35));c*=1.+.7*max(0.,-dot(normalize(vG),vec3(-.68,.39,.62)));`;
+  /** Scrub for the same crossed pictures: a grey-green bush, a tuft of dry grass, and a cactus. */
+  const scrub = () => pic(768, 256, (g) => {
+    for (let k = 0; k < 420; k++) { const a = -Math.PI * rnd(), l = 60 + rnd() * 62, x = 128 + Math.cos(a) * l, y = 250 + Math.sin(a) * l * .95, up = -Math.sin(a); g.strokeStyle = `hsl(${58 + rnd() * 24},${13 + rnd() * 14}%,${14 + 15 * up + rnd() * 13}%)`; g.lineWidth = 1.6 + rnd() * 2; g.beginPath(); g.moveTo(128 + (rnd() - .5) * 34, 252); g.quadraticCurveTo(128 + Math.cos(a) * l * .4, 250 - l * .6 * up - 6, x, y); g.stroke(); for (let j = 0; j < 4; j++) { g.fillStyle = `hsl(${60 + rnd() * 26},${14 + rnd() * 14}%,${20 + 16 * up + rnd() * 14}%)`; g.fillRect(x - 6 + rnd() * 12, y - 5 + rnd() * 10, 4, 3.4); } }
+    for (let k = 0; k < 170; k++) { const a = (rnd() - .5) * 1.7, l = 90 + rnd() * 120; g.strokeStyle = `hsl(${36 + rnd() * 12},${30 + rnd() * 16}%,${30 + rnd() * 26}%)`; g.lineWidth = 1.5 + rnd() * 1.6; g.beginPath(); g.moveTo(384 + (rnd() - .5) * 30, 254); g.quadraticCurveTo(384 + Math.sin(a) * l * .3, 254 - l * .7, 384 + Math.sin(a) * l, 254 - Math.cos(a) * l * .9); g.stroke(); }
+    const arm = (x, y, w, h) => { const q = g.createLinearGradient(x, 0, x + w, 0); q.addColorStop(0, '#5f7a42'); q.addColorStop(.35, '#4a6536'); q.addColorStop(1, '#1f3018'); g.fillStyle = q; g.beginPath(); g.moveTo(x, y + h); g.lineTo(x, y + w / 2); g.arc(x + w / 2, y + w / 2, w / 2, Math.PI, 0); g.lineTo(x + w, y + h); g.fill(); g.fillStyle = 'rgba(12,20,8,.4)'; for (let k = 1; k < 5; k++) g.fillRect(x + w * k / 5, y + w * .3, 1.6, h - w * .3); };
+    arm(624, 14, 32, 242); arm(584, 78, 20, 72); arm(676, 54, 20, 82); g.fillStyle = '#3b5230'; g.fillRect(590, 138, 40, 16); g.fillStyle = '#2a3d20'; g.fillRect(652, 124, 38, 16);
+  });
+  function mesa(def) {
+    seed = 23; const tex = mesTex(), m1 = metre(), DEEP = 25; roadIn(null); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const p of P) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); }
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, half = Math.max(x1 - x0, z1 - z0) / 2 + 130, L = new X.Vector4(cx, cz, half, half + 1000);
+    // What stands beside the road, stretch by stretch: rock on both sides, rock on one and a drop on the other, or open sand. Clear of the start, the loop and the ramps.
+    const wall = [new Float32Array(N), new Float32Array(N)], drop = [new Float32Array(N), new Float32Array(N)], free = [[0, 215, 215]]; for (const s of def.sites || [{ k: 'loop', u: .46 }, { k: 'jump', u: .7 }]) free.push([s.u * len, s.k === 'loop' ? 95 : 110, s.k === 'loop' ? 95 : 75]);
+    const clear = (m) => free.some(([a, b, c]) => { const d = ((m - a) % len + len * 1.5) % len - len / 2; return d > -b && d < c; }), plan = []; let last = -1;
+    for (let m = 0; m < len;) { const l = vary(150, 290); let k = rnd() * 5 | 0; if (k === last) k = (k + 1) % 5; last = k; plan.push([m, k]); m += l; }
+    const kind = (m) => { let k = 0; for (const p of plan) if (p[0] <= m) k = p[1]; return k; };                       // 0, 1: a cutting; 2: rock left; 3: rock right; 4: open sand on the left, rock on the right
+    for (let k = 0; k < N; k++) { const i = (L0 + k) % N, m = k * m1; if (clear(m)) continue; const t = kind(m); wall[1][i] = t !== 3 && t !== 4 ? 1 : 0; wall[0][i] = t !== 2 ? 1 : 0; drop[1][i] = t === 3 ? 1 : 0; drop[0][i] = t === 2 ? 1 : 0; }
+    const soften = (A) => { const w = Math.max(2, Math.round(26 / m1)), B = A.slice(); for (let i = 0; i < N; i++) { let t = 0; for (let j = -w; j <= w; j++) t += B[(i + j + N) % N]; A[i] = sm(t / (2 * w + 1)); } }; [...wall, ...drop].forEach(soften);
+    const tall = [], foot = []; for (const s of [0, 1]) { tall.push(new Float32Array(N)); foot.push(new Float32Array(N)); for (let i = 0; i < N; i++) { const x = P[i].x + s * 900, z = P[i].z; tall[s][i] = 15 + 17 * vn(x * .011, z * .011) + 4 * vn(x * .05, z * .05); foot[s][i] = HW + 3.7 + 3.2 * vn(x * .024, z * .024 + 9) + 1.7 * vn(x * .1, z * .1); } }
+    const G = (x, z, d) => { const p = fbm(x * .0026 + 4.2, z * .0026 + 1.7, 4), far = sm((d - 125) / 130), step = 34 * sm((p - .5) / .028) + 34 * sm((p - .565) / .026) + 40 * sm((p - .63) / .026); return -7 + (fbm(x * .009, z * .009, 3) - .4) * 13 + far * (step * (1 + .9 * sm((d - 350) / 500)) + (vn(x * .03, z * .03) - .5) * 5); };
+    const side = (q) => q.o > 0 ? 1 : 0, fall = (d) => .1 * sm((d - HW - 2.6) / 2) + .9 * sm((d - HW - 4) / 8);
+    /** The land without the rock right beside the road. */
+    const bare = (x, z, q) => { const s = side(q), i = q.i, w = wall[s][i], f = drop[s][i], away = clamp((q.d - HW - 3) / 22, 0, 1) * (1 - f * sm((17 - Math.abs(q.d - HW - 46)) / 8)); return q.y - .08 - DEEP * f * fall(q.d) + away * ((fbm(x * .03, z * .03, 3) - .38) * mix(15, 3, Math.max(w, f)) + (vn(x * .13, z * .13) - .5) * 1.1); };
+    const H = (x, z) => { const q = road(x, z), d = q.d; if (d > 178) return G(x, z, d); const s = side(q), top = wall[s][q.i] * tall[s][q.i] * sm((d - foot[s][q.i]) / 7); return mix(bare(x, z, q) + top, G(x, z, d), sm((d - HW - 57) / 74)); };
+    const land = sheetFar(H, null, [108, 144, 180][gfx] || 144, half, half + 1000, cx, cz, (q) => q.d < HW + 14 ? 30 : 9 * (1 - sm((q.d - HW - 57) / 11)));
+    const map = bake(land.geometry, tex, MESA, [1024, 1536, 2048][gfx] || 1024, L), gm = ground('mesa', tex, map, L, MESAG, MESAW); land.finish(gm);
+    // The rock beside the road: three steps, each with a ledge, never quite straight. Then the land behind it.
+    const cm = stone('cliff', tex, CLIFF), J = (i, k, a) => (hash(i, k) - .5) * a, up = [0, 0, .02, .06, .3, .35, .65, .7, .985, 1.01], outs = [HW + 14, HW + 22, HW + 31, HW + 39, HW + 53, HW + 60, HW + 72];
+    for (const s of [-1, 1]) {
+      const k = s > 0 ? 1 : 0, wv = wall[k], hv = tall[k], fv = foot[k], at = (i, o) => { const x = P[i].x + D[i].z * o * s, z = P[i].z - D[i].x * o * s; return [x, z]; };
+      const face = (i) => { const w = wv[i], h = hv[i] * w, b = fv[i], e = [HW - .1, HW + 2.2, b - 1.4, b, b + .5 + J(i, 1, .5), b + 2.6 + J(i, 2, 1.4), b + 3.1 + J(i, 3, .7), b + 5.6 + J(i, 4, 1.5), b + 6.2 + J(i, 5, .8), b + 10]; return e.map((o, j) => { const [x, z] = at(i, o), q = road(x, z); return [o, (j < 2 ? -.05 - j * .03 : bare(x, z, q) - P[i].y) + h * up[j] + (j > 3 && j < 9 ? J(i, j + 9, 1) * w : 0), j < 2 ? 1 : 0]; }); };
+      rows(0, N, s, face, cm, true); rows(0, N, s, (i) => { const f = face(i)[9]; return [[f[0], f[1], 0], ...outs.map((o, j) => { o = Math.max(o, f[0] + 2 + j * 3); const [x, z] = at(i, o), h = H(x, z); return [o, h - P[i].y, 0, (o > HW + 65 ? 3 : 0) + clamp((o - q0.d - .5) * .4, 0, 5)]; })]; }, gm);
+    }
+    // Far below, another road, out of one tunnel and into the next.
+    const PT = [];
+    const lane = new X.MeshLambertMaterial({ side: X.DoubleSide, map: pic(64, 256, (g) => { g.fillStyle = '#5f554b'; g.fillRect(0, 0, 64, 256); for (let k = 0; k < 900; k++) { g.fillStyle = `rgba(${rnd() < .5 ? '30,24,18' : '190,160,120'},${rnd() * .25})`; g.fillRect(rnd() * 64, rnd() * 256, 2, 2); } g.fillStyle = '#d9cdb8'; g.fillRect(4, 0, 2, 256); g.fillRect(58, 0, 2, 256); g.fillRect(31, 30, 2, 110); }, true) });
+    for (const s of [-1, 1]) for (let i = 0, f = drop[s > 0 ? 1 : 0]; i < N; i++) if (f[i] > .55 && f[(i + N - 1) % N] <= .55) { let j = i; while (f[j % N] > .55 && j < i + N) j++; const o = HW + 42; if (j - i > 8) { for (const [a, e] of [[i, 1], [j - 1, -1]]) { let t = a; while (f[(t + N) % N] < .95 && t >= i && t < j) t += e; const q = (t + N) % N; PT.push([P[q].x + D[q].z * s * (o + 4), P[q].y - DEEP + .4, P[q].z - D[q].x * s * (o + 4), Math.atan2(D[q].x * e, D[q].z * e)]); } const m = beam(i, j, [[s * o, .5 - DEEP], [s * (o + 8), .5 - DEEP]], lane, 14), u = m.geometry.attributes.uv; for (let k = 0; k < u.count; k++) u.setXY(k, u.getY(k) > 0 ? 1 : 0, u.getX(k)); } }
+    const mouth = (d, [x, y, z, a]) => { d.position.set(x, y, z); d.rotation.y = a; }, hole = new X.Shape(); hole.moveTo(-9, -3); hole.lineTo(9, -3); hole.lineTo(9, 9); hole.lineTo(-9, 9); { const h = new X.Path(); h.moveTo(-5, -2); h.lineTo(-5, 3); h.absarc(0, 3, 5, Math.PI, 0, true); h.lineTo(5, -2); hole.holes.push(h); }
+    many(new X.ExtrudeGeometry(hole, { depth: 3, bevelEnabled: false, curveSegments: 6 }), new X.MeshLambertMaterial({ color: 0xa8937a }), PT, mouth); many(new X.PlaneGeometry(16, 11).translate(0, 3, .3), new X.MeshBasicMaterial({ color: 0x0c0906 }), PT, mouth);
+    // Boulders at the foot of the rock, scrub everywhere, a cactus here and there.
+    const B = [], V = [[], [], []], put = (n, o0, o1, f) => { for (let k = 0, c = 0; c < n && k < n * 6; k++) { const i = rnd() * N | 0, s = rnd() < .5 ? -1 : 1, o = o0 + (o1 - o0) * Math.pow(rnd(), 1.4), x = P[i].x + D[i].z * o * s, z = P[i].z - D[i].x * o * s, h = H(x, z), q = q0, w = wall[side(q)][q.i], b = foot[side(q)][q.i]; if (q.d < HW + 3.2 || w > .05 && q.d > b - 1 && q.d < b + 11 || Math.abs(x) < 40 && Math.abs(z) < 130 || w <= .05 && drop[side(q)][q.i] > .05 && q.d < HW + 13) continue; const d = q.d, i2 = q.i; const e = Math.hypot(H(x + 3, z) - h, H(x, z + 3) - h) / 3; if (e > .8) continue; if (Math.abs(d - HW - 46) < 6 && drop[o * s > 0 ? 1 : 0][i2] > .3) continue; f(x, h, z); c++; } };
+    put(gfx < 1 ? 900 : 2600, HW + 3.4, 120, (x, y, z) => V[rnd() < .66 ? 0 : 1].push([x, y, z, vary(.55, 1.45) * (rnd() < .12 ? 1.6 : 1)])); put(70, HW + 5, 130, (x, y, z) => V[2].push([x, y, z, vary(3.4, 6.4)])); put(230, HW + 3.6, 90, (x, y, z) => B.push([x, y, z]));
+    const lf = leaves(scrub()); V.forEach((l, k) => many(k < 2 ? tuft(k / 3, (k + 1) / 3) : cross(k / 3, (k + 1) / 3), lf, l, (d, [x, y, z, h], j, c) => { d.position.set(x, y - .08, z); d.rotation.y = j * 2.4; d.scale.set(h * (k === 2 ? 1 : 1.25), h, h * (k === 2 ? 1 : 1.25)); const v = .75 + .5 * rnd(); c.setRGB(v * 1.04, v, v * .92); }));
+    many(new X.DodecahedronGeometry(1, 0), cm, B, (d, [x, y, z]) => { const s = vary(.35, 1.3) * (rnd() < .14 ? 2.6 : 1); d.position.set(x, y + s * .15, z); d.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3); d.scale.set(s * vary(.9, 1.6), s * .8, s); });
+  }
+
   const A = MAPS[2]; A.fog = [0xc3d5e6, 0xb9a8b8, 0x101a2a];
   A.build = function () { MAPKIT.common({ ground: alpine }); };
+  MAPS[1].fog = [0xe9cfa4, 0xd9935c, 0x15131a]; MAPS[1].hor = [.93, .8, .58, .92];                    // golden dust low in the air
+  MAPS[1].build = function () { MAPKIT.common({ dust: 0xfff0de, ground: () => mesa(this) }); };
 
   window.VALLEY = { /** The mountain's own colour, for the piece of it over the tunnel (stunts.js). */ skin: () => again && again() };
 })();
