@@ -33,7 +33,7 @@
 #pm .pl small{opacity:.65}
 #pm .tag2{font-size:10px;padding:2px 6px;border-radius:5px;background:#fff;color:#0b1220;font-weight:800;margin-left:auto}
 #pm .err{color:#ff8a7a;font-size:13px;min-height:18px;margin-top:10px}
-#pm .seg{display:inline-flex;border-radius:9px;overflow:hidden;border:1px solid #ffffff30}
+#pm .seg{display:inline-flex;flex-wrap:wrap;border-radius:9px;overflow:hidden;border:1px solid #ffffff30}
 #pm .seg button{border:0;border-radius:0;background:#ffffff08;color:#fff}
 #pm .seg button.on{background:#fff;color:#0b1220}
 #pm .big{font:900 54px Inter,system-ui,sans-serif;letter-spacing:.06em;margin:4px 0 8px}
@@ -47,14 +47,14 @@
 
   // ---------------------------------------------------------------- state
   const M = { ws: null, id: null, key: null, back: null, unsent: [], room: null, offset: 0, rtt: 1e9, screen: 'home', err: '', active: false, starting: false,
-    members: [], meIdx: 0, net: new Map(), ai: [], fins: new Map(), result: null, saved: null, sendT: 0, wasDone: false, outcome: null };
+    members: [], meIdx: 0, net: new Map(), ai: [], fins: new Map(), ko: new Map(), result: null, saved: null, sendT: 0, wasDone: false, outcome: null };
   const carName = (id) => (typeof CN !== 'undefined' && CN[id]) || id;
   const mapName = (i) => (typeof MAPS !== 'undefined' && MAPS[i] && MAPS[i].n) || 'Coastline';
   const myName = () => store.get('apex-name') || 'DRIVER';
   const currentMap = () => +(store.get('apex-map') || 0);
   const arenas = () => (window.ARENAS && window.ARENAS.LIST) || [{ n: 'Apex Arena', d: '' }], arenaOf = (i) => arenas()[(i | 0) % arenas().length];
   const isBattle = (m) => m === 'battle' || m === 'teambattle';
-  const MODE = { versus: 'VERSUS', team: 'TEAM', battle: 'BATTLE', teambattle: 'TEAM BATTLE' }, modeName = (m) => MODE[m] || 'VERSUS';
+  const MODE = { versus: 'VERSUS', team: 'TEAM', battle: 'BATTLE', teambattle: 'TEAM BATTLE', gunrace: 'GUN RACE', cashrun: 'CASH RUN' }, isCash = () => !!M.room && M.room.mode === 'cashrun', isGun = () => !!M.room && M.room.mode === 'gunrace', modeName = (m) => MODE[m] || 'VERSUS';
 
   // ---------------------------------------------------------------- connection
   // The server may ask us to move to a new connection (hosts limit how long one lives), and phones drop
@@ -145,8 +145,8 @@
         draw(); break;
       case 'start': begin(m); break;
       case 's': onState(m); break;
-      case 'e': if (m.d && m.d.k === 'look') { gotLook(m.id, m.d); break; } if (window.arena && window.arena.onNet) window.arena.onNet(m.d); break;
-      case 'fin': M.fins.set(m.id, { time: m.time, place: m.place }); if (!(M.battle && M.room && M.room.mode === 'teambattle')) checkOutcome(); break;
+      case 'e': if (m.d && m.d.k === 'look') { gotLook(m.id, m.d); break; } if (m.d && isGun()) { if (M.active && window.gunRace) gunRace.heard(m.id, m.d); break; } if (m.d && isCash()) { if (M.active) cashRun.heard(m.id, m.d); break; } if (window.arena && window.arena.onNet) window.arena.onNet(m.d); break;
+      case 'fin': M.fins.set(m.id, { time: m.time, place: m.place, score: +m.score || 0 }); if (!(M.battle && M.room && M.room.mode === 'teambattle')) checkOutcome(); break;
       case 'result': if (APP && M.room) { M.room.racing = false; APP.room(M.room); } M.result = m.result; if (!M.battle) checkOutcome(true); break;
       case 'left': { if (M.battle && window.arena) window.arena.onNet({ k: 'gone', key: m.id }); const n = M.net.get(m.id); if (n) n.gone = true; if (n && n.b) { n.b.g.visible = false; n.b.p = -1e9; n.b.g.position.set(1e5, -500, 1e5); } if (M.active) toast(`${(n && n.name) || 'Your friend'} left the match.`); break; }
     }
@@ -177,6 +177,8 @@
         nearE,
         E('div', { class: 'row' }, [
           E('div', { class: 'card' }, [E('b', { text: 'VERSUS' }), E('p', { text: 'You against your friend. First across the line takes it.' }), E('button', { text: 'Create versus match', on: { click: mk('versus') } })]),
+          E('div', { class: 'card' }, [E('b', { text: 'GUN RACE' }), E('p', { text: 'A race with guns on the cars. Shoot your friend to slow them down, and grab the boxes for bullets and armour. First across the line takes it.' }), E('button', { text: 'Create gun race', on: { click: mk('gunrace') } })]),
+          E('div', { class: 'card' }, [E('b', { text: 'CASH RUN' }), E('p', { text: 'Grab the cash on the road and bank it in the green lanes. Slow down there to bank it all, and watch your back: a friend who hits you from behind takes half. Most money banked wins.' }), E('button', { text: 'Create cash run', on: { click: mk('cashrun') } })]),
           E('div', { class: 'card' }, [E('b', { text: 'TEAM' }), E('p', { text: 'You and your friend against the rivals. If either of you wins, you both win. If a rival wins, you both lose.' }), E('button', { text: 'Create team match', on: { click: mk('team') } })]),
           E('div', { class: 'card' }, [E('b', { text: 'BATTLE', style: 'color:#fff' }), E('p', { text: 'Stadium Battle with your friends: weapons, special skills, three minutes, most knockouts wins. Rivals fill the arena to six cars.' }), E('button', { text: 'Create battle', on: { click: mk('battle') } })]),
           E('div', { class: 'card' }, [E('b', { text: 'TEAM BATTLE', style: 'color:#4dd8ff' }), E('p', { text: 'You and your friends on one team in the arena, with AI allies to make it three, against the rivals. No friendly fire. Most team knockouts wins.' }), E('button', { text: 'Create team battle', on: { click: mk('teambattle') } })]),
@@ -197,8 +199,8 @@
     const players = r.players.map((p) => E('div', { class: 'pl', html: `<b>${esc(p.name)}</b> <small>${esc(carName(p.car))}</small>${REP.pill(p.rep)}${p.id === M.id ? ' <small>(you)</small>' : ''}${p.off ? ' <small>reconnecting…</small>' : ''}${p.id === r.host ? '<span class="tag2">HOST</span>' : ''}` }));
     const nMaps = isBattle(r.mode) ? arenas().length : (typeof MAPS !== 'undefined' && MAPS.length) || 1;
     box.append(
-      E('h2', { text: r.mode === 'teambattle' ? 'TEAM BATTLE' : isBattle(r.mode) ? 'STADIUM BATTLE' : r.mode === 'team' ? 'TEAM MATCH' : 'VERSUS MATCH' }),
-      E('div', { class: 'sub', text: r.mode === 'teambattle' ? `Your team: ${r.players.length} of you${r.players.length < 3 ? ` and ${3 - r.players.length} AI ${3 - r.players.length > 1 ? 'allies' : 'ally'}` : ''}, against ${6 - Math.max(3, r.players.length)} rivals. No friendly fire, most team knockouts wins.` : isBattle(r.mode) ? `You and your friends in the arena with ${Math.max(0, 6 - r.players.length)} rivals. Three minutes, most knockouts wins. Each of you brings your car's special skill.` : r.mode === 'team' ? `You and your friends against ${Math.max(1, 6 - r.players.length)} rivals. Any of you wins, the team wins. A rival wins, the team loses.` : 'Head to head. First across the line wins.' }),
+      E('h2', { text: r.mode === 'teambattle' ? 'TEAM BATTLE' : isBattle(r.mode) ? 'STADIUM BATTLE' : r.mode === 'team' ? 'TEAM MATCH' : r.mode === 'gunrace' ? 'GUN RACE' : r.mode === 'cashrun' ? 'CASH RUN' : 'VERSUS MATCH' }),
+      E('div', { class: 'sub', text: r.mode === 'teambattle' ? `Your team: ${r.players.length} of you${r.players.length < 3 ? ` and ${3 - r.players.length} AI ${3 - r.players.length > 1 ? 'allies' : 'ally'}` : ''}, against ${6 - Math.max(3, r.players.length)} rivals. No friendly fire, most team knockouts wins.` : isBattle(r.mode) ? `You and your friends in the arena with ${Math.max(0, 6 - r.players.length)} rivals. Three minutes, most knockouts wins. Each of you brings your car's special skill.` : r.mode === 'team' ? `You and your friends against ${Math.max(1, 6 - r.players.length)} rivals. Any of you wins, the team wins. A rival wins, the team loses.` : r.mode === 'gunrace' ? 'Guns on every car. Empty armour costs three seconds. First across the line wins.' : r.mode === 'cashrun' ? 'Most money banked wins, not the fastest car. Money still in your car at the finish is lost.' : 'Head to head. First across the line wins.' }),
       LAN() ? E('div', { class: 'card', style: 'margin-bottom:14px;border-color:#4dd8ff66' }, [E('b', { text: host ? 'YOUR MATCH IS OPEN' : 'CONNECTED' }), E('p', { text: host ? 'Your friend joins your WiFi or hotspot, opens Play with a Friend and taps Join next to your name. No code, no internet.' : 'You are connected over WiFi. The host starts the race.', style: 'margin:0' })]) : E('div', { class: 'row', style: 'align-items:center;margin-bottom:14px' }, [
         E('div', { class: 'code', text: r.code }),
         E('div', {}, [E('div', { text: 'Send this code to your friend', style: 'font-size:13px;opacity:.75;margin-bottom:8px' }),
@@ -209,7 +211,7 @@
         E('div', { class: 'card' }, [E('b', { text: `DRIVERS ${r.players.length}/4` }), ...players, r.players.length < 2 ? E('div', { text: 'Waiting for your friend to join…', style: 'opacity:.6;font-size:13px;margin-top:8px' }) : null]),
         E('div', { class: 'card' }, [
           E('b', { text: 'RACE' }),
-          E('div', { style: 'margin:8px 0' }, [host ? seg(r.mode, [['versus', 'Versus'], ['team', 'Team'], ['battle', 'Battle'], ['teambattle', 'Team battle']], (v) => send({ t: 'set', mode: v, map: isBattle(v) === isBattle(r.mode) ? r.map : 0 })) : E('span', { text: modeName(r.mode) })]),
+          E('div', { style: 'margin:8px 0' }, [host ? seg(r.mode, [['versus', 'Versus'], ['gunrace', 'Gun race'], ['cashrun', 'Cash run'], ['team', 'Team'], ['battle', 'Battle'], ['teambattle', 'Team battle']], (v) => send({ t: 'set', mode: v, map: isBattle(v) === isBattle(r.mode) ? r.map : 0 })) : E('span', { text: modeName(r.mode) })]),
           E('div', { class: 'row', style: 'align-items:center;gap:8px;margin:10px 0' }, [
             host ? E('button', { class: 'ghost', text: '‹', on: { click: () => send({ t: 'set', map: (r.map + nMaps - 1) % nMaps }) } }) : null,
             E('span', { text: isBattle(r.mode) ? arenaOf(r.map).n : mapName(r.map), style: 'font-weight:700;min-width:140px;text-align:center' }),
@@ -235,9 +237,9 @@
 
   function drawResult(box) {
     const o = M.outcome || {}, r = M.room;
-    const rows = (o.rows || []).map((x) => E('div', { class: 'pl', html: `<b>${x.place ? 'P' + x.place : '—'}</b> ${esc(x.name)}${x.me ? ' <small>(you)</small>' : ''}<small style="margin-left:auto">${x.time ? x.time.toFixed(2) + ' s' : 'did not finish'}</small>` }));
+    const rows = (o.rows || []).map((x) => E('div', { class: 'pl', html: `<b>${x.place ? 'P' + x.place : '—'}</b> ${esc(x.name)}${x.me ? ' <small>(you)</small>' : ''}${x.ko != null ? ` <small>${x.ko} knockout${x.ko === 1 ? '' : 's'}</small>` : ''}<small style="margin-left:auto">${x.score != null && x.time ? cashRun.cash(x.score) + ' banked' : x.time ? x.time.toFixed(2) + ' s' : 'did not finish'}</small>` }));
     box.append(...[
-      E('div', { class: 'sub', text: r.mode === 'teambattle' ? `Your team: ${r.players.length} of you${r.players.length < 3 ? ` and ${3 - r.players.length} AI ${3 - r.players.length > 1 ? 'allies' : 'ally'}` : ''}, against ${6 - Math.max(3, r.players.length)} rivals. No friendly fire, most team knockouts wins.` : isBattle(r.mode) ? `You and your friends in the arena with ${Math.max(0, 6 - r.players.length)} rivals. Three minutes, most knockouts wins. Each of you brings your car's special skill.` : r.mode === 'team' ? 'TEAM RESULT' : 'VERSUS RESULT' }),
+      E('div', { class: 'sub', text: r.mode === 'teambattle' ? `Your team: ${r.players.length} of you${r.players.length < 3 ? ` and ${3 - r.players.length} AI ${3 - r.players.length > 1 ? 'allies' : 'ally'}` : ''}, against ${6 - Math.max(3, r.players.length)} rivals. No friendly fire, most team knockouts wins.` : isBattle(r.mode) ? `You and your friends in the arena with ${Math.max(0, 6 - r.players.length)} rivals. Three minutes, most knockouts wins. Each of you brings your car's special skill.` : r.mode === 'team' ? 'TEAM RESULT' : r.mode === 'gunrace' ? 'GUN RACE RESULT' : r.mode === 'cashrun' ? 'CASH RUN RESULT' : 'VERSUS RESULT' }),
       E('div', { class: 'big', text: o.title || 'RACE OVER', style: `color:${o.good ? '#7fe3a0' : o.good === false ? '#ff8a7a' : '#eef2f7'}` }),
       E('div', { class: 'sub', text: o.line || '' }),
       ...rows, REP.note ? E('div', { class: 'sub', text: REP.note, style: 'margin:10px 0 0' }) : null,
@@ -254,7 +256,7 @@
     const bots = g('bots'), names = g('names');
     if (!M.saved) M.saved = { names: names.slice(), duel: g('duel', false), wx: g('wx', 0) };
     const members = room.players, me = members.findIndex((p) => p.id === M.id), others = members.filter((p) => p.id !== M.id);
-    M.members = members; M.meIdx = Math.max(0, me); M.net.clear(); M.fins.clear(); M.result = null; M.outcome = null; M.ai = [];
+    M.members = members; M.meIdx = Math.max(0, me); M.net.clear(); M.fins.clear(); M.ko.clear(); M.result = null; M.outcome = null; M.ai = [];
     const n = room.mode === 'team' || isBattle(room.mode) ? ALL.length : Math.min(ALL.length, others.length);
     try { duel = false; } catch (e) {}
     bots.splice(0, bots.length, ...ALL.slice(0, n));
@@ -276,7 +278,7 @@
   function shareLook() { lookT.forEach(clearTimeout); lookT = [0, 1500, 5000].map((t) => setTimeout(() => { if (M.room && window.LOOKS) send({ t: 'e', d: Object.assign({ k: 'look' }, window.LOOKS.look()) }); }, t)); }
   function gotLook(id, d) {
     const n = M.net.get(id); if (!n || !window.LOOKS) return; const L = window.LOOKS.clean(d), key = JSON.stringify(L); if (n.look === key) return; n.look = key;
-    n.b.look = L; window.LOOKS.dress(n.b, L.car || n.b.car || 'concept', L); if (window.arena && window.arena.on) window.arena.regear(n.b);
+    n.b.look = L; window.LOOKS.dress(n.b, L.car || n.b.car || 'concept', L); if (window.arena && window.arena.on) window.arena.regear(n.b); if (window.gunRace && isGun()) gunRace.regear(n.b);
   }
   // Grid: the humans line up behind the rivals in the painted boxes.
   const gridSlot = (j) => { const row = M.ai.length + j; return { p: -Math.round((6 + row * 7) * N / len), off: row % 2 ? -GRID : GRID }; };
@@ -297,8 +299,8 @@
     M.active = true; M.wasDone = false; M.starting = true;
     // Both games press start at the same server time, three seconds before GO.
     const localGo = m.at - M.offset, wait = Math.max(0, localGo - 3000 - Date.now());
-    bar.style.display = ''; bar.textContent = `${M.room.mode === 'team' ? 'TEAM' : 'VERSUS'} · ${M.room.code} · get ready`;
-    setTimeout(() => { M.starting = false; try { reset(); } catch (e) {} placeMe(); startRace(); hud(); REP.start(); }, wait);
+    bar.style.display = ''; bar.textContent = `${modeName(M.room.mode)} · ${M.room.code} · get ready`;
+    setTimeout(() => { M.starting = false; try { reset(); } catch (e) {} placeMe(); startRace(); hud(); REP.start(); if (isGun() && window.gunRace) gunRace.friends([...M.net].map(([id, n]) => [n.b, n.name, id]), M); if (isCash()) cashRun.start([...M.net].map(([id, n]) => [n.b, n.name, id]), M); }, wait);
   }
 
   // Stadium Battle: the arena runs the fight, this hands it the network.
@@ -325,14 +327,14 @@
 
   function hud() {
     if (!M.active) { bar.style.display = 'none'; return; }
-    const parts = [M.room.mode === 'team' ? 'TEAM' : 'VERSUS'];
+    const parts = [modeName(M.room.mode)];
     for (const [, n] of M.net) { if (n.gone) continue; const gap = (n.b.p - g('prog', 0)) * g('len', 1) / g('N', 700); parts.push(`${n.name} ${gap >= 0 ? '+' : ''}${Math.round(gap)} m`); }
     bar.textContent = parts.join('  ·  ');
   }
 
   function onState(m) {
     const n = M.net.get(m.id);
-    if (n && m.d) n.st = { p: +m.d.p || 0, o: +m.d.o || 0, v: +m.d.v || 0, k: m.d.k ? 1 : 0, t: performance.now() };
+    if (n && m.d) n.st = { p: +m.d.p || 0, o: +m.d.o || 0, v: +m.d.v || 0, k: m.d.k ? 1 : 0, t: performance.now() }; if (n && m.d && isGun() && window.gunRace) gunRace.state2(m.id, m.d); if (n && m.d && isCash()) cashRun.theirs(m.id, m.d);
     if (m.ai && M.room && M.room.mode === 'team' && M.room.host === m.id) {
       const now = performance.now();
       M.ai.forEach((b, k) => { const a = m.ai[k]; if (a) b.st = { p: +a[0] || 0, o: +a[1] || 0, v: +a[2] || 0, t: now }; });
@@ -374,7 +376,7 @@
       const C = alt ? window.trackAlt.state.P2[i - window.trackAlt.state.a] : P[i], Dd = alt ? window.trackAlt.state.D2[i - window.trackAlt.state.a] : D[i];
       const off = C && Dd ? (g('x', 0) - C.x) * Dd.z - (g('z', 0) - C.z) * Dd.x : 0;
       const msg = { t: 's', d: { p: +g('prog', 0).toFixed(3), o: +off.toFixed(2), v: +g('v', 0).toFixed(2), l: g('lapN', 1) } };
-      if (alt) msg.d.k = 1;
+      if (alt) msg.d.k = 1; if (isGun() && window.gunRace) gunRace.mine(msg.d); if (isCash()) cashRun.mine(msg.d);
       if (M.room && M.room.mode === 'team' && M.room.host === M.id) msg.ai = M.ai.map((b) => [+b.p.toFixed(3), +b.off.toFixed(2), +b.v.toFixed(2)]);
       send(msg);
       hud();
@@ -382,9 +384,9 @@
     const done = g('done', false);
     if (done && !M.wasDone) {
       M.wasDone = true; REP.finish(); repSync();
-      const place = typeof rank === 'function' ? rank() : 0, time = g('time', 0);
-      M.fins.set(M.id, { time, place });
-      send({ t: 'fin', time, place });
+      const place = typeof rank === 'function' ? rank() : 0, time = g('time', 0), score = isCash() ? cashRun.score : undefined;
+      M.fins.set(M.id, { time, place, score });
+      send({ t: 'fin', time, place, score });
       checkOutcome();
     }
   }
@@ -396,8 +398,8 @@
   function checkOutcome(final) {
     if (!M.room) return;
     const team = M.room.mode === 'team';
-    const rows = M.members.map((p) => { const f = M.fins.get(p.id) || {}; return { name: p.name, me: p.id === M.id, time: f.time, place: f.place }; })
-      .sort((a, b) => (a.time || 1e9) - (b.time || 1e9));
+    const rows = M.members.map((p) => { const f = M.fins.get(p.id) || {}; return { name: p.name, me: p.id === M.id, time: f.time, place: f.place, ko: isGun() ? M.ko.get(p.id) || 0 : null, score: isCash() ? f.score || 0 : null }; })
+      .sort((a, b) => isCash() ? !!b.time - !!a.time || b.score - a.score || a.time - b.time : (a.time || 1e9) - (b.time || 1e9));
     const finished = rows.filter((r) => r.time);
     if (!team) finished.forEach((r, i) => { r.place = i + 1; });      // in a versus race the clock decides
     if (!finished.length) return;
@@ -408,6 +410,10 @@
       o = first.place === 1
         ? { title: 'TEAM WIN', good: true, line: `${first.me ? 'You' : first.name} took the win for the team.` }
         : { title: 'TEAM LOSS', good: false, line: `A rival won. Best of the team: ${first.me ? 'you' : first.name} in P${first.place}.` };
+    } else if (isCash()) {                                                  // nobody has won until everybody has banked
+      const w = finished[0], open2 = !final && rows.some((r) => { const n = M.net.get(M.members[M.members.findIndex((p) => p.name === r.name && (p.id === M.id) === r.me)].id); return !r.time && !(n && n.gone); }), me = finished.find((r) => r.me);
+      if (open2) o = { title: me ? `${cashRun.cash(me.score)} BANKED` : `${w.name} IS HOME`, line: me ? 'Waiting for the others to finish…' : `with ${cashRun.cash(w.score)} banked` };
+      else o = { title: w.me ? 'YOU WIN' : `${w.name} WINS`, good: w.me, line: finished[1] ? finished[1].score === w.score ? 'Same money, better time.' : `by ${cashRun.cash(w.score - finished[1].score)}` : 'Everyone else left the match.' };
     } else {
       const w = finished[0];
       o = { title: w.me ? 'YOU WIN' : `${w.name} WINS`, good: w.me, line: rows.length > 1 && rows[1].time ? `by ${(rows[1].time - w.time).toFixed(2)} s` : final || alone() ? 'Everyone else left the match.' : 'Waiting for the others to finish…' };
@@ -417,7 +423,7 @@
     M.outcome = o;
     if (announce) {
       toast(`${o.title} · ${o.line}`);
-      try { if (typeof vspeak === 'function' && g('VS', {}).an) vspeak('ann', team ? (o.good ? 'Team win! ' + o.line : 'A rival takes it. Team loss.') : (o.good ? 'You win the match!' : o.title.toLowerCase().replace(/^./, (c) => c.toUpperCase()) + '!'), 3); } catch (e) {}
+      try { if (typeof vspeak === 'function' && g('VS', {}).an) vspeak('ann', team ? (o.good ? 'Team win! ' + o.line : 'A rival takes it. Team loss.') : (o.good == null ? o.title.toLowerCase() : o.good ? 'You win the match!' : o.title.toLowerCase().replace(/^./, (c) => c.toUpperCase()) + '!'), 3); } catch (e) {}
     }
     // Show the result once we have finished, or when the server settles it.
     if (M.wasDone || final) setTimeout(() => { if (M.room) { M.screen = 'result'; open(); } }, final ? 600 : 2500);

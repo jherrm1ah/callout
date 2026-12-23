@@ -1,5 +1,5 @@
 // Three small goals a day (shared/daily.js), paid the moment they are done, with a bonus for all three.
-// Shown on the home screen. Kept on this device.
+// Shown on the Career page (challenges.js). Kept on this device.
 (() => {
   if (!window.MODES || !window.DAILY || !window.callout) return;
   const CO = window.callout, Q = window.DAILY; let day = '', list = [], s = null;
@@ -29,12 +29,7 @@
     if (bots.length > 1) { const r = rank(); if (!rk || r === rk) { if (!rk) rk = r; rkT = 0; } else if (r > rk) rk = r; else if ((rkT += .1) > .8) { for (let k = r; k < rk; k++) MODES.count('pass'); rk = r; rkT = 0; } }       // a pass counts once it has held
   }, 100);
 
-  // ------------------------------------------------------------------ home screen
-  const g0 = gDraw; gDraw = function () {
-    const r = g0.apply(this, arguments); if (lscr !== 'home' || !GU.firstChild) return r; today();
-    const b = document.createElement('div'); b.id = 'dly'; b.style.cssText = 'position:absolute;right:calc(14px + var(--r));top:calc(62px + var(--t));width:216px;box-sizing:border-box;background:#0b1220c4;border:1px solid #fff2;border-radius:12px;padding:9px 12px;font-size:11.5px;line-height:1.25';
-    b.innerHTML = `<div style="display:flex;justify-content:space-between;font-weight:800;margin-bottom:3px"><span>Today's missions</span><span style="opacity:.75">${[0, 1, 2].filter(ok).length}/3</span></div>` + list.map((m, i) => { const d = ok(i), k = Math.min(1, s.p[i] / m[2]); return `<div style="padding:4px 0;border-top:1px solid #fff1"><div style="display:flex;justify-content:space-between;gap:8px"><span style="${d ? 'opacity:.55;text-decoration:line-through' : ''}">${CO.esc(m[1])}</span><b style="white-space:nowrap;color:${d ? '#6dff8a' : '#fff'}">${d ? 'Done' : m[2] > 1 ? Math.floor(s.p[i]) + '/' + m[2] : '+' + m[3]}</b></div>${d || m[2] < 2 ? '' : `<div style="height:3px;border-radius:2px;background:#fff2;margin-top:3px"><div style="height:3px;border-radius:2px;background:#4dd8ff;width:${k * 100}%"></div></div>`}</div>`; }).join('') + `<div style="opacity:.7;border-top:1px solid #fff1;padding-top:4px">${s.all ? 'New ones tomorrow' : `All three: +${Q.BONUS.toLocaleString()}`}</div>`;
-    GU.appendChild(b); return r;
-  };
-  today(); if (garage) gDraw(); window.MISSIONS = { get list() { return list; }, get state() { return s; }, hear };
+  // The rows for the Challenges tab of the Career page.
+  function rows() { today(); return list.map((m, i) => { const d = ok(i); return `<div class="r"><span style="${d ? 'opacity:.55;text-decoration:line-through' : ''}">${CO.esc(m[1])}</span><em style="color:${d ? '#6dff8a' : '#fff'}">${d ? 'Done' : m[2] > 1 ? `${Math.floor(s.p[i])}/${m[2]}` : '+' + m[3]}</em></div>`; }).join('') + `<div class="r"><span><i>All three</i></span><em>${s.all ? 'Done' : '+' + Q.BONUS}</em></div>`; }
+  today(); window.MISSIONS = { rows, get list() { return list; }, get state() { return s; }, hear };
 })();

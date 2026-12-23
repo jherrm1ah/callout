@@ -4,14 +4,16 @@
 //   1 vs 1        three laps against one rival. Empty armour costs a few seconds, then the car carries on.
 //   Hunted        five rivals chase you and shoot. Reach the end of two laps alive and you win. Empty armour is the end.
 //   Free for all  six cars, everyone shoots everyone, wrecked cars stay out. First home, or last car running, wins.
-// In the last two your gun turns all the way round, so you can shoot at whoever is behind.
+//   Friends       two to four players over a private match (match.js): three laps, no rivals. Each phone looks after its
+//                 own armour; the one who shoots says who was hit. Empty armour costs a few seconds, first home wins.
+// In the last three your gun turns all the way round, so you can shoot at whoever is behind.
 // Exposes window.gunRace {pick(), go(rival), hunt(), brawl(), state}.
 (() => {
   if (!window.GUN || !window.garageCall || !window.CALLOUT_RIVALS || typeof race !== 'function') return;
   const X = THREE, GU = window.GUN, RV = window.CALLOUT_RIVALS, $e = (t, css, p, h) => { const e = document.createElement(t); if (css) e.style.cssText = css; if (h != null) e.innerHTML = h; if (p) p.appendChild(e); return e; };
-  const START = 80, MAXR = 150, BOX = 40, PLATE = 50, HIT = { duel: 4, hunt: 2, all: 2.8 }, DEAD = 3, SAFE = 2.5, SPEED = 160, ang = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  const START = 80, MAXR = 150, BOX = 40, PLATE = 50, HIT = { duel: 4, hunt: 2, all: 2.8, net: 3 }, DEAD = 3, SAFE = 2.5, SPEED = 160, ang = (a) => Math.atan2(Math.sin(a), Math.cos(a));
   const TAKEN = { duel: 2.4, hunt: .75, all: 1.6 }, LAPS2 = 2;
-  let G = null, wanted = null;
+  let G = null, wanted = null, M = null;             // M: the private match, while friends race
 
   // ------------------------------------------------------------------ what is on the screen
   const st = $('stage'), css = $e('style'); css.textContent = `#grh{position:absolute;inset:0;z-index:4;pointer-events:none;display:none;font-family:Inter,system-ui,sans-serif;color:#fff}
@@ -35,7 +37,7 @@ body.gun-race.touchui #gauge{right:calc(236px + var(--r));width:112px;height:112
     const m = new X.MeshStandardMaterial({ map: new X.CanvasTexture(c), roughness: .6, metalness: .3 }), d = new X.MeshStandardMaterial({ color: 0x23291f, roughness: .5, metalness: .6 }), w = new X.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .8 });
     [.12, .34, .56, .78].forEach((u, k) => { for (const o of [-4.5, 4.5]) {   // the armour changes sides from stop to stop
       const arm = (o > 0) === (k % 2 === 0);
-      const i = wrap(L0 + u * N), b = new X.Group(), h = new X.Mesh(halo, arm ? w2 : w), up = new X.Group(); up.add(new X.Mesh(crate, arm ? m2 : m)); const l = new X.Mesh(lid, d); l.position.y = .33; up.add(l); up.position.y = .75; h.position.y = .12; b.add(up, h);
+      const i = wrap(L0 + (window.STUNT ? STUNT.free(u) : u) * N), b = new X.Group(), h = new X.Mesh(halo, arm ? w2 : w), up = new X.Group(); up.add(new X.Mesh(crate, arm ? m2 : m)); const l = new X.Mesh(lid, d); l.position.y = .33; up.add(l); up.position.y = .75; h.position.y = .12; b.add(up, h);
       b.position.set(P[i].x + D[i].z * o, P[i].y, P[i].z - D[i].x * o); b.rotation.y = Math.atan2(D[i].x, D[i].z); grp.add(b); list.push({ b, up, t: 0, arm, p: ((i - L0) % N + N) % N, o });
     } });
     S.add(grp); return { grp, list };
@@ -43,12 +45,12 @@ body.gun-race.touchui #gauge{right:calc(236px + var(--r));width:112px;height:112
   function setup(mode, list) {                                      // list: [[rival, its name], ...]
     const root = new X.Group(); S.add(root); smokes(root);
     const side = (g, id, b, name) => ({ g, b, name, rig: GU.fit(g, id), hp: 100, rds: mode === 'duel' ? START : 120, dead: 0, safe: 0, out: false, t: 0, rest: 1 + Math.random() * 2, x: 0, y: 0, z: 0, h: 0, v: 0, hit: -1e9, last: -9, run: 0, side: 1, sting: 0, gr: b ? b.gr || 0 : 0 });
-    const me = side(car, curCar, null, 'YOU'), foes = list.map(([b, name]) => side(b.g, b.car || carOf(name), b, name));
+    const me = side(car, curCar, null, 'YOU'), foes = list.map(([b, name, id]) => Object.assign(side(b.g, b.car || carOf(name), b, name), { id, pend: 0, ny: 0, np: 0, nt: 0 }));
     G = { mode, name: foes[0].name, root, sys: GU.system(root), box: boxes(), me, foes, F: [me, ...foes], it: foes[0], b: foes[0].b, wrecks: [0, 0], over: 0, seen: foes[0], ring: 0 };
-    for (const f of G.F) f.rig.up = -.3; hudE.style.display = 'block'; document.body.classList.add('gun-race'); K.fire = false; GU.ready(); setTimeout(() => G && GU.deploy(), 600); q('.k').style.display = mode === 'duel' ? 'none' : ''; q('.k small').textContent = mode === 'hunt' ? 'HUNTERS' : 'RIVALS';
+    for (const f of G.F) f.rig.up = -.3; hudE.style.display = 'block'; document.body.classList.add('gun-race'); K.fire = false; GU.ready(); setTimeout(() => G && GU.deploy(), 600); q('.k').style.display = mode === 'duel' ? 'none' : ''; q('.k small').textContent = mode === 'hunt' ? 'HUNTERS' : mode === 'net' ? 'KNOCKOUTS' : 'RIVALS';
     fb.style.display = typeof touch !== 'undefined' && touch ? '' : 'none'; const a = document.querySelector('#arh [data-a=fire]'); if (a) for (const k of ['translate', 'scale', 'opacity']) fb.style[k] = a.style[k];
     const key = fb.style.display ? `Hold ${window.CONTROLS ? window.CONTROLS.label('fire') : 'F'}` : 'Hold FIRE';
-    msg(mode === 'duel' ? 'GUN RACE' : mode === 'hunt' ? 'HUNTED' : 'FREE FOR ALL', mode === 'duel' ? `${key} to shoot whoever is ahead` : mode === 'hunt' ? `Stay alive for ${LAPS2} laps. ${key} to shoot back` : `Everyone is a target. ${key} to shoot`);
+    msg(mode === 'duel' || mode === 'net' ? 'GUN RACE' : mode === 'hunt' ? 'HUNTED' : 'FREE FOR ALL', mode === 'duel' ? `${key} to shoot whoever is ahead` : mode === 'hunt' ? `Stay alive for ${LAPS2} laps. ${key} to shoot back` : mode === 'net' ? `First home wins. ${key} to shoot` : `Everyone is a target. ${key} to shoot`);
   }
   function begin() { const name = wanted; wanted = null; setup('duel', [[bots[0], name]]); }
   function end() {
@@ -70,12 +72,34 @@ body.gun-race.touchui #gauge{right:calc(236px + var(--r));width:112px;height:112
   addEventListener('keydown', (e) => { if (G && run && (e.key === 'f' || e.key === 'F')) tap(); });
   const sees = (a, b, cone, far) => { const d = Math.hypot(b.x - a.x, b.z - a.z); return !b.dead && d < far && Math.abs(b.y - a.y) < 9 && Math.abs(ang(Math.atan2(b.x - a.x, b.z - a.z) - a.h)) < cone; };
   const alive = () => G.foes.filter((f) => !f.out).length, live = (f) => !f.dead && !f.out;
+  // ---- friends: what goes over the match and what comes back
+  const net = () => !!G && G.mode === 'net', foe = (id) => G.foes.find((f) => f.id === id), r2 = (n) => Math.round(n * 100) / 100;
+  function friends(list, match) { end(); M = match; setup('net', list); G.sent = 0; }
+  /** Adds this car's gun to its position message: armour, out of action, and where the gun points while it fires. */
+  function mine(d) { if (!net()) return; const m = G.me; d.a = Math.ceil(m.hp); if (m.dead) d.x = 1; if (m.firing) { d.g = 1; d.y = r2(m.rig.yaw); d.q = r2(m.pit || 0); } }
+  function state2(id, d) { const f = net() && foe(id); if (!f) return; f.hp = Math.max(0, Math.min(100, +d.a || 0)); f.dead = d.x ? .6 : 0; f.nt = d.g ? .3 : 0; if (d.g) { f.ny = +d.y || 0; f.np = Math.max(-.6, Math.min(.6, +d.q || 0)); } }
+  function heard(id, d) {
+    if (!net()) return; const by = foe(id), m = G.me; if (!by) return;
+    if (d.k === 'gh' && d.to === M.id) {
+      if (!live(m) || m.safe > 0 || done || count > 0) return; const n = Math.max(0, Math.min(8, d.n | 0)); if (!n) return;
+      m.hp -= HIT.net * n; v *= 1 - .012 * n; shake = Math.max(shake, .1); GU.own(Math.random() < .5 ? 'ping' : 'thud', .5); if (m.hp > 0) return;
+      m.hp = 0; m.cap = Math.abs(v); m.dead = DEAD; G.wrecks[1]++; GU.own('slam', .8); shake = .6; msg('ENGINE HIT', `${esc(by.name)} got you. Repairing`, '#ff5a4a');
+      M.ko.set(id, (M.ko.get(id) || 0) + 1); privateMatch.send({ t: 'e', d: { k: 'gw', by: id } });
+    } else if (d.k === 'gw') {                                              // by is out of action: who did it?
+      const mineK = d.by === M.id, o = foe(d.by); if (!mineK && !o) return; M.ko.set(d.by, (M.ko.get(d.by) || 0) + 1); by.hp = 0; by.dead = .6;
+      if (mineK) { G.wrecks[0]++; credits += 30; save('apex-credits', credits); GU.own('slam', .5); msg(`${esc(by.name)} IS OUT OF ACTION`, '+30 credits. Go!'); } else msg(`${esc(by.name)} IS OUT OF ACTION`, `${esc(o.name)} got them`);
+    }
+  }
+  const esc = (s) => String(s).replace(/[&<>"]/g, '');
+  function regear(b) { const f = net() && G.foes.find((q) => q.b === b); if (!f) return; const up = f.rig.up; GU.remove(f.g); f.rig = GU.fit(f.g, (b.look || {}).car || b.car || 'concept'); f.rig.up = up; }
+
   function hurt(f, by) {
+    if (G.mode === 'net') { if (f !== G.me && by === G.me && live(f)) { f.pend++; f.hit = performance.now(); G.seen = f; } return; }     // their phone takes it from here
     if (!live(f) || f.safe > 0 || done) return; const me = f === G.me, mine = by === G.me; f.hp -= me ? TAKEN[G.mode] : mine ? HIT[G.mode] : 1.3; if (me) shake = Math.max(shake, .06);
     else { f.sting = Math.min(1, f.sting + (mine ? .14 : .05)); if (mine) { f.hit = performance.now(); G.seen = f; } if (time - f.last > 1.2) { f.run = 0; f.side = f.b.off > 0 ? -1 : 1; } f.last = time; f.run++; if (f.run % 9 === 0) f.side = -f.side; }
     if (f.hp > 0) return; f.hp = 0; f.cap = Math.abs(f.v); f.dead = DEAD; if (mine || me) G.wrecks[mine ? 0 : 1]++; f.out = G.mode !== 'duel';
     if (me) { GU.own('slam', .8); shake = .6; if (f.out) { msg('WRECKED', `${by.name} got you`, '#ff5a4a'); G.over = time + 1.7; } else msg('ENGINE HIT', 'Repairing. Green boxes give armour', '#ff5a4a'); return; }
-    const n = alive(), money = f.out ? 200 : 100; if (mine) { credits += money; save('apex-credits', credits); GU.own('slam', .5); msg(`${f.name} IS OUT${f.out ? '' : ' OF ACTION'}`, `+${money} credits. ${f.out ? n ? n + ' left' : 'That was the last one' : 'Go!'}`, '#fff'); } else msg(`${f.name} IS OUT`, `${by.name} got them. ${n} left`, '#fff');
+    const n = alive(), money = f.out ? 50 : 30; if (mine) { credits += money; save('apex-credits', credits); GU.own('slam', .5); msg(`${f.name} IS OUT${f.out ? '' : ' OF ACTION'}`, `+${money} credits. ${f.out ? n ? n + ' left' : 'That was the last one' : 'Go!'}`, '#fff'); } else msg(`${f.name} IS OUT`, `${by.name} got them. ${n} left`, '#fff');
     if (f.out && !n) G.over = time + 1.6;
   }
   /** Who a gun holds on to. Rivals look ahead; in the big fights yours looks ahead first and then all round. */
@@ -87,13 +111,17 @@ body.gun-race.touchui #gauge{right:calc(236px + var(--r));width:112px;height:112
   }
   let sndT = 0;
   function gun(f, dt) {
+    if (f.id) {                                                              // a friend's gun does what their phone says
+      const rig = f.rig, on = f.nt > 0 && live(f); f.nt = Math.max(0, f.nt - dt); GU.aim(rig, on ? f.ny : 0, on ? f.np : 0, dt, on && rig.up >= 1); rig.cd -= dt; if (!on || rig.up < 1 || rig.cd > 0) return;
+      rig.cd = .092; G.sys.shoot(rig, { x: f.x, y: f.y, z: f.z, h: f.h, vx: Math.sin(f.h) * f.v, vz: Math.cos(f.h) * f.v }, f, { speed: SPEED, range: 95, spread: .009 }); const d = Math.hypot(G.me.x - f.x, G.me.z - f.z); if (d < 130 && performance.now() - sndT > 55) { sndT = performance.now(); GU.own('shot', Math.min(.45, 6 / Math.max(8, d)), .94); } return;
+    }
     const mine = f === G.me, rig = f.rig, ok = live(f) && f.rds > 0, o = rig.lock = ok ? target(f) : null;
     if (mine) { if (K.fire && ok) f.t = Math.max(f.t, .1); }
     else if (o && o.safe <= 0 && (G.mode === 'duel' || time > 4)) { f.rest -= dt; if (f.rest <= 0) { if (G.mode === 'hunt' && G.foes.filter((q) => q !== f && q.t > 0).length > 1) f.rest = .4; else { f.t = .7 + Math.random() * .5; f.rest = f.t + (1.4 + Math.random() * 1.8) * (G.mode === 'hunt' ? 2.2 : 1); } } }
     let yaw = 0, pit = 0; const vx = Math.sin(f.h) * f.v, vz = Math.cos(f.h) * f.v;
     if (o) { const p = GU.lead(f.x, f.z, o.x, o.z, Math.sin(o.h) * o.v - vx, Math.cos(o.h) * o.v - vz, SPEED); yaw = ang(Math.atan2(p[0] - f.x, p[1] - f.z) - f.h); pit = Math.atan2(o.y + .75 - f.y - rig.y - .37, Math.max(4, Math.hypot(o.x - f.x, o.z - f.z) - 1)); }
     const firing = ok && f.t > 0 && rig.up >= 1 && (G.mode === 'duel' || Math.abs(ang(yaw - rig.yaw)) < .3);
-    GU.aim(rig, yaw, pit, dt, firing); f.t = Math.max(0, f.t - dt); rig.cd -= dt; if (!firing || rig.cd > 0) return;
+    f.firing = firing; f.pit = pit; GU.aim(rig, yaw, pit, dt, firing); f.t = Math.max(0, f.t - dt); rig.cd -= dt; if (!firing || rig.cd > 0) return;
     rig.cd = .092; f.rds--; G.sys.shoot(rig, { x: f.x, y: f.y, z: f.z, h: f.h, vx, vz }, f, { speed: SPEED, range: 95, spread: mine ? .009 : .035 });
     if (mine) { GU.own('shot', .5); shake = Math.max(shake, .04); if (!f.rds) { GU.own('empty', .8); msg('OUT OF BULLETS', 'Drive through a bullet box', '#ff6a5a'); } }
     else if (performance.now() - sndT > 55) { const d = Math.hypot(G.me.x - f.x, G.me.z - f.z); if (d < 130) { sndT = performance.now(); GU.own('shot', Math.min(.45, 6 / Math.max(8, d)), .94); } }
@@ -103,13 +131,14 @@ body.gun-race.touchui #gauge{right:calc(236px + var(--r));width:112px;height:112
     const me = G.me, i = wrap(idx), go = count <= 0 && !done, m = len / N; me.x = x; me.z = z; me.y = P[i].y; me.h = h; me.v = v;
     for (const f of G.foes) { f.x = f.g.position.x; f.y = f.g.position.y; f.z = f.g.position.z; f.h = f.g.rotation.y; f.v = f.b.v; }
     for (const f of G.F) {
+      if (f.id) { const n = M.net.get(f.id); f.out = !n || !!n.gone || M.fins.has(f.id); if (f.dead && near2(f) && Math.random() < dt * 24) smoke(f, 0x101113); continue; }     // gone, or home already
       f.safe = Math.max(0, f.safe - dt); if (!f.dead && !f.out) continue;       // no engine: roll to a crawl, smoking, until it is fixed (or for good)
       const was = f.dead; f.dead = Math.max(0, f.dead - dt); f.cap += ((f.out ? 0 : 4) - f.cap) * Math.min(1, dt * 1.5); if (f === me) v = Math.min(v, f.cap); else f.b.v = Math.min(f.b.v, f.cap);
       if (Math.random() < dt * (f.dead ? 24 : 7) && near2(f)) smoke(f, 0x101113);
       if (was && !f.dead && !f.out) { f.hp = 100; f.safe = SAFE; if (f === me) { GU.own('clamp', .7); msg('REPAIRED', 'Back in it'); } }
     }
     for (const f of G.foes) {
-      const b = f.b; b.want = null; f.sting = Math.max(0, f.sting - dt * .5); let pace = f.gr;
+      if (f.id) continue; const b = f.b; b.want = null; f.sting = Math.max(0, f.sting - dt * .5); let pace = f.gr;
       if (f.out) { b.want = b.off > 0 ? 9 : -9; b.gr = 0; if (go && f.dead > DEAD - 1.1) b.g.rotation.y += Math.sin((DEAD - f.dead) / 1.1 * Math.PI) * .9 * f.side; continue; }
       if (G.mode === 'hunt') {                                             // the pack sits behind you, each at a place of their own, and closes in when you slow down
         const k = G.foes.indexOf(f), gap = (prog - b.p) * m, slot = 11 + k * 6.5; pace = 58 - b.top + (gap > 110 ? 12 : 0); if (go) b.v = Math.min(b.v, Math.max(6, v + Math.max(-9, Math.min(gap > 110 ? 16 : 9, (gap - slot) * .45)))); b.want = Math.max(-8, Math.min(8, (k - 2) * 3.4));
@@ -135,10 +164,11 @@ body.gun-race.touchui #gauge{right:calc(236px + var(--r));width:112px;height:112
       if (c.t > 0) { c.t -= dt; c.b.visible = c.t <= 0; continue; } c.up.rotation.y += dt * 1.6;
       for (const f of G.F) if (!f.out && Math.hypot(f.x - c.b.position.x, f.z - c.b.position.z) < 2.6) {
         if (c.arm && (f.dead || f.hp >= 100)) continue;              // nothing to mend: it stays for later
-        c.t = 6; c.b.visible = false;
+        c.t = 6; c.b.visible = false; if (f.id) break;
         if (c.arm) { const was = f.hp; f.hp = Math.min(100, f.hp + PLATE); if (f === me) { GU.own('clamp', .7); msg(`+${Math.round(f.hp - was)} ARMOUR`, f.hp >= 100 ? 'Fully armoured' : `${Math.round(f.hp)}%`, '#6dff8a'); } break; }
         f.rds = Math.min(MAXR, f.rds + BOX); if (f === me) { GU.own('load', .7); msg(`+${BOX} BULLETS`, ''); } break; }
     }
+    if (G.mode === 'net' && performance.now() - G.sent > 150) { G.sent = performance.now(); for (const f of G.foes) if (f.pend) { privateMatch.send({ t: 'e', d: { k: 'gh', to: f.id, n: Math.min(8, f.pend) } }); f.pend = 0; } }
     if (G.over && time > G.over && go) { G.over = 0; G.ended = true; MODES.finish(); }
   }
 
@@ -152,7 +182,7 @@ body.gun-race.touchui #gauge{right:calc(236px + var(--r));width:112px;height:112
     },
     end, sub: () => mode === 'hunt' ? `Stay alive  ·  Lap ${Math.min(lapN, LAPS2)} of ${LAPS2}` : `${alive()} rivals left  ·  Lap ${Math.min(lapN, LAPS2)} of ${LAPS2}`,
     info: () => ({ won: won2(), place: place2(), alive: !G.me.out }),
-    pay() { const w = won2(); return mode === 'hunt' ? (w ? 2500 + Math.round(G.me.hp) * 5 : 300 + Math.round(900 * Math.max(0, Math.min(1, prog / (LAPS2 * N))))) : w ? 2500 : G.me.out ? 300 : [0, 0, 1500, 1200, 1000, 800, 700][place2()]; },
+    pay() { const w = won2(); return mode === 'hunt' ? (w ? 600 + Math.round(G.me.hp * 1.5) : 100 + Math.round(300 * Math.max(0, Math.min(1, prog / (LAPS2 * N))))) : w ? 700 : G.me.out ? 100 : [0, 0, 500, 400, 350, 300, 250][place2()]; },
     result() {
       const w = won2(), p = place2(), out = G.foes.filter((f) => f.out).length, rows = [['·', 'Cars you took out', G.wrecks[0]], ['·', 'Rivals wrecked', `${out} of 5`], ['·', 'Your armour', Math.round(G.me.hp) + '%']];
       if (mode === 'hunt') return { badge: w ? 'ALIVE' : 'WRECKED', title: w ? 'You escaped' : 'They got you', sub: w ? (out === 5 ? 'Nobody left to chase you' : 'Five against one, and you made it') : 'Grab the green boxes and shoot back', line: w ? 'I escaped five hunters' : 'Five hunters were too many', rows };
@@ -168,10 +198,10 @@ body.gun-race.touchui #gauge{right:calc(236px + var(--r));width:112px;height:112
   (function frame() {
     if (wanted && run && !garage && garageCall.duel) begin();
     if (G) {
-      if (garage || (G.mode === 'duel' ? !garageCall.duel : !(window.MODES && MODES.on))) end();
+      if (garage || (G.mode === 'net' ? !(M.active && M.room && M.room.mode === 'gunrace') : G.mode === 'duel' ? !garageCall.duel : !(window.MODES && MODES.on))) end();
       else {
         const m = G.me, W = st.clientWidth, H = st.clientHeight, show = run && !done; hudE.style.display = show ? 'block' : 'none'; m.rig.g.visible = !inside; const L = m.rig.lock; if (L) G.seen = L; const T = G.seen, now = performance.now();
-        if (q('.r span').textContent !== T.name) q('.r span').textContent = T.name; bars[0].style.width = m.hp + '%'; bars[1].style.width = T.hp + '%'; q('.n b').textContent = m.rds; q('.n').style.color = m.rds <= 15 ? '#ff6a5a' : '#fff'; if (G.mode !== 'duel') q('.k b').textContent = alive(); if (now > msgT) q('.m').style.opacity = 0;
+        if (q('.r span').textContent !== T.name) q('.r span').textContent = T.name; bars[0].style.width = m.hp + '%'; bars[1].style.width = T.hp + '%'; q('.n b').textContent = m.rds; q('.n').style.color = m.rds <= 15 ? '#ff6a5a' : '#fff'; if (G.mode !== 'duel') q('.k b').textContent = G.mode === 'net' ? G.wrecks[0] : alive(); if (now > msgT) q('.m').style.opacity = 0;
         const on = (f) => { v3.set(f.x, f.y + .8, f.z).project(cam); return v3.z < 1 && Math.abs(v3.x) < 1.05; }; let l = ''; if (show && L) l = on(L) ? GU.mark((v3.x + 1) / 2 * W, (1 - v3.y) / 2 * H, Math.hypot(L.x - m.x, L.z - m.z), m.t > 0) : `<div class="bk${m.t > 0 ? ' on' : ''}">▼ ${L.name} ${Math.round(Math.hypot(L.x - m.x, L.z - m.z))} m</div>`;
         let hot = false; if (show) for (const f of G.foes) if (now - f.hit < 160) { hot = hot || f === T; if (live(f) && on(f)) l += `<div class="hx" style="left:${((v3.x + 1) / 2 * W).toFixed(1)}px;top:${((1 - v3.y) / 2 * H).toFixed(1)}px"></div>`; } hudE.classList.toggle('hot', hot); q('.lk').innerHTML = l;
       }
@@ -180,7 +210,7 @@ body.gun-race.touchui #gauge{right:calc(236px + var(--r));width:112px;height:112
   })();
 
   // ------------------------------------------------------------------ choosing who to race
-  function go(rival) { if (!garage || run || garageCall.duel) return false; wanted = rival; if (!garageCall.race(rival, { win: 1500, pace: 0, label: 'Mode: Gun Race' })) { wanted = null; return false; } return true; }
+  function go(rival) { if (!garage || run || garageCall.duel) return false; wanted = rival; if (!garageCall.race(rival, { win: 200, pace: 0, label: 'Mode: Gun Race' })) { wanted = null; return false; } return true; }
   const FACE = { NEONDAY: '#d6249f', FRACTAL: '#2a7de1', KADA: '#e8761f', ORBIT: '#6b4de6', VOLT: '#1fa37a' };
   const pg = $e('div', 'position:absolute;inset:0;z-index:38;display:none;align-items:center;justify-content:center;background:#050a14d9;pointer-events:auto', st); pg.id = 'grPick'; pg.onclick = (e) => { if (e.target === pg) pg.style.display = 'none'; };
   function pick() {
@@ -188,12 +218,12 @@ body.gun-race.touchui #gauge{right:calc(236px + var(--r));width:112px;height:112
     pg.innerHTML = `<div style="width:min(560px,calc(100% - 28px));max-height:calc(100% - 20px);overflow:auto;touch-action:pan-y;box-sizing:border-box;background:#0f1a2c;border:1px solid #ffffff22;border-radius:16px;padding:12px 14px">
       <div style="display:flex;align-items:center;justify-content:space-between"><b style="font-size:18px">Gun Race</b><button data-x style="padding:6px 14px;border-radius:8px">Close</button></div>
       <div style="font-size:12px;opacity:.8;margin:2px 0 8px">The gun aims by itself. Every hit slows a car down. Bullets run out: drive through the boxes on the road for more. Green boxes give armour back.</div>
-      <div style="display:flex;gap:10px">${[['hunt', 'Hunted', 'Five rivals chase you and shoot. Stay alive for two laps and you win. Your gun can shoot behind you.', 'up to 3,000'], ['all', 'Free for all', 'Six cars, everyone shoots everyone. A wrecked car is out. First home or last one running wins.', '2,500']].map(([k, n, t, c]) => `<div style="flex:1;border:1px solid #ffffff22;border-radius:12px;padding:10px 12px;background:#16233a;display:flex;flex-direction:column;gap:6px"><b style="font-size:15px">${n}</b><span style="font-size:11.5px;opacity:.85;line-height:1.35;flex:1">${t}</span><span style="font-size:11px;font-weight:700">Win ${c} credits</span><button data-m="${k}" style="padding:9px 18px;border-radius:9px;background:#fff;color:#0b1220;font-weight:800">Start</button></div>`).join('')}</div>
-      <div style="margin:12px 0 4px"><b style="font-size:15px">1 vs 1</b> <span style="font-size:11.5px;opacity:.8">Three laps. Empty armour stops a car for three seconds. Win 1,500 credits.</span></div>
+      <div style="display:flex;gap:10px">${[['hunt', 'Hunted', 'Five rivals chase you and shoot. Stay alive for two laps and you win. Your gun can shoot behind you.', 'up to 750'], ['all', 'Free for all', 'Six cars, everyone shoots everyone. A wrecked car is out. First home or last one running wins.', '700']].map(([k, n, t, c]) => `<div style="flex:1;border:1px solid #ffffff22;border-radius:12px;padding:10px 12px;background:#16233a;display:flex;flex-direction:column;gap:6px"><b style="font-size:15px">${n}</b><span style="font-size:11.5px;opacity:.85;line-height:1.35;flex:1">${t}</span><span style="font-size:11px;font-weight:700">Win ${c} credits</span><button data-m="${k}" style="padding:9px 18px;border-radius:9px;background:#fff;color:#0b1220;font-weight:800">Start</button></div>`).join('')}</div>
+      <div style="margin:12px 0 4px"><b style="font-size:15px">1 vs 1</b> <span style="font-size:11.5px;opacity:.8">Three laps. Empty armour stops a car for three seconds. Win 700 credits.</span></div>
       ${Object.keys(RV.RIVALS).filter((n) => names.includes(n)).map((n) => `<div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid #ffffff14"><span style="width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:900;background:${FACE[n] || '#555'}">${n[0]}</span><span style="flex:1;line-height:1.25"><b>${n}</b><br><span style="font-size:11px;opacity:.7">${RV.GARAGE[n].car}</span></span><button data-r="${n}" style="padding:9px 18px;border-radius:9px;background:#fff;color:#0b1220;font-weight:800">Race</button></div>`).join('')}</div>`;
     pg.style.display = 'flex'; pg.querySelector('[data-x]').onclick = () => { pg.style.display = 'none'; };
     pg.querySelectorAll('[data-m]').forEach((b) => { b.onclick = () => { pg.style.display = 'none'; (b.dataset.m === 'hunt' ? hunt : brawl)(); }; });
     pg.querySelectorAll('[data-r]').forEach((b) => { b.onclick = () => { pg.style.display = 'none'; go(b.dataset.r); }; });
   }
-  window.gunRace = { pick, go, hunt, brawl, get state() { return G; } };
+  window.gunRace = { friends, mine, state2, heard, regear, pick, go, hunt, brawl, get state() { return G; } };
 })();

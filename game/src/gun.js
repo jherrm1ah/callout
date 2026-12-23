@@ -119,6 +119,8 @@
     ratchet: [.62, (d, sr) => { let t = .01, g = .085; while (t < .56) { metal(d, sr, t, 900 + t * 1500, .34, .035); t += g; g = Math.max(.02, g * .82); } let b = 0; for (let i = 0; i < d.length; i++) { const u = i / d.length, n = rnd(); b += (n - b) * .3; d[i] += (n - b) * .1 * Math.sin(PI * u) * (.6 + .4 * Math.sin(i / sr * 260)); } }],
     // A strong motor taking the weight: a growl that climbs, with its gears singing on top.
     servo: [.75, (d, sr) => { let p = 0, p2 = 0; for (let i = 0; i < d.length; i++) { const u = i / d.length, f = 62 + 150 * u * u + 40 * Math.sin(PI * u); p += f / sr; p2 += f * 11.3 / sr; const saw = (p % 1) * 2 - 1, e = Math.min(1, u * 9) * Math.min(1, (1 - u) * 14); d[i] = soft((saw * .8 + Math.sin(2 * PI * p2) * .28 * (.5 + u) + Math.sin(2 * PI * p2 * 1.51) * .13 + rnd() * .05) * 1.6) * e * .42; } }],
+    // A diesel's horn: five notes at once.
+    horn: [2.1, (d, sr) => { const F = [311, 370, 415, 494, 622]; for (let i = 0; i < d.length; i++) { const t = i / sr, e = Math.min(1, t * 14) * Math.min(1, (2.1 - t) * 5); let v = 0; for (const f of F) { const w = 2 * PI * f * t; v += Math.sin(w) + .5 * Math.sin(2 * w) + .35 * Math.sin(3 * w); } d[i] = soft(v * .3) * e * .5; } }],
     hiss: [.7, (d, sr) => { let b = 0; for (let i = 0; i < d.length; i++) { const t = i / sr, n = rnd(); b += (n - b) * .35; d[i] = (n - b) * Math.min(1, t * 60) * Math.exp(-t * 6.5) * .4; } }],
     hall: [1.5, (d, sr) => { let b = 0; for (let i = 0; i < d.length; i++) { const t = i / sr; b += (rnd() - b) * (.5 * Math.exp(-t * 2.2) + .05); d[i] = b * Math.exp(-t * 3.6) * (t < .012 ? 0 : 1); } }],
   };

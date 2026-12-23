@@ -62,7 +62,7 @@
     end() { if (T.R) { T.R.obj.visible = false; } wx = T.wx; T = null; },
     hud: () => `${o.weekly ? 'WEEKLY CHALLENGE' : 'TIME TRIAL'}<br>Lap ${Math.max(1, Math.min(LAPS, lapN))} of ${LAPS}`,
     sub: () => (o.weekly ? 'This week\'s track: ' : '') + G.TRACKS[o.map].n,
-    pay() { closeLap(); const b = Math.min(...T.laps.map((l) => l.ms), 1e9); T.beat = T.from !== 'best' && T.ghost && b < T.ghost.ms; let n = 300 + (T.fresh ? 700 : 0); if (T.beat && !(T.sent && T.sent.beat)) { n += 1000; if (T.sent) { T.sent.beat = true; save('apex-sent', JSON.stringify(sent)); } } return n; },
+    pay() { closeLap(); const b = Math.min(...T.laps.map((l) => l.ms), 1e9); T.beat = T.from !== 'best' && T.ghost && b < T.ghost.ms; let n = 100 + (T.fresh ? 250 : 0); if (T.beat && !(T.sent && T.sent.beat)) { n += 400; if (T.sent) { T.sent.beat = true; save('apex-sent', JSON.stringify(sent)); } } return n; },
     info: () => ({ best: Math.min(...T.laps.map((l) => l.ms), 1e9) }), extras: () => T && T.R ? [T.R.obj] : [],
     result() {
       const L = T.laps, k = L.length ? L.reduce((a, l, i) => l.ms < L[a].ms ? i : a, 0) : -1, rows = L.map((l, i) => [i + 1, 'Lap ' + (i + 1), G.clock(l.ms), i === k]);
@@ -118,6 +118,5 @@
   function openWeek() { week(); api().then(() => { if (pg.el.style.display !== 'none' && pg.el.querySelector('[data-w]') && document.activeElement !== pg.el.querySelector('[data-n]')) week(); }).catch((e) => { const n = pg.el.querySelector('[data-wait]'); if (n) n.textContent = 'The board is not answering right now. You can still race: your lap is saved and sent next time.'; }); }
 
   MODES.extra.push(() => ['Time Trial', 'Alone against your own ghost. Send your lap to a friend and they race it.', '6 TRACKS  |  3 LAPS', open]);
-  MODES.extra.push(() => ['Weekly Challenge', `Everyone, one track: ${G.TRACKS[G.weekMap(G.week())].n}. Fastest lap of the week wins.`, 'ONE BOARD FOR ALL', openWeek]);
   window.trial = { open, openWeek, start: (o) => MODES.start(def(o)), get state() { return T; }, ghosts: mine, sent };
 })();

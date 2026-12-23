@@ -118,6 +118,42 @@ test('team battle is a room mode that relays like battle', async () => {
   a.close(); b.close(); app.server.close();
 });
 
+test('gun race is a room mode: hits are relayed, the clock decides', async () => {
+  const { app, url } = await boot();
+  const a = client(url), b = client(url);
+  await Promise.all([a.open(), b.open()]);
+  a.send({ t: 'hello', name: 'JAY' }); const ha = await a.next('hello');
+  b.send({ t: 'hello', name: 'SAM' }); const hb = await b.next('hello');
+  a.send({ t: 'create', mode: 'gunrace', map: 1 });
+  const made = await a.next('room'); assert.equal(made.room.mode, 'gunrace'); assert.equal(made.room.map, 1);
+  b.send({ t: 'join', code: made.room.code }); await a.next('room', (m) => m.room.players.length === 2);
+  a.send({ t: 'start' }); await b.next('start');
+  a.send({ t: 'e', d: { k: 'gh', to: hb.id, n: 3 } });
+  const hit = await b.next('e'); assert.equal(hit.id, ha.id); assert.deepEqual(hit.d, { k: 'gh', to: hb.id, n: 3 });
+  b.send({ t: 's', d: { p: 1, a: 91, g: 1 } }); assert.equal((await a.next('s')).d.a, 91);
+  b.send({ t: 'fin', time: 60, place: 1 }); a.send({ t: 'fin', time: 62, place: 2 });
+  const res = await a.next('result'); assert.deepEqual(res.result.order.map((x) => x.id), [hb.id, ha.id]);
+  a.close(); b.close(); app.server.close();
+});
+
+test('cash run: the money decides, the clock breaks a tie', async () => {
+  const { app, url } = await boot();
+  const a = client(url), b = client(url);
+  await Promise.all([a.open(), b.open()]);
+  a.send({ t: 'hello', name: 'JAY' }); const ha = await a.next('hello');
+  b.send({ t: 'hello', name: 'SAM' }); const hb = await b.next('hello');
+  a.send({ t: 'create', mode: 'cashrun' }); const made = await a.next('room'); assert.equal(made.room.mode, 'cashrun');
+  b.send({ t: 'join', code: made.room.code }); await a.next('room', (m) => m.room.players.length === 2);
+  a.send({ t: 'start' }); await b.next('start');
+  a.send({ t: 'fin', time: 60, place: 1, score: 1200 }); assert.equal((await b.next('fin')).score, 1200);
+  b.send({ t: 'fin', time: 75, place: 2, score: 1900 });
+  assert.deepEqual((await a.next('result')).result.order, [{ id: hb.id, time: 75, score: 1900 }, { id: ha.id, time: 60, score: 1200 }]);
+  a.send({ t: 'start' }); await b.next('start');
+  b.send({ t: 'fin', time: 70, score: 'lots' }); a.send({ t: 'fin', time: 71, score: -5 });
+  assert.deepEqual((await a.next('result')).result.order.map((x) => [x.id, x.score]), [[hb.id, 0], [ha.id, 0]]);
+  a.close(); b.close(); app.server.close();
+});
+
 test('bad codes, full rooms and a player dropping out', async () => {
   const { app, url } = await boot();
   const cs = [0, 1, 2, 3, 4].map(() => client(url));

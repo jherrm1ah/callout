@@ -195,7 +195,7 @@
     const { A, gain, filt, nb } = V;
     const name = (g('names', [])[idx]) || '', p = voiceFor(b.car || RIVAL_CAR[name] || FALLBACK[idx % FALLBACK.length]);
     const pan = A.createPanner();
-    Object.assign(pan, { panningModel: 'HRTF', distanceModel: 'inverse', refDistance: 5, maxDistance: 600, rolloffFactor: 1.4 });
+    Object.assign(pan, { panningModel: g('touch', false) ? 'equalpower' : 'HRTF', distanceModel: 'inverse', refDistance: 5, maxDistance: 600, rolloffFactor: 1.4 });
     pan.connect(V.cabin);
     const out = gain(0, pan);
     const r = { key: rivalKey(b, idx), p, name, pan, out, prev: null, vel: { x: 0, y: 0, z: 0 }, dop: 1, sp: 0, thr: true, popT: 0 };

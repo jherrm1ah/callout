@@ -11,7 +11,7 @@ In racing it's a challenge, in the game your rival literally calls you, and you 
 
 | You say | They were | Result |
 |---|---|---|
-| Bluff | bluffing | **BUSTED**: full nitro for you, they lose pace for 9 s, +500 credits |
+| Bluff | bluffing | **BUSTED**: full nitro for you, they lose pace for 9 s, +100 credits |
 | Bluff | honest | **WRONG CALL**: they surge for 9 s, your nitro is emptied |
 | Bring it | honest | **DUEL**: both get full boost |
 | Bring it | bluffing | **FOOLED**: they pull away |
@@ -35,10 +35,10 @@ Pick a car in the garage and, a few seconds later, a rival may ring to mock **th
 
 | You say | They were | The duel |
 |---|---|---|
-| Bluff | bluffing | +500 credits now, their car is slower, prize 2,500 |
-| Bring it | honest | an even race, prize 2,000 |
-| Bluff | honest | their car is faster, prize 1,500 |
-| Bring it | bluffing | an even race, prize only 1,000 |
+| Bluff | bluffing | +100 credits now, their car is slower, prize 400 |
+| Bring it | honest | an even race, prize under 500 |
+| Bluff | honest | their car is faster, prize under 500 |
+| Bring it | bluffing | an even race, prize only 150 |
 
 "Bring it" starts the race after six seconds, or press **Not now**. The prize is on top of the normal race winnings, and losing costs nothing. Rivals remember the last duel and open the next call with it. They ring by themselves at most once every three minutes; to be called straight away (handy for a demo), press **P** in the garage or use **Settings > Rival calls > Call me now**. With Twilio set up it is your real phone that rings, and with the live rival you can argue about the car before you answer.
 
@@ -57,6 +57,7 @@ Without Twilio keys, or when the page is opened without the server, the call hap
 - **Android app** (`android/`): the whole game in an APK, playable with no internet. **Play with a Friend** has **WiFi or hotspot** (phones find each other and join with one tap, no internet, no server) and **Online** (the codes, together with players on the website). The host's phone runs the same `server/match.js` as the server, inside the page (`android/web/app.js`); `Lan.java` only finds phones and carries text. Phone calls and the weekly board need the website. Build: `ANDROID_HOME=... APEX_KEYSTORE=... APEX_KEYSTORE_PASS=... gradle -p android assembleRelease`. The signing key is not in the repository, and updates must be signed with the same one. `android/test/Bridge.java` runs the network code on a computer.
 - **Garage**: a detailing studio at night with hexagon ceiling lights, a glazed front over the city, tool and tyre walls and a car on the lift. The floor mirrors the car (Graphics: High). The camera glides to the part you are changing (wheels, body, paint); drag to turn, scroll or pinch to zoom. Picking a car plays an entrance: lights out, headlights, the engine fires and the car rolls in as the ceiling lights strike one row at a time. A car already seen this session gets a short light sweep. Tap the room to skip; Settings has **Car entrance: On/Off**.
 - **Cars**: twelve cars, each with its own body, listed fastest first. Vanta (353 km/h, long-tail hybrid hypercar), Razor (348, folded-panel V12 wedge), Mantis (338, satin mid-engine supercar), Brute (327, four-door muscle saloon), Kestrel (316, rear-engined flat six) and Fiend (314, an original wide-body drag muscle car with riveted flares, a bonnet scoop, quad lamps and drag tyres), Veyronis (rounded grand tourer), Auron (low wedge), B8 Velocita (long-nose coupe), B8 Black (muscle car with a supercharger through the bonnet), B8 Zero (smooth electric), and the scanned Car Concept. Rivals drive them too, with their name on the plate.
+- **Gun race and Cash run (private match)**: two to four players, no rivals, three laps. **Gun race** puts a gun on every car; empty armour costs three seconds and the first home wins. In **Cash run** the money decides: pick up cash on the road and bank it in the green lanes (two a lap; slower means more banked). Hitting a friend from behind takes half of what they carry. Money still in the car at the finish is lost, and once somebody is home the others have 30 seconds.
 - **Garage**: four tabs, Paint, Body, Wheels and Upgrades. Paint colours plus a custom colour picker, finishes (satin, chrome, candy and more), liveries in any livery colour, wheel designs, rims and calipers, rear wings, underglow and your own number plate. Each car keeps its own look, **Factory** resets it, and friends see your look in a private match.
 - **Controls**: the **Controls** button in the settings menu. Two keys per action, all rebindable; gamepad support; steering strength, speed and dead zone; **Arrange buttons** on a phone (drag any touch button, resize it, fade them all; saved on that phone); on touch, buttons, a slide pad or tilt, button size and auto-accelerate. Esc pauses.
 - **Gun Race** (in Events), three ways. **1 vs 1**: pick one of the five rivals and race three laps; a car whose armour runs out loses its engine for three seconds. **Hunted**: all five rivals chase you and shoot; reach the end of two laps alive and you win. **Free for all**: six cars, everyone shoots everyone, a wrecked car is out, and the first home or the last one running wins. In the last two your gun turns all the way round. 80 bullets each. Four stops on the lap have two boxes: one with 40 bullets, and a green one that gives 50 armour back.
@@ -71,7 +72,10 @@ Without Twilio keys, or when the page is opened without the server, the call hap
 - **Rivals remember** (`memoryLine` and `heat` in `shared/rivals.js`, `game/src/grudge.js`): call a rival's bluff and they bring it up on the next call and drive harder against you for a while. What they say about the past never hints at whether this call is a bluff.
 - **Race picture** (`game/src/share.js`): after a race, **Picture** makes a portrait image of your car with the result and what happened on the phone. It is made on the device and goes nowhere until you share or save it.
 - **Career** (`game/src/career.js`): the five rivals in turn, each on their home track. First an event to earn the duel (a quick race, a lap time, a drag race, a highway score, a police escape), then a two-lap duel, and OMEN at the end.
-- **Daily missions** (`shared/daily.js`, `game/src/missions.js`): three small goals a day on the home screen, the same for everyone on that date, paid as soon as they are done, with a bonus for all three. Kept on the device.
+- **Challenges** (`game/src/challenges.js`): the second tab of the Career page. The race of the week, today's three missions (`shared/daily.js`, `game/src/missions.js`) and six challenges with a twist: Freight Run, Loop the Mesa, High Road, One Tank, Clean Lines and Last Car Out.
+- **Stunts** (`game/src/stunts.js`): glowing twisted ramps at the edge of the road on Coastline, Mesa and Redwood that throw the car into a barrel roll, a loop on Mesa, tunnels on Coastline, Alpine and Tokyo, and in Tokyo a split: a skyway over the street that ends in a drop, or the street below. In VOLT's career duel and in Freight Run a freight train stands across the road and the ramp in front of it is the only way on. Rivals and friends' cars are lifted the same way, worked out from where they are on the road, so nothing extra is sent.
+- **Tokyo's back alley** (`game/src/railyard.js`): a second shortcut, short and narrow, between the towers.
+- **Rewards**: no race pays 1,000 credits or more (`index.html` caps it at 990).
 - **Police Chase** (`game/src/police.js`): two laps of Tokyo Streets through traffic with patrol cars behind you. The dispatcher rings about a spike strip ahead and says which side is safe; some calls are lies, and lies have a tell. Being slow near a patrol car fills the busted meter. Each escape raises the wanted level, up to five.
 - **Drag Race** (`game/src/drag.js`): 402 m on the Mesa straight. Hold the revs on the line, then change gear yourself in the green. The rival's time is worked out from what your own car can do, so every car gets a fair race.
 - **Replay** (`game/src/replay.js`): after a race, **Replay** shows the last 15 seconds from trackside cameras, with the finish in slow motion.
@@ -96,7 +100,7 @@ Without Twilio keys, or when the page is opened without the server, the call hap
 - **Five arenas**, picked on the entry screen (or by the host in a private battle): **Apex Arena**, the open original; **Thunder Ring**, a speed lane round an infield, with eight boost pads; **The Foundry**, with four pools of molten metal that burn and drag (Auron's Inferno Ram drives over them); **The Dockyard**, a container maze in the rain; and **Frost Bowl**, where everything slides. The rivals find their way round the walls and pools.
 - **Trash talk in the arena**: wreck a rival, or get wrecked by one, and they may phone you a few seconds later: "Saw that wreck? My skill's charged, you're next." Same tells as the race calls, same choice: **Bluff!** or **Bring it**. Bust a bluff and your skill fills while theirs empties and they slow down; call a true threat a bluff and their skill fills and they hunt you; take an honest threat on and you both get full skills and a 20-second grudge where a knockout counts double. With Twilio set up it rings your real phone (the live rival hears the battle state: knockouts, health, distance); otherwise it rings on screen. At most three calls a battle, 30 s apart.
 - **Instruments**: a tachometer with redline, gear, speed, boost and tyre temperature in chase view. In cockpit view you look out of a helmet: a visor display with gear, speed, revs and shift lights, live screens on the dash and the wheel, and gloved hands in the driver's own suit. **H** (or the Visor button) switches the display between full, speed only and off.
-- **Drivers**: six characters on the Drivers screen. Ace is free; the others are hired with credits earned in races. Each has one perk: Ace earns 10% more credits, Nova 400 more for a right answer on a rival call, Blaze takes 10% less arena damage, Yuki fills nitro 25% faster by drifting, Bear rams 15% harder, Zuri shifts 20% faster.
+- **Drivers**: six characters on the Drivers screen. Ace is free; the others are hired with credits earned in races. Each has one perk: Ace earns 10% more credits, Nova 100 more for a right answer on a rival call, Blaze takes 10% less arena damage, Yuki fills nitro 25% faster by drifting, Bear rams 15% harder, Zuri shifts 20% faster.
 - **Helmets**: four levels (Street, Pro, Elite, Oracle). Each adds to the visor: nitro, tyre heat and the next corner; then a live map and gaps; then rival lock-on, side warnings and a braking marker. Display and shell colours are free.
 
 ## Consent and privacy
@@ -173,7 +177,7 @@ The bodies, heads and hands start from [MakeHuman](http://www.makehumancommunity
 - `game/assets/`: the binary assets (HDR sky, textures, car GLB, engine/SFX WAVs, car thumbnails). `build.js` names and packs them. `game/vendor/`: three.js r128 (MIT).
 - `game/src/callout.js`: the in-game side of rival calls (phone card, trigger, effects, on-screen phone).
 - `game/src/gun.js`: the car gun for the arena and the Gun Race: turret model, auto aim, bullets, brass, and the gun and metal sounds.
-- `game/src/gunrace.js`: the Gun Race event.
+- `game/src/gunrace.js`: the Gun Race event, also between friends. `game/src/cashrun.js`: Cash Run.
 - `game/src/garagecall.js`: the garage challenge: when a rival rings, the offer after the call, the duel and its prize.
 - `game/src/arenas.js`: the five arenas: layouts, scenery and the rivals' route finding. `game/src/stadium.js`: the fight. `game/src/bowl.js`: the stands, crowd, roof, lights and flames.
 - `game/src/marshal.js`: the marshal and the cloth flag that start a duel.

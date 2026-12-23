@@ -17,9 +17,9 @@
     },
     end() { const b = ALL[0]; delete b.car; b.gr = 0; b.skin = null; reskinBots(); },
     sub: () => `Lap ${Math.min(lapN, LAPS)} of ${LAPS}  ·  OMEN is ${bots[0].p > prog ? 'ahead' : 'behind you'}`,
-    pay(won, place) { const first = place === 1 && !rec.w; if (place === 1) rec.w++; else rec.l++; save('apex-boss', JSON.stringify(rec)); setTimeout(() => CO.speak(place === 1 ? 'I did not see that coming. Nobody has done that before.' : 'You were good. You were not good enough.', NAME), 900); DEF.first = first; return place === 1 ? (first ? 10000 : 4000) : 800; },
-    result: (place) => ({ title: place === 1 ? (DEF.first ? 'OMEN is beaten' : 'OMEN beaten again') : 'OMEN wins', sub: place === 1 && DEF.first ? 'First win: 10,000 credits. All six rivals have lost to you.' : `You ${rec.w}, OMEN ${rec.l}`, line: place === 1 ? 'I beat OMEN' : 'OMEN got me this time' }),
+    pay(won, place) { const first = place === 1 && !rec.w; if (place === 1) rec.w++; else rec.l++; save('apex-boss', JSON.stringify(rec)); setTimeout(() => CO.speak(place === 1 ? 'I did not see that coming. Nobody has done that before.' : 'You were good. You were not good enough.', NAME), 900); DEF.first = first; return place === 1 ? (first ? 950 : 700) : 250; },
+    result: (place) => ({ title: place === 1 ? (DEF.first ? 'OMEN is beaten' : 'OMEN beaten again') : 'OMEN wins', sub: place === 1 && DEF.first ? 'All six rivals have lost to you.' : `You ${rec.w}, OMEN ${rec.l}`, line: place === 1 ? 'I beat OMEN' : 'OMEN got me this time' }),
   };
-  MODES.extra.push(() => { const l = left(), open = !l.length; return ['Boss: OMEN', open ? (rec.w ? `You ${rec.w}, OMEN ${rec.l}. Again?` : 'OMEN rings first, lies better and drives harder.') : `Beat ${l.length === 5 ? 'all five rivals' : l.join(', ')} in a duel to unlock.`, open ? '1 VS 1  |  UP TO +10,000' : `${5 - l.length} OF 5 BEATEN`, open ? () => MODES.start(DEF) : null]; });
+  MODES.extra.push(() => { const l = left(), open = !l.length; return ['Boss: OMEN', open ? (rec.w ? `You ${rec.w}, OMEN ${rec.l}. Again?` : 'OMEN rings first, lies better and drives harder.') : `Beat ${l.length === 5 ? 'all five rivals' : l.join(', ')} in a duel to unlock.`, open ? '1 VS 1  |  UP TO +950' : `${5 - l.length} OF 5 BEATEN`, open ? () => MODES.start(DEF) : null]; });
   window.boss = { start: (map) => !left().length && MODES.start(map == null ? DEF : Object.assign({}, DEF, { map })), left, rec, DEF };
 })();

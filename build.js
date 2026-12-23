@@ -26,7 +26,7 @@ let html = src('game/src/index.html');
 const m = /<script>\n([\s\S]*?)<\/script>\s*/.exec(html); if (!m || !html.includes('<!--@CALLOUT@-->')) throw new Error('index.html has changed shape');
 const images = {}; for (const f of ['grass', 'water', 'b8v', 'b8k', 'b8z']) images[`@${f}.jpg@`] = emit(f, 'jpg', A(f + '.jpg'));
 const main = put(m[1], images);
-const parts = ['shared/rivals.js', 'shared/ghost.js', 'shared/daily.js', ...['callout', 'fx', 'entry', 'cars', 'looks', 'gear', 'gun', 'drivers', 'circuit', 'real', 'engine', 'commentary', 'rep', 'match', 'railyard', 'racecraft', 'arenas', 'bowl', 'stadium', 'controls', 'cockpit', 'garage', 'marshal', 'locker', 'garagecall', 'gunrace', 'smooth', 'polish', 'swipe', 'modes', 'grudge', 'trial', 'highway', 'boss', 'police', 'drag', 'career', 'missions', 'replay', 'share'].map((f) => `game/src/${f}.js`)];
+const parts = ['shared/rivals.js', 'shared/ghost.js', 'shared/daily.js', ...['callout', 'fx', 'entry', 'cars', 'looks', 'gear', 'gun', 'drivers', 'circuit', 'real', 'engine', 'commentary', 'rep', 'match', 'railyard', 'racecraft', 'arenas', 'bowl', 'stadium', 'controls', 'cockpit', 'garage', 'marshal', 'locker', 'garagecall', 'gunrace', 'cashrun', 'smooth', 'polish', 'swipe', 'modes', 'grudge', 'stunts', 'trial', 'highway', 'boss', 'police', 'drag', 'career', 'missions', 'challenges', 'replay', 'share'].map((f) => `game/src/${f}.js`)];
 // three.js stops the page to wait for each shader. Here it asks the graphics chip for all of them and goes on:
 // while R.lazy is set, a thing whose shader is not ready yet is left out of the picture for those frames.
 const three = (() => {
