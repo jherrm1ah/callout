@@ -46,7 +46,7 @@
     const cars = bots.map((b, i) => ({ n: names[i], p: b.p, you: false })).concat([{ n: 'YOU', p: prog, you: true }])
       .sort((a, b) => b.p - a.p);
     const pace = Math.max(25, Math.abs(typeof v === 'number' ? v : 0) * .5 + 30);  // rough metres per second
-    cars.forEach((c, k) => {
+    cars.slice(0, 6).forEach((c, k) => {
       const y = 186 + k * 74;
       if (c.you) { g.fillStyle = '#ffd23a'; g.fillRect(8, y - 44, 240, 64); }
       g.fillStyle = c.you ? '#111' : '#fff'; g.textAlign = 'left';
@@ -139,7 +139,7 @@
   const pt = new X.Vector3();
   function updateTrails(on) {
     const now = performance.now() / 1000;
-    bots.forEach((b, i) => {
+    bots.slice(0, 6).forEach((b, i) => {
       const tr = trailFor(i); tr.mesh.visible = on;
       if (!on) { tr.hist.length = 0; return; }
       tr.hist.unshift({ p: b.g.position.clone(), t: now });

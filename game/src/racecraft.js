@@ -17,7 +17,7 @@
     if (b.v < 6) { r.vy = 0; pose(b.g, L0 + b.p, b.off); return; }
     // The line: wide on the way in, tight at the corner, each driver a little different.
     const near = Math.round(26 / m), here = turn(i, near), next = turn(i + near, Math.round(45 / m));
-    let to = (k - 2) * 1.5 + clamp(here * 11, -max, max) - (Math.abs(here) < .12 ? clamp(next * 5, -4, 4) : 0);
+    let to = (k % 5 - 2) * HW / 7 + clamp(here * 11, -max, max) - (Math.abs(here) < .12 ? clamp(next * 5, -4, 4) : 0);
     // Cover the inside for a moment when you are right behind on a straight.
     const you = mine(), gapYou = (b.p - prog) * m;
     r.next -= dt; r.cover -= dt;
@@ -62,7 +62,7 @@
   const inst = (geo, mat, n) => { const o = new X.InstancedMesh(geo, mat, n); o.frustumCulled = false; o.count = 0; o.userData.circuit = 1; S.add(o); return o; };
   const chev = inst(new X.PlaneGeometry(3.4, 1.27), lit(chevT), 160), b100 = inst(new X.PlaneGeometry(1.3, 1.75), lit(num('100')), 24), b50 = inst(new X.PlaneGeometry(1.3, 1.75), lit(num('50')), 24);
   const legs = inst(new X.BoxGeometry(.12, 1, .12), new X.MeshStandardMaterial({ color: 0x555b63, metalness: .6, roughness: .5 }), 240);
-  const paintM = new X.MeshStandardMaterial({ color: 0xe9e7e0, roughness: .8, side: X.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), marks = inst(new X.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), paintM, 40);
+  const paintM = new X.MeshStandardMaterial({ color: 0xe9e7e0, roughness: .8, side: X.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), marks = inst(new X.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), paintM, 60);
   const q = new X.Object3D(); let laid = null;
   const put = (o, i, off, up, yaw, sx, sy, sz, f) => { const p = P[at(i)], d = D[at(i)]; q.position.set(p.x + d.z * off + d.x * (f || 0), p.y + up, p.z - d.x * off + d.z * (f || 0)); q.rotation.set(0, Math.atan2(d.x, d.z) + yaw, 0); q.scale.set(sx, sy, sz); q.updateMatrix(); if (o.count < o.instanceMatrix.count) o.setMatrixAt(o.count++, q.matrix); };
   function layout() {
@@ -70,7 +70,8 @@
     const alt = window.trackAlt ? trackAlt.samplesFor(curve) : [], out = HW + 2.5;
     // Clear of every other stretch of road, the shortcut included.
     const clear = (i, off) => { const px = P[at(i)].x + D[at(i)].z * off, pz = P[at(i)].z - D[at(i)].x * off, r = (HW + 1.6) ** 2; for (let k = 0; k < N; k += 2) if ((P[k].x - px) ** 2 + (P[k].z - pz) ** 2 < r) return false; return !alt.some((s) => (s.x - px) ** 2 + (s.z - pz) ** 2 < 130); };
-    for (let k = 0; k < 8; k++) { const f = -(6 + k * 7) + 2.6, i = L0, c = k % 2 ? -GRID : GRID; put(marks, i, c, .035, 0, 2.7, 1, .16, f); for (const s of [-1, 1]) put(marks, i, c + s * 1.35, .035, 0, .16, 1, 1.6, f - .8); }
+    const boxes = window.MAPTH && MAPTH.grid ? 16 : 8;
+    for (let k = 0; k < boxes; k++) { const [back, c] = slot(k), f = -back + 2.6, i = L0; put(marks, i, c, .035, 0, 2.7, 1, .16, f); for (const s of [-1, 1]) put(marks, i, c + s * 1.35, .035, 0, .16, 1, 1.6, f - .8); }
     const w = Math.round(30 / m), gap = Math.max(2, Math.round(9 / m)); let inside = false, last = -1e9;
     for (let i = 0; i < N; i++) {
       const t = turn(i, w), hard = Math.abs(t) > .5; if (!hard) { inside = false; continue; }

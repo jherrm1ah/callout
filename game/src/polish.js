@@ -52,7 +52,9 @@ body.res-on #stage>:not(.gl):not(#rs):not(#coCard):not(.keep){visibility:hidden}
     el('div', 'st', tx, X && X.sub ? X.sub : 'Time ' + clock(time) + (laps.length > 1 ? '  ·  Best lap ' + clock(Math.min(...laps)) : '') + (record ? '  ·  New personal best' : ''));
     const list = el('div', '', box);
     if (X && X.rows) X.rows.forEach((r, i) => { const w = el('div', 'rw' + (r[3] ? ' me' : ''), list); w.style.animationDelay = .2 + i * .07 + 's'; el('b', '', w, r[0]); el('span', '', w, r[1]); el('i', '', w, r[2]); });
-    else bots.map((b, i) => ({ n: names[i], p: b.p })).concat([{ n: 'YOU', p: prog, me: 1 }]).sort((a, b) => b.p - a.p).forEach((r, i) => {
+    else bots.map((b, i) => ({ n: names[i], p: b.p })).concat([{ n: 'YOU', p: prog, me: 1 }]).sort((a, b) => b.p - a.p).forEach((r, i, all) => {
+      // A big field: the podium, and whoever finished around you.
+      const me = all.findIndex((q) => q.me); if (all.length > 7 && i > 2 && Math.abs(i - Math.max(4, Math.min(all.length - 2, me))) > 1) return;
       const w = el('div', 'rw' + (r.me ? ' me' : ''), list), d = Math.round((r.p - prog) * len / N); w.style.animationDelay = .2 + i * .07 + 's';
       el('b', '', w, i + 1); el('span', '', w, r.n); el('i', '', w, r.me ? clock(time) : Math.abs(d) + (d >= 0 ? ' m ahead' : ' m behind'));
     });

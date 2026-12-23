@@ -240,7 +240,8 @@
   // ---- trigger ----------------------------------------------------------------------
   function pickRival() {
     let best = 0, bd = 1e9;
-    bots.forEach((b, i) => { const d = Math.abs(b.p - prog); if (d < bd) { bd = d; best = i; } });
+    // Only drivers with a character ring; a big field has others in it.
+    bots.forEach((b, i) => { const d = Math.abs(b.p - prog); if (d < bd && !b.extra) { bd = d; best = i; } });
     if (typeof duel !== 'undefined' && duel) best = 0;
     return { i: best, name: names[best], context: bots[best].p > prog ? 'ahead' : 'behind' };
   }

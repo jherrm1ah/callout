@@ -245,10 +245,12 @@
         L.upX.value = up.x; L.upY.value = up.y; L.upZ.value = up.z; }
       else { L.setPosition(pos.x, pos.y, pos.z); L.setOrientation(fw.x, fw.y, fw.z, up.x, up.y, up.z); }
     }
-    for (const b of bots) {
+    // In a big field only the nearest are given a voice; a phone cannot sing them all.
+    const near = cam && bots.length > 6 ? bots.slice().sort((a, b) => a.g.position.distanceToSquared(cam.position) - b.g.position.distanceToSquared(cam.position)).slice(0, 5) : bots;
+    for (const b of near) {
       if (!b || !b.g) continue;
       live.add(b);
-      let r = rv.get(b);
+      let r = rv.get(b); if (r) r.gone = 0;
       const bi = Math.max(0, all.indexOf(b));
       if (r && r.key !== rivalKey(b, bi)) { dropVoice(r); r = null; } // a friend took this car over, or handed it back
       if (!r) { r = rivalVoice(b, bi); rv.set(b, r); }
@@ -287,7 +289,7 @@
       }
     }
     // Cars removed from the race (duel mode) fall silent.
-    for (const [b, r] of rv) if (!live.has(b)) { r.out.gain.setTargetAtTime(0, t, .05); r.rushG.gain.setTargetAtTime(0, t, .05); }
+    for (const [b, r] of rv) if (!all.includes(b)) { dropVoice(r); rv.delete(b); } else if (!live.has(b)) { r.gone = (r.gone || 0) + dt; if (bots.length > 6 && r.gone > .4) { dropVoice(r); rv.delete(b); continue; } r.out.gain.setTargetAtTime(0, t, .05); r.rushG.gain.setTargetAtTime(0, t, .05); }
   }
 
   const orig = sound;
