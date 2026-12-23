@@ -25,3 +25,10 @@ test('the dispatcher only shows care when lying', () => {
   for (const l of get('TRUE_')) { assert.doesNotMatch(l, /safety/i); assert.match(l, /\{s\}/); assert.match(l, /\{o\}/); }
   for (const l of get('LIE')) { assert.match(l, /for your own safety/i); assert.match(l, /\{s\}/); assert.match(l, /\{o\}/); }
 });
+
+test('the chase city is one closed loop with room to turn', () => {
+  const src = fs.readFileSync(path.join(__dirname, '../game/src/chasekit.js'), 'utf8'), P = eval(/const PTS = (\[[\s\S]*?\n {2}\]);/.exec(src)[1]);
+  const gap = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]), all = P.map((p, i) => gap(p, P[(i + 1) % P.length])), len = all.reduce((a, b) => a + b, 0);
+  assert.ok(len > 4800 && len < 5400, `length ${len}`); assert.ok(Math.max(...all) < 60, 'no jump between points');
+  for (let i = 0; i < P.length; i++) for (let j = i + 12; j < P.length && i + P.length - j > 12; j++) assert.ok(gap(P[i], P[j]) > 60, `points ${i} and ${j} are too close`);
+});

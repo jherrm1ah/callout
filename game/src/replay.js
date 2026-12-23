@@ -16,8 +16,8 @@
   // ------------------------------------------------------------------ cameras: kerbside, low; from above; beside the car
   const mix = (a, b, f) => a + (b - a) * f, at = new X.Vector3();
   function cut(f, t) {
-    const kinds = ['side', 'side', 'air', 'side', 'nose', 'side']; const kind = kinds[on.cuts++ % kinds.length]; on.kind = kind; on.until = t + (kind === 'side' ? 6 : 2.8);
-    if (kind === 'side') { let k = on.n; while (k < buf.length - 1 && buf[k].t < t + 1.5 && buf[k].p.distanceTo(f.p) < 60) k++; const i = buf[k].i; on.mark = buf[k].t; const s = on.cuts % 2 ? 1 : -1; on.eye = new X.Vector3(P[i].x + D[i].z * s * 9.4, P[i].y + (on.cuts % 3 ? 1.1 : 3), P[i].z - D[i].x * s * 9.4); }
+    const kinds = MODES.on && MODES.on.shots || ['side', 'side', 'air', 'side', 'nose', 'side'], kerb = HW > 11 ? HW + .6 : 9.4; const kind = kinds[on.cuts++ % kinds.length]; on.kind = kind; on.until = t + (kind === 'side' ? 6 : 2.8);
+    if (kind === 'side') { let k = on.n; while (k < buf.length - 1 && buf[k].t < t + 1.5 && buf[k].p.distanceTo(f.p) < 60) k++; const i = buf[k].i; on.mark = buf[k].t; const s = on.cuts % 2 ? 1 : -1; on.eye = new X.Vector3(P[i].x + D[i].z * s * kerb, P[i].y + (on.cuts % 3 ? 1.1 : 3), P[i].z - D[i].x * s * kerb); }
   }
   function play() {
     if (!REPLAY.ready || !done) return; if (inside) view(); const o = new Map(); for (const f of buf) for (const g of f.o) if (!o.has(g[0])) o.set(g[0], [g[0].position.clone(), g[0].quaternion.clone(), g[0].visible]);
