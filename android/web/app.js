@@ -55,6 +55,7 @@
       case 'said': if (q) { if (d === '{"t":"bye"}') { seats.delete(id); q.shut(1000); } else q.emit('message', d); } break;
       case 'left': if (q) { seats.delete(id); q.shut(1006); } break;
       case 'found': try { const r = JSON.parse(d); found.set(r.ip + ':' + r.port, Object.assign(r, { at: Date.now() })); list(); } catch (e) {} break;
+      case 'update': case 'update-none': case 'updating': case 'updated': case 'update-failed': if (APP.onUpdate) APP.onUpdate(type, id, d); break;
       case 'said-it': { const u = voices.get(id); if (u) { voices.delete(id); if (u.onend) u.onend({}); } break; }
       case 'voices': try { VO = JSON.parse(d); } catch (e) {} if (synth.onvoiceschanged) synth.onvoiceschanged({}); break;
     }
@@ -77,13 +78,14 @@
   put(navigator, 'clipboard', { writeText: async (t) => { N.copy(String(t)); } });
 
   const APP = window.APEXAPP = {
-    site: SITE + '/', lan: true, target: null, onList: null, on,
+    site: SITE + '/', version: '@VERSION@', onUpdate: null, lan: true, target: null, onList: null, on,
     /** What match.js uses in place of new WebSocket(). */
     socket() { return !APP.lan ? new WebSocket(SITE.replace(/^http/, 'ws') + '/race') : APP.target ? new Far(APP.target) : new Near(); },
     /** The room changed: tell phones that look for one, or stop answering them. */
     room(r) { if (!APP.lan || APP.target) return N.unhost(); if (!r) return seats.size ? 0 : N.unhost(); const h = r.players.find((p) => p.id === r.host) || r.players[0]; N.host(JSON.stringify({ code: r.code, name: h.name, mode: r.mode, map: r.map, n: r.players.length, racing: r.racing })); },
     scan() { N.scan(); list(); },
     save: async (blob) => N.picture(await b64(blob), '', false),
+    look() { N.look(SITE); }, update() { N.update(SITE); }, fine() { N.fine(); }, restart() { N.restart(); },
     /** Android's back button. True when the game used it. */
     back() { try { return !!polish.back(); } catch (e) { return false; } },
   };

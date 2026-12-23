@@ -3,11 +3,12 @@ plugins { id 'com.android.application' }
 // The signing key is never in the repository: APEX_KEYSTORE is its path, APEX_KEYSTORE_PASS its password.
 // An update only installs over an app signed with the same key.
 def key = System.getenv('APEX_KEYSTORE')
+def v = new groovy.json.JsonSlurper().parse(rootProject.file('version.json'))
 
 android {
     namespace 'run.apex.callout'
     compileSdk 35
-    defaultConfig { applicationId 'run.apex.callout'; minSdk 26; targetSdk 35; versionCode 13; versionName '2.2' }
+    defaultConfig { applicationId 'run.apex.callout'; minSdk 26; targetSdk 35; versionCode v.n; versionName v.name }
     compileOptions { sourceCompatibility JavaVersion.VERSION_11; targetCompatibility JavaVersion.VERSION_11 }
     signingConfigs { if (key) release { storeFile file(key); storePassword System.getenv('APEX_KEYSTORE_PASS'); keyAlias 'apex'; keyPassword System.getenv('APEX_KEYSTORE_PASS') } }
     testOptions { unitTests { includeAndroidResources = true } }

@@ -7,6 +7,7 @@ import android.content.ClipboardManager;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.media.AudioManager;
 import android.net.ConnectivityManager;
 import android.net.Network;
@@ -42,6 +43,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -59,6 +61,7 @@ public final class MainActivity extends Activity {
     private final StringBuilder news = new StringBuilder();
     private WebView web;
     private Lan lan;
+    private Update update;
     private TextToSpeech tts;
     private volatile boolean canTalk;
     private WifiManager.WifiLock fast;
@@ -71,8 +74,12 @@ public final class MainActivity extends Activity {
         WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
         if (wm != null) { fast = wm.createWifiLock(Build.VERSION.SDK_INT >= 29 ? WifiManager.WIFI_MODE_FULL_LOW_LATENCY : WifiManager.WIFI_MODE_FULL_HIGH_PERF, "apex:race"); fast.setReferenceCounted(false); }
         tts = new TextToSpeech(getApplicationContext(), ok -> { if (ok == TextToSpeech.SUCCESS) ui.post(this::voices); });
+        File root = new File(getFilesDir(), "game"); if (!root.isDirectory()) root.mkdirs();
+        update = new Update(root, build(), this::own, this::tell);
         open();
     }
+    @SuppressWarnings("deprecation") private int build() { try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode; } catch (PackageManager.NameNotFoundException e) { return 0; } }
+    private boolean own(String name) { try (InputStream in = getAssets().open("www/" + name)) { return in != null; } catch (IOException e) { return false; } }
 
     private void open() {
         web = new WebView(this); web.setBackgroundColor(0xff05080f); web.setOverScrollMode(View.OVER_SCROLL_NEVER); web.setHapticFeedbackEnabled(false); web.setOnLongClickListener(v -> true); web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
@@ -80,10 +87,10 @@ public final class MainActivity extends Activity {
         s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setMediaPlaybackRequiresUserGesture(false); s.setTextZoom(100); s.setSupportZoom(false);
         s.setAllowFileAccess(false); s.setAllowContentAccess(false); s.setCacheMode(WebSettings.LOAD_NO_CACHE);
         web.setWebChromeClient(new WebChromeClient()); web.setWebViewClient(new Files()); web.addJavascriptInterface(new Api(), "ApexNative");
-        setContentView(web); web.loadUrl(HOME); immersive();
+        setContentView(web); update.began(); web.loadUrl(HOME); immersive();
     }
 
-    /** Everything under http://localhost comes from the app's own files. */
+    /** Everything under http://localhost comes from the app's own files, or from a newer version that the player fetched. */
     private final class Files extends WebViewClient {
         private final Map<String, String> types = new HashMap<>();
         Files() { types.put("html", "text/html"); types.put("js", "text/javascript"); types.put("jpg", "image/jpeg"); types.put("png", "image/png"); types.put("css", "text/css"); types.put("json", "application/json"); }
@@ -93,7 +100,7 @@ public final class MainActivity extends Activity {
             Uri u = r.getUrl(); if (!"localhost".equals(u.getHost())) return null;
             String p = u.getPath(); if (p == null || p.contains("..")) return none(); if (p.equals("/")) p = "/index.html";
             try {
-                InputStream in = getAssets().open("www" + p, android.content.res.AssetManager.ACCESS_STREAMING); String type = types.get(p.substring(p.lastIndexOf('.') + 1));
+                InputStream in = update.open(p.substring(1)); if (in == null) in = getAssets().open("www" + p, android.content.res.AssetManager.ACCESS_STREAMING); String type = types.get(p.substring(p.lastIndexOf('.') + 1));
                 return new WebResourceResponse(type == null ? "application/octet-stream" : type, type != null && !type.startsWith("image") ? "utf-8" : null, 200, "OK", Collections.singletonMap("Cache-Control", "no-store"), in);
             } catch (IOException e) { return none(); }                                       // the server's own addresses (/api) end here: the game plays on without them
         }
@@ -133,6 +140,10 @@ public final class MainActivity extends Activity {
             tts.setSpeechRate(rate); tts.setPitch(pitch); Bundle o = new Bundle(); o.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, volume);
             if (tts.speak(text, TextToSpeech.QUEUE_ADD, o, String.valueOf(id)) != TextToSpeech.SUCCESS) tell("said-it", id, "");
         }
+        @JavascriptInterface public void look(String site) { update.look(site); }
+        @JavascriptInterface public void update(String site) { update.fetch(site); }
+        @JavascriptInterface public void fine() { update.fine(); }
+        @JavascriptInterface public void restart() { ui.post(() -> { if (web == null) return; lan.stop(); lan = new Lan(MainActivity.this::tell, new ByWifi()); if (canTalk) tts.stop(); update.began(); web.loadUrl(HOME); voices(); }); }
         @JavascriptInterface public void hush() { if (canTalk) tts.stop(); }
         @JavascriptInterface public void copy(String t) { ui.post(() -> { ClipboardManager c = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE); if (c != null) c.setPrimaryClip(ClipData.newPlainText("RIFT3", t)); }); }
         @JavascriptInterface public void share(String t) { send(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, t)); }
