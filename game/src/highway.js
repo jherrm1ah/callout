@@ -87,10 +87,14 @@ else if(vK>2.5)totalEmissiveRadiance+=diffuseColor.rgb*(.12+uNight*1.7);`).repla
   const m1 = () => len / N, fr = () => { const i = wrap(idx); return prog + ((x - P[i].x) * D[i].x + (z - P[i].z) * D[i].z) / m1(); }, side = () => { const i = wrap(idx); return (x - P[i].x) * D[i].z - (z - P[i].z) * D[i].x; };
   // how often each kind turns up: on the desert road, and in the city
   const ROAD = [.36, .16, .2, .16, .12], MIX = [.31, .16, .18, .12, .06, .13, .04], BUS = [0xb3261e, 0x1f5fa8, 0xe8e6de], WORK = [0xe4e5e7, 0xe4e5e7, 0xc9ccd1, 0xe8e2d2, 0x2f5f9e, 0xa83a2a];
+  // Some lanes end for a while: the skyway's ramp fills the left of the road. bars: [first metre, last metre, lanes left of this offset], measured from the start line.
+  let bars = [], lap = 1; const barred = (o, p, early) => bars.some(([a, b, lo]) => { if (o < lo) return false; const d = (((p * m1() - a) % lap) + lap * 1.5) % lap - lap / 2; return d > -early && d < b - a; });
+  // While the player is in a back alley, P and D hold that alley: the road the traffic is on is kept by railyard.js.
+  const alley = () => window.trackAlt && trackAlt.state.swapped ? trackAlt.state : null, roadP = (A, i) => A && i >= A.a && i <= A.b ? A.keepP[i - A.a] : P[i], roadD = (A, i) => A && i >= A.a && i <= A.b ? A.keepD[i - A.a] : D[i];
   function put(c, d, first) {           // drop a car d metres from the player, in a lane with room; never build a wall across the road
     const p = fr() + d / m1(); for (let t = 0; t < 12; t++) {
       const l = Math.random() * LANES.length | 0, pp = p + (t * 9 + Math.random() * 8) / m1() * (first ? 1 : 1);
-      const near = cars.filter((o) => o !== c && o.on && Math.abs(o.p - pp) * m1() < 26); if (l === shut || near.some((o) => o.lane === l) || new Set(near.map((o) => o.lane)).size > LANES.length - 2) continue;
+      const near = cars.filter((o) => o !== c && o.on && Math.abs(o.p - pp) * m1() < 26); if (l === shut || barred(LANES[l], pp, 160) || near.some((o) => o.lane === l) || new Set(near.map((o) => o.lane)).size > LANES.length - 2) continue;
       let r = Math.random(), k = 0; const mixed = city ? MIX : ROAD; while (k < mixed.length - 1 && (r -= mixed[k]) > 0) k++;
       Object.assign(c, { on: true, p: pp, lane: l, to: l, off: LANES[l] + (Math.random() - .5) * (LANES.length > 4 ? .4 : .7), v: 0, k, col: k === 5 ? 0xf0b414 : k === 6 ? BUS[Math.random() * BUS.length | 0] : k > 2 && k < 5 ? WORK[Math.random() * WORK.length | 0] : PAINT[Math.random() * PAINT.length | 0], seen: false, hit: 0, turn: 4 + Math.random() * 14, vy: 0, br: 0, haz: 0, rot: 0, rv: 0 });
       c.cruise = (KINDS[k].slow ? 20 : 23) + l * 4.8 / (LANES.length - 1) + Math.random() * 3; c.v = c.cruise; return true;
@@ -101,10 +105,14 @@ else if(vK>2.5)totalEmissiveRadiance+=diffuseColor.rgb*(.12+uNight*1.7);`).repla
     for (const c of cars) {
       if (!c.on || (c.p - me) * m < -BACK || (c.p - me) * m > AHEAD + 160) { put(c, AHEAD * (.75 + Math.random() * .3)); continue; }
       if (wall != null && c.p < wall && (wall - c.p) * m < 26) { put(c, AHEAD * (.9 + Math.random() * .3)); continue; }
-      let lead = null; for (const o of L) if (o !== c && (o.lane === c.lane || o.to === c.lane) && o.p > c.p && (o.p - c.p) * m < 24 && (!lead || o.p < lead.p)) lead = o;
+      let lead = null; for (const o of L) if (o !== c && (o.lane === c.lane || o.to === c.lane || o.to === c.to || Math.abs(o.off - c.off) < 1.9) && o.p > c.p && (o.p - c.p) * m < 24 && (!lead || o.p < lead.p)) lead = o;
       const want = lead ? Math.min(c.cruise, lead.v - 1) : c.cruise * (c.haz > 0 ? .72 : 1); c.br = want < c.v - .6 ? 1 : Math.max(0, c.br - dt * 3); c.v += Math.max(-9, Math.min(2.5, want - c.v)) * dt; c.p += c.v * dt / m; c.turn -= dt;
       if (c.lane === shut && c.to === shut) { c.to = shut ? shut - 1 : 1; c.blink = .5; }
-      if (c.turn < 0 && c.to === c.lane) { c.turn = 9 + Math.random() * 14; const n = c.lane + (Math.random() < .5 ? -1 : 1), gap = (me - c.p) * m; if (n >= 0 && n < LANES.length && n !== shut && !(gap > -22 && gap < 6) && !L.some((o) => o !== c && (o.lane === n || o.to === n) && Math.abs(o.p - c.p) * m < 20)) { c.to = n; c.blink = 1.1; } }
+      if (bars.length && c.to === c.lane && c.lane && barred(LANES[c.lane], c.p, 210)) {                        // this lane ends: move over while there is time
+        if ((c.p - me) * m > 220 || (c.p - me) * m < -40) { let l = c.lane; while (l && barred(LANES[l], c.p, 210)) l--; if (!L.some((o) => o !== c && o.lane === l && Math.abs(o.p - c.p) * m < 14)) { c.lane = c.to = l; c.off = LANES[l]; } else c.on = false; continue; }
+        if (!L.some((o) => o !== c && (o.lane === c.lane - 1 || o.to === c.lane - 1) && Math.abs(o.p - c.p) * m < 11)) { c.to = c.lane - 1; c.blink = .4; } else c.v = Math.max(9, c.v - 6 * dt);
+      }
+      if (c.turn < 0 && c.to === c.lane) { c.turn = 9 + Math.random() * 14; const n = c.lane + (Math.random() < .5 ? -1 : 1), gap = (me - c.p) * m; if (n >= 0 && n < LANES.length && n !== shut && !barred(LANES[n], c.p, 260) && !(gap > -22 && gap < 6) && !L.some((o) => o !== c && (o.lane === n || o.to === n) && Math.abs(o.p - c.p) * m < 20)) { c.to = n; c.blink = 1.1; } }
       if (c.blink > 0) c.blink -= dt; else if (c.to !== c.lane) { const d = LANES[c.to] - c.off; c.vy += Math.max(-4 * dt, Math.min(4 * dt, Math.sign(d) * Math.min(1.9, Math.abs(d) * 1.4) - c.vy)); c.off += c.vy * dt; if (Math.abs(d) < .15) { c.lane = c.to; c.vy = 0; } }
       if (c.hit > 0) c.hit -= dt; if (c.haz > 0) c.haz -= dt; if (c.rot || c.rv) { c.rv += (-c.rot * 16 - c.rv * 3.4) * dt; c.rot += c.rv * dt; if (Math.abs(c.rot) + Math.abs(c.rv) < .002) c.rot = c.rv = 0; }
     }
@@ -112,9 +120,9 @@ else if(vK>2.5)totalEmissiveRadiance+=diffuseColor.rgb*(.12+uNight*1.7);`).repla
   const col = new X.Color(), HEAD = [1, .9, .7], TAIL = [1, .05, .03];
   function paintCars(list = cars, me = meP) {
     if (!fleet || !fleet.root.visible) return; const n = KINDS.map(() => 0), night = tm === 2, G = fleet.glow.geometry.attributes, cp = cam.position; const blob = night || !sun.castShadow; let gn = 0, pn = 0, un = 0; NIGHT.value = night ? 1 : tm === 1 ? .5 : 0; BLINK.value = performance.now() % 700 < 370 ? 1 : 0;
-    for (const c of list) if (c.on) { const p = L0 + c.p, i = wrap(p), j = wrap(p + 1), f = p - Math.floor(p), dx = D[i].x, dz = D[i].z, o = fleet.kinds[c.k], id = n[c.k]; if (!o || id >= MAX || Math.abs(c.p - me) * m1() > AHEAD) continue; n[c.k]++;
-      const ry = Math.atan2(dx, dz) + Math.atan2(c.vy, Math.max(8, c.v)) + (c.rot || 0), rx = -Math.atan((P[j].y - P[i].y) * N / len), k = KINDS[c.k], L = k.l / 2;
-      q.scale.set(1, 1, 1); q.position.set(P[i].x + (P[j].x - P[i].x) * f + dz * c.off, P[i].y + (P[j].y - P[i].y) * f, P[i].z + (P[j].z - P[i].z) * f - dx * c.off); q.rotation.set(rx + (c.br || 0) * .008, ry, (c.rv || 0) * .03); q.updateMatrix(); o.setMatrixAt(id, q.matrix); o.setColorAt(id, col.setHex(c.col).convertSRGBToLinear()); o.geometry.attributes.iL.setXY(id, c.br || 0, c.haz > 0 ? 2 : c.blink > 0 ? Math.sign(c.to - c.lane) || 1 : 0);
+    const A = alley(); for (const c of list) if (c.on) { const p = L0 + c.p, i = wrap(p), j = wrap(p + 1), f = p - Math.floor(p), Pi = roadP(A, i), Pj = roadP(A, j), dx = roadD(A, i).x, dz = roadD(A, i).z, o = fleet.kinds[c.k], id = n[c.k]; if (!o || id >= MAX || Math.abs(c.p - me) * m1() > AHEAD) continue; n[c.k]++;
+      const ry = Math.atan2(dx, dz) + Math.atan2(c.vy, Math.max(8, c.v)) + (c.rot || 0), rx = -Math.atan((Pj.y - Pi.y) * N / len), k = KINDS[c.k], L = k.l / 2;
+      q.scale.set(1, 1, 1); q.position.set(Pi.x + (Pj.x - Pi.x) * f + dz * c.off, Pi.y + (Pj.y - Pi.y) * f, Pi.z + (Pj.z - Pi.z) * f - dx * c.off); q.rotation.set(rx + (c.br || 0) * .008, ry, (c.rv || 0) * .03); q.updateMatrix(); o.setMatrixAt(id, q.matrix); o.setColorAt(id, col.setHex(c.col).convertSRGBToLinear()); o.geometry.attributes.iL.setXY(id, c.br || 0, c.haz > 0 ? 2 : c.blink > 0 ? Math.sign(c.to - c.lane) || 1 : 0);
       if (blob && un < MAX) { q.position.y += .03; q.rotation.set(rx, ry, 0); q.scale.set(k.w * 1.32, 1, k.l * 1.12); q.updateMatrix(); fleet.under.setMatrixAt(un++, q.matrix); q.position.y -= .03; }
       if (!night) continue; const sx = Math.cos(ry), sz = -Math.sin(ry), fx = Math.sin(ry), fz = Math.cos(ry), x0 = q.position.x, y0 = q.position.y, z0 = q.position.z, ax = cp.x - x0, az = cp.z - z0, dist = Math.hypot(ax, az) || 1, see = (ax * fx + az * fz) / dist;      // see: 1 in front of the car, -1 behind it
       if (gn < MAX * 2 - 1) { const front = see > 0, u = Math.min(1, Math.max(0, Math.abs(see) * 1.5 - .3)) * (front ? 1.25 : .38 + (c.br || 0) * .9) * Math.min(1, .25 + dist / 45), a = (front ? L + .1 : -L - .14), y = y0 + (k.nose || k.bus ? .9 : front ? .7 : .85), w = k.w * .39, H = front ? HEAD : TAIL; for (const s of [-1, 1]) { G.position.setXYZ(gn, x0 + sx * s * w + fx * a, y, z0 + sz * s * w + fz * a); G.color.setXYZ(gn++, H[0] * u, H[1] * u, H[2] * u); } }
@@ -134,9 +142,9 @@ else if(vK>2.5)totalEmissiveRadiance+=diffuseColor.rgb*(.12+uNight*1.7);`).repla
   }
   /** One step of traffic round the player. on.near(tight) for a close pass, on.crash(head on) for a hit. */
   function roll(dt, on) {
-    const me = meP = fr(), off = side(), m = m1(); traffic(dt, me, off);
+    const me = meP = fr(), off = side(), m = m1(), high = window.STUNT ? STUNT.me.H : 0, away = done || !!alley(); traffic(dt, me, off);
     for (const c of cars) if (c.on) {
-      const K2 = KINDS[c.k], dl = (c.p - me) * m, dw = c.off - off, was = c.dl; c.dl = dl;
+      const K2 = KINDS[c.k], dl = (c.p - me) * m, dw = c.off - off, was = c.dl; c.dl = dl; if (away || high > K2.h * .8) continue;
       if (Math.abs(dl) < (K2.l + 4.4) / 2 && Math.abs(dw) < (K2.w + 1.9) / 2) { crash(c, dl, dw, on); continue; }
       if (was > 0 && dl <= 0 && was < 20 && c.hit <= 0 && v - c.v > 9) {
         const gap = Math.abs(dw) - (K2.w + 1.95) / 2; if (gap > 1.25) continue; MODES.count('near'); on.near(gap < .55);
@@ -149,9 +157,21 @@ else if(vK>2.5)totalEmissiveRadiance+=diffuseColor.rgb*(.12+uNight*1.7);`).repla
     /** Up to n cars on the road; new ones join far ahead. */
     more(n) { while (cars.length < n) cars.push({ on: false, dl: 0 }); }, keep(lane) { shut = lane; }, stop(p) { wall = p; }, clear(lane, a, b) { for (const c of cars) if (c.on && (c.lane === lane || c.to === lane) && c.p > a && c.p < b) c.on = false; },
     /** n cars, in four lanes, or in the lanes given (a city street, with taxis and buses). */
-    fill(n, row) { shut = -1; wall = null; city = !!row; LANES.splice(0, LANES.length, ...(row || ROW.map((o) => o * HW / 10.5))); cars = Array.from({ length: n }, () => ({ on: false, dl: 0 })); meP = prog; cars.forEach((c, i) => put(c, 70 + i * (AHEAD - 40) / Math.max(1, n), true)); paintCars(); },
+    fill(n, row, from = 70) { shut = -1; wall = null; bars = []; lap = len; city = !!row; if (from !== 70 && window.STUNT) for (const s of STUNT.list) if (s.k === 'sky') { const a = ((s.i - L0) % N + N) % N * m1(); bars.push([a, a + 62, 1]); } LANES.splice(0, LANES.length, ...(row || ROW.map((o) => o * HW / 10.5))); cars = Array.from({ length: n }, () => ({ on: false, dl: 0 })); meP = prog; cars.forEach((c, i) => put(c, from + i * (AHEAD - from + 30) / Math.max(1, n), true)); paintCars(); },
     snap: () => cars.filter((c) => c.on).map((c) => ({ on: true, p: c.p, off: c.off, v: c.v, vy: c.vy, k: c.k, col: c.col, blink: c.blink, br: c.br, haz: c.haz, rot: c.rot, lane: c.lane, to: c.to })), show(list, me) { hold = !!list; if (list) paintCars(list, me); } };
 
+  /** An open road under any race: a mode with traffic: [cars, in a city?] gets this (modes.js). Rivals go round the cars too (racecraft.js). */
+  const road = { on: false, hits: 0,
+    open() { kit.open(); road.on = true; }, close() { if (road.on) kit.close(); road.on = false; },
+    reset([n, town]) { road.hits = 0; road.told = false; kit.fill(n, town ? ROW.map((o) => o * HW / 10.5) : null, 130); },
+    tick(dt) {
+      if (!road.told && time > .4) { road.told = true; MODES.say('OPEN ROAD', city ? 'Mind the taxis and the buses' : 'You are not the only ones up here', '#fff', 2600); }
+      roll(dt, { crash(head) { road.hits++; MODES.count('bump'); if (head) MODES.say('CRASH', '', '#ff7a6a', 900); }, near(tight) { nitro = Math.min(1, nitro + (tight ? .07 : .04)); MODES.say(tight ? 'So close' : 'Near miss', '+ nitro', '#4dd8ff', 800); try { if (snd) shot('wind', .5); } catch (e) {} } });
+      const m = m1(); for (const b of bots) if (!b.net && !((b.g.userData.high || 0) > 1.4)) for (const c of cars) if (c.on) {       // a rival that did not get round in time
+        const K2 = KINDS[c.k], dl = (c.p - b.p) * m, dw = c.off - b.off; if (Math.abs(dl) > (K2.l + 4.4) / 2 || Math.abs(dw) > (K2.w + 1.9) / 2) continue;
+        if (dl > 0 && Math.abs(dw) < 1.5) { b.v = Math.min(b.v, c.v * .9); c.haz = 5; if (Math.abs(c.rv || 0) < 1) c.rv = (Math.sign(dw) || 1) * 1.2; } b.off = Math.max(1.9 - HW, Math.min(HW - 1.9, b.off - (Math.sign(dw) || 1) * 3 * dt));
+      }
+    } };
   function tick(dt) {
     if (M.over) return; M.left = TIME - time; M.comboT -= dt; if (M.comboT < 0) M.combo = 0;
     if (v > 55) M.score += (v - 55) * 3.2 * dt;                                  // holding real speed counts too
@@ -184,5 +204,5 @@ else if(vK>2.5)totalEmissiveRadiance+=diffuseColor.rgb*(.12+uNight*1.7);`).repla
   };
   (function frame() { if (!garage && !hold) paintCars(); requestAnimationFrame(frame); })();
   MODES.extra.push(() => ['Highway Battle', TARGETS[st.beat] ? `Weave through traffic. Beat ${TARGETS[st.beat][0]}: ${TARGETS[st.beat][1].toLocaleString()} points.` : `Weave through traffic. Your best: ${st.best.toLocaleString()}.`, '75 SECONDS  |  TRAFFIC', () => MODES.start(DEF)]);
-  window.highway = { kit, start: () => MODES.start(DEF), get state() { return M; }, get cars() { return cars; }, st, TARGETS };
+  window.highway = { kit, road, start: () => MODES.start(DEF), get state() { return M; }, get cars() { return cars; }, st, TARGETS };
 })();

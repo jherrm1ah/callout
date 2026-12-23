@@ -1,5 +1,5 @@
 // Everything to chase besides the rivals, in one place: the Challenges tab of the Career page. This week's track, today's
-// three missions, and six challenges with a twist each. Career asks for html() and wire(). Done ones are kept on this device.
+// three missions, and seven challenges with a twist each. Career asks for html() and wire(). Done ones are kept on this device.
 (() => {
   if (!window.CAREER || !window.MODES || !window.STUNT || !window.trial) return;
   const CO = window.callout, G = window.GHOST, FIRST = 900, AGAIN = 250, LOST = 100, ALL5 = [0, 1, 2, 3, 4], GONE = 25;
@@ -13,6 +13,7 @@
     { id: 'sky', n: 'High Road', map: 3, laps: 3, d: 'Where Tokyo splits, take the skyway at least twice. Finish in the top two.', ok: () => (T.n.sky || 0) > 1 && place() < 3, show: () => [[`${T.n.sky || 0} / 2`, 'SKYWAY', (T.n.sky || 0) > 1 ? '#6dff8a' : '']] },
     { id: 'tank', n: 'One Tank', map: 0, laps: 3, d: 'Nitro no longer refills by itself. Only the jump and the tunnel give it back. Finish first.', ok: () => place() === 1, tick() { if (nitro > T.tank && nitro - T.tank < .03 && !STUNT.me.tun) nitro = T.tank; T.tank = nitro; }, show: () => [[Math.round(nitro * 100) + '%', 'NITRO LEFT', nitro < .2 ? '#ff7a6a' : '']] },
     { id: 'clean', n: 'Clean Lines', map: 2, laps: 2, d: 'The mountain road, and only two touches of the wall allowed. The third ends it. Finish in the top three.', ok: () => T.walls < 3 && place() < 4, tick() { if (typeof wallT === 'number' && wallT > T.wt + 900) { T.wt = wallT; T.walls++; MODES.say(T.walls > 2 ? 'THAT WAS THE THIRD' : 'WALL', T.walls > 2 ? '' : `${3 - T.walls} left`, '#ff7a6a'); if (T.walls > 2) { T.lost = true; MODES.finish(); } } }, show: () => [[`${T.walls} / 2`, 'WALL TOUCHES', T.walls > 1 ? '#ff7a6a' : '']] },
+    { id: 'rush', n: 'Rush Hour', map: 3, laps: 2, traffic: [20, true], tops: [42, 43, 44, 45, 46], d: 'Tokyo, and everyone is driving home. Taxis, buses and five rivals. Hit fewer than four cars and finish in the top two.', ok: () => (T.n.bump || 0) < 4 && place() < 3, show: () => [[`${T.n.bump || 0} / 3`, 'CARS HIT', (T.n.bump || 0) > 3 ? '#ff7a6a' : ''], [T.n.near || 0, 'NEAR MISSES']] },
     { id: 'last', n: 'Last Car Out', map: 5, laps: 12, d: `Every ${GONE} seconds the last car is out. Be the only one left.`, ok: () => !T.lost && !bots.length, tick: lastOut, show: () => [[Math.max(0, Math.ceil(T.next - time)), 'SECONDS', T.next - time < 8 && rank() > bots.length ? '#ff7a6a' : ''], [bots.length + 1, 'CARS LEFT'], [rank() > bots.length ? 'LAST' : 'SAFE', 'YOU ARE', rank() > bots.length ? '#ff7a6a' : '#6dff8a']] },
   ];
   function lastOut() {
@@ -23,7 +24,7 @@
     MODES.say(`${n} IS OUT`, bots.length ? `${bots.length + 1} cars left` : 'Only you', '#6dff8a'); if (!bots.length) MODES.finish();
   }
   const make = (c) => ({
-    id: 'chal', name: c.n, laps: c.laps, map: c.map, bots: ALL5, train: c.train, callAt: 999, quiet: true,
+    id: 'chal', name: c.n, laps: c.laps, map: c.map, bots: ALL5, train: c.train, traffic: c.traffic, tops: c.tops, callAt: 999, quiet: true,
     reset() { T = { n: {}, walls: 0, wt: performance.now(), tank: nitro, next: GONE, lost: false }; if (bots.length < 5) { bots.splice(0, bots.length, ...ALL.slice(0, 5)); bots.forEach((b) => { b.g.visible = true; }); grid(); } },
     tick() { if (!T) return; if (c.tick) c.tick(); if (!done) MODES.strip(c.show()); },
     end() { T = null; }, info: () => ({ chal: c.id, passed: T && T.passed }),

@@ -28,6 +28,7 @@
     // Other cars, you included: go round the one ahead, leave room for the one alongside.
     const cars = []; if (you < 50) cars.push([gapYou * -1, you, Math.abs(v)]);
     for (const o of ALL) if (o !== b && bots.includes(o)) cars.push([(o.p - b.p) * m, o.off, o.v]);
+    if (window.highway && highway.road.on && !((b.g.userData.high || 0) > 1.4)) for (const c of highway.cars) if (c.on) { const d = (c.p - b.p) * m, e = (highway.kit.KINDS[c.k].l - 4.5) / 2; if (d > -16 && d < 80) cars.push([Math.sign(d) * Math.max(.1, Math.abs(d) - e), c.off, c.v]); }
     let block = null, best = 1e9;
     for (const c of cars) if (c[0] > 0 && c[0] < 9 + Math.max(0, b.v - c[2]) * 1.8 && Math.abs(c[1] - b.off) < 2.5 && c[0] < best) { best = c[0]; block = c; }
     if (block) {
