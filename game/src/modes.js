@@ -72,12 +72,12 @@ body.res-on #mtoast{bottom:auto!important;top:calc(14px + var(--t))}body.solo #h
 
   // ---- events page --------------------------------------------------------------------------
   const extra = [];
-  /** Cards in the order they are shown. f == null shows a locked card. */
-  function cards(base) {
+  /** The tabs of the Events page, and the cards on each in the order they are shown. f == null shows a locked card. */
+  const groups = { Races: ['Career', 'Circuit Race', 'Time Trial', 'Quick Race'], Rivals: ['Call a Rival', 'Two-Car Duel', 'Drag Race', 'Boss: OMEN'], Action: ['Gun Race', 'Stadium Battle', 'Police Chase', 'Highway Battle'] };
+  function cards(base, tab) {
     const all = new Map(base.map((c) => [c[0], c])); all.set('Quick Race', ['Quick Race', 'One lap, one rival, about a minute. The phone rings halfway.', '1 VS 1  |  1 LAP', () => start(FIRST)]);
     for (const f of extra) { const c = f(); all.set(c[0], c); }
-    const order = ['Career', 'Circuit Race', 'Police Chase', 'Drag Race', 'Highway Battle', 'Time Trial', 'Stadium Battle', 'Gun Race', 'Boss: OMEN', 'Play with a Friend', 'Quick Race', 'Call a Rival', 'Two-Car Duel'];
-    return order.filter((n) => all.has(n)).map((n) => all.get(n));
+    return groups[tab].filter((n) => all.has(n)).map((n) => all.get(n));
   }
 
   const toastE = document.createElement('div'); toastE.className = 'keep'; toastE.id = 'mtoast'; toastE.style.cssText = 'position:absolute;left:50%;bottom:calc(22px + var(--b));transform:translateX(-50%);background:#fff;color:#0b1220;border-radius:10px;padding:9px 16px;font-weight:800;font-size:13px;z-index:96;display:none;pointer-events:none;white-space:nowrap'; stage.appendChild(toastE);
@@ -89,7 +89,7 @@ body.res-on #mtoast{bottom:auto!important;top:calc(14px + var(--t))}body.solo #h
     count1('finish', Object.assign({ id: M ? M.id : window.gunRace && document.body.classList.contains('gun-race') ? 'gun' : duel ? 'duel' : 'circuit', place, rivals: bots.length, time, map: mapNow(), won: bots.length > 0 && place === 1 }, M && M.info ? M.info(place) : {})); return n;
   }
 
-  window.MODES = { toast, ears, count: count1, busy, start, finish, cards, extra, fresh, say, strip, page, send, money, mapNow, first: () => start(FIRST),
+  window.MODES = { toast, ears, count: count1, busy, start, finish, cards, groups, extra, fresh, say, strip, page, send, money, mapNow, first: () => start(FIRST),
     get on() { return M; }, get quiet() { return !!(M && M.quiet); }, get callAt() { return M ? M.callAt : 0; },
     hud: () => M && M.hud ? M.hud() : '', sub: () => M && M.sub ? M.sub() : '', pay, result: (place, laps) => M && M.result ? M.result(place, laps) : null };
 })();
