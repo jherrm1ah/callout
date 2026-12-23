@@ -199,7 +199,7 @@
   const wipe = (C, w) => { const U = paintOf(C); if (U && U.myW) { U.myW.value = w; U.myC.value.setRGB(...D.of(C.id).hue); } };
   function perform(C, dt) {
     const s = C.show, W = (SHOWS[C.id] || {})[s.kind]; s.t += dt; const t = s.t; if (t > s.len) return endShow(C); const pop = (i, at, r, len) => { const o = s.rings[i], u = (t - at) / len; o.visible = u > 0 && u < 1; if (!o.visible) return; const e = 1 - (1 - u) ** 3; o.scale.set(1 + r * e, 1, 1.2 + r * e); o.material.opacity = (1 - u) ** 1.5; };
-    if (s.kind === 'enter') { wipe(C, t < 1.25 ? 2.5 - 5.1 * ease(.1, 1.25, t) : -9); C.on = ease(.45, 2.1, t); pop(0, .05, 2.4, .8); pop(1, 1.9, 4.5, .9); const p = ease(1.75, 2.0, t) * (1 - ease(2.05, 2.8, t)); s.pillar.scale.y = .001 + p; s.pillar.material.opacity = p; if (W) W.play(C, s, t, dt, 1); return; }
+    if (s.kind === 'enter') { wipe(C, t < 1.25 ? 2.5 - 5.1 * ease(.1, 1.25, t) : -9); C.on = ease(.45, 2.1, t); pop(0, .05, 2.4, .8); pop(1, 1.9, 4.5, .9); const p = ease(1.75, 2.0, t) * (1 - ease(2.05, 2.8, t)); s.pillar.scale.y = .001 + p; s.pillar.material.opacity = .22; s.pillar.material.opacity = p; if (W) W.play(C, s, t, dt, 1); return; }
     C.on = 1; const T = t % 1.6; for (let i = 0; i < 3; i++) pop(i, Math.floor(t / 1.6) * 1.6 + i * .16, 6, 1.1); const a = Math.min(1, t * 3) * cl((s.len - t) / 1.2); s.pillar.scale.y = .001 + a * (.8 + .1 * Math.sin(t * 13)); s.pillar.material.opacity = a * .2;
     if (W) W.play(C, s, t, dt, a);
     if (s.fire) s.fire.forEach((f) => { f.rotation.y = -t * 3.4; f.scale.set(1, .4 + .6 * a, 1); f.material.opacity = a; });

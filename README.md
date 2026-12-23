@@ -67,6 +67,11 @@ Without Twilio keys, or when the page is opened without the server, the call hap
 - **Special skills** are sold too: every car has one of its own for free, the other eleven are bought once and can be fitted to any car.
 - **Crashes** (`shared/contact.js`: the sums, tested; `game/src/crash.js`): cars are boxes with a weight. A hard hit shoves, spins and lifts both, and leaves a dent where it landed, with sparks, dust and bits of trim. It counts in races, traffic, police chases and the arena; a light touch stays a light touch. The car is straight again for the next race.
 - **Car skins** (`shared/skins.js`: names, prices, offers; `game/src/skins.js`: artwork): 18 of them in four tiers, wrapped over the real shape of every car by the paint shader. A skin you own fits all your cars. Some glow or change colour with the angle. Colours a player mixed before there were skins stay theirs, on the card **My paint**.
+- **Mythic skins** (`shared/mythic.js`: names, prices, which car; `game/src/mythic.js`: how they work; `game/src/signature.js` and `game/src/forge.js`: the one-car skins, and the cracked stone, blades and flames they share): six skins with five levels each: paint, moving light in the paint, rims and a glowing exhaust, a body kit that moves, and a full transformation with its own entrance and victory show. Ember Wyrm, Tempest and Last Ronin fit every car. Sunder was made for the Razor, Hellmaw for the Fiend and Dawnwing for the Kestrel; no other car can wear them. Levels cost gems (1,000 for all five). A friend in a private match sees yours. In the Market they have a page of their own (`game/src/mythpage.js`): the car on a dark stage, borrowed if it is not the one you drive.
+- **Gems and coins** (`game/src/wallet.js`, `shared/market.js`): coins come from racing; gems are rarer and come from new levels, the season and the daily spin.
+- **Player level** (`shared/level.js`, `game/src/level.js`): races and fights earn XP, XP makes levels, and the rivals get faster and hit harder as your level goes up. Matches with friends are never changed by it.
+- **Season** (`game/src/season.js`): six weeks, thirty tiers, a free row for everybody and a second row with the pass, which costs 400 gems.
+- **Offers** (`game/src/offers.js`): the racer of the week, bundles, and one free spin a day with its odds on the screen. A spin can never be bought. Gem packs for money and adverts are written but switched off (`PACKS.on`, `ADS.on` in `shared/market.js`) until there is a payment provider whose receipts the server can check.
 - **Daily rewards and news** (`game/src/welcome.js`): seven days of logging in, credits on five of them and a skin on days 3 and 7. A missed day costs nothing. Home has a banner with a GO button for what is on: the reward, the offer of the day, the race of the week, the challenges.
 - **Loading screens**: six pictures of the game's own cars, another one each time, with a tip above the bar. Only one is downloaded on a visit; the next is fetched while you play. **Fix game** (there when loading takes long or fails, and in Settings) downloads every game file again; cars, skins and credits stay.
 - **Controls**: the **Controls** button in the settings menu. Two keys per action, all rebindable; gamepad support; steering strength, speed and dead zone; **Arrange buttons** on a phone (drag any touch button, resize it, fade them all; saved on that phone); on touch, buttons, a slide pad or tilt, button size and auto-accelerate. Esc pauses.
@@ -126,6 +131,7 @@ Without Twilio keys, or when the page is opened without the server, the call hap
 - **Forget my number** in the Rival calls panel revokes every token for that number and deletes its consent record and call history. Call records expire after 15 minutes; the per-number history (rival, outcome, time) after 60 days without play.
 - Calls have a hard time limit, and when voicemail answers the server hangs up straight away (answering machine detection), so nobody gets a message left by a rival.
 - Limits per number (cooldown, calls per day), per IP and for the whole server stop the game from being used to spam phones.
+- **Save online** is the player's choice. An account is a random save code: no name, no email, no phone number. The database holds only a hash of the code, the coins and gems, a list of what they came from, and the progress of the game. Closing the account deletes all of it, except that the record of a payment would stay, with no link to the player (there are none while payments are switched off).
 
 ## Run it locally
 
@@ -151,6 +157,7 @@ The repo ships a `Dockerfile` (Node 22, non-root, health check on `/healthz`). A
 1. Build and run the image with the variables from `.env.example`. Set `SESSION_SECRET` to the same long random value on every instance.
 2. Point `PUBLIC_URL` at the service's https address.
 3. Set `REDIS_URL` (Upstash, Redis Cloud, ElastiCache, Memorystore...). With Redis, call state, rate limits and revocations are shared, so you can run as many instances as you like behind a load balancer: a Twilio webhook or the relay websocket can land on any instance. Without Redis, run a single instance.
+   For accounts that last, set `SUPABASE_URL` and `SUPABASE_SECRET_KEY` as well, after running the files in `supabase/migrations` on the project. The two have different jobs: Redis holds what is happening right now (match codes, live races, calls), Supabase what has to stay (balances, saves, purchases). Without Supabase the game keeps everything on the device and says so.
 4. The server shuts down gracefully on SIGTERM, letting calls in progress finish for up to 10 seconds.
 5. Set `METRICS_TOKEN` and scrape `/metrics` (Prometheus format, per instance): calls started and failed, outcomes by engine, voicemail hang-ups, model errors, verification codes sent and approved, and how long players wait for the rival's first word (`callout_rival_first_token_ms_*`).
 
@@ -163,6 +170,7 @@ The page itself is about 12 KB and shows the loading screen at once. Everything 
 1. Import the repo in Vercel and deploy. No build settings to change. Solo play and on-screen calls work straight away.
 2. Add a Redis database to the project (Storage tab, for example Upstash) and check that it sets `REDIS_URL` (or `KV_URL`), the `redis://` / `rediss://` address. Private matches and phone calls need it, because Vercel spreads visitors over several instances.
 3. Add the Twilio variables and a `SESSION_SECRET`, then redeploy. `PUBLIC_URL` defaults to the production domain; set it if you use another one. Twilio cannot reach preview deployments that are behind Vercel's login, so test calls on production.
+4. To save progress online, add `SUPABASE_URL` and `SUPABASE_SECRET_KEY` (Supabase, Project Settings, API Keys: the secret key) and redeploy. The key can do everything in the database, so it belongs only here: never in the game, the repo or a message.
 
 Vercel closes every websocket after the function's time limit (300 s here). Before that (`WS_MAX_SECONDS`, 240 on Vercel) the server asks each game to move to a new connection, which happens without interrupting the race.
 
@@ -175,12 +183,14 @@ game (browser) ──https──▶ server ──REST──▶ Twilio Voice ─�
                                      │
                                      └──stream──▶ Claude (the rival's words and the final decision)
                        shared state: Redis (or memory for one instance)
+                       lasting record: Supabase (optional; accounts, saves)
 ```
 
 - `server/app.js`: HTTP routes. Serves the game; `/api/verify/*`, `/api/forget`, `/api/callout` (start a call), `/api/callout/:id` (poll), `/api/callout/:id/race` (telemetry); `/twilio/*` webhooks, every one checked against `X-Twilio-Signature`.
 - `server/relay.js`: the ConversationRelay websocket. Streams the rival's reply token by token as the player speaks, handles barge-in, keypad and time limits, and closes the call with the outcome.
 - `server/rival.js`: the rival's brain. Persona and tell, the live race as a system message on each turn, and one strict tool, `player_committed`, that Claude calls once the player has made their call.
 - `server/match.js`: private matches. Rooms are records in the store, and instances pass messages over one channel per room, so players in a match can be on different instances. Dropped players keep their seat for 15 s in a race and 90 s in the lobby.
+- `server/accounts.js`: accounts and saves. The game sends what happened, never a balance; the server decides what of that can be true (each gift of gems counts once, coins have a ceiling that refills with time) and the database adds it up in one step. The tables are closed to everybody but the server.
 - `api/server.js`, `vercel.json`: the same server as a Vercel function.
 - `server/store.js`: in-memory or Redis store with atomic updates. `server/callouts.js`: call records. `server/auth.js`: signed player tokens and relay links. `server/twilio.js`: TwiML, signatures, REST and Verify.
 
@@ -204,8 +214,10 @@ The bodies, heads and hands start from [MakeHuman](http://www.makehumancommunity
 - `game/src/smooth.js`: keeps the frame rate steady: lighter cars in the distance and automatic quality.
 - `game/src/cars.js`: car bodies, wheels and wings. `game/src/looks.js`: the parts and paint of a car. `game/src/gear.js`: arena gear and its mounting sound. `game/src/controls.js`: keys, gamepad and touch. `game/src/fx.js`: post-processing. `game/src/entry.js`: the Race Entry screen and best times. `game/src/circuit.js`: timing tower, floodlights, trails, flag and fireworks. `game/src/real.js`: realism pass and instruments. `game/src/engine.js`: engine sound for each car and upgrade. `game/src/commentary.js`: live overtake commentary. `game/src/match.js` and `server/match.js`: private matches over the `/race` WebSocket (rooms live in one server process: with several instances, route `/race` by code to one instance or move the relay to Redis pub/sub). `game/src/railyard.js`: the Railyard circuit, its shortcut and the train. `game/src/stadium.js`: Stadium Battle.
 - `shared/rivals.js`: the five rivals, their voices, claims and tells, answer parsing and outcomes. Used by both the server and the game.
+- `shared/market.js`: the one price list: gems, season, bundles, racer of the week, daily spin. Used by the game, the server and the tests. `game/src/cloud.js`: the game's side of saving online.
+- `supabase/migrations/`: the database: tables, rules and functions.
 - `server/`: the Node server (see Architecture). Dependencies: `ws`, `redis`, `@anthropic-ai/sdk`.
-- `tools/shots.js`: photographs the cars for the loading screens and the skin cards (`node build.js && node tools/shots.js heroes`, or `cards`; needs Playwright).
+- `tools/shots.js`: photographs the cars for the loading screens and the skin cards (`node build.js && node tools/shots.js heroes`, or `cards`, or `mythic`; needs Playwright).
 - `tools/`: offline track generator and track layout specs. The generated tracks are baked into the maps in the game source. Needs `three` from npm.
 
 ## Build
