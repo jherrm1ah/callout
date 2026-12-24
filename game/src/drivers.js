@@ -240,12 +240,13 @@ rg=.72+.10*vn(b*30.);bh=(fbm(b*vec3(3.4,2.2,3.4)+3.)*.0036+vn(b*11.)*.0004+wv*.0
       const h = H[(((1 - v) * 128) | 0) * 128 + ((u * 128) | 0)] || 0;
       const x = base[i * 3], y = base[i * 3 + 1], z = base[i * 3 + 2], fy = (y - miny) / Hh, fax = Math.abs(x) / maxax;
       let d = (h - .30) * amp;                                             // fine scale/plate relief
-      d += gau(fy, .88, .09) * sstep(.42, .82, fax) * .085;               // shoulder pauldrons
-      d += gau(fy, .70, .09) * sstep(.55, 0, fax) * sstep(0, .04, z) * .05; // chest breastplate (front, central)
-      d += gau(fy, .70, .11) * sstep(.5, 0, fax) * sstep(0, .04, -z) * .032;// spine ridge (back)
-      d += gau(fy, .52, .11) * sstep(.58, .95, fax) * .04;                 // forearm gauntlets
-      d += gau(fy, .34, .07) * sstep(.62, 0, fax) * .042;                  // thigh guards
-      d += gau(fy, .15, .06) * sstep(.55, 0, fax) * .034;                  // shin greaves
+      d += gau(fy, .88, .065) * sstep(.46, .86, fax) * .11;                // shoulder pauldrons (sharper, more protruding)
+      d += gau(fy, .72, .07) * sstep(.52, 0, fax) * sstep(0, .04, z) * .055;// upper chest plate (front, central)
+      d += gau(fy, .60, .05) * sstep(.46, 0, fax) * sstep(0, .04, z) * .04; // lower abdominal plate (layered)
+      d += gau(fy, .70, .11) * sstep(.5, 0, fax) * sstep(0, .04, -z) * .034;// spine ridge (back)
+      d += gau(fy, .52, .1) * sstep(.58, .95, fax) * .045;                 // forearm gauntlets
+      d += gau(fy, .34, .07) * sstep(.62, 0, fax) * .044;                  // thigh guards
+      d += gau(fy, .15, .06) * sstep(.55, 0, fax) * .036;                  // shin greaves
       pos.setX(i, x + bn[i * 3] * d); pos.setY(i, y + bn[i * 3 + 1] * d); pos.setZ(i, z + bn[i * 3 + 2] * d);
     }
     pos.needsUpdate = true; G.computeVertexNormals();

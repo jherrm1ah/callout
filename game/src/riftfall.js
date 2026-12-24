@@ -388,10 +388,14 @@
   function makeFootDriver() {
     if (!window.RIG || !window.DRIVERS) return makePerson(); const D = DRIVERS, me = D.me;
     try {
-      const g = new X.Group(), F = D.figure(me.sel, { helm: 1, dense: 1 }), r = RIG.make(F, g);
-      const helm = D.buildHelmet(F.d, me.lvl | 0, D.shell || 0, D.glow || 0, 0);   // full detailed helmet (not the through-glass dome)
-      helm.position.set(0, r.J.head.y + .04 - r.rest.head.y, r.J.head.z + .008 - r.rest.head.z); helm.scale.setScalar(.95); r.B.head.add(helm);
-      const neck = new X.Mesh(new X.CylinderGeometry(.056, .07, .16, 14), new X.MeshStandardMaterial({ color: 0x0c0d0f, roughness: .9 })); neck.position.set(0, -.02, .012); r.B.head.add(neck);
+      // HELMET: off while we build the character, so the face is visible (flip FOOT_HELMET back to 1 when the look is finished).
+      const FOOT_HELMET = 0;
+      const g = new X.Group(), F = D.figure(me.sel, { helm: FOOT_HELMET, dense: 1 }), r = RIG.make(F, g);
+      if (FOOT_HELMET) {
+        const helm = D.buildHelmet(F.d, me.lvl | 0, D.shell || 0, D.glow || 0, 0);   // full detailed helmet (not the through-glass dome)
+        helm.position.set(0, r.J.head.y + .04 - r.rest.head.y, r.J.head.z + .008 - r.rest.head.z); helm.scale.setScalar(.95); r.B.head.add(helm);
+        const neck = new X.Mesh(new X.CylinderGeometry(.056, .07, .16, 14), new X.MeshStandardMaterial({ color: 0x0c0d0f, roughness: .9 })); neck.position.set(0, -.02, .012); r.B.head.add(neck);
+      }
       // The armoured silhouette is sculpted into the body mesh itself (shoulders, chest and limbs pushed out, dragon texture flowing over them), the way the garage relief is built — so it matches from every angle and still animates.
       // The weapon rides the driver, sized to their build so a taller racer carries a bigger carbine; both hands reach it in the pose.
       const H = r.rest.hips.y, hipx = Math.abs(r.rest.thL.x) || .14, sc = clamp(H / .82, .82, 1.25), rifle = makeRifle(D.glow || 0xff5a3a);
