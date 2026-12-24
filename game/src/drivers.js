@@ -203,9 +203,9 @@ rg=.72+.10*vn(b*30.);bh=(fbm(b*vec3(3.4,2.2,3.4)+3.)*.0036+vn(b*11.)*.0004+wv*.0
     { const E = vec(C.eyes, Q), m = E.length / 6; for (const s of [0, 1]) { const bx = new X.Box3(); for (let i = 0; i < m; i++) bx.expandByPoint(new V3(E[(s * m + i) * 3], E[(s * m + i) * 3 + 1], E[(s * m + i) * 3 + 2])); const c = bx.getCenter(new V3()), r = (bx.max.x - bx.min.x) / 2; const o = add(new X.SphereGeometry(r, 32, 24), eyeMat(d.iris), false); o.position.copy(c); o.name = 'eye'; } }
     }
     // Suit, with cloth folds where the body bends
-    const TS = topo('suit', d.helm ? 0 : 2 - lite), sb = TS.up(vec(IDX.parts.suit.base, 3500)), SP = TS.up(vec(C.suit, Q)), g0 = mesh(TS, sb, {}), bn = g0.attributes.normal.array, g1 = mesh(TS, SP, {}), sn = g1.attributes.normal.array; g0.dispose(); g1.dispose();
+    const TS = topo('suit', d.dense ? 2 : d.helm ? 0 : 2 - lite), sb = TS.up(vec(IDX.parts.suit.base, 3500)), SP = TS.up(vec(C.suit, Q)), g0 = mesh(TS, sb, {}), bn = g0.attributes.normal.array, g1 = mesh(TS, SP, {}), sn = g1.attributes.normal.array; g0.dispose(); g1.dispose();
     for (let i = 0; i < SP.length / 3; i++) { const x = sb[i * 3], y = sb[i * 3 + 1], z = sb[i * 3 + 2], ax = Math.abs(x), a = ax > 1.85 && y > 2 ? 1 : 0, al = (ax - 1.75) * .77 + (5.1 - y) * .64; let k = a ? .5 + 1.1 * Math.exp(-Math.pow((al - 1.25) * 1.6, 2)) + sm(2.1, 2.6, al) : .35 + 1.1 * Math.exp(-Math.pow((y + 4.3) * 1.2, 2)) + .9 * Math.exp(-Math.pow((y + .3) * .9, 2)) + 1.5 * sm(-6.2, -7.2, y) + .7 * Math.exp(-Math.pow((y - 1.9) * 1.4, 2)); const w = a ? al : y, ph = Math.sin(x * 2.1 + z * 2.7) * 1.1 + Math.sin(z * 4.3 - x * 3.1) * .5, r = Math.sin(w * 7.3 + ph) * .6 + Math.sin(w * 12.1 + ph * 1.9 + 1.3) * .35, f = (Math.abs(r) - .35) * .0048 * k; const blt = !a && Math.abs(y - 1.05) < .2 ? 0 : 1; for (let c = 0; c < 3; c++) SP[i * 3 + c] += sn[i * 3 + c] * f * blt; }
-    const pt = patches(d), SU = { uA: u('vec3', lin(d.suit.a)), uB: u('vec3', lin(d.suit.b)), uC: u('vec3', lin(d.suit.c)), uFront: u('sampler2D', pt.front), uBack: u('sampler2D', pt.back), uPic: u('sampler2D', pt.back), uHas: u('float', 0), uRace: u('float', 1), uGlow: u('float', 0) }, sm0 = add(mesh(TS, SP, { bp: [sb, 3], bn: [bn, 3], uvs: [new Float32Array(sb.length / 3 * 2), 2] }), shade({ key: 'suit', m: { side: X.DoubleSide, envMapIntensity: .3 } }, { bp: 'vec3', bn: 'vec3', uvs: 'vec2' }, SU, SUIT)), BU = { uB: u('vec3', lin(0)), uC: u('vec3', lin(0)) }, GU = [], parts = [sm0];
+    const pt = patches(d), SU = { uA: u('vec3', lin(d.suit.a)), uB: u('vec3', lin(d.suit.b)), uC: u('vec3', lin(d.suit.c)), uFront: u('sampler2D', pt.front), uBack: u('sampler2D', pt.back), uPic: u('sampler2D', pt.back), uHas: u('float', 0), uBul: u('float', 0), uRace: u('float', 1), uGlow: u('float', 0) }, sm0 = add(mesh(TS, SP, { bp: [sb, 3], bn: [bn, 3], uvs: [new Float32Array(sb.length / 3 * 2), 2] }), shade({ key: 'suit', m: { side: X.DoubleSide, envMapIntensity: .3 } }, { bp: 'vec3', bn: 'vec3', uvs: 'vec2' }, SU, SUIT)), BU = { uB: u('vec3', lin(0)), uC: u('vec3', lin(0)) }, GU = [], parts = [sm0];
     // Boots and gloves
     if (!d.helm) {
     const bm = shade({ key: 'boot', cc: .3, m: { side: X.DoubleSide } }, {}, BU, 'vec3 b=vLp;float sole=smoothstep(.021,.019,b.y);vec3 c=uB*1.1+.006;c=mix(c,uC,smoothstep(.0015,0.,abs(b.y-.030-.14*max(0.,.12-b.z))-.0045)*step(b.z,.135));float lc=smoothstep(.0015,.0,abs(fract(b.z*62.)-.5)*.016-.0035)*step(abs(b.x),.021)*step(.055,b.y)*step(.03,b.z);c=mix(c,vec3(.55),lc*.8);c=mix(c,uC,smoothstep(.0012,0.,abs(b.y-.128)-.007));c=mix(c,vec3(.010),sole);diffuseColor.rgb=c;rg=mix(.42,.9,sole);bh=vn(b*260.)*.00015+lc*.0009+fbm(b*50.)*.0008;', 1);
@@ -217,10 +217,43 @@ rg=.72+.10*vn(b*30.);bh=(fbm(b*vec3(3.4,2.2,3.4)+3.)*.0036+vn(b*11.)*.0004+wv*.0
   // ---- what they wear: q is an entry of shared/suits.js, or null for the team's own suit
   const worn = () => window.SUITS ? SUITS.cur() : null, dark = (c) => lum(c) > .25 ? 0x17181c : c;
   const cut = (d, q) => q ? { suit: Object.assign({}, d.suit, { a: q.a, b: q.b, c: q.c, d: q.c }), glove: Object.assign({}, d.glove, { c: dark(q.b), c2: q.c }) } : { suit: d.suit, glove: d.glove };
+  // The outfit's picture, read into a smoothed height field: bright scales/trim stand high, the gaps sit low.
+  let _dc;
+  function heightMap(img) {
+    _dc = _dc || document.createElement('canvas'); _dc.width = _dc.height = 128; const cx = _dc.getContext('2d');
+    cx.clearRect(0, 0, 128, 128); cx.drawImage(img, 0, 0, 128, 128); const px = cx.getImageData(0, 0, 128, 128).data, H = new Float32Array(128 * 128);
+    for (let i = 0; i < 128 * 128; i++) H[i] = px[i * 4 + 3] < 90 ? 0 : (px[i * 4] * .3 + px[i * 4 + 1] * .59 + px[i * 4 + 2] * .11) / 255;
+    for (let p = 0; p < 3; p++) { const o = H.slice(); for (let j = 1; j < 127; j++) for (let i = 1; i < 127; i++) { const k = j * 128 + i; if (H[k]) o[k] = (H[k] * 2 + H[k - 1] + H[k + 1] + H[k - 128] + H[k + 128]) / 6; } H.set(o); }
+    return H;
+  }
+  // Sculpt the armour into the body mesh itself: push it out along its normals by the suit's fine relief PLUS raised masses at the shoulders, chest, spine, forearms and legs, so the dragon texture flows over real armour from every angle. Baked on the CPU, so it works on every GPU and still skins/animates.
+  const gau = (x, m, s) => { const t = (x - m) / s; return Math.exp(-t * t); };
+  const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a || 1e-6))); return t * t * (3 - 2 * t); };
+  function bulge3d(G, img, amp) {
+    const pos = G.attributes.position, uvA = G.attributes.uvs; if (!uvA) return;
+    if (!G.userData.base) { G.userData.base = pos.array.slice(); G.userData.bn = G.attributes.normal.array.slice(); }
+    const base = G.userData.base, bn = G.userData.bn, H = heightMap(img), n = pos.count;
+    let miny = 1e9, maxy = -1e9, maxax = 1e-3; for (let i = 0; i < n; i++) { const y = base[i * 3 + 1], ax = Math.abs(base[i * 3]); if (y < miny) miny = y; if (y > maxy) maxy = y; if (ax > maxax) maxax = ax; }
+    const Hh = maxy - miny || 1;
+    for (let i = 0; i < n; i++) {
+      let u = uvA.getX(i), v = uvA.getY(i); u = u < 0 ? 0 : u > .999 ? .999 : u; v = v < 0 ? 0 : v > .999 ? .999 : v;
+      const h = H[(((1 - v) * 128) | 0) * 128 + ((u * 128) | 0)] || 0;
+      const x = base[i * 3], y = base[i * 3 + 1], z = base[i * 3 + 2], fy = (y - miny) / Hh, fax = Math.abs(x) / maxax;
+      let d = (h - .30) * amp;                                             // fine scale/plate relief
+      d += gau(fy, .88, .09) * sstep(.42, .82, fax) * .085;               // shoulder pauldrons
+      d += gau(fy, .70, .09) * sstep(.55, 0, fax) * sstep(0, .04, z) * .05; // chest breastplate (front, central)
+      d += gau(fy, .70, .11) * sstep(.5, 0, fax) * sstep(0, .04, -z) * .032;// spine ridge (back)
+      d += gau(fy, .52, .11) * sstep(.58, .95, fax) * .04;                 // forearm gauntlets
+      d += gau(fy, .34, .07) * sstep(.62, 0, fax) * .042;                  // thigh guards
+      d += gau(fy, .15, .06) * sstep(.55, 0, fax) * .034;                  // shin greaves
+      pos.setX(i, x + bn[i * 3] * d); pos.setY(i, y + bn[i * 3 + 1] * d); pos.setZ(i, z + bn[i * 3 + 2] * d);
+    }
+    pos.needsUpdate = true; G.computeVertexNormals();
+  }
   function dress(F, q, K) {
     const id = q ? q.id : ''; if (F.wears === id) return; F.wears = id; const { suit: s, glove: gl } = cut(K.d, q), U = K.SU, set = (k, c) => k.value.copy(lin(c)); set(U.uA, s.a); set(U.uB, s.b); set(U.uC, s.c); set(K.BU.uB, dark(s.b)); set(K.BU.uC, s.c); for (const h of K.GU) { set(h.uB, gl.c); set(h.uC, gl.c2); }
-    U.uHas.value = 0; U.uRace.value = q && q.kind === 'outfit' ? 0 : 1; U.uGlow.value = q && q.glow || 0; if (U.uFront.value !== K.pt.front) { U.uFront.value.dispose(); U.uBack.value.dispose(); } const p = q && q.kind === 'race' ? patches(Object.assign({}, K.d, { suit: s, plain: 1 })) : K.pt; U.uFront.value = p.front; U.uBack.value = p.back;
-    if (!q) return; const at = K.mesh.geometry.attributes.uvs; at.array.set(K.TS.up(SUITS.uv(q.kind), 2)); at.needsUpdate = true; const e = SUITS.pic(q); U.uPic.value = e.t; SUITS.when(e, () => { if (F.wears === id) U.uHas.value = 1; });
+    U.uHas.value = 0; U.uBul.value = 0; U.uRace.value = q && q.kind === 'outfit' ? 0 : 1; U.uGlow.value = q && q.glow || 0; if (U.uFront.value !== K.pt.front) { U.uFront.value.dispose(); U.uBack.value.dispose(); } const p = q && q.kind === 'race' ? patches(Object.assign({}, K.d, { suit: s, plain: 1 })) : K.pt; U.uFront.value = p.front; U.uBack.value = p.back;
+    if (!q) return; const at = K.mesh.geometry.attributes.uvs; at.array.set(K.TS.up(SUITS.uv(q.kind), 2)); at.needsUpdate = true; const e = SUITS.pic(q); U.uPic.value = e.t; SUITS.when(e, () => { if (F.wears === id) { U.uHas.value = 1; U.uBul.value = q.kind === 'outfit' ? .05 : 0; if (q.kind === 'outfit' && K.d.dense) bulge3d(K.mesh.geometry, e.t.image, .06); } });
   }
   // A race boot: outlines stacked from sole to cuff.
   function bootGeo(k, s) {

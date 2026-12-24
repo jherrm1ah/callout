@@ -323,9 +323,13 @@
   function footArmor(r, col) {
     const R = r.rest, B = r.B;
     const a = col.a, b = col.b, c = col.c;
-    const plate = () => new X.MeshStandardMaterial({ color: a, metalness: .92, roughness: .34, envMapIntensity: .6 });
+    const ad = new X.Color(a).multiplyScalar(.66);
+    // The armour wears the outfit's own dragon-scale picture, so the plates read as the same material as the body, not flat plastic.
+    let tex = null; try { const cur = window.SUITS && SUITS.cur(), pe = cur && SUITS.pic(cur); if (pe && pe.t) { tex = pe.t.clone(); tex.encoding = X.sRGBEncoding; tex.needsUpdate = true; } } catch (e) {}
+    const pR = new X.Color(a).multiplyScalar(1.05);
+    const plate = () => new X.MeshStandardMaterial({ color: pR, metalness: .3, roughness: .44, envMapIntensity: .5 });
     const dark = () => new X.MeshStandardMaterial({ color: b, metalness: .55, roughness: .6 });
-    const trim = () => new X.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: col.glow ? 1.15 : .45, metalness: .4, roughness: .4 });
+    const trim = () => new X.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: col.glow ? .55 : .28, metalness: .55, roughness: .35 });
     const put = (key, mesh, cx, cy, cz) => { mesh.position.set(cx - R[key].x, cy - R[key].y, cz - R[key].z); mesh.castShadow = false; mesh.frustumCulled = false; B[key].add(mesh); return mesh; };
     const grp = (key, cx, cy, cz) => { const g = new X.Group(); g.position.set(cx - R[key].x, cy - R[key].y, cz - R[key].z); g.frustumCulled = false; B[key].add(g); return g; };
     const chY = (R.chest.y + R.upL.y) / 2, shY = R.upL.y, shX = Math.abs(R.upL.x), hipx = Math.abs(R.thL.x) || .14;
@@ -337,11 +341,13 @@
     const ridge = new X.Mesh(new X.BoxGeometry(.03, .33, .05), trim()); ridge.position.set(0, 0, .17); cu.add(ridge);
     for (let i = 0; i < 2; i++) { const ab = new X.Mesh(new X.BoxGeometry(.14, .018, .04), trim()); ab.position.set(0, -.11 - i * .08, .13); cu.add(ab); }
     const collar = new X.Mesh(new X.TorusGeometry(.078, .024, 10, 22, PI * 1.25), dark()); collar.rotation.set(PI / 2.3, 0, 0); collar.position.set(0, .25, .04); cu.add(collar);
-    // Pauldrons (layered lamellar shoulder plates)
+    // Pauldrons: a domed shoulder cap with dragon scales that sweep up and outward, gold-rimmed, so the shoulders read as the garage figure's armour from every side.
     for (const [s, q] of [['L', 1], ['R', -1]]) {
-      const pg = grp('chest', q * (shX + .01), shY + .055, .005);
-      for (let i = 0; i < 3; i++) { const lam = new X.Mesh(new X.SphereGeometry(.105 - i * .012, 18, 12, 0, PI * 2, 0, PI / 1.7), plate()); lam.scale.set(1.18, .42, .92); lam.position.set(q * i * .012, -i * .052, 0); lam.rotation.x = .12; pg.add(lam); }
-      const rim = new X.Mesh(new X.TorusGeometry(.115, .013, 8, 22, PI), trim()); rim.rotation.set(PI / 2, 0, 0); rim.position.set(0, .01, 0); pg.add(rim);
+      const pg = grp('chest', q * (shX + .015), shY + .07, 0);
+      const cap = new X.Mesh(new X.SphereGeometry(.125, 18, 14, 0, PI * 2, 0, PI / 1.65), plate()); cap.scale.set(1.12, .62, 1.22); cap.position.set(q * .012, -.015, 0); pg.add(cap);
+      for (let i = 0; i < 3; i++) { const sc = new X.Mesh(new X.ConeGeometry(.05 - i * .007, .12 + i * .02, 4), plate()); sc.position.set(q * (.02 + i * .03), .015 + i * .03, .02 - i * .03); sc.rotation.set(-.7, PI / 4, q * (.4 + i * .14)); pg.add(sc);
+        const tip = new X.Mesh(new X.ConeGeometry(.018 - i * .003, .04, 4), trim()); tip.position.set(q * (.02 + i * .03) + Math.sin(q * (.4 + i * .14)) * .045, .015 + i * .03 + .075 + i * .01, .02 - i * .03); tip.rotation.copy(sc.rotation); pg.add(tip); }
+      const rim = new X.Mesh(new X.TorusGeometry(.12, .012, 8, 24, PI * 1.15), trim()); rim.rotation.set(PI / 2, 0, q * .15); rim.position.set(q * .01, -.055, .015); pg.add(rim);
     }
     // Gorget, belt + buckle
     const gor = new X.Mesh(new X.TorusGeometry(.062, .022, 10, 22), dark()); put('chest', gor, 0, R.head.y - .12, .02); gor.rotation.x = PI / 2;
@@ -356,6 +362,11 @@
       const gd = new X.Mesh(new X.SphereGeometry(.06, 16, 14), plate()); gd.scale.set(.72, 1.5, .5); put('sh' + s, gd, R['sh' + s].x, sy, sz);
       const knee = new X.Mesh(new X.SphereGeometry(.046, 16, 12, 0, PI * 2, 0, PI / 1.7), plate()); knee.scale.set(1, .7, .72); knee.rotation.x = .2; put('sh' + s, knee, R['sh' + s].x, R['sh' + s].y - .01, sz + .004);
       const kt = new X.Mesh(new X.TorusGeometry(.04, .008, 8, 18, PI), trim()); kt.rotation.x = PI / 2; put('sh' + s, kt, R['sh' + s].x, R['sh' + s].y - .03, sz + .012); }
+    // Forearm gauntlets: a tapered guard down the lower arm with a gold cuff at the wrist.
+    for (const s of ['L', 'R']) { const mx = (R['lo' + s].x + R['ha' + s].x) / 2, my = (R['lo' + s].y + R['ha' + s].y) / 2, mz = (R['lo' + s].z + R['ha' + s].z) / 2 + .028;
+      const ga = new X.Mesh(new X.SphereGeometry(.052, 16, 12), plate()); ga.scale.set(.92, 1.55, .92); put('lo' + s, ga, mx, my, mz);
+      const cuff = new X.Mesh(new X.TorusGeometry(.046, .009, 8, 20), trim()); cuff.rotation.x = PI / 2; put('lo' + s, cuff, R['ha' + s].x, R['ha' + s].y + .02, mz);
+      const rdg = new X.Mesh(new X.BoxGeometry(.016, .11, .016), trim()); put('lo' + s, rdg, mx, my, mz + .04); }
     // Helmet crest (fin)
     const crest = new X.Mesh(new X.BoxGeometry(.022, .12, .17), trim()); crest.geometry.translate(0, .06, 0); put('head', crest, 0, R.head.y + .14, -.01);
     const crest2 = new X.Mesh(new X.ConeGeometry(.04, .14, 4), plate()); put('head', crest2, 0, R.head.y + .26, -.02); crest2.rotation.y = PI / 4;
@@ -377,12 +388,11 @@
   function makeFootDriver() {
     if (!window.RIG || !window.DRIVERS) return makePerson(); const D = DRIVERS, me = D.me;
     try {
-      const g = new X.Group(), F = D.figure(me.sel, { helm: 1 }), r = RIG.make(F, g);
+      const g = new X.Group(), F = D.figure(me.sel, { helm: 1, dense: 1 }), r = RIG.make(F, g);
       const helm = D.buildHelmet(F.d, me.lvl | 0, D.shell || 0, D.glow || 0, 0);   // full detailed helmet (not the through-glass dome)
       helm.position.set(0, r.J.head.y + .04 - r.rest.head.y, r.J.head.z + .008 - r.rest.head.z); helm.scale.setScalar(.95); r.B.head.add(helm);
       const neck = new X.Mesh(new X.CylinderGeometry(.056, .07, .16, 14), new X.MeshStandardMaterial({ color: 0x0c0d0f, roughness: .9 })); neck.position.set(0, -.02, .012); r.B.head.add(neck);
-      // The on-foot driver wears the exact purchased suit (the dressed figure already carries its texture); no bolted-on plates, so it matches the garage.
-      // (footArmor is kept available but not applied — the garage look is the pure suit, and that is what the battlefield should show.)
+      // The armoured silhouette is sculpted into the body mesh itself (shoulders, chest and limbs pushed out, dragon texture flowing over them), the way the garage relief is built — so it matches from every angle and still animates.
       // The weapon rides the driver, sized to their build so a taller racer carries a bigger carbine; both hands reach it in the pose.
       const H = r.rest.hips.y, hipx = Math.abs(r.rest.thL.x) || .14, sc = clamp(H / .82, .82, 1.25), rifle = makeRifle(D.glow || 0xff5a3a);
       rifle.scale.setScalar(sc); rifle.position.set(-hipx * .12, H + .12, .3); rifle.rotation.set(.12, -.16, 0); g.add(rifle);
