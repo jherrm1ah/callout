@@ -30,6 +30,6 @@
   }, 100);
 
   // The rows for the Challenges tab of the Career page.
-  function rows() { today(); return list.map((m, i) => { const d = ok(i); return `<div class="r"><span style="${d ? 'opacity:.55;text-decoration:line-through' : ''}">${CO.esc(m[1])}</span><em style="color:${d ? '#6dff8a' : '#fff'}">${d ? 'Done' : m[2] > 1 ? `${Math.floor(s.p[i])}/${m[2]}` : '+' + m[3]}</em></div>`; }).join('') + `<div class="r"><span><i>All three</i></span><em>${s.all ? 'Done' : '+' + Q.BONUS}</em></div>`; }
+  function rows() { today(); return list.map((m, i) => { const d = ok(i); return `<div class="r"><span style="${d ? 'opacity:.55;text-decoration:line-through' : ''}">${CO.esc(m[1])}</span><em style="color:${d ? '#6dff8a' : '#fff'}">${d ? 'Done' : m[2] > 1 ? `${Math.floor(s.p[i])}/${m[2]}` : '+' + m[3]}</em>${d ? '' : `<button data-go="${m[5]}" aria-label="Go: ${CO.esc(m[1])}">GO</button>`}</div>`; }).join('') + `<div class="r"><span><i>All three</i></span><em>${s.all ? 'Done' : '+' + Q.BONUS}</em></div>`; }
   today(); window.MISSIONS = { rows, get list() { return list; }, get state() { return s; }, hear };
 })();

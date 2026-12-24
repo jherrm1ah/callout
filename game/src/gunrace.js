@@ -89,7 +89,7 @@ body.gun-race.touchui #gauge{right:calc(236px + var(--r));width:112px;height:112
       M.ko.set(id, (M.ko.get(id) || 0) + 1); privateMatch.send({ t: 'e', d: { k: 'gw', by: id } });
     } else if (d.k === 'gw') {                                              // by is out of action: who did it?
       const mineK = d.by === M.id, o = foe(d.by); if (!mineK && !o) return; M.ko.set(d.by, (M.ko.get(d.by) || 0) + 1); by.hp = 0; by.dead = .6;
-      const fin = window.FINISH && FINISH.at(mineK ? car : o.g, by.x, by.y, by.z); if (mineK) { G.wrecks[0]++; WALLET.give('coins', 30, 'gun'); GU.own('slam', .5); if (!(fin && FINISH.card(car, esc(by.name), '+30 coins. Go!'))) msg(`${esc(by.name)} IS OUT OF ACTION`, '+30 coins. Go!'); } else msg(`${esc(by.name)} IS OUT OF ACTION`, `${esc(o.name)} got them`);
+      const fin = window.FINISH && FINISH.at(mineK ? car : o.g, by.x, by.y, by.z); if (mineK) { if (window.MODES) MODES.count('wreck'); G.wrecks[0]++; WALLET.give('coins', 30, 'gun'); GU.own('slam', .5); if (!(fin && FINISH.card(car, esc(by.name), '+30 coins. Go!'))) msg(`${esc(by.name)} IS OUT OF ACTION`, '+30 coins. Go!'); } else msg(`${esc(by.name)} IS OUT OF ACTION`, `${esc(o.name)} got them`);
     }
   }
   const esc = (s) => String(s).replace(/[&<>"]/g, '');
@@ -102,7 +102,7 @@ body.gun-race.touchui #gauge{right:calc(236px + var(--r));width:112px;height:112
     if (G.mode === 'net') { if (f !== G.me && by === G.me && live(f)) { f.pend += n; f.hit = performance.now(); G.seen = f; } return; }     // their phone takes it from here
     if (!live(f) || f.safe > 0 || done) return; const me = f === G.me, mine = by === G.me; f.hp -= n * (me ? TAKEN[G.mode] * (EVEN[by.rig.arm.id] || 1) * (window.LEVEL ? LEVEL.hard().harm : 1) : mine ? HIT[G.mode] : 1.3); if (me) shake = Math.max(shake, Math.min(.4, .05 + n * .02));
     else { f.sting = Math.min(1, f.sting + (mine ? .14 : .05) * Math.min(5, n)); if (mine) { f.hit = performance.now(); G.seen = f; } if (time - f.last > 1.2) { f.run = 0; f.side = f.b.off > 0 ? -1 : 1; } f.last = time; f.run++; if (f.run % 9 === 0) f.side = -f.side; }
-    if (f.hp > 0) return; f.hp = 0; f.cap = Math.abs(f.v); f.dead = DEAD; if (mine || me) G.wrecks[mine ? 0 : 1]++; f.out = G.mode !== 'duel'; const fin = window.FINISH && by && by.g && FINISH.at(by.g, me ? x : f.x, me ? y : f.y, me ? z : f.z);
+    if (f.hp > 0) return; f.hp = 0; f.cap = Math.abs(f.v); f.dead = DEAD; if (mine && window.MODES) MODES.count('wreck'); if (mine || me) G.wrecks[mine ? 0 : 1]++; f.out = G.mode !== 'duel'; const fin = window.FINISH && by && by.g && FINISH.at(by.g, me ? x : f.x, me ? y : f.y, me ? z : f.z);
     if (me) { GU.own('slam', .8); shake = .6; if (f.out) { msg('WRECKED', `${by.name} got you`, '#ff5a4a'); G.over = time + 1.7; } else msg('ENGINE HIT', 'Repairing. Green boxes give armour', '#ff5a4a'); return; }
     const rest = alive(), money = f.out ? 50 : 30; if (mine) { WALLET.give('coins', money, 'gun'); GU.own('slam', .5); const sub = `+${money} coins. ${f.out ? rest ? rest + ' left' : 'That was the last one' : 'Go!'}`; if (!(fin && FINISH.card(car, f.name, sub))) msg(`${f.name} IS OUT${f.out ? '' : ' OF ACTION'}`, sub, '#fff'); } else msg(`${f.name} IS OUT`, `${by.name} got them. ${rest} left`, '#fff');
     if (f.out && !rest) G.over = time + 1.6;

@@ -43,6 +43,6 @@
       + `<p style="margin:12px 0 0;font-weight:800;opacity:1">Challenges, ${n} of ${LIST.length} done <span style="font-weight:500;opacity:.75">· ${FIRST} coins the first time</span></p>`
       + LIST.map((c) => `<div class="r"><span><b>${c.n}</b> <i>${CO.esc(G.TRACKS[c.map].n)}</i><br><i>${c.d}</i></span>${st[c.id] ? '<em style="color:#6dff8a">Done</em>' : ''}<button class="${st[c.id] ? '' : 'on'}" data-ch="${c.id}">${st[c.id] ? 'Again' : 'Start'}</button></div>`).join('');
   }
-  function wire(el, shut) { el.querySelector('[data-week]').onclick = () => { shut(); trial.openWeek(); }; el.querySelectorAll('[data-ch]').forEach((b) => { b.onclick = () => { shut(); setTimeout(() => start(b.dataset.ch), 30); }; }); }
+  function wire(el, shut) { el.querySelector('[data-week]').onclick = () => { shut(); trial.openWeek(); }; el.querySelectorAll('[data-go]').forEach((b) => { b.onclick = () => { shut(); setTimeout(() => MODES.go(b.dataset.go), 30); }; }); el.querySelectorAll('[data-ch]').forEach((b) => { b.onclick = () => { shut(); setTimeout(() => start(b.dataset.ch), 30); }; }); }
   window.CHALLENGES = { LIST, html, wire, start, st, get state() { return T; } };
 })();

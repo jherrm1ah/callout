@@ -59,6 +59,8 @@
     tempest: { gun: 0x66727f, dark: 0x20262d, steel: 0xc4d2e2, white: 0xf4f8ff, blue: 0x39434f, brass: [0x9ad2ff, 2.2], red: [0x7cc4ff, 2.6], lens: [0xc4e6ff, 2.6], hot: 0x9ad2ff, pale: 0xffffff, amber: 0xb8dcff },
     ronin: { gun: 0xf1ece2, dark: 0x1a1416, steel: 0xc79a3c, white: 0xb0101a, blue: 0x2c2a2e, brass: 0xd8a83c, red: [0xe0141c, 2], lens: [0xff2a24, 2.6], hot: 0xff2018, pale: 0xffe4dc, amber: 0xff4a30 },
     sunder: { gun: 0x101014, dark: 0x060607, steel: 0x3c3c46, white: 0x1d1d24, blue: 0x0c0c10, brass: [0xff6418, 2.8], red: [0xff5210, 3], lens: [0xff7a20, 3], hot: 0xff6214, pale: 0xffdca0, amber: 0xff8a2a },
+    warhound: { gun: 0x3c412a, dark: 0x141610, steel: 0x7d8288, white: 0x5a5f3e, blue: 0x24271a, brass: [0xffa01e, 2], red: [0xff8a14, 2.4], lens: [0xffb03a, 2.6], hot: 0xffa028, pale: 0xfff0c0, amber: 0xffb03a },
+    blackout: { gun: 0x15181b, dark: 0x07080a, steel: 0x3a4146, white: 0x23282c, blue: 0x0e1012, brass: [0x37d858, 1.8], red: [0x2ee85a, 2.4], lens: [0x7dff9a, 2.6], hot: 0x4dff78, pale: 0xe0ffe6, amber: 0x7dff9a },
     hellmaw: { gun: 0x1a1210, dark: 0x0a0605, steel: 0x7a6858, white: 0xdccfb4, blue: 0x2a1c18, brass: [0xc22a18, 1.8], red: [0xd81a10, 2.4], lens: [0xff2814, 3], hot: 0xff2814, pale: 0xffd0c0, amber: 0xff4a24 },
     dawnwing: { gun: 0xf6f2ea, dark: 0x6a5020, steel: 0xdcab3c, white: 0xffffff, blue: 0xcf9c30, brass: [0xffcf5c, 1.8], red: [0xffbe3a, 2], lens: [0xffe08a, 2.6], hot: 0xffc850, pale: 0xfff6dc, amber: 0xffd060 },
   }, tinted = new WeakMap(), lin = (n) => { const [x, k] = Array.isArray(n) ? n : [n, 1]; return new X.Color(x).convertSRGBToLinear().multiplyScalar(k); };

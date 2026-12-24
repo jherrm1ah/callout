@@ -8,7 +8,7 @@
   const std = (c, o) => new X.MeshStandardMaterial(Object.assign({ color: c, metalness: .5, roughness: .42, side: X.DoubleSide }, o));
   // Solid colour that holds in bright sun, unlike light that is only added on top. INK: the colour of each finisher.
   const ink = (c, o) => new X.MeshBasicMaterial(Object.assign({ color: new X.Color(...c), transparent: true, depthWrite: false, toneMapped: false, fog: false, side: X.DoubleSide }, o)), top = (m, k) => { m.renderOrder = k; return m; };
-  const INK = { wyrm: [1, .13, .01], tempest: [.2, .52, 1], ronin: [.72, .012, .03], sunder: [1, .17, .01], hellmaw: [.7, .012, .01], dawnwing: [1, .46, .04] };
+  const INK = { wyrm: [1, .13, .01], tempest: [.2, .52, 1], ronin: [.72, .012, .03], sunder: [1, .17, .01], hellmaw: [.7, .012, .01], dawnwing: [1, .46, .04], warhound: [1, .36, .03], blackout: [.05, .85, .16] };
   const out = (u, k = 3) => 1 - Math.pow(1 - cl(u), k);
   /** A crescent that swings from one side to the other: R its radius, w how thick it is in the middle. */
   const crescent = (R, w, a = 1.25) => { const A = []; for (let i = 0; i <= 26; i++) { const b = -a + 2 * a * i / 26; A.push([Math.sin(b) * R, Math.cos(b) * R - R * .62]); } for (let i = 26; i >= 0; i--) { const b = -a + 2 * a * i / 26; A.push([Math.sin(b) * R, Math.cos(b) * R - R * .62 - w * Math.pow(Math.max(0, Math.cos(b / a * PI / 2)), 1.3)]); } return plate(A, .001, 0); };
@@ -56,6 +56,36 @@
       return { start: E.go, play(t, dt) { const o = out(t / .42), end = 1 - ease(1.15, 1.8, t); W.forEach((L, j) => { const s = j ? 1 : -1; L.forEach((f, i) => { f.rotation.z = s * ((1.18 - i * .19) * o - .15 * Math.sin(t * 5) * o * (1 - i / 14) + .5 * (1 - o)); f.scale.setScalar(.05 + .95 * out((t - i * .012) / .4)); }); }); gold.opacity = end; white.opacity = end; const k = out((t - .1) / .5); sun.scale.setScalar(.001 + k); sun.position.y = .5 + 2.6 * k; sun.rotation.z = t * .5; sm.opacity = rays.opacity = end; E.tick(t, dt); } };
     },
   };
+
+  /** A ball of fire that turns to smoke: n sheets that always face the camera, each one eaten away by noise as it burns out. */
+  function blast(n) {
+    const P = [], Q0 = [], D = [], I = []; for (let i = 0; i < n; i++) { const a = i * 2.4, u = i / n, r = .25 + 1.15 * Math.sqrt(u), late = i % 3 === 2; for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { P.push(x, y, 0); Q0.push(i * .37 % 1, late ? .16 : u * .1, late ? 1.5 + u : 1.05 + (i * .61 % 1) * .7, late ? 1 : 0); D.push(Math.cos(a) * r, .35 + (i * .43 % 1) * 1.5 + (late ? .8 : 0), Math.sin(a) * r * .6); } I.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3); }
+    const g = new X.BufferGeometry(); g.setAttribute('position', new X.Float32BufferAttribute(P, 3)); g.setAttribute('q', new X.Float32BufferAttribute(Q0, 4)); g.setAttribute('d', new X.Float32BufferAttribute(D, 3)); g.setIndex(I);
+    const m = new X.ShaderMaterial(Object.assign({}, FORGE.over, { uniforms: { t: { value: 0 } }, vertexShader: 'uniform float t;attribute vec4 q;attribute vec3 d;varying vec2 u;varying float l,s,k;void main(){float w=max(0.,t-q.y),e=1.-exp(-5.*w);l=w/(q.w>.5?1.45:.95);s=q.x*37.;k=q.w;u=position.xy;vec4 p=modelViewMatrix*vec4(d*(.35+1.5*e)+vec3(0.,w*(.6+q.w*1.1),0.),1.);float c=cos(s+w*.8),n=sin(s+w*.8);p.xy+=mat2(c,n,-n,c)*position.xy*q.z*(.3+1.15*e+w*.35)*length(modelMatrix[0].xyz);gl_Position=l<=0.||l>=1.?vec4(2.,2.,2.,1.):projectionMatrix*p;}',
+      fragmentShader: `varying vec2 u;varying float l,s,k;${FORGE.NOISE}void main(){float d=length(u),n=vn(u*1.9+s)*.55+vn(u*4.3-s)*.3+vn(u*9.+s*2.)*.15,a=smoothstep(.0,.22,n*1.25+.35-d*1.05-l*.95),h=clamp((1.-l*1.55)*1.25-d*.5+(n-.5)*1.1,0.,1.);if(k>.5)h*=.35;vec3 c=mix(vec3(.035,.032,.03),vec3(.75,.06,.0),smoothstep(.06,.32,h));c=mix(c,vec3(1.6,.52,.05),smoothstep(.26,.58,h));c=mix(c,vec3(2.2,1.75,.95),smoothstep(.62,.95,h));c+=(n-.5)*.05;a*=mix(.9,.62,k)*(1.-smoothstep(.6,1.,l));gl_FragColor=vec4(max(c,0.)*a,a);
+#include <encodings_fragment>
+}` })), o = new X.Mesh(g, m); o.frustumCulled = false; o.renderOrder = 6; return { o, tick(t) { m.uniforms.t.value = Math.max(0, t); o.visible = t > 0; } };
+  }
+  Object.assign(KIND, {
+    // Three missiles come down one after the other and go up in one ball of fire.
+    warhound(G, h) {
+      const body = std(0x3c412a), tip = std(0x9a1410), fire = ink([1, .36, .03]), hot = ink([1, .84, .45]), M = [[-7.5, 9, -1], [7, 10, -2.5], [-2, 12, -4]].map((a, i) => {
+        const g = new X.Group(), o = new X.Group(); g.add(o); o.add(new X.Mesh(new X.CylinderGeometry(.2, .2, 1.7, 12).rotateX(PI / 2), body), new X.Mesh(new X.ConeGeometry(.2, .6, 12).rotateX(PI / 2).translate(0, 0, 1.15), tip)); for (let k = 0; k < 4; k++) { const f = new X.Mesh(new X.BoxGeometry(.03, .5, .4).translate(0, .3, -.7).rotateZ(k * PI / 2 + .78), tip); o.add(f); } const t = top(new X.Mesh(new X.ConeGeometry(.26, 5.4, 10, 1, true).rotateX(-PI / 2).translate(0, 0, -3.5), fire), 4), t2 = top(new X.Mesh(new X.ConeGeometry(.13, 2.6, 8, 1, true).rotateX(-PI / 2).translate(0, 0, -2.1), hot), 5); o.add(t, t2); if (window.CARLAB) CARLAB.mergeParts(o); const to = new V3([-.7, .8, 0][i], .3, [.4, -.2, .8][i]), v = new V3(...a); g.position.copy(v); G.add(g); return { g, a: v, to, t: .02 + i * .085 };
+      });
+      const B = blast(26); G.add(B.o);
+      const E = chips(G, 44, std(0x1c1d18, { emissive: 0x3a1402 }), .3, { geo: new X.TetrahedronGeometry(.2), up: 13, out: 9, g: 17 }), E2 = chips(G, 40, ink([1, .62, .14]), .12, { up: 12, out: 11, g: 10 }); let hit = false;
+      return { start() { hit = false; E.go(); E2.go(); }, play(t, dt) { for (const q of M) { const u = (t - q.t) / .2; q.g.visible = u > 0 && u < 1; if (q.g.visible) { q.g.position.lerpVectors(q.a, q.to, u); const d = q.to.clone().sub(q.a); q.g.rotation.set(0, 0, 0); q.g.rotation.order = 'YXZ'; q.g.rotation.y = Math.atan2(d.x, d.z); q.g.rotation.x = -Math.atan2(d.y, Math.hypot(d.x, d.z)); } } if (t > .22 && !hit) { hit = true; shake = Math.max(shake, .6); }
+        B.tick(t - .2); fire.opacity = 1 - ease(.5, 1, t); if (t > .22) { E.tick(t, dt); E2.tick(t, dt); } } };
+    },
+    // Four brackets close round the car, they lock, and light comes down from the sky.
+    blackout(G, h) {
+      const a = ink(INK.blackout), w = ink([.86, 1, .88]), A = new X.Group(); A.position.set(0, 1.35, 1.9); G.add(A); const L = [[0, 0], [1.05, 0], [1.05, -.16], [.16, -.16], [.16, -1.05], [0, -1.05]], cor = [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([x, y]) => { const m = top(new X.Mesh(plate(L.map(([u, v]) => [-x * u, y * v]), .001, 0), a), 6); m.userData.d = [x, y]; A.add(m); return m; }), cross = new X.Group(); for (let i = 0; i < 4; i++) { const m = top(new X.Mesh(new X.PlaneGeometry(.07, .7).translate(0, .75, 0), w), 7); m.rotation.z = i * PI / 2; cross.add(m); } const rg = top(new X.Mesh(new X.RingGeometry(.62, .68, 40), w), 7); cross.add(rg); A.add(cross);
+      const beam = (r, m, k) => { const o = top(new X.Mesh(new X.CylinderGeometry(r, r * 1.1, 44, 20, 1, true).translate(0, 22, 0), m), k); G.add(o); return o; }, b0 = ink([.03, .5, .12], { opacity: .4 }), B0 = beam(1.75, b0, 3), B1 = beam(1.05, a, 4), B2 = beam(.5, w, 5), gr = [1, 1.5, 2.1].map((r, i) => { const o = top(new X.Mesh(new X.RingGeometry(r, r + .16 - i * .03, 48).rotateX(-PI / 2), i ? a : w), 3); o.position.y = .1; G.add(o); return o; });
+      const E = chips(G, 60, ink([.3, 1, .4]), .16, { up: 11, out: 5, g: -1.5, drag: 1.2 }); let hit = false;
+      return { start() { hit = false; E.go(); }, play(t, dt) { const c = out(t / .26), lock = t > .3, off = 1 - cl((t - .5) / .18); A.visible = off > .01; A.scale.setScalar(1 + .25 * (1 - off)); A.rotation.z = (1 - c) * .9; const d = 4.6 - 2.9 * c; cor.forEach((m) => { const [x, y] = m.userData.d; m.position.set(x * d, y * d * .72, 0); }); cross.scale.setScalar(.4 + .6 * c); cross.visible = !lock || Math.sin(t * 70) > -.3; if (lock && !hit) { hit = true; shake = Math.max(shake, .5); }
+        const u = (t - .34) / .1, k = cl(u) * (1 - ease(.85, 1.35, t)), f = 1 + .08 * Math.sin(t * 60); for (const [o, q] of [[B0, 1.1], [B1, 1], [B2, .9]]) { o.visible = k > .01; o.scale.set(Math.max(.001, k * q * f), 1, Math.max(.001, k * q * f)); } gr.forEach((o, i) => { const e = out((t - .36 - i * .07) * 1.9); o.visible = e > 0 && t < 1.6; o.scale.setScalar(.2 + e * (2.2 + i * .5)); }); a.opacity = 1 - ease(1.0, 1.6, t); w.opacity = 1 - ease(.95, 1.5, t); b0.opacity = .4 * (1 - ease(.9, 1.4, t)); if (t > .36) E.tick(t, dt); } };
+    },
+  });
 
   function build(id) {
     const h = D.of(id).hue, G = new X.Group(); G.visible = false; root.add(G); const k = KIND[id](G, h), rings = [0, 1].map((i) => { const o = top(new X.Mesh(new X.RingGeometry(i ? .975 : .955, 1, 72).rotateX(-PI / 2), ink(INK[id])), 2); o.position.y = .12; G.add(o); return o; }), pil = new X.Mesh(new X.PlaneGeometry(12, 5.6), light(INK[id], .55, { map: dot() })); pil.position.set(0, 2.75, -1.2); G.add(pil); if (window.CARLAB) G.traverse((o) => { o.castShadow = false; });

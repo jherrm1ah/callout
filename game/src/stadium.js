@@ -309,7 +309,7 @@
     if (by && by !== f) by.ko++;
     // A duel from a phone call: knocking out your caller within 20 seconds counts double.
     if (!AR.net && by && by !== f && (by.me || f.me) && by.duel > performance.now() && f.duel > performance.now()) { by.ko++; by.duel = f.duel = 0; feed(`${by.name} wins the duel: double knockout`, '#ffd23a'); if (by.me) banner('DUEL WON', '#ffd23a', 'Knockout counts double'); }
-    explode(f.x, f.z, 1.6, 'big'); const fin = !!(window.FINISH && by && by !== f && FINISH.at(by.g || car, f.x, 0, f.z)), own = fin && by.me && FINISH.card(by.g || car, f.name, 'KNOCKOUT'); if (AR.bowl) { AR.bowl.pop(.8); AR.bowl.ribbon(by && by !== f ? `KNOCKOUT|${by.name}|KNOCKOUT|${by.name}` : 'KNOCKOUT|WRECKED'); clearTimeout(AR.ribT); AR.ribT = setTimeout(() => AR.bowl.ribbon('RIFT3|VIRT TECHNOLOGIES|STADIUM BATTLE|MAKE SOME NOISE'), 5000); } g('cheer', 0); try { cheer = 1; } catch (e) {}
+    explode(f.x, f.z, 1.6, 'big'); if (by && by.me && by !== f && window.MODES) MODES.count('wreck'); const fin = !!(window.FINISH && by && by !== f && FINISH.at(by.g || car, f.x, 0, f.z)), own = fin && by.me && FINISH.card(by.g || car, f.name, 'KNOCKOUT'); if (AR.bowl) { AR.bowl.pop(.8); AR.bowl.ribbon(by && by !== f ? `KNOCKOUT|${by.name}|KNOCKOUT|${by.name}` : 'KNOCKOUT|WRECKED'); clearTimeout(AR.ribT); AR.ribT = setTimeout(() => AR.bowl.ribbon('RIFT3|VIRT TECHNOLOGIES|STADIUM BATTLE|MAKE SOME NOISE'), 5000); } g('cheer', 0); try { cheer = 1; } catch (e) {}
     const how = f.last && f.last.why ? f.last.why : 'a wreck';
     feed(by && by !== f ? `${by.name} wrecked ${f.name}` : `${f.name} wrecked`, by && by.me ? '#ffd23a' : f.me || (AR.team && f.side === 'H') ? '#ff5d5d' : AR.team && by && by.side === 'H' ? '#7dff9a' : '#fff');
     if (f.me) { banner('WRECKED', '#ff4a3a', AR.team ? 'A teammate can revive you' : 'Back in 3'); say(by && by !== f ? 'ar_dead_by' : AR.team ? 'ar_dead_team' : 'ar_dead', 3, { a: by ? by.name : '' }); if (by && by.ai) phoneLater(by, 'wrecked', 2.2); }
@@ -1207,7 +1207,7 @@ ${choose('Weapon', A1.W.map((w) => w.id), A1.gun(), 'Weapons')}${choose('Skill',
     if (AR.team) return finishTeam();
     const st = standings(), place = st.indexOf(AR.F[0]) + 1, won = [900, 700, 550, 400, 300, 200][place - 1] || 0;
     WALLET.give('coins', won, 'arena'); if (window.MYTHIC) MYTHIC.win(st[0].g || car);
-    if (window.LEVEL) LEVEL.earn({ rivals: st.length - 1, place, ko: AR.F[0].ko });
+    if (window.LEVEL) LEVEL.earn({ rivals: st.length - 1, place, ko: AR.F[0].ko }); if (window.MODES) MODES.count('arena', { place, ko: AR.F[0].ko, won: place === 1 });
     if (place === 1) say('ar_win', 4); else say('ar_lose', 4, { a: st[0].name, p: ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'][place - 1] });
     try { cheer = 1; } catch (e) {}
     setTimeout(() => {
@@ -1228,7 +1228,7 @@ ${AR.net ? '' : '<button style="background:#fff;color:#121314" data-again>Battle
     const res = h !== r ? (h > r ? 1 : -1) : teamDeaths('H') !== teamDeaths('R') ? (teamDeaths('H') < teamDeaths('R') ? 1 : -1) : 0;
     const won = Math.min(950, (res > 0 ? 600 : res === 0 ? 350 : 200) + me.ko * 40 + me.revs * 30);
     WALLET.give('coins', won, 'arena'); if (window.MYTHIC && res) for (const f of st) if ((f.side === 'H') === (res > 0)) MYTHIC.win(f.g || car);
-    if (window.LEVEL) LEVEL.earn({ rivals: 3, place: res > 0 ? 1 : res === 0 ? 2 : 3, ko: me.ko });
+    if (window.LEVEL) LEVEL.earn({ rivals: 3, place: res > 0 ? 1 : res === 0 ? 2 : 3, ko: me.ko }); if (window.MODES) MODES.count('arena', { place: res > 0 ? 1 : res === 0 ? 2 : 3, ko: me.ko, won: res > 0, team: true });
     say(res > 0 ? 'ar_team_win' : 'ar_team_lose', 4);
     try { cheer = 1; } catch (e) {}
     const row = (f) => `<tr class="${f.me ? 'me' : ''}"><td><i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${f.side === 'H' ? '#7dff9a' : '#ff6a4a'}"></i></td><td><b>${f.name}</b>${f.ally ? ' <small style="opacity:.55">AI</small>' : ''}</td><td style="color:${SK[f.skl].col}">${SK[f.skl].n}</td><td><b>${f.ko}</b></td><td>${f.deaths}</td><td>${f.revs}</td><td>${Math.round(f.dmg)}</td></tr>`;
