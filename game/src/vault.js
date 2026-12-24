@@ -147,7 +147,7 @@
   function outfits(E, { grid, foot, say }) {
     const V = window.SUITS, L = V.D.OUTFITS, a = L.find((q) => q.id === sel) || L.find((q) => !V.own(q.id)) || L[0], id = a.id, g = grid(84), HUE = { Rare: '#5aa0ff', Epic: '#c07bff', Legendary: '#ffb52e' };
     for (const q of L) {
-      const b = E('button', A + `position:relative;width:100%;height:122px;padding:0;overflow:hidden;border-radius:9px;border:2px solid ${q.id === id ? '#fff' : '#ffffff2a'};color:#fff;box-shadow:inset 0 3px ${HUE[q.rank]};${V.css(q.id)}`, null, g); b.dataset.fit = q.id; b.setAttribute('aria-label', q.name);
+      const b = E('button', A + `position:relative;width:100%;aspect-ratio:2/3;height:auto;padding:0;overflow:hidden;border-radius:9px;border:2px solid ${q.id === id ? '#fff' : '#ffffff2a'};color:#fff;box-shadow:inset 0 3px ${HUE[q.rank]};${V.css(q.id)}`, null, g); b.dataset.fit = q.id; b.setAttribute('aria-label', q.name);
       E('b', 'position:absolute;left:0;right:0;bottom:0;padding:14px 3px 4px;font:800 11px/1.1 Inter,system-ui,sans-serif;background:linear-gradient(#0000,#000d);text-align:center', q.name, b); price(E('u', 'position:absolute;right:3px;top:5px;text-decoration:none;font:800 11px Inter,system-ui,sans-serif;background:#0d0e10d9;border-radius:5px;padding:2px 6px', '', b), V.own(q.id), q.price, q.cur);
       b.onclick = () => { sel = q.id; msg = ''; sure = ''; gDraw(); };
     }
