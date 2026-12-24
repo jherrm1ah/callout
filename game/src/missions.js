@@ -17,7 +17,7 @@
   }
   // Things the races do not announce by themselves.
   let seen = CO.state.hist.reduce((a, c) => Math.max(a, c.at), 0), rk = 0, rkT = 0, nit = 0, fast = false, wall = 0, last = 0, rung = false;
-  MODES.ears.push((w, i) => { if (w === 'finish') { i.clean = !wall; if (nit > .2) { hear('nitro', { s: nit }); nit = 0; } } hear(w, i); if (w === 'finish') store2(); });
+  MODES.ears.push((w, i) => { if (w === 'finish') { i.clean = i.clean !== false && !wall; if (nit > .2) { hear('nitro', { s: nit }); nit = 0; } } hear(w, i); if (w === 'finish') store2(); });
   setInterval(() => {
     if (garage || (window.arena && arena.on)) { rk = 0; return; }
     if (time < last || time === 0) { rk = 0; nit = 0; fast = false; wall = 0; rung = false; } const dt = time - last; last = time;

@@ -189,9 +189,15 @@
 
     // ---------------------------------------------------------------- what people send
     /** A person's own car. A jump further than any car can go is refused. */
-    function move(id, x, y, z, h, v, air) { const c = by.get(id); if (!c || !c.human || c.state !== 'live' && c.state !== 'down' || ![x, y, z, h, v].every(Number.isFinite)) return false; const d = hyp(x - c.x, z - c.z), was = c.moved == null ? S.t - .1 : c.moved; if (d > 14 + 110 * (S.t - was)) return false; c.moved = S.t; c.dist += d; c.x = x; c.y = y; c.z = z; c.h = h; c.v = v; c.air = !!air; return true; }
+    function move(id, x, y, z, h, v, air) { const c = by.get(id); if (!c || !c.human || c.state !== 'live' && c.state !== 'down' || ![x, y, z, h, v].every(Number.isFinite)) return false; const d = hyp(x - c.x, z - c.z), was = c.moved == null ? S.t - .1 : c.moved; if (d > 14 + 110 * (S.t - was)) return false; c.moved = S.t; c.dist += d; c.onRoad = roadY(c); c.x = x; c.y = y; c.z = z; c.h = h; c.v = v; c.air = !!air; return true; }
     /** A person's bullet that found somebody: n bullets' worth. */
     function hit(id, to, n, how) { const c = by.get(id), o = by.get(to); if (!c || !o || c.state !== 'live' || !(n > 0) || n > 40) return 0; if (hyp(c.x - o.x, c.z - o.z) > 220) return 0; return hurt(o, n * HIT * (1 + .12 * c.up.gun), id, how || 'gun'); }
+    /** What a shot of theirs uses up. False: the drum is empty. */
+    function spend(id, n) { const c = by.get(id); if (!c || c.state !== 'live' || c.ammo < n) return false; c.ammo -= n; return true; }
+    /** Somebody in the water: puts the car back on land, and it costs something. */
+    function rescue(id) { const c = by.get(id); if (!c || c.state !== 'live' && c.state !== 'down') return null; hurt(c, 25, null, 'water'); if (c.state === 'live' || c.state === 'down') free(c); c.moved = S.t; return c; }
+    /** Somebody left the match. */
+    function leave(id) { const c = by.get(id); if (!c || c.state === 'out') return; if (c.state === 'truck') c.state = 'live'; out(c, null, 'left'); }
     const NUM = (n) => Math.round(n * 100) / 100;
     /** Everything somebody else needs to draw this match, as small as it gets. */
     const snapshot = () => ({ t: NUM(S.t), z: [Z.i, NUM(Z.t), Z.still ? 1 : 0, NUM(Z.x), NUM(Z.z), NUM(Z.r), NUM(Z.nx), NUM(Z.nz), Z.nr], k: truck.gone ? null : NUM(truck.s), c: cars.map((c) => [c.id, c.state[0], NUM(c.x), NUM(c.y), NUM(c.z), NUM(c.h), NUM(c.v), Math.ceil(c.hp), Math.ceil(c.armour), c.weapon, c.kos, c.on > 0 ? 1 : 0]), b: crates.filter((b) => b.open).map((b) => b.i) });
@@ -199,7 +205,7 @@
     // Everybody picks a place to go: some like the good crates, some like it quiet. A squad goes together.
     rideTo(0); cars.forEach(seat); const home = {}; for (const c of cars) if (!c.human) { const T = c.team; if (!home[T]) { const p = any(w.places.filter((q) => q.id !== 'radar' && q.id !== 'peaks')), a = rnd() * 6.283, d = rnd() * p.r * .55; home[T] = { x: p.x + Math.sin(a) * d, z: p.z + Math.cos(a) * d }; }
       c.ai.home = home[T]; c.ai.jam = 0; let b = 1e9, bs = 0; for (const q of route) { const s = Math.abs(q.s - route[0].s); if (s < 230 || s > span - 160) continue; const d = hyp(q.x - home[T].x, q.z - home[T].z); if (d < b) { b = d; bs = s; } } c.ai.jump = clamp(bs - 60 + (c.i % 4) * 26 + rng(-60, 60), 215, span - 135); }
-    return Object.assign(S, { tick, move, hit, hurt: (id, n, from, how) => { const c = by.get(id); return c ? hurt(c, n, from, how) : 0; }, deploy, power, kit, front, outside, left: () => cars.filter(alive).length, sides, snapshot, speedOf, drain: () => ev.splice(0, ev.length), top: (c) => speedOf(c) });
+    return Object.assign(S, { tick, move, hit, hurt: (id, n, from, how) => { const c = by.get(id); return c ? hurt(c, n, from, how) : 0; }, deploy, power, kit, spend, rescue, leave, front, outside, left: () => cars.filter(alive).length, sides, snapshot, speedOf, drain: () => ev.splice(0, ev.length), top: (c) => speedOf(c) });
   }
   return { create, CARS, POWERS, ZONES, WIDEST, HIT, DRUM, KIT, KITTIME, KITS, BLEED, TOW, DECK, PACE, reward, TIERS, tier, settle };
 });

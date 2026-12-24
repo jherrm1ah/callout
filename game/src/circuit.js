@@ -228,7 +228,7 @@
   function tick() {
     const now = performance.now(), dt = Math.min(.1, (now - last) / 1000); last = now;
     if (typeof curve !== 'undefined' && curve !== laidFor) layout();     // a new map was loaded
-    if (now - towerAt > 500) { towerAt = now; drawTower(); }
+    if (now - towerAt > 500 && !(window.arena && window.arena.on)) { towerAt = now; drawTower(); }
     if (run && !wasRun) { show = 0; flag.visible = false; }
     wasRun = run;
 
