@@ -25,5 +25,18 @@
     const Jx = j * c.nx + jt * tx, Jz = j * c.nz + jt * tz;
     a.vx -= Jx / a.m; a.vz -= Jz / a.m; a.w -= (az * Jx - ax * Jz) / Ia; b.vx += Jx / b.m; b.vz += Jz / b.m; b.w += (bz * Jx - bx * Jz) / Ib; return -vn;
   }
-  return { touch, solve };
+  /** Did a drive into b, rather than the other way round? Whoever brought more of the speed did. Ask before solve(). */
+  function struck(a, b, c) { const p = a.vx * c.nx + a.vz * c.nz, q = -(b.vx * c.nx + b.vz * c.nz); return p > 1 && p > q; }
+  /**
+   * A game's idea of a ram, after solve(): a, who drove in, keeps most of the speed and all of the car's balance; b is thrown
+   * on ahead of it and out of its way. a0: the speeds {vx, vz, w} a came with. side: which way b goes, 1 or -1 along (-nz, nx).
+   */
+  function ram(a, b, c, a0, close, side) {
+    const s = Math.sin(a.h), o = Math.cos(a.h), dx = a.vx - a0.vx, dz = a.vz - a0.vz, f = dx * s + dz * o, l = dx * o - dz * s; a.vx = a0.vx + s * f * .38 + o * l * .2; a.vz = a0.vz + o * f * .38 - s * l * .2; a.w = a0.w + clamp((a.w - a0.w) * .06, -.12, .12);
+    const need = a.vx * c.nx + a.vz * c.nz + 1.5 + close * .12 - (b.vx * c.nx + b.vz * c.nz); if (need > 0) { b.vx += c.nx * need; b.vz += c.nz * need; }
+    const out = side * Math.min(7, close * .36); b.vx -= c.nz * out; b.vz += c.nx * out; b.w = clamp(b.w * 1.5 + (Math.abs(b.w) > .5 ? Math.sign(b.w) : side) * Math.min(4, close * .2), -7, 7);   // it spins the way it was struck
+  }
+  /** What a hit does to the bodywork of the car that was driven into: 1 is a car's whole life. */
+  const harm = (close) => clamp((close - 2.5) / 16, 0, 1);
+  return { touch, solve, struck, ram, harm, WRECK: .5 };
 });

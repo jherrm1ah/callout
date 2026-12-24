@@ -32,3 +32,11 @@ test('any two cars, any angle: nothing gains energy, and both keep the same push
   }
   assert.ok(n > 1000);
 });
+test('whoever drives in keeps control, and the car that was hit is thrown out of the way', () => {
+  const { struck, ram, harm, WRECK } = require('../shared/contact');
+  for (const [v, w, x] of [[60, 45, 0], [60, 45, .7], [65, 30, -.8], [55, 0, .4]]) for (const side of [1, -1]) {
+    const a = car({ x, vz: v }), b = car({ z: 4.2, vz: w }), c = touch(a, b); assert.ok(struck(a, b, c) && !struck(b, a, { nx: -c.nx, nz: -c.nz })); const a0 = { ...a }, close = solve(a, b, c); ram(a, b, c, a0, close, side);
+    assert.ok(a.vz > v - close * .3, `keeps speed: ${v} to ${a.vz}`); assert.ok(Math.abs(a.w) <= .12 && Math.abs(a.vx) < 1.5, 'keeps straight'); assert.ok(b.vz > a.vz + 1, 'the other one is faster away'); assert.ok(Math.abs(b.vx) > 2 && Math.abs(b.w) > 1);
+  }
+  assert.ok(harm(2) === 0 && harm(6) < WRECK && harm(12) >= WRECK);
+});
