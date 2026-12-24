@@ -36,7 +36,7 @@
     const as = innerWidth > innerHeight ? innerWidth / innerHeight : innerHeight / innerWidth, y = shown.y, A = new X.Vector3(AT.x - .25, 200 + y * .60, AT.z + 4.3), B = new X.Vector3(AT.x - .22 * as / 1.8, 200 + y * .425, AT.z), C = new X.Vector3(HAT.x - .08, HAT.y + .10, HAT.z + 1.15), E = new X.Vector3(HAT.x - .08, HAT.y - .02, HAT.z);
     cam.position.lerpVectors(A, C, k); cam.lookAt(B.lerp(E, k)); cam.fov = 32 - k; cam.near = .05; cam.updateProjectionMatrix(); sky.position.copy(cam.position);
   };
-  const spend = (n) => { if (credits < n) { msg = `You need ${(n - credits).toLocaleString()} more coins. Races and battles pay them.`; return false; } WALLET.take('coins', n, 'driver'); msg = ''; try { if (window.GEAR && GEAR.clunk) GEAR.clunk(); } catch (e) {} return true; };
+  const spend = (n, cur = 'coins') => { if (WALLET.have(cur) < n) { msg = WALLET.short(n - WALLET.have(cur), cur); return false; } WALLET.take(cur, n, 'driver'); msg = ''; try { if (window.GEAR && GEAR.clunk) GEAR.clunk(); } catch (e) {} return true; };
   const redraw = () => gDraw();
   function draw(GU, E, BT, ACC) {
     const A = 'pointer-events:auto;', id = pv || me.sel, d = D.of(id), own = me.own.includes(id), L0 = lvl == null ? me.lvl : lvl;
@@ -50,13 +50,13 @@
       E('div', 'font-size:12px;opacity:.85;margin:4px 0 8px', d.line, pan);
       const p = E('div', 'background:#121314d0;border-radius:8px;padding:8px 10px', null, pan); E('div', 'font-size:12px;font-weight:800;color:#fff', d.perk, p); E('div', 'font-size:12px', d.does, p);
       if (me.sel === id) act('DRIVING FOR YOU', '#2c7a4b', null, 'sel'); else if (own) act('SELECT', '#fff;color:#121314', () => { me.sel = id; D.save(); redraw(); }, 'sel');
-      else act(`HIRE FOR ${d.price.toLocaleString()}`, credits >= d.price ? '#fff;color:#121314' : '#5b5c63', () => { if (spend(d.price)) { me.own.push(id); me.sel = id; D.save(); redraw(); if (window.HOP) HOP.play(id, null, true); return; } redraw(); }, 'buy');
+      else act('', WALLET.have(d.cur || 'coins') >= d.price ? '#d6201f' : '#5b5c63', () => { if (spend(d.price, d.cur)) { me.own.push(id); me.sel = id; D.save(); redraw(); if (window.HOP) HOP.play(id, null, true); return; } redraw(); }, 'buy').innerHTML = `HIRE FOR &nbsp;${WALLET.cost(d.price, d.cur).replace(/var\(--gem[^)]*\)/g, '#fff')}`;
       if (own && window.HOP) { const b = E('button', A + 'position:absolute;right:calc(14px + var(--r));bottom:calc(196px + var(--b));border-radius:8px;padding:10px 18px;font-weight:900;font-size:13px;letter-spacing:.5px;color:#fff;background:#1b1c1fd9;border:1px solid #ffffff59', 'ON THE CAR', GU); b.dataset.lk = 'hop'; b.onclick = () => HOP.play(id); }
       const row = E('div', A + 'touch-action:pan-x;position:absolute;left:calc(124px + var(--l));right:calc(14px + var(--r));bottom:calc(54px + var(--b));height:82px;display:flex;gap:8px;overflow-x:auto', null, GU);
       for (const c of D.CAST) {
         const has = me.own.includes(c.id), b = E('button', A + `flex:1 0 96px;max-width:170px;position:relative;overflow:hidden;border-radius:10px;padding:0;text-align:left;color:#fff;border:2px solid ${c.id === id ? ACC : '#fff3'};background:#252628 ${FACES[c.id] ? `url(${FACES[c.id]}) right 22%/62% auto no-repeat` : ''}`, null, row); b.dataset.lk = 'd-' + c.id;
         const f = E('div', 'position:absolute;inset:0;background:linear-gradient(90deg,#121314ee 30%,#12131400 75%);padding:8px;display:flex;flex-direction:column;justify-content:space-between', null, b); E('div', 'font-weight:900;font-style:italic;font-size:15px', c.name, f);
-        E('div', `font-size:11px;font-weight:800;color:${me.sel === c.id ? '#7be3a2' : has ? '#fff' : '#fff'}`, me.sel === c.id ? 'Driving' : has ? 'Hired' : c.price.toLocaleString(), f); b.onclick = () => { pv = c.id; msg = ''; redraw(); };
+        E('div', `font-size:11px;font-weight:800;color:${me.sel === c.id ? '#7be3a2' : '#fff'}`, '', f).innerHTML = me.sel === c.id ? 'Driving' : has ? 'Hired' : c.cur === 'gems' ? WALLET.cost(c.price, 'gems') : c.price.toLocaleString(); b.onclick = () => { pv = c.id; msg = ''; redraw(); };
       }
     } else {
       D.HELM.forEach((h, i) => {

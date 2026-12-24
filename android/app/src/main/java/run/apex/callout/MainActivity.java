@@ -1,5 +1,6 @@
 package run.apex.callout;
 
+import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ClipData;
@@ -29,6 +30,7 @@ import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -86,8 +88,26 @@ public final class MainActivity extends Activity {
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setMediaPlaybackRequiresUserGesture(false); s.setTextZoom(100); s.setSupportZoom(false);
         s.setAllowFileAccess(false); s.setAllowContentAccess(false); s.setCacheMode(WebSettings.LOAD_NO_CACHE);
-        web.setWebChromeClient(new WebChromeClient()); web.setWebViewClient(new Files()); web.addJavascriptInterface(new Api(), "ApexNative");
+        web.setWebChromeClient(new Mic()); web.setWebViewClient(new Files()); web.addJavascriptInterface(new Api(), "ApexNative");
         setContentView(web); update.began(); web.loadUrl(HOME); immersive();
+    }
+
+    /** The page may use the microphone, and nothing else, once the player has said yes to Android's own question. */
+    private PermissionRequest asked;
+    private final class Mic extends WebChromeClient {
+        @Override public void onPermissionRequest(PermissionRequest r) {
+            ui.post(() -> {
+                boolean mic = java.util.Arrays.equals(r.getResources(), new String[] { PermissionRequest.RESOURCE_AUDIO_CAPTURE });
+                if (!mic || !"localhost".equals(r.getOrigin().getHost())) { r.deny(); return; }
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) { r.grant(r.getResources()); return; }
+                if (asked != null) asked.deny(); asked = r; requestPermissions(new String[] { Manifest.permission.RECORD_AUDIO }, 7);
+            });
+        }
+        @Override public void onPermissionRequestCanceled(PermissionRequest r) { ui.post(() -> { if (asked == r) asked = null; }); }
+    }
+    @Override public void onRequestPermissionsResult(int code, String[] names, int[] said) {
+        super.onRequestPermissionsResult(code, names, said); PermissionRequest r = asked; if (code != 7 || r == null) return; asked = null;
+        if (said.length > 0 && said[0] == PackageManager.PERMISSION_GRANTED) r.grant(r.getResources()); else r.deny();
     }
 
     /** Everything under http://localhost comes from the app's own files, or from a newer version that the player fetched. */

@@ -9,7 +9,7 @@ test('every skin is complete, has artwork, and its price fits its tier', () => {
     assert.ok(new RegExp(`\\b${s.id}\\b`).test(art), s.id + ' is drawn');
   }
   const top = (t) => Math.max(...K.SALE.filter((s) => s.tier === t).map((s) => s.price)), low = (t) => Math.min(...K.SALE.filter((s) => s.tier === t).map((s) => s.price));
-  assert.ok(top('common') < low('rare') && top('rare') < low('epic') && top('epic') < low('ultra'));
+  assert.ok(top('common') < low('rare') && top('rare') < low('epic') && K.SALE.every((s) => (s.cur === 'gems') === (s.tier === 'ultra')) && low('ultra') >= 100 && top('ultra') < require('../shared/mythic.js').COST[0]);
 });
 
 test('one offer a day, the same for everybody, and every skin gets its turn', () => {

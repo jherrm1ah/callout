@@ -73,17 +73,19 @@ float ed(float d){float w=max(fwidth(d),.0008);return 1.-smoothstep(-w,w,d);}
 float ew(float d,float w){return 1.-smoothstep(-w,w,d);}
 `;
   const polyFn = (n, p) => `float ${n}(vec2 p){float d=1e9,s=1.;vec2 a,b;${p.map((v, i) => { const w = p[(i + 1) % p.length]; return `a=vec2(${f1(v[0])},${f1(v[1])});b=vec2(${f1(w[0])},${f1(w[1])});d=min(d,sg2(p,a,b));if((a.y>p.y)!=(b.y>p.y)&&p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x)s=-s;`; }).join('')}return s*d;}\n`;
+  // Headlamps are looked at from the front and a bit above: LS and LC are the sine and cosine of that angle.
+  const LS = .574, LC = .819;
   // A pixel only works out the outlines it is near: each one is boxed first. (The pixel's size comes from the position, because
   // the usual way, from the distance itself, goes wrong at the edge of a box.) Cars filling the screen cost far less for it.
-  const near = (i, p, v) => { const xs = p.p.map((q) => q[0]), ys = p.p.map((q) => q[1]), a = [Math.min(...xs), Math.min(...ys)], b = [Math.max(...xs), Math.max(...ys)], w = { side: 'wS', top: 'wT', front: 'wF' }[p.v]; return `if(${p.if ? '(' + p.if + ')&&' : ''}all(lessThan(abs(${v}-vec2(${f1((a[0] + b[0]) / 2)},${f1((a[1] + b[1]) / 2)})),vec2(${f1((b[0] - a[0]) / 2)},${f1((b[1] - a[1]) / 2)})+${w})))${p.to || 'blk'}=max(${p.to || 'blk'},ew(z${i}(${v}),${w}));`; };
-  const VIEW = { side: 'vec2(vP.z,vP.y)', top: 'vec2(ax,vP.z)', front: 'vec2(ax,vP.y)' };
+  const near = (i, p, v) => { const xs = p.p.map((q) => q[0]), ys = p.p.map((q) => q[1]), a = [Math.min(...xs), Math.min(...ys)], b = [Math.max(...xs), Math.max(...ys)], w = { side: 'wS', top: 'wT', front: 'wF', lamp: 'wF' }[p.v]; return `if(${p.if ? '(' + p.if + ')&&' : ''}all(lessThan(abs(${v}-vec2(${f1((a[0] + b[0]) / 2)},${f1((a[1] + b[1]) / 2)})),vec2(${f1((b[0] - a[0]) / 2)},${f1((b[1] - a[1]) / 2)})+${w})))${p.to || 'blk'}=max(${p.to || 'blk'},ew(z${i}(${v}),${w}));`; };
+  const VIEW = { side: 'vec2(vP.z,vP.y)', top: 'vec2(ax,vP.z)', front: 'vec2(ax,vP.y)', lamp: `vec2(ax,vP.y*${f1(LC)}-vP.z*${f1(LS)})` };
   function zoneMat(o, z, U) {
     const m = new X.MeshPhysicalMaterial({ name: o.name || 'Paint 1', color: o.c, metalness: o.met != null ? o.met : .45, roughness: o.rou != null ? o.rou : .22, clearcoat: o.cc != null ? o.cc : 1, clearcoatRoughness: .04, envMapIntensity: o.env || .8, side: X.DoubleSide });
     m.extensions = { derivatives: true };
-    let fn = '', main = 'float ax=abs(vP.x);vec3 fw=fwidth(vP);float wS=max(length(fw.zy)*.85,.0008),wT=max(length(fw.xz)*.85,.0008),wF=max(length(fw.xy)*.85,.0008);float blk=0.,hol=0.,gls=0.,gap=0.,two=0.;';
+    let fn = '', main = 'float ax=abs(vP.x);vec3 fw=fwidth(vP);float wS=max(length(fw.zy)*.85,.0008),wT=max(length(fw.xz)*.85,.0008),wF=max(length(fw.xy)*.85,.0008);float blk=0.,hol=0.,eye=0.,gls=0.,gap=0.,two=0.;';
     (z.polys || []).forEach((p, i) => { fn += polyFn('z' + i, p.p); main += near(i, p, VIEW[p.v]); });
     (z.lines || []).forEach((l) => { for (let i = 0; i < l.p.length - 1; i++) main += `if(${l.if || 'true'})gap=max(gap,ed(sg2(${VIEW[l.v]},vec2(${l.p[i].map(f1)}),vec2(${l.p[i + 1].map(f1)}))-.0035));`; });
-    main += (z.glsl || '') + 'blk=max(blk,hol);';
+    main += (z.glsl || '') + 'blk=max(blk,hol);' + ((z.polys || []).some((p) => p.to === 'eye') ? 'if(eye>.5)discard;' : '');
     const cy = (o.R || WR) + .01 - (o.lift || 0), out = o.R ? 'abs(vP.x)>.55' : '(abs(vP.x)>.79||(abs(vP.x)>.45&&vP.y<.6))';
     const cut = (z.arch || []).map((a) => o.oct ? `{vec2 e=abs(vP.zy-vec2(${f1(a[0])},${f1(cy)}));if(${out}&&max(max(e.x,e.y),(e.x+e.y)*.7071)<${f1(a[1])})discard;}` : `if(${out}&&distance(vP.zy,vec2(${f1(a[0])},${f1(cy)}))<${f1(a[1])})discard;`).join('');
     const src = `sh.uniforms.uCp=U.cp;sh.uniforms.uLiv=U.liv;sh.uniforms.uLivC=U.livC;sh.uniforms.uTint=U.tint;T(sh,U);
@@ -117,18 +119,18 @@ if(uMyW>-8.)skE+=uMyC*(5.*exp(-abs(vP.z-uMyW)*16.));`;
   const SPEC = {
     // Long bonnet, black roof and bonnet insert, slashed intakes, full aero.
     b8v: {
-      c: 0xf2b400, cal: 0xf2c200, zF: 2.18, zR: -2.12, wf: 1.36, wr: -1.36, xs: .8, nose: { bow: .34, lean: .16 }, rear: { bow: .16, lean: -.12 },
-      hw: [[2.18, .9], [1.9, .955], [1.36, 1.0], [.8, .955], [.2, .925], [-.4, .94], [-.95, 1.0], [-1.36, 1.035], [-1.8, 1.0], [-2.12, .93]],
+      c: 0xf2b400, cal: 0xf2c200, zF: 2.18, zR: -2.12, wf: 1.36, wr: -1.36, xs: .8, nose: { bow: .20, lean: .12 }, rear: { bow: .16, lean: -.12 },
+      hw: [[2.18, .92], [1.9, .97], [1.36, 1.0], [.8, .955], [.2, .925], [-.4, .94], [-.95, 1.0], [-1.36, 1.035], [-1.8, 1.0], [-2.12, .93]],
       yS: [[2.18, .60], [1.9, .72], [1.36, .905], [.85, .865], [.3, .79], [-.35, .80], [-.95, .905], [-1.36, .965], [-1.8, .94], [-2.12, .90]],
-      yC: [[2.18, .55], [1.9, .635], [1.4, .725], [.9, .785], [.2, .8], [-1, .84], [-1.6, .87], [-2.12, .865]],
+      yC: [[2.18, .54], [1.9, .655], [1.4, .76], [.9, .785], [.2, .8], [-1, .84], [-1.6, .87], [-2.12, .865]],
       yb: [[2.18, .15], [1.7, .12], [-1.6, .12], [-2.12, .24]], tk: [[2.18, .01], [1.36, .0], [.7, .07], [0, .085], [-.6, .06], [-1.36, 0], [-2.12, .02]],
       cab: { yr: [[1.0, .78], [.55, .96], [.1, 1.125], [-.3, 1.185], [-.7, 1.165], [-1.2, 1.05], [-1.75, .89]], wb: [[1.0, .74], [.3, .79], [-.4, .8], [-1.2, .68], [-1.75, .5]] },
       roof: 'black', lamps: 'blade', grille: 'x', intake: 'slash', wing: { y: 1.17, span: 1.8 }, wheel: 'split', pipes: 'quad', splitter: .095, badge: 'B8', plate: 'VELOCITA',
     },
     // The brute: round lamps, oval grille, body-colour roof, chrome pipes, blower on the bonnet.
     b8k: {
-      c: 0x0c0d0f, met: .35, rou: .42, cc: .35, cal: 0xb01818, zF: 2.14, zR: -2.12, wf: 1.36, wr: -1.36, xs: .76, nose: { bow: .30, lean: .02 }, rear: { bow: .2, lean: .06 },
-      hw: [[2.14, .86], [1.9, .945], [1.36, 1.02], [.8, .95], [.2, .91], [-.4, .93], [-.95, 1.02], [-1.36, 1.06], [-1.8, 1.0], [-2.12, .88]],
+      c: 0x0c0d0f, met: .35, rou: .42, cc: .35, cal: 0xb01818, zF: 2.14, zR: -2.12, wf: 1.36, wr: -1.36, xs: .76, nose: { bow: .19, lean: .02 }, rear: { bow: .2, lean: .06 },
+      hw: [[2.14, .92], [1.9, .985], [1.36, 1.02], [.8, .95], [.2, .91], [-.4, .93], [-.95, 1.02], [-1.36, 1.06], [-1.8, 1.0], [-2.12, .88]],
       yS: [[2.14, .70], [1.9, .82], [1.4, .95], [.85, .91], [.3, .84], [-.35, .85], [-.95, .955], [-1.36, 1.0], [-1.8, .94], [-2.12, .84]],
       yC: [[2.14, .66], [1.9, .745], [1.4, .83], [.9, .865], [.2, .86], [-1, .88], [-1.6, .88], [-2.12, .80]],
       yb: [[2.14, .15], [1.7, .12], [-1.6, .12], [-2.12, .22]], tk: [[2.14, .0], [1.36, .0], [.7, .06], [0, .07], [-.6, .05], [-1.36, 0], [-2.12, .0]],
@@ -137,30 +139,30 @@ if(uMyW>-8.)skE+=uMyC*(5.*exp(-abs(vP.z-uMyW)*16.));`;
     },
     // The electric one: white and black, turbine-disc wheels, no wing, light bars.
     b8z: {
-      c: 0xf1f2f2, met: .1, rou: .2, cal: 0x2a2c31, zF: 2.2, zR: -2.16, wf: 1.38, wr: -1.38, xs: .82, nose: { bow: .4, lean: .2 }, rear: { bow: .22, lean: -.16 },
-      hw: [[2.2, .88], [1.9, .945], [1.38, .985], [.8, .945], [.2, .92], [-.4, .93], [-.95, .985], [-1.38, 1.01], [-1.8, .98], [-2.16, .89]],
+      c: 0xf1f2f2, met: .1, rou: .2, cal: 0x2a2c31, zF: 2.2, zR: -2.16, wf: 1.38, wr: -1.38, xs: .82, nose: { bow: .22, lean: .14 }, rear: { bow: .22, lean: -.16 },
+      hw: [[2.2, .915], [1.9, .965], [1.38, .99], [.8, .945], [.2, .92], [-.4, .93], [-.95, .985], [-1.38, 1.01], [-1.8, .98], [-2.16, .89]],
       yS: [[2.2, .54], [1.9, .67], [1.38, .90], [.85, .84], [.3, .77], [-.35, .78], [-.95, .87], [-1.38, .925], [-1.8, .915], [-2.16, .885]],
-      yC: [[2.2, .50], [1.9, .6], [1.4, .70], [.9, .765], [.2, .79], [-1, .83], [-1.6, .86], [-2.16, .87]],
+      yC: [[2.2, .50], [1.9, .625], [1.4, .74], [.9, .765], [.2, .79], [-1, .83], [-1.6, .86], [-2.16, .87]],
       yb: [[2.2, .15], [1.7, .12], [-1.6, .12], [-2.16, .24]], tk: [[2.2, .0], [1.38, .0], [.7, .055], [0, .065], [-.6, .05], [-1.38, 0], [-2.16, .0]],
       cab: { yr: [[1.12, .74], [.6, .955], [.15, 1.125], [-.3, 1.185], [-.75, 1.17], [-1.3, 1.055], [-2.0, .885]], wb: [[1.12, .74], [.3, .795], [-.4, .81], [-1.2, .72], [-2.0, .56]] },
       roof: 'black', lamps: 'slim', grille: 'none', intake: 'band', wheel: 'disc', pipes: 'none', splitter: .05, badge: 'B8', plate: 'ZERO',
     },
     // Long-tail hypercar: teardrop cabin far forward, spine fin, bronze lower half.
     veyronis: {
-      c: 0x23262b, c2: 0xb98a3c, met: .7, rou: .2, cal: 0xe8c060, zF: 2.12, zR: -2.42, wf: 1.42, wr: -1.36, xs: .78, nose: { bow: .34, lean: .04 }, rear: { bow: .3, lean: -.3 },
-      hw: [[2.12, .84], [1.85, .95], [1.42, 1.0], [.8, .93], [.2, .90], [-.4, .95], [-.95, 1.03], [-1.36, 1.045], [-1.9, .95], [-2.42, .74]],
-      yS: [[2.12, .60], [1.85, .79], [1.42, .90], [.95, .80], [.3, .67], [-.35, .74], [-.95, .88], [-1.36, .925], [-1.9, .86], [-2.42, .76]],
-      yC: [[2.12, .47], [1.85, .53], [1.45, .6], [1.1, .68], [.2, .74], [-1, .80], [-1.6, .80], [-2.42, .73]],
+      c: 0x23262b, c2: 0xb98a3c, met: .7, rou: .2, cal: 0xe8c060, zF: 2.12, zR: -2.42, wf: 1.42, wr: -1.36, xs: .80, nose: { bow: .20, lean: .05 }, rear: { bow: .3, lean: -.3 },
+      hw: [[2.12, .90], [1.85, .97], [1.42, 1.0], [.8, .93], [.2, .90], [-.4, .95], [-.95, 1.03], [-1.36, 1.045], [-1.9, .95], [-2.42, .74]],
+      yS: [[2.12, .57], [1.85, .735], [1.42, .885], [.95, .80], [.3, .67], [-.35, .74], [-.95, .88], [-1.36, .925], [-1.9, .86], [-2.42, .76]],
+      yC: [[2.12, .50], [1.85, .605], [1.45, .70], [1.1, .74], [.2, .74], [-1, .80], [-1.6, .80], [-2.42, .73]],
       yb: [[2.12, .13], [1.7, .1], [-1.6, .1], [-2.42, .3]], tk: [[2.12, .0], [1.42, .0], [.75, .08], [.1, .13], [-.5, .1], [-1.36, 0], [-2.42, .0]],
       cab: { yr: [[1.42, .60], [.95, .84], [.5, 1.02], [.1, 1.105], [-.35, 1.10], [-1.1, .985], [-2.05, .78]], wb: [[1.42, .62], [.7, .74], [0, .76], [-1, .58], [-2.05, .24]], bow: .34 },
       roof: 'body', lamps: 'bars', grille: 'slot', intake: 'scoop', two: true, fin: true, wheel: 'turbine', pipes: 'center', splitter: .07, badge: 'V', plate: 'VEYRONIS',
     },
     // Track weapon: short, open arches, roof scoop, swan-neck wing, dive planes.
     auron: {
-      c: 0xe24a06, cal: 0xff6a00, zF: 2.1, zR: -1.95, wf: 1.36, wr: -1.3, xs: .84, nose: { bow: .24, lean: .1 }, rear: { bow: .05, lean: .1 },
-      hw: [[2.1, .86], [1.85, .94], [1.36, 1.0], [.85, .90], [.2, .86], [-.4, .92], [-.9, 1.02], [-1.3, 1.05], [-1.7, 1.03], [-1.95, 1.0]],
-      yS: [[2.1, .58], [1.85, .80], [1.4, .925], [1.0, .84], [.4, .68], [-.3, .74], [-.9, .92], [-1.3, .97], [-1.7, .92], [-1.95, .86]],
-      yC: [[2.1, .42], [1.85, .49], [1.45, .57], [1.1, .67], [.2, .75], [-1, .82], [-1.5, .80], [-1.95, .74]],
+      c: 0xe24a06, cal: 0xff6a00, zF: 2.1, zR: -1.95, wf: 1.36, wr: -1.3, xs: .84, nose: { bow: .17, lean: .1 }, rear: { bow: .05, lean: .1 },
+      hw: [[2.1, .90], [1.85, .96], [1.36, 1.0], [.85, .90], [.2, .86], [-.4, .92], [-.9, 1.02], [-1.3, 1.05], [-1.7, 1.03], [-1.95, 1.0]],
+      yS: [[2.1, .55], [1.85, .745], [1.4, .905], [1.0, .84], [.4, .68], [-.3, .74], [-.9, .92], [-1.3, .97], [-1.7, .92], [-1.95, .86]],
+      yC: [[2.1, .45], [1.85, .56], [1.45, .67], [1.1, .725], [.2, .75], [-1, .82], [-1.5, .80], [-1.95, .74]],
       yb: [[2.1, .12], [1.7, .1], [-1.4, .1], [-1.95, .34]], tk: [[2.1, .0], [1.36, .0], [.75, .1], [.1, .15], [-.45, .1], [-1.3, 0], [-1.95, .0]],
       cab: { yr: [[1.36, .60], [.9, .87], [.45, 1.07], [.05, 1.15], [-.4, 1.12], [-.9, .99], [-1.45, .81]], wb: [[1.36, .62], [.7, .70], [0, .72], [-.9, .60], [-1.45, .46]], bow: .3 },
       roof: 'black', lamps: 'claw', grille: 'jaw', intake: 'scoop', scoop: true, dive: true, wing: { y: 1.24, span: 1.86, swan: true }, wheel: 'mono', pipes: 'center', splitter: .11, badge: 'A', plate: 'AURON',
@@ -177,17 +179,17 @@ if(uMyW>-8.)skE+=uMyC*(5.*exp(-abs(vP.z-uMyW)*16.));`;
     },
     // Long-tail hypercar: dark carbon front, white rear haunches wrapped round a huge open side channel.
     vanta: {
-      c: 0x24262a, c2: 0xe9ebec, met: .75, rou: .24, cal: 0xff6a00, zF: 2.2, zR: -2.36, wf: 1.40, wr: -1.38, xs: .80, nose: { bow: .42, lean: .22 }, rear: { bow: .12, lean: -.1 },
-      hw: [[2.2, .88], [1.9, .96], [1.40, 1.0], [.85, .92], [.2, .86], [-.4, .92], [-.95, 1.03], [-1.38, 1.05], [-1.9, 1.0], [-2.36, .90]],
-      yS: [[2.2, .47], [1.9, .66], [1.40, .885], [.95, .81], [.3, .69], [-.35, .75], [-.95, .90], [-1.38, .945], [-1.9, .90], [-2.36, .82]],
-      yC: [[2.2, .42], [1.9, .51], [1.45, .60], [1.1, .68], [.2, .75], [-1, .82], [-1.6, .81], [-2.36, .77]],
+      c: 0x24262a, c2: 0xe9ebec, met: .75, rou: .24, cal: 0xff6a00, zF: 2.2, zR: -2.36, wf: 1.40, wr: -1.38, xs: .80, nose: { bow: .22, lean: .16 }, rear: { bow: .12, lean: -.1 },
+      hw: [[2.2, .915], [1.9, .97], [1.40, 1.0], [.85, .92], [.2, .86], [-.4, .92], [-.95, 1.03], [-1.38, 1.05], [-1.9, 1.0], [-2.36, .90]],
+      yS: [[2.2, .49], [1.9, .665], [1.40, .875], [.95, .81], [.3, .69], [-.35, .75], [-.95, .90], [-1.38, .945], [-1.9, .90], [-2.36, .82]],
+      yC: [[2.2, .44], [1.9, .565], [1.45, .685], [1.1, .735], [.2, .75], [-1, .82], [-1.6, .81], [-2.36, .77]],
       yb: [[2.2, .13], [1.7, .1], [-1.6, .1], [-2.36, .34]], tk: [[2.2, .0], [1.40, .0], [.75, .1], [.1, .17], [-.5, .13], [-1.38, 0], [-2.36, .0]],
       cab: { yr: [[1.38, .62], [.92, .86], [.48, 1.045], [.08, 1.125], [-.38, 1.11], [-1.05, .985], [-1.9, .80]], wb: [[1.38, .62], [.7, .72], [0, .73], [-1, .56], [-1.9, .30]], bow: .34 },
       roof: 'black', lamps: 'slit', grille: 'jaw', intake: 'void', two: true, vent: true, wing: { y: 1.03, span: 1.84 }, wheel: 'mono', pipes: 'center', splitter: .12, badge: 'VX', plate: 'VANTA', rim: 0x8d9299,
     },
     // The wedge: one straight line from splitter to roof, Y-shaped lights, black armour below the waist.
     razor: {
-      c: 0x960009, c2: 0x0a0b0d, met: .5, rou: .16, cal: 0xc20812, zF: 2.3, zR: -2.24, wf: 1.42, wr: -1.36, xs: .84, nose: { bow: .34, lean: .34 }, rear: { bow: .04, lean: -.28 },
+      c: 0x960009, c2: 0x0a0b0d, met: .5, rou: .16, cal: 0xc20812, zF: 2.3, zR: -2.24, wf: 1.42, wr: -1.36, xs: .84, nose: { bow: .24, lean: .30 }, rear: { bow: .04, lean: -.28 },
       hw: [[2.3, .90], [2.0, .97], [1.42, 1.015], [.85, .93], [.2, .90], [-.4, .96], [-.95, 1.05], [-1.36, 1.07], [-1.8, 1.04], [-2.24, .98]],
       yS: [[2.3, .46], [2.0, .66], [1.42, .885], [.95, .85], [.3, .77], [-.35, .84], [-.95, .925], [-1.36, .955], [-1.8, .93], [-2.24, .87]],
       yC: [[2.3, .42], [2.0, .53], [1.45, .68], [1.1, .74], [.2, .79], [-1, .85], [-1.6, .86], [-2.24, .82]],
@@ -197,10 +199,10 @@ if(uMyW>-8.)skE+=uMyC*(5.*exp(-abs(vP.z-uMyW)*16.));`;
     },
     // The smooth one: satin black, lights set deep in eye sockets, a cabin like a water drop.
     mantis: {
-      c: 0x17181b, met: .55, rou: .50, cc: .12, cal: 0xf2c200, zF: 2.12, zR: -2.14, wf: 1.34, wr: -1.34, xs: .78, nose: { bow: .44, lean: .14 }, rear: { bow: .20, lean: -.12 },
-      hw: [[2.12, .85], [1.85, .94], [1.34, .985], [.85, .92], [.2, .885], [-.4, .93], [-.95, 1.0], [-1.34, 1.02], [-1.75, .98], [-2.14, .87]],
-      yS: [[2.12, .53], [1.85, .69], [1.34, .885], [.9, .82], [.3, .72], [-.35, .76], [-.95, .885], [-1.34, .93], [-1.75, .90], [-2.14, .82]],
-      yC: [[2.12, .49], [1.85, .575], [1.4, .665], [1.05, .72], [.2, .77], [-1, .82], [-1.6, .82], [-2.14, .77]],
+      c: 0x17181b, met: .55, rou: .50, cc: .12, cal: 0xf2c200, zF: 2.12, zR: -2.14, wf: 1.34, wr: -1.34, xs: .80, nose: { bow: .22, lean: .10 }, rear: { bow: .20, lean: -.12 },
+      hw: [[2.12, .90], [1.85, .965], [1.34, .99], [.85, .92], [.2, .885], [-.4, .93], [-.95, 1.0], [-1.34, 1.02], [-1.75, .98], [-2.14, .87]],
+      yS: [[2.12, .53], [1.85, .68], [1.34, .87], [.9, .82], [.3, .72], [-.35, .76], [-.95, .885], [-1.34, .93], [-1.75, .90], [-2.14, .82]],
+      yC: [[2.12, .48], [1.85, .60], [1.4, .72], [1.05, .755], [.2, .77], [-1, .82], [-1.6, .82], [-2.14, .77]],
       yb: [[2.12, .14], [1.7, .11], [-1.5, .11], [-2.14, .32]], tk: [[2.12, .0], [1.34, .0], [.75, .075], [.1, .11], [-.5, .075], [-1.34, 0], [-2.14, .0]],
       cab: { yr: [[1.30, .66], [.85, .89], [.42, 1.07], [.02, 1.15], [-.42, 1.13], [-1.05, .99], [-1.85, .80]], wb: [[1.30, .64], [.7, .745], [0, .765], [-1, .60], [-1.85, .30]], bow: .38 },
       roof: 'black', lamps: 'socket', grille: 'smile', intake: 'crease', duck: .045, wheel: 'mono', pipes: 'center', splitter: .07, badge: 'M7', plate: 'MANTIS',
@@ -217,8 +219,8 @@ if(uMyW>-8.)skE+=uMyC*(5.*exp(-abs(vP.z-uMyW)*16.));`;
     },
     // The rear-engined one: tall round-lamp wings, a low bonnet between them, one curve from screen to tail.
     kestrel: {
-      c: 0x063f96, met: .35, rou: .2, cal: 0xf2c200, zF: 2.1, zR: -2.2, wf: 1.26, wr: -1.22, xs: .74, nose: { bow: .36, lean: .10 }, rear: { bow: .30, lean: .02 },
-      hw: [[2.1, .82], [1.85, .905], [1.26, .955], [.8, .90], [.2, .88], [-.35, .91], [-.8, 1.0], [-1.22, 1.03], [-1.7, .985], [-2.2, .84]],
+      c: 0x063f96, met: .35, rou: .2, cal: 0xf2c200, zF: 2.1, zR: -2.2, wf: 1.26, wr: -1.22, xs: .74, nose: { bow: .22, lean: .08 }, rear: { bow: .30, lean: .02 },
+      hw: [[2.1, .875], [1.85, .94], [1.26, .965], [.8, .90], [.2, .88], [-.35, .91], [-.8, 1.0], [-1.22, 1.03], [-1.7, .985], [-2.2, .84]],
       yS: [[2.1, .60], [1.85, .79], [1.30, .925], [.8, .87], [.2, .835], [-.35, .86], [-.8, .935], [-1.22, .975], [-1.7, .93], [-2.2, .79]],
       yC: [[2.1, .54], [1.85, .635], [1.3, .735], [.95, .79], [.2, .83], [-1, .87], [-1.6, .87], [-2.2, .765]],
       yb: [[2.1, .15], [1.7, .12], [-1.5, .12], [-2.2, .26]], tk: [[2.1, .0], [1.26, .0], [.7, .05], [0, .06], [-.4, .04], [-1.22, 0], [-2.2, .0]],
@@ -242,7 +244,6 @@ if(uMyW>-8.)skE+=uMyC*(5.*exp(-abs(vP.z-uMyW)*16.));`;
     if (q.intake === 'hex') P.push({ v: 'side', if: S, p: [[-.30, .74], [-.62, .90], [-.88, .88], [-.76, .62], [-.86, .40], [-.80, .22], [-.44, .2], [-.58, .46]] });
     if (q.intake === 'crease') P.push({ v: 'side', if: S, p: [[.10, .70], [-.40, .79], [-.80, .81], [-.86, .70], [-.50, .69]] });
     if (q.vent) { P.push(q.id === 'razor' ? { hol: 1, v: 'top', if: 'vP.y>.4&&vP.z>1.2', p: [[.12, 1.74], [.40, 1.86], [.50, 1.66], [.30, 1.60]] } : { hol: 1, v: 'top', if: 'vP.y>.4&&vP.z>1.2', p: [[-.01, 1.66], [.24, 1.72], [.32, 1.50], [.20, 1.44], [-.01, 1.46]] }); }
-    if (q.lamps === 'socket') P.push({ hol: 1, v: 'top', if: 'vP.y>.35&&vP.z>1.2', p: [[.40, 1.96], [.60, 1.82], [.80, 1.52], [.84, 1.62], [.80, 1.86], [.62, 2.02]] });
     if (q.four) z.lines.push({ v: 'side', if: S, p: [[-.36, .9], [-.37, .3]] }, { v: 'side', if: S, p: [[-.42, .2], [-.95, .22], [-1.03, .5], [-1.0, .72], [-.92, 1.05]] }, { v: 'side', if: S, p: [[-.80, .775], [-.98, .785]] });
     if (q.intake === 'slash') P.push({ v: 'side', if: S, p: [[-.62, .80], [-.86, .845], [-.72, .60], [-.84, .36], [-.80, .22], [-.40, .2], [-.52, .44], [-.60, .58]] });
     if (q.intake === 'band') P.push({ v: 'side', if: S, p: [[-.60, .86], [-.88, .9], [-.80, .60], [-.86, .2], [-.52, .2], [-.58, .5]] });
@@ -268,7 +269,7 @@ if(uMyW>-8.)skE+=uMyC*(5.*exp(-abs(vP.z-uMyW)*16.));`;
     else if (q.id === 'razor') z.glsl = 'float zz=.44+.10*abs(fract(vP.z*.55+.2)*2.-1.);two=ax>.6?ed(vP.y-zz):0.;if(vP.z<-1.2)two=max(two,ed(vP.y-.62));';
     else if (q.stripes) z.glsl = 'if(vP.y>.42){blk=max(blk,ed(max(ax-.30,.045-ax)));two=ed(max(ax-.330,.300-ax));}';
     else if (q.stripe1) z.glsl = 'if(vP.y>.42)blk=max(blk,ed(max(ax-.17,.13-ax)));';
-    else if (q.two) z.glsl = 'two=ax>.3?ed(vP.y-.40-.20*smoothstep(-.2,-1.6,vP.z)-.05*smoothstep(.6,1.8,vP.z)):0.;two=max(two,vP.y>.5?ed(ax-.05):0.);';
+    else if (q.two) z.glsl = 'two=ax>.3||vP.z>1.5?ed(vP.y-.40-.20*smoothstep(-.2,-1.6,vP.z)-.05*smoothstep(.6,1.8,vP.z)):0.;two=max(two,vP.y>.5?ed(ax-.05):0.);';
     // Openings are real holes: no gloss. The sills, tail panel and painted panels stay as they are.
     for (const p of P) if (p.if === S || p.if === F || p.hol) p.to = 'hol';
     return z;
@@ -291,6 +292,48 @@ if(uMyW>-8.)skE+=uMyC*(5.*exp(-abs(vP.z-uMyW)*16.));`;
   const std = (o) => new X.MeshStandardMaterial(o);
   const led = (c, i = 2.2) => std({ color: 0x111111, emissive: c, emissiveIntensity: i, roughness: .3 });
   const shared = {};
+  // ------------------------------------------------------------------ headlamps
+  // Each lamp is a real opening: a bowl sunk into the body with projector lenses and light guides in it, and a clear cover.
+  // Its two long edges are given seen from above, x and z, from the nose to the wing: a the upper one, b the lower.
+  // eyes: [how far along, how far across, size, square]; lit: light guides through [along, across] points.
+  const PODS = {
+    bars: { a: [[.40, 1.90], [.60, 1.755], [.83, 1.50]], b: [[.42, 2.02], [.68, 1.905], [.90, 1.655]], eyes: [[.16, .44, .30, 1], [.37, .44, .32, 1], [.58, .44, .32, 1], [.79, .44, .30, 1]], lit: [[[.03, .86], [.5, .87], [.97, .84]]] },
+    socket: { a: [[.40, 1.965], [.60, 1.80], [.85, 1.46]], b: [[.44, 2.03], [.74, 1.90], [.90, 1.60]], eyes: [[.34, .46, .29], [.53, .46, .29], [.71, .46, .28]], lit: [[[.02, .86], [.35, .90], [.78, .90], [.96, .62]], [[.80, .14], [.97, .14]]] },
+    slit: { a: [[.42, 1.955], [.62, 1.815], [.85, 1.52]], b: [[.44, 2.02], [.68, 1.89], [.89, 1.62]], eyes: [[.22, .5, .32, 1], [.40, .5, .32, 1], [.58, .5, .32, 1], [.76, .5, .32, 1]], lit: [[[.03, .12], [.5, .13], [.97, .12]]] },
+    fork: { hard: 1, a: [[.42, 2.0], [.58, 1.80], [.84, 1.50]], b: [[.52, 2.05], [.76, 1.90], [.90, 1.60]], eyes: [[.72, .46, .30]], lit: [[[.04, .5], [.42, .5]], [[.42, .5], [.62, .10], [.95, .12]], [[.42, .5], [.60, .90], [.95, .88]]] },
+    claw: { a: [[.55, 1.95], [.60, 1.75], [.70, 1.40]], b: [[.72, 1.985], [.82, 1.79], [.85, 1.45]], eyes: [[.20, .52, .27], [.46, .52, .27], [.70, .52, .25]], lit: [[[.03, .10], [.5, .10], [.97, .16]], [[.10, .90], [.5, .91], [.90, .88]]] },
+    blade: { a: [[.40, 1.90], [.60, 1.755], [.84, 1.46]], b: [[.44, 2.0], [.72, 1.875], [.89, 1.60]], eyes: [[.30, .46, .31], [.52, .46, .33], [.74, .46, .32]], lit: [[[.03, .86], [.5, .88], [.96, .80]]] },
+    slim: { a: [[.38, 1.955], [.60, 1.82], [.85, 1.51]], b: [[.40, 2.025], [.68, 1.90], [.90, 1.60]], eyes: [[.56, .56, .30], [.72, .56, .30]], lit: [[[.02, .14], [.5, .15], [.98, .14]], [[.04, .84], [.44, .84]]] },
+  };
+  const TS = [0, .012, .05, .12, .2, .28, .36, .44, .52, .60, .68, .76, .84, .91, .96, .99, 1], VS = [0, .05, .16, .33, .5, .67, .84, .95, 1], DEEP = [0, .62, .93, 1, 1, 1, .93, .62, 0];
+  /** Lays a lamp on a body: a grid of points on the skin, and the outline the paint is cut along. */
+  function podOf(q, o, ray) {
+    const down = (x, z) => { const h = ray(new V3(x, 3, z), new V3(0, -1, 0)); return h && h.point; }, U = (p) => p.y * LC - p.z * LS;
+    const rail = (k) => { const cv = k.map((p) => new V3(p[0], p[1], 0)), c = o.hard ? null : new X.CatmullRomCurve3(cv, false, 'centripetal'); return TS.map((t) => { const p = c ? c.getPoint(t) : t < .5 ? cv[0].clone().lerp(cv[1], t * 2) : cv[1].clone().lerp(cv[2], t * 2 - 1), h = down(p.x, p.y + (q.podZ || 0)) || down(p.x, p.y - .06); return [p.x, U(h)]; }); };
+    // The point of the skin that lies under a point of the lamp's picture.
+    const hug = (x, u) => { let lo = 1.0, hi = q.zF + .1, best = null; for (let i = 0; i < 15; i++) { const m = (lo + hi) / 2, h = down(x, m); if (h && U(h) > u) { lo = m; best = h; } else hi = m; } return best || down(x, lo); };
+    const A = rail(o.a), B = rail(o.b), pts = TS.map((t, i) => VS.map((v) => { const x = A[i][0] + (B[i][0] - A[i][0]) * v, u = A[i][1] + (B[i][1] - A[i][1]) * v; return hug(x, u); }));
+    return { o, pts, edge: [...A, ...B.slice().reverse()] };
+  }
+  function lampUnit(add, root, pod, s, W, A2) {
+    const g = new X.Group(); g.scale.x = s; root.add(g); const { o, pts } = pod, n = new V3(0, LS, LC), D = o.deep || .075, nT = TS.length, nV = VS.length;
+    const glass = shared.cover || (shared.cover = std({ color: 0x8fa0b0, roughness: .03, metalness: 0, transparent: true, opacity: .17, depthWrite: false, envMapIntensity: 1.6 })), bed = shared.bed || (shared.bed = std({ color: 0x0c0d0f, roughness: .34, metalness: .75, side: X.DoubleSide }));
+    const sheet = (f, m) => { const pos = [], idx = []; for (let i = 0; i < nT; i++) for (let j = 0; j < nV; j++) { const p = f(i, j); pos.push(p.x, p.y, p.z); if (i < nT - 1 && j < nV - 1) { const a = i * nV + j; idx.push(a, a + nV, a + 1, a + 1, a + nV, a + nV + 1); } } const q = new X.BufferGeometry(); q.setAttribute('position', new X.Float32BufferAttribute(pos, 3)); q.setIndex(idx); q.computeVertexNormals(); const e = add(q, m, 0, 0, 0, g); e.castShadow = false; return e; };
+    const endD = (i) => { const t = TS[i], e = Math.min(t, 1 - t); return e <= 0 ? 0 : e < .02 ? .62 : e < .06 ? .93 : 1; };
+    sheet((i, j) => pts[i][j].clone().addScaledVector(n, -D * Math.min(endD(i), DEEP[j])), bed); sheet((i, j) => pts[i][j].clone().addScaledVector(n, .002), glass);
+    const at = (t, v) => { let i = 0, j = 0; while (i < nT - 2 && TS[i + 1] < t) i++; while (j < nV - 2 && VS[j + 1] < v) j++; const a = (t - TS[i]) / (TS[i + 1] - TS[i]), b = (v - VS[j]) / (VS[j + 1] - VS[j]); return pts[i][j].clone().lerp(pts[i + 1][j], a).lerp(pts[i][j + 1].clone().lerp(pts[i + 1][j + 1], a), b); };
+    const tube = (P, r, m, closed, k = 3) => { const e = add(new X.TubeGeometry(new X.CatmullRomCurve3(P, !!closed, 'centripetal'), P.length * k, r, 6, !!closed), m, 0, 0, 0, g); e.castShadow = false; return e; };
+    tube([...pts.map((r) => r[0]), ...pts.slice().reverse().map((r) => r[nV - 1])].filter((p, i, L) => !i || p.distanceTo(L[i - 1]) > .012), .0055, shared.carbon, true, 2);
+    for (const L of o.lit) { const P = []; for (let k = 0; k < L.length - 1; k++) for (let i = 0; i < 6; i++) P.push([L[k][0] + (L[k + 1][0] - L[k][0]) * i / 6, L[k][1] + (L[k + 1][1] - L[k][1]) * i / 6]); P.push(L[L.length - 1]); tube(P.map(([t, v]) => at(t, v).addScaledVector(n, -.016)), .0075, W); }
+    for (const [t, v, k, sq] of o.eyes) { const r = at(t, 0).distanceTo(at(t, 1)) * k, c = at(t, v).addScaledVector(n, -D * .72), e = new X.Group(); e.position.copy(c); e.quaternion.setFromUnitVectors(new V3(0, 0, 1), new V3(.18, .30, 1).normalize()); g.add(e); lens(add, e, r, sq, W, A2); }
+  }
+  /** One projector: a barrel, a bright ring, a glass eye and the light in the middle of it. */
+  function lens(add, e, r, sq, W, A2) {
+    const no = (o) => { o.castShadow = false; return o; };
+    if (sq) { const h = r * .92, b = (w, y, d, x, yy, z, m) => no(add(new X.BoxGeometry(w, y, d), m, x, yy, z, e)); b(h * 2, h * 2, .03, 0, 0, 0, shared.matte); for (const k of [-1, 1]) { b(h * 2.1, h * .16, .036, 0, k * h, .004, shared.chrome); b(h * .16, h * 2.1, .036, k * h, 0, .004, shared.chrome); } b(h * 1.5, h * 1.5, .014, 0, 0, .014, shared.lens); b(h * .95, h * .95, .006, 0, 0, .021, A2); return; }
+    no(add(new X.CylinderGeometry(r, r * 1.05, .05, 22).rotateX(PI / 2), shared.matte, 0, 0, -.012, e)); no(add(new X.TorusGeometry(r, r * .10, 8, 28), shared.chrome, 0, 0, .014, e)); no(add(new X.SphereGeometry(r * .82, 20, 10, 0, 2 * PI, 0, PI / 2).rotateX(PI / 2).scale(1, 1, .55), shared.lens, 0, 0, .012, e));
+    no(add(new X.TorusGeometry(r * .62, r * .05, 6, 26), W, 0, 0, .012 + r * .36, e)); no(add(new X.SphereGeometry(r * .24, 12, 8), A2, 0, 0, .012 + r * .40, e));
+  }
   const mats = () => Object.assign(shared, shared.carbon ? {} : {
     carbon: std({ color: 0x0a0a0c, roughness: .38, metalness: .4 }), matte: std({ color: 0x070708, roughness: .9 }), chrome: std({ color: 0xb9bdc4, metalness: 1, roughness: .2 }), hot: led(0xff5a10, .5),
     well: std({ color: 0x040405, roughness: 1, side: X.DoubleSide }), lens: new X.MeshPhysicalMaterial({ color: 0x20242a, roughness: .04, metalness: .2, clearcoat: 1 }), alu: std({ color: 0x585d66, metalness: .85, roughness: .42 }),
@@ -408,7 +451,9 @@ if(uMyW>-8.)skE+=uMyC*(5.*exp(-abs(vP.z-uMyW)*16.));`;
     const q = Object.assign({ id, xf: .85, xr: .875 }, SPEC[id]), lift = q.lift || 0, HY = (q.R || WR) + .01 - lift; mats();
     const U = { cp: { value: 0 }, liv: { value: 0 }, livC: { value: new X.Color(0x0b0b0d) }, tint: { value: 1 }, ...skinU() };
     const G = geoCache[id] || (geoCache[id] = raised(q, bodyGeo(q), cabGeo(q))), root = new X.Group(), C = shared.carbon;
-    const paint = zoneMat(q, zones(q), U), body = new X.Mesh(G.body, paint); body.castShadow = body.receiveShadow = true; root.add(body);
+    const zn = zones(q), pod = PODS[q.lamps] && (G.pod || (G.pod = podOf(q, PODS[q.lamps], G.ray || (G.ray = axisRays(G.low || G.body)))));
+    if (pod) zn.polys.push({ v: 'lamp', to: 'eye', if: 'vP.y>.3&&vP.z>1.05', p: pod.edge }); // a real opening in the body
+    const paint = zoneMat(q, zn, U), body = new X.Mesh(G.body, paint); body.castShadow = body.receiveShadow = true; root.add(body);
     const cabM = zoneMat(q.roof === 'black' ? Object.assign({}, q, { name: 'Roof', c: 0x08090b, met: .2, rou: .16, cc: 1 }) : q, cabZones(q), U), cab = new X.Mesh(G.cab, cabM); cab.castShadow = true; root.add(cab);
     const add = (g, m, x = 0, y = 0, z = 0, p = root) => { const o = new X.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; }, box = (w, h, d) => new X.BoxGeometry(w, h, d);
     // Rays against the plain body, for placing parts on it.
@@ -442,16 +487,12 @@ if(uMyW>-8.)skE+=uMyC*(5.*exp(-abs(vP.z-uMyW)*16.));`;
     const W = led(0xeaf3ff, 2.6), A2 = led(0xeaf3ff, 1.2), tail = std({ name: 'Brakelight', color: 0x300000, emissive: 0xff1005, emissiveIntensity: 1, roughness: .3 }); tail.userData = { mine: true };
     for (const s of [-1, 1]) {
       const m = (a) => a.map(([x, y]) => [x * s, y]);
-      if (q.lamps === 'blade' || q.lamps === 'slim') { const sl = q.lamps === 'slim', y0 = sl ? 1.80 : 1.76; strip(m([[.42, y0 + .14], [.62, y0 + .03], [.83, y0 - .19]]), sl ? .085 : .11, shared.lens, onT(.006)); strip(m([[.45, y0 + .155], [.63, y0 + .05], [.82, y0 - .15]]), .014, W, onT(.012)); for (let i = 0; i < (sl ? 2 : 3); i++) strip(m([[.56 + i * .1, y0 + .06 - i * .07], [.54 + i * .1, y0 - .0 - i * .07]]), .02, W, onT(.013), 0, 3); }
-      if (q.lamps === 'round') { const p = top(s * .74, 1.74), a = new X.Group(); a.position.copy(p).add(new V3(0, -.05, .005)); a.rotation.set(-.55, s * .3, 0); a.quaternion.setFromUnitVectors(new V3(0, 0, 1), new V3(s * .28, .62, 1).normalize()); root.add(a); add(new X.CylinderGeometry(.128, .14, .1, 36).rotateX(PI / 2), shared.matte, 0, 0, 0, a); add(new X.TorusGeometry(.128, .011, 10, 40), shared.chrome, 0, 0, .052, a); add(new X.SphereGeometry(.12, 28, 14, 0, 2 * PI, 0, PI / 2).rotateX(PI / 2).scale(1, 1, .32), shared.lens, 0, 0, .04, a); add(new X.TorusGeometry(.095, .009, 8, 36), W, 0, 0, .075, a).castShadow = false; for (const k of [-1, 1]) add(new X.SphereGeometry(.028, 14, 10), A2, k * .036, 0, .062, a); }
-      if (q.lamps === 'bars') for (let i = 0; i < 3; i++) strip(m([[.50 - i * .02, 1.86 - i * .085], [.68, 1.77 - i * .085], [.83, 1.60 - i * .085]]), .026, i ? A2 : W, onT(.008));
-      if (q.lamps === 'claw') { strip(m([[.60, 1.93], [.70, 1.72], [.76, 1.42]]), .12, shared.lens, onT(.006)); strip(m([[.56, 1.95], [.66, 1.72], [.71, 1.40]]), .018, W, onT(.012)); strip(m([[.70, 1.88], [.77, 1.68]]), .018, W, onT(.012)); }
+      if (q.lamps === 'round') { const p = top(s * .74, 1.74), a = new X.Group(); a.position.copy(p).add(new V3(0, -.05, .005)); a.rotation.set(-.55, s * .3, 0); a.quaternion.setFromUnitVectors(new V3(0, 0, 1), new V3(s * .28, .62, 1).normalize()); a.translateZ(id === 'b8k' ? .052 : .020); root.add(a); add(new X.CylinderGeometry(.128, .14, .1, 36).rotateX(PI / 2), shared.matte, 0, 0, 0, a); add(new X.TorusGeometry(.128, .011, 10, 40), shared.chrome, 0, 0, .052, a); add(new X.SphereGeometry(.12, 28, 14, 0, 2 * PI, 0, PI / 2).rotateX(PI / 2).scale(1, 1, .32), shared.lens, 0, 0, .04, a); add(new X.TorusGeometry(.095, .009, 8, 36), W, 0, 0, .075, a).castShadow = false; add(new X.TorusGeometry(.048, .007, 8, 26), shared.chrome, 0, 0, .070, a); add(new X.SphereGeometry(.030, 16, 10), A2, 0, 0, .066, a); for (let i = 0; i < 4; i++) { const k = i * PI / 2 + PI / 4; add(box(.030, .009, .006), shared.chrome, Math.cos(k) * .071, Math.sin(k) * .071, .066, a).rotation.z = k; } }
     }
     const both = (f) => { for (const s of [-1, 1]) f((a) => a.map(([x, y]) => [x * s, y]), s); };
-    if (q.lamps === 'slit') both((m) => { strip(m([[.44, 1.93], [.64, 1.80], [.84, 1.55]]), .085, shared.lens, onT(.006)); strip(m([[.46, 1.955], [.66, 1.825], [.845, 1.58]]), .012, W, onT(.012)); for (let i = 0; i < 4; i++) strip(m([[.60 + i * .055, 1.835 - i * .062], [.585 + i * .055, 1.80 - i * .062]]), .022, W, onT(.013), 0, 3); });
-    if (q.lamps === 'fork') both((m) => { strip(m([[.46, 1.98], [.64, 1.82], [.82, 1.56]]), .13, shared.lens, onT(.006)); strip(m([[.50, 1.99], [.68, 1.80]]), .020, W, onT(.012), 0, 6); strip(m([[.68, 1.80], [.84, 1.76]]), .020, W, onT(.012), 0, 6); strip(m([[.68, 1.80], [.80, 1.54]]), .020, W, onT(.012), 0, 8); strip(m([[.40, .335], [.56, .40], [.88, .50]]), .016, W, onF(.012), 0, 14); });
-    if (q.lamps === 'socket') both((m) => { strip(m([[.50, 1.955], [.66, 1.83], [.80, 1.62]]), .014, W, onT(.010)); for (let i = 0; i < 3; i++) strip(m([[.62 + i * .06, 1.90 - i * .085], [.60 + i * .06, 1.87 - i * .085]]), .034, A2, onT(.010), 0, 3); });
-    if (q.lamps === 'visor') both((m) => { strip(m([[.50, .655], [.68, .665], [.87, .675]]), .105, shared.lens, onF(.006)); strip(m([[.50, .615], [.70, .612], [.87, .628]]), .013, W, onF(.013)); strip(m([[.875, .628], [.880, .715]]), .013, W, onF(.013), 0, 4); strip(m([[.56, .705], [.72, .712], [.87, .717]]), .010, W, onF(.013)); for (let i = 0; i < 2; i++) strip(m([[.64 + i * .12, .64], [.64 + i * .12, .69]]), .055, A2, onF(.010), 0, 3); });
+    if (pod) for (const s of [-1, 1]) lampUnit(add, root, pod, s, W, A2);
+    if (q.lamps === 'fork') both((m) => strip(m([[.40, .335], [.56, .40], [.88, .50]]), .016, W, onF(.012), 0, 14));
+    if (q.lamps === 'visor') both((m) => { strip(m([[.50, .655], [.68, .665], [.87, .675]]), .105, shared.bed || (shared.bed = std({ color: 0x0c0d0f, roughness: .34, metalness: .75, side: X.DoubleSide })), onF(.006)); strip(m([[.50, .615], [.70, .612], [.87, .628]]), .013, W, onF(.013)); strip(m([[.875, .628], [.880, .715]]), .013, W, onF(.013), 0, 4); strip(m([[.56, .705], [.72, .712], [.87, .717]]), .010, W, onF(.013)); for (const x of [.625, .755]) { const f = m([[x, .662]])[0], p = face(1, f[0], f[1]), e = new X.Group(); e.position.set(p.x, p.y, p.z - .002); e.rotation.y = f[0] > 0 ? .1 : -.1; root.add(e); lens(add, e, .036, 1, W, A2); } });
     if (q.lamps === 'quad') for (const s of [-1, 1]) for (const [lx, r] of [[.775, .068], [.600, .058]]) { // hexagon halos sunk in the grille band
       const p = face(1, s * lx, .637), a = new X.Group(); a.position.set(s * lx, .637, p.z - .004); a.rotation.y = s * .10; root.add(a); add(new X.CylinderGeometry(r * 1.08, r * 1.15, .05, 6).rotateX(PI / 2), shared.matte, 0, 0, -.015, a); add(new X.TorusGeometry(r, .0062, 6, 6), W, 0, 0, .014, a).castShadow = false; add(new X.SphereGeometry(r * .60, 20, 12, 0, 2 * PI, 0, PI / 2).rotateX(PI / 2).scale(1, 1, .45), shared.lens, 0, 0, .006, a); add(new X.SphereGeometry(r * .26, 12, 8), A2, 0, 0, .020, a); }
     // Tail lamps.

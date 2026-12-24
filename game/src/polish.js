@@ -22,7 +22,7 @@ body.res-on #stage>:not(.gl):not(#rs):not(#coCard):not(.keep){visibility:hidden}
 #pz{position:absolute;left:calc(14px + var(--l));top:calc(var(--pzt,120px) + var(--t));width:44px;height:44px;border-radius:10px;padding:0;display:none;z-index:5;background:#121314b0;border:1px solid #fff4}
 #pz::before{content:"";display:block;margin:auto;width:5px;height:16px;border:solid #fff;border-width:0 5px}body.arena-on #pz{top:calc(14px + var(--t))}body.visor{--pzt:142px}body.arena-on{--pzt:14px}
 #m .pzb,#m .gh,#m .sld{display:none}#m.set>.sld{display:flex;grid-column:1/-1;align-items:center;gap:16px;background:#222325;border:1px solid #fff2;border-radius:10px;padding:9px 14px;font-size:13px;text-align:left}#m .sld input{flex:1;height:26px;accent-color:#fff;touch-action:pan-y}#m .sld b{width:48px;text-align:right}#m.pz:not(.set){flex-direction:column!important;flex-wrap:nowrap;justify-content:center;gap:8px;background:#0c0d0ed0!important}
-#m.pz:not(.set)>*{display:none!important}#m.pz:not(.set)>h1,#m.pz:not(.set)>.pzs,#m.pz:not(.set)>#go,#m.pz:not(.set)>.pzb:not(.no):not(.pzx){display:block!important;width:min(270px,70%);box-sizing:border-box;margin:0!important;flex:none}
+#m.pz.live:not(.set){background:#121314!important}#m.pz:not(.set)>*{display:none!important}#m.pz:not(.set)>h1,#m.pz:not(.set)>.pzs,#m.pz:not(.set)>#go,#m.pz:not(.set)>.pzb:not(.no):not(.pzx){display:block!important;width:min(270px,70%);box-sizing:border-box;margin:0!important;flex:none}
 #m.pz:not(.set)>h1{font-size:28px;font-weight:900;font-style:italic;letter-spacing:1px}#m .pzs{display:none;font-size:12px;opacity:.8;margin-bottom:4px!important}
 #m.pz:not(.set)>#go,#m.pz:not(.set)>.pzb{font-size:15px;font-weight:800;padding:11px;border-radius:9px}#m .pzb{background:#222325;border:1px solid #fff4}
 #m.set{top:calc(92px + var(--t));bottom:calc(52px + var(--b));padding:2px calc(16px + var(--r)) 12px calc(16px + var(--l));box-shadow:0 0 0 200px #121314;background:#121314!important}
@@ -78,11 +78,13 @@ body.res-on #stage>:not(.gl):not(#rs):not(#coCard):not(.keep){visibility:hidden}
   const quit = add('Leave to garage', () => { $m.classList.remove('pz'); if (battle()) return window.arena.leave(); if (online()) privateMatch.send({ t: 'leave' }); garage = true; lscr = 'home'; ui(); });
   add('Back to pause menu', () => { $m.classList.remove('set'); }, 'pzx');
   const pz = el('button', '', stage); pz.id = 'pz'; pz.setAttribute('aria-label', 'Pause'); pz.onclick = (e) => { e.stopPropagation(); pz.blur(); if (run) pause(); };
+  const rift = () => !!(window.RIFTFALL && RIFTFALL.on), put = (e, t) => { if (e.textContent !== t) e.textContent = t; };
   function menu() {                                            // #m is showing over a race
+    if (rift()) { const [a, b, c] = RIFTFALL.words; $m.classList.add('live'); if (!$m.classList.contains('pz')) $m.classList.remove('set'); $m.classList.add('pz'); again.classList.add('no'); put(h1, a); put(sub, b); put(quit, c); return; }      // nothing stands still behind this one
     if (!$m.classList.contains('pz')) {
       $m.classList.add('pz'); $m.classList.remove('set'); h1.textContent = 'PAUSED';
-      again.classList.toggle('no', battle() || online()); quit.textContent = battle() ? window.RIFTFALL && RIFTFALL.on ? 'Leave the match' : 'Leave the arena' : 'Leave to garage';
-      sub.textContent = online() ? 'Your friends are still driving.' : battle() ? window.RIFTFALL && RIFTFALL.on ? 'Riftfall. The match waits for you.' : 'Stadium Battle' : window.MODES && MODES.on ? MODES.sub() : `Lap ${Math.min(lapN, LAPS)} of ${LAPS}  ·  Position ${rank()} of ${bots.length + 1}`;
+      again.classList.toggle('no', battle() || online()); quit.textContent = battle() ? 'Leave the arena' : 'Leave to garage';
+      sub.textContent = online() ? 'Your friends are still driving.' : battle() ? 'Stadium Battle' : window.MODES && MODES.on ? MODES.sub() : `Lap ${Math.min(lapN, LAPS)} of ${LAPS}  ·  Position ${rank()} of ${bots.length + 1}`;
     }
   }
 
@@ -95,7 +97,7 @@ body.res-on #stage>:not(.gl):not(#rs):not(#coCard):not(.keep){visibility:hidden}
   ];
   let sorted = 0, peekT = 0; const slid = [];
   // Changing the headlights over a paused race: the page clears until the finger lifts, so the road can be seen.
-  function peek(on) { clearTimeout(peekT); if (on) { if (!garage) $m.classList.add('peek'); } else peekT = setTimeout(() => $m.classList.remove('peek'), 500); }
+  function peek(on) { clearTimeout(peekT); if (on) { if (!garage && !rift()) $m.classList.add('peek'); } else peekT = setTimeout(() => $m.classList.remove('peek'), 500); }
   function slider(k) {
     const [, name, lo, hi, by, get, set] = SLIDE[k], n = get(); if (n == null) return null; let s = slid[k];
     if (!s) {
@@ -127,8 +129,8 @@ body.res-on #stage>:not(.gl):not(#rs):not(#coCard):not(.keep){visibility:hidden}
         const p = rs.pay; if (p && p.D && p.D.won && !settled) { settled = 1; p.say.textContent = `coins, and +${p.D.win.toLocaleString()} for the challenge`; }
       }
     }
-    const show2 = run && !garage && !done ? 'block' : 'none'; if (pz.style.display !== show2) pz.style.display = show2;
-    if (!garage && !on && $m.style.display === 'flex' && !done) menu(); else if ($m.classList.contains('pz') && (garage || $m.style.display === 'none')) { $m.classList.remove('pz'); if (!garage) $m.classList.remove('set'); }
+    const show2 = run && !garage && !done && $m.style.display !== 'flex' ? 'block' : 'none'; if (pz.style.display !== show2) pz.style.display = show2;
+    if (!garage && !on && $m.style.display === 'flex' && !done) menu(); else if ($m.classList.contains('pz') && (garage || $m.style.display === 'none')) { $m.classList.remove('pz', 'live'); if (!garage) $m.classList.remove('set'); }
     if ($m.classList.contains('set')) { sort(); slid.forEach((s, k) => slider(k)); }
   }
   // ---- the phone's back button: one step back, wherever the player is. False when there is nowhere left to go.

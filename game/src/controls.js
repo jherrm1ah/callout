@@ -20,7 +20,8 @@
   const store = () => { try { save('apex-controls', JSON.stringify(C)); } catch (e) {} };
   const typing = (t) => t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName);
   const actionsOf = (code) => Object.keys(ACT).filter((a) => C.keys[a].includes(code));
-  const send = (a) => { if (a === 'fire') K.fire = true; if (a === 'pause') { if (run) pause(); return; } dispatchEvent(new KeyboardEvent('keydown', { key: KEYOF[a] })); };
+  const send = (a) => { if (a === 'fire') K.fire = true; if (a === 'pause') { if (run && !rolling()) $('go').click(); else if (run) pause(); return; }   // nothing pauses Riftfall: there the same key opens and shuts the menu
+    if (run && !rolling()) return; dispatchEvent(new KeyboardEvent('keydown', { key: KEYOF[a] })); };
 
   // ---- keyboard
   let capture = null; const down = new Set();
@@ -30,7 +31,7 @@
     if (typing(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
     const acts = actionsOf(e.code); if (!acts.length && !OLD.has(e.code)) return;
     if (acts.length === 1 && acts[0] === 'pause' && !run) return;
-    e.stopImmediatePropagation(); if (acts.length && (run || !/^(BUTTON|A)$/.test(e.target.tagName || ''))) e.preventDefault();
+    e.stopImmediatePropagation(); if (acts.length && (rolling() || !/^(BUTTON|A)$/.test(e.target.tagName || ''))) e.preventDefault();
     down.add(e.code); const sent = new Set(); for (const a of acts) { if (HOLD.includes(a)) K[a] = true; else if (!e.repeat && !sent.has(KEYOF[a] || a)) { sent.add(KEYOF[a] || a); send(a); } }
   }, true);
   addEventListener('keyup', (e) => { if (!e.isTrusted) return; down.delete(e.code); for (const a of actionsOf(e.code)) if ((HOLD.includes(a) || a === 'fire') && !C.keys[a].some((c) => down.has(c))) K[a] = false; }, true);
@@ -144,15 +145,15 @@ body:not(.arena-on) #stage.arr #hPos,body:not(.arena-on) #stage.arr #hProg,body:
     const upd = (e) => { if (eat(e) && drag && e.pointerId === drag.id) { drag = null; bar.style.opacity = ''; clear(); } }, EV = [['pointerdown', dn], ['pointermove', mvd], ['pointerup', upd], ['pointercancel', upd], ['click', eat]];
     for (const [n, f] of EV) st.addEventListener(n, f, true);
     function end() { for (const [n, f] of EV) st.removeEventListener(n, f, true); sel = null; mark(); for (const k in NAMES) { const e = seen(k); if (e) e.classList.remove('arrT'); }
-      arranging = false; stopArranging = null; if (window.callout) callout.demo(false); veil.remove(); bar.remove(); st.classList.remove('arr', 'arrG'); const begun = run || inMatch() && preview;
+      arranging = false; stopArranging = null; if (window.callout) callout.demo(false); veil.remove(); bar.remove(); st.classList.remove('arr', 'arrG'); const begun = rolling() || inMatch() && preview;
       if (preview && !begun) { garage = true; ui(); } preview = false; layout(); if (!begun) open();
     }
     stopArranging = end; show();
   }
   let autoOn = false;
   function frame() {
-    pad(); if (arranging && run) stopArranging();               // a friend's match started meanwhile
-    if (touch && C.auto) { const want = run && !K.down; if (want !== autoOn) { autoOn = want; K.up = want; } }
+    pad(); if (arranging && rolling()) stopArranging();               // a friend's match started meanwhile
+    if (touch && C.auto) { const want = rolling() && !K.down; if (want !== autoOn) { autoOn = want; K.up = want; } }
     if (touch) slide.style.visibility = garage && !arranging ? 'hidden' : '';
     requestAnimationFrame(frame);
   }

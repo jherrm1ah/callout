@@ -16,6 +16,8 @@
   function settle(done, coins, gems) { st.p = (st.p || []).filter((m) => !done.has(m[0])); credits = coins; st.g = gems; for (const m of st.p) if (m[1] === 'gems') st.g = Math.max(0, st.g + m[2]); else credits = Math.max(0, credits + m[2]); keep(); }
   const COIN = '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" style="vertical-align:-2px"><circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10.4 5.9a3 3 0 1 0 0 4.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
   const GEM = '<svg class="gm" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" style="vertical-align:-2px"><path d="M4.4 2.2h7.2L15 6.4 8 14.4 1 6.4z" fill="#d6201f"/><path d="M4.4 2.2 6 6.4h4l1.6-4.2M1 6.4h14M6 6.4l2 8 2-8" fill="none" stroke="#fff" stroke-width=".9" stroke-linejoin="round"/></svg>';
-  window.WALLET = { give, take, have, track, settle, ears, st, COIN, GEM, icon: (cur) => cur === 'gems' ? GEM : COIN, get coins() { return credits; }, get gems() { return st.g; }, get log() { return st.log; } };
+  /** A price as it stands on a button, and what to say when there is not enough. */
+  const cost = (n, cur) => cur === 'gems' ? `<span style="display:inline-flex;align-items:center;gap:5px;vertical-align:middle">${GEM}${n.toLocaleString()}</span>` : `${n.toLocaleString()} COINS`, short = (n, cur) => cur === 'gems' ? `You need ${n.toLocaleString()} more gems. New levels, the season, events and the daily spin give them.` : `You need ${n.toLocaleString()} more coins. A race win pays up to 990.`;
+  window.WALLET = { cost, short, give, take, have, track, settle, ears, st, COIN, GEM, icon: (cur) => cur === 'gems' ? GEM : COIN, get coins() { return credits; }, get gems() { return st.g; }, get log() { return st.log; } };
   give('gems', 30, 'welcome', 'welcome');
 })();

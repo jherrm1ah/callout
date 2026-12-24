@@ -16,9 +16,9 @@
       skin: 0x5a3422, lip: 0x5c312a, hair: { kind: 'buzz', c: 0x0b0908, top: .0022, side: .0014 }, beard: .007, stub: .5, brow: 1.1, iris: 0x24140c, suit: { a: 0xb3150f, b: 0x111113, c: 0xffb400, d: 0xffb400, no: '3' }, glove: { full: true, c: 0x111113, c2: 0xffb400 } },
     { id: 'yuki', name: 'Yuki', full: 'Yuki Tanabe', tag: 'The Drifter', price: 9000, perk: 'Sideways', does: 'Drifting fills your nitro 25% faster.', line: 'Straight lines are for people in a hurry.',
       skin: 0xe3b08c, lip: 0xb4605c, hair: { kind: 'bun', c: 0x0d0c10, top: .007, side: .005 }, stub: 0, brow: .8, browC: 0x18120f, iris: 0x2e1a10, suit: { a: 0xf4f4f6, b: 0x14161a, c: 0xd9a520, d: 0xd9a520, no: '86' }, glove: { full: false, c: 0x101116, c2: 0xd9a520 } },
-    { id: 'bear', name: 'Bear', full: 'Viktor "Bear" Dragan', tag: 'The Veteran', price: 14000, perk: 'Heavy foot', does: 'Your rams hit 15% harder in the arena.', line: 'Twenty years. Eleven cars. Zero apologies.',
+    { id: 'bear', name: 'Bear', full: 'Viktor "Bear" Dragan', tag: 'The Veteran', price: 130, cur: 'gems', perk: 'Heavy foot', does: 'Your rams hit 15% harder in the arena.', line: 'Twenty years. Eleven cars. Zero apologies.',
       skin: 0xcf9474, lip: 0xa0605a, hair: { kind: 'crop', c: 0x4a4038, top: .014, side: .006 }, beard: .013, stub: .6, brow: 1.35, browC: 0x3a3029, iris: 0x5d7a62, suit: { a: 0x2c3a2a, b: 0x14150f, c: 0xd9822b, d: 0xd9822b, no: '50' }, glove: { full: true, c: 0x3a2a1c, c2: 0xd9822b } },
-    { id: 'zuri', name: 'Zuri', full: 'Zuri Okafor', tag: 'The Launch', price: 14000, perk: 'Quick hands', does: 'Shifts gears 20% faster.', line: 'Lights out. I am already gone.',
+    { id: 'zuri', name: 'Zuri', full: 'Zuri Okafor', tag: 'The Launch', price: 150, cur: 'gems', perk: 'Quick hands', does: 'Shifts gears 20% faster.', line: 'Lights out. I am already gone.',
       skin: 0x6b3f28, lip: 0x7a3c36, hair: { kind: 'puff', c: 0x0c0908, top: .005, side: .004 }, stub: 0, brow: .9, iris: 0x2a170d, suit: { a: 0xf2b400, b: 0x101114, c: 0xffffff, d: 0x101114, no: '11' }, glove: { full: true, c: 0xe9ebee, c2: 0xf2b400 } },
   ];
   const HELM = [

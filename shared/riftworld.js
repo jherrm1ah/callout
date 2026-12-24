@@ -115,7 +115,7 @@
     for (const d of T) if (d.y0 == null) { const c = [(d.x0 + d.x1) / 2, (d.z0 + d.z1) / 2]; const R = roads.find((r) => r.id === (d.id === 'coast bridge' ? 'main' : d.id === 'north bridge' ? 'north' : d.id === 'mill bridge' ? 'ring' : 'gap')), yAt = (x, z) => { let b = 1e9, y = 0; for (const q of R.p) { const e = Math.hypot(q.x - x, q.z - z); if (e < b) { b = e; y = q.y; } } return y; }; d.y0 = d.ax === 'x' ? yAt(d.x0, c[1]) : yAt(c[0], d.z0); d.y1 = d.ax === 'x' ? yAt(d.x1, c[1]) : yAt(c[0], d.z1); }
     for (const r of roads) for (const q of r.p) for (const d of T) if (d.k === 'bridge' && inDeck(d, q.x, q.z)) { q.y = deckY(d, q.x, q.z); q.on = true; }
     for (const r of roads) for (const q of r.p) if (!q.on && !q.in) q.y = height(q.x, q.z);       // from here on a road lies exactly on the ground
-    W = { off, HALF, CELL, NV, Y, wet, roads, decks: T, hole, height, roadAt, places: PLACES, river, solids: [], props: {}, buildings: [], crates: [], stations: [], ramps: [], routes: [] };
+    W = { off, HALF, CELL, NV, Y, wet, roads, decks: T, hole, height, roadAt, places: PLACES, river, solids: [], props: {}, buildings: [], crates: [], stations: [], recalls: [], ramps: [], routes: [] };
     const hs = {}; for (const id of ['main', 'north', 'ring']) hs[id] = roads.find((r) => r.id === id).p; W.routes = [hs.main, hs.main.slice().reverse(), hs.north, hs.north.slice().reverse()];
     yield .72; yield* fill(W); yield .92; nav(W); yield 1; return W;
   }
@@ -202,6 +202,13 @@
     for (let t = 0, c = 0; t < 9000 && c < 2600; t++) { const x = vary(-1880, 1880), z = vary(-1880, 1880), y = w.height(x, z); if (y < 2.4) continue; const k = kinds(x, z, y); if (k === 'snow') continue; const q = w.roadAt(x, z); if (q.q && q.d < q.q.w + 2.2 || PLACES.some((p) => p.flat && Math.abs(x - p.x) < p.flat[0] && Math.abs(z - p.z) < p.flat[1])) continue; prop('bush', x, z, rnd() * 6, vary(.8, k === 'dry' ? 1.5 : 2.2), y - .1, k === 'dry' ? 1 : 0); c++; }
     // Lamp posts (dark for years) along the two big roads.
     for (const id of ['main', 'north']) { const P = w.roads.find((r) => r.id === id).p; for (let i = 6; i < P.length - 6; i += 7) { const q = P[i], s = i % 2 ? 1 : -1, x = q.x + q.dz * s * (q.w + 2.2), z = q.z - q.dx * s * (q.w + 2.2); if (w.decks.some((d) => inDeck(d, x, z, 6)) || Math.abs(x - 16) < CITY + 10 && Math.abs(z - 16) < CITY + 10 || rnd() < .25) continue; prop('lamp', x, z, Math.atan2(q.dx, q.dz) + (s > 0 ? -Math.PI / 2 : Math.PI / 2), 1); solid('post', x, z, 0, 0, 0, 8, .16); } }
+    // Recall Stations: machines on four legs, high enough to drive under. Each goes to the flattest clear spot around where it should be.
+    for (const [ax, az, ry] of [[-560, 250, .4], [330, 640, 1.1], [1180, 720, -.3], [-400, -920, .8], [-900, -240, 0], [640, -520, .5], [1420, -470, 1.3], [-330, 1080, -.6], [-1250, 560, .2], [430, -1330, .9], [860, 1180, 0]]) {
+      let b = null, bd = 1e9; for (let r = 0; r < 300; r += 12) for (let k = 0, m = Math.max(1, Math.round(r / 5)); k < m; k++) {
+        const a = k / m * 6.283, x = ax + Math.sin(a) * r, z = az + Math.cos(a) * r, y = w.height(x, z); if (y < 5) continue; let e = 0; for (let q = 0; q < 8; q++) e = Math.max(e, Math.abs(w.height(x + Math.sin(q * .785) * 9, z + Math.cos(q * .785) * 9) - y)); const cost = r + e * 90; if (e > 1.1 || cost > bd) continue; const n = w.roadAt(x, z); if (n.q && n.d < n.q.w + 12) continue;
+        if (w.decks.some((d) => inDeck(d, x, z, 12)) || w.ramps.some((q) => Math.hypot(q.x - x, q.z - z) < 30) || w.crates.some((q) => Math.hypot(q.x - x, q.z - z) < 13) || w.stations.some((q) => Math.hypot(q.x - x, q.z - z) < 70)) continue; let near = 0; cellsOf(x, z, 13, (p) => { for (const s of cells[p]) if (dist(s, x, z) < 12) near++; }); if (near) continue; b = [x, z, y]; bd = cost; }
+      if (!b) continue; const [x, z, y] = b; w.recalls.push({ x, z, y, ry, r: 6.5 }); for (const s of [-1, 1]) for (const e of [-1, 1]) solid('post', x + (Math.cos(ry) * s + Math.sin(ry) * e) * 6.1, z + (Math.cos(ry) * e - Math.sin(ry) * s) * 6.1, 0, 0, 0, 5.5, .6);
+    }
   }
   /** How far a point is from the skin of a solid (below 0: inside). */
   function dist(s, x, z) { const dx = x - s.x, dz = z - s.z; if (!s.a && !s.b) return Math.hypot(dx, dz) - s.r; const u = Math.abs(dx * s.c - dz * s.s) - s.a, v = Math.abs(dx * s.s + dz * s.c) - s.b; return u > 0 || v > 0 ? Math.hypot(Math.max(u, 0), Math.max(v, 0)) : Math.max(u, v); }

@@ -118,7 +118,7 @@
       if (Math.abs(k - V.drive) > .01) { V.shaper.curve = curve(k); V.drive = k; }
       if (!first) {
         const name = (g('CN', {})[id]) || id;
-        say(sameCar ? `<b>${name}</b><br><small>${stageLine(p, UP)} · sound upgraded</small>` : `<b>${name}</b><br><small>${p.label} · ${stageLine(p, UP)}</small>`);
+        if (sameCar || !(garage && typeof lscr !== 'undefined' && /^(market|garage)$/.test(lscr))) say(sameCar ? `<b>${name}</b><br><small>${stageLine(p, UP)} · sound upgraded</small>` : `<b>${name}</b><br><small>${p.label} · ${stageLine(p, UP)}</small>`);
         if (garage && !(window.GARAGE && GARAGE.playing)) blip = 1;
       }
     }

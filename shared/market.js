@@ -36,17 +36,25 @@
   const RACERS = ['nova', 'blaze', 'yuki', 'bear', 'zuri'], OFF = .3;
   /** The racer of the week, 30% off: the same for everybody, changing on Mondays. */
   function racer(day) { const w = Math.floor((num(day) + 3) / 7), n = RACERS.length; return { id: RACERS[(w % n + n) % n], off: OFF, left: 7 - (num(day) + 3) % 7 }; }
-  const cut = (price, off) => Math.round(price * (1 - off) / 50) * 50;
+  const cut = (price, off, cur) => { const s = cur === 'gems' ? 5 : 50; return Math.round(price * (1 - off) / s) * s; };
+  // What is paid with what. Gems: complete cars, Ultra skins, Mythics, the strong weapons and skills, the two best racers and
+  // the season pass. Coins: upgrades, helmets, every other skin, weapon, skill and racer.
+  // Cars: gems for each; the ones that cost nothing are there from the start.
+  const CARS = { concept: 0, brute: 0, kestrel: 0, auron: 60, mantis: 70, fiend: 80, vanta: 90, grudge: 100, razor: 120, anvil: 130, b8z: 150, b8k: 170, b8v: 200, mastodon: 220, veyronis: 260 };
+  /** What the player owns out of a saved list. played: this phone had a game before cars were sold, so nothing is taken away. */
+  function cars(list, played) { const all = Object.keys(CARS); if (!Array.isArray(list) && played) return all; return all.filter((id) => !CARS[id] || (Array.isArray(list) && list.includes(id))); }
+  /** A price in coins, only to compare things that are paid with different money. */
+  const worth = (n, cur) => cur === 'gems' ? n * 100 : n;
   // Bundles are bought once. `worth` is worked out from today's prices by whoever shows them, never written down here.
   const BUNDLES = [
-    { id: 'starter', name: 'Starter', line: 'A clean skin, a first weapon and coins for upgrades.', gems: 90, has: [{ skin: 'redline' }, { gun: 'breaker' }, { coins: 1500 }] },
-    { id: 'arena', name: 'Arena Night', line: 'Everything for the stadium.', gems: 240, has: [{ gun: 'furnace' }, { skill: 'razor' }, { skin: 'carbon' }] },
-    { id: 'gold', name: 'Mended Gold', line: 'Kintsugi, Bear at the wheel, and a railgun on the roof.', gems: 480, has: [{ skin: 'kintsugi' }, { racer: 'bear' }, { gun: 'needle' }] },
+    { id: 'starter', name: 'Starter', line: 'A clean skin and a first weapon.', price: 1500, has: [{ skin: 'redline' }, { gun: 'breaker' }] },
+    { id: 'arena', name: 'Arena Night', line: 'Everything for the stadium.', price: 5400, has: [{ gun: 'furnace' }, { skill: 'razor' }, { skin: 'carbon' }] },
+    { id: 'gold', name: 'Mended Gold', line: 'Kintsugi, Bear at the wheel, and a railgun on the roof.', price: 195, cur: 'gems', has: [{ skin: 'kintsugi' }, { racer: 'bear' }, { gun: 'needle' }] },
   ];
   const bundle = (id) => BUNDLES.find((b) => b.id === id) || null;
   /** What a bundle costs somebody who already has parts of it: only the rest is paid for. value(r): coins; has(r): owned? 0 when nothing is left. */
-  function bundlePrice(b, value, has) { let all = 0, rest = 0; for (const r of b.has) { const v = value(r); all += v; if (r.coins || !has(r)) rest += v; } const left = b.has.some((r) => !r.coins && !has(r)); return !left ? 0 : Math.max(5, Math.round(b.gems * rest / all / 5) * 5); }
+  function bundlePrice(b, value, has) { let all = 0, rest = 0; for (const r of b.has) { const v = value(r); all += v; if (r.coins || !has(r)) rest += v; } const left = b.has.some((r) => !r.coins && !has(r)); return !left ? 0 : b.cur === 'gems' ? Math.max(5, Math.round(b.price * rest / all / 5) * 5) : Math.max(50, Math.round(b.price * rest / all / 50) * 50); }
   const ADS = Object.freeze({ on: false, coins: 150, day: 5 }); // a rewarded advert, by choice, never in a race
   const PACKS = Object.freeze({ on: false, list: Object.freeze([{ id: 'g100', gems: 100 }, { id: 'g550', gems: 550 }, { id: 'g1200', gems: 1200 }]) });
-  return { levelGems, SEASON, season, tier, reward, mine, ready, INSTEAD, bundlePrice, ADS, SPIN, odds, land, racer, cut, BUNDLES, bundle, PACKS };
+  return { levelGems, SEASON, season, tier, reward, mine, ready, INSTEAD, bundlePrice, ADS, SPIN, odds, land, racer, cut, CARS, cars, worth, BUNDLES, bundle, PACKS };
 });

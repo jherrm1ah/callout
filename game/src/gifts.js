@@ -5,7 +5,7 @@
   const M = window.MARKETDATA, W = window.WALLET, me = () => DRIVERS.me, KIND = { skin: 'Skin', gun: 'Weapon', skill: 'Skill', racer: 'Driver' }, kind = (r) => ['skin', 'gun', 'skill', 'racer'].find((k) => r[k]);
   const has = (r) => r.skin ? SKINS.own(r.skin) : r.gun ? ARMS.own(r.gun) : r.skill ? ARMS.own(r.skill) : r.racer ? me().own.includes(r.racer) : false;
   const name = (r) => r.coins ? `${r.coins.toLocaleString()} coins` : r.gems ? `${r.gems} gems` : r.mythic ? (r.mythic > 1 ? `${r.mythic} Mythic cores` : 'Mythic core') : r.skin === 1 ? 'A skin' : r.skin ? SKINS.of(r.skin).name : r.racer ? DRIVERS.of(r.racer).name : VAULT.name(r.gun || r.skill);
-  const value = (r) => r.coins ? r.coins : r.skin ? SKINS.of(r.skin).price || M.INSTEAD.skin : r.racer ? DRIVERS.of(r.racer).price : r.gun || r.skill ? ARMS.price(r.gun || r.skill) : 0;
+  const value = (r) => r.coins ? r.coins : r.skin ? SKINS.of(r.skin).price ? M.worth(SKINS.of(r.skin).price, SKINS.of(r.skin).cur) : M.INSTEAD.skin : r.racer ? M.worth(DRIVERS.of(r.racer).price, DRIVERS.of(r.racer).cur) : r.gun || r.skill ? M.worth(ARMS.price(r.gun || r.skill), ARMS.cur(r.gun || r.skill)) : 0;
   /** Hands it over and says what it was. once: given a single time under this name, null after that. Something already owned becomes coins. */
   function give(r, why, once) {
     if (once && W.st.once.includes(once)) return null; const k = kind(r);

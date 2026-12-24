@@ -34,5 +34,10 @@
   const reach = (sec) => sec >= 30 ? 99 : 5 + Math.max(0, sec) * .5;
   /** The better the last matches went, the higher somebody is placed, and the other way round. Older matches fade. */
   const after = (form, place, of) => { const f = between(-5, 5, Number(form) || 0) * .85, s = of > 1 ? 1 - 2 * (between(1, of, place) - 1) / (of - 1) : 0; return Math.round(between(-5, 5, f + s) * 100) / 100; };
-  return { PARTS, CARS, FULL, clean, normal, setup, rate, chance, seek, reach, after };
+  // The Riftfall lobby: up to 40 cars, and AI rivals in every place no real player took. With `good` real players it leaves after
+  // `soon` seconds, and goes on filling while more keep coming; with `few` it waits a little longer; after `late` it leaves with whoever is there.
+  const RIFT = { max: 40, good: 10, few: 5, soon: 30, mid: 45, late: 60, more: 4 };
+  /** When a lobby that opened at `since` leaves, in milliseconds. n: real players in it, last: when the newest came. */
+  const leaves = (n, since, last) => { const s = 1000, end = since + RIFT.late * s; return n >= RIFT.max ? Math.min(end, last + 3 * s) : n >= RIFT.good ? Math.min(end, Math.max(since + RIFT.soon * s, last + RIFT.more * s)) : n >= RIFT.few ? Math.max(since + RIFT.mid * s, Math.min(end, last + RIFT.more * s)) : end; };
+  return { RIFT, leaves, PARTS, CARS, FULL, clean, normal, setup, rate, chance, seek, reach, after };
 });

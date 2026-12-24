@@ -61,7 +61,7 @@
   // ---------------------------------------------------------------- connection
   // The server may ask us to move to a new connection (hosts limit how long one lives), and phones drop
   // signal. Either way we take our seat back with the key from hello; the race carries on meanwhile.
-  const RETRY = () => (M.active || M.battle ? 15000 : 90000);
+  const RETRY = () => (window.RIFTLINE && RIFTLINE.playing ? 8000 : M.active || M.battle ? 15000 : 90000);
   const wsUrl = () => location.origin.replace(/^http/, 'ws') + '/race';
   // Inside the Android app a match can also run between phones on one WiFi, with no internet (android/web/app.js).
   const APP = window.APEXAPP, LAN = () => !!(APP && APP.lan), dial = () => APP ? APP.socket() : new WebSocket(wsUrl()), HOME = APP ? APP.site : location.origin + location.pathname;
@@ -83,7 +83,7 @@
     ws.onmessage = (ev) => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } if (M.ws === ws || m.t !== 'left') onMsg(m); };
   }
   function lost() {
-    M.back = null; M.unsent = []; if (!M.room) return;
+    M.back = null; M.unsent = []; if (window.RIFTLINE && RIFTLINE.lost()) return; if (!M.room) return;
     const mid = M.active || M.battle; REP.drop(); M.err = 'Connection lost.'; M.room = null;
     if (M.battle && window.arena) { try { window.arena.leave(true); } catch (e) {} M.battle = false; }
     endMatch(); M.screen = 'home'; if (mid && window.polish) { polish.leave(); open(); } draw(); if (LAN()) { APP.room(null); redial(true); connect().catch(() => {}); }
@@ -118,7 +118,7 @@
   // Positions are worthless late, so only the rest waits for the connection to come back.
   function send(m) {
     if (M.ws && M.ws.readyState === 1) return write(M.ws, m);
-    if (M.room && !/^(s|ping)$/.test(m.t) && !(m.t === 'e' && m.d && m.d.k === 'st') && M.unsent.length < 60) M.unsent.push(m);
+    if (M.room && !/^(s|r|q|quiet|find|go|ping)$/.test(m.t) && !(m.t === 'e' && m.d && m.d.k === 'st') && M.unsent.length < 60) M.unsent.push(m);
   }
   setInterval(() => { if (M.room) send({ t: 'ping', c: Date.now() }); }, 15000);   // keeps quiet lobbies open through proxies
   const g = (k, d) => { try { const r = eval(k); return r === undefined ? d : r; } catch (e) { return d; } };
@@ -134,6 +134,7 @@
   setInterval(look, 3000); if (APP) APP.onList = (l) => { if (!M.room && LAN()) onMsg({ t: 'nearby', list: l }); };
 
   function onMsg(m) {
+    if (window.RIFTLINE && RIFTLINE.heard(m)) return;                      // Riftfall looks after its own matches (riftline.js)
     switch (m.t) {
       case 'nearby': if (JSON.stringify(m.list) !== JSON.stringify(nearL)) { nearL = m.list || []; drawNear(); } break;
       case 'hello': M.id = m.id; M.key = m.key; break;
@@ -238,7 +239,7 @@
     return E('div', { class: 'card', style: 'margin-top:14px' }, [
       E('div', { style: 'display:flex;align-items:center;gap:12px' }, [E('b', { text: 'TRACK REP', style: 'margin:0' }), E('b', { text: `${REP.v}`, style: `margin:0;color:${t[2]}` }), E('span', { text: t[1], style: `font-size:13px;color:${t[2]}` })]),
       E('div', { style: 'height:6px;border-radius:3px;background:#ffffff18;margin:10px 0;overflow:hidden' }, [E('div', { style: `height:100%;width:${REP.v}%;background:${t[2]}` })]),
-      E('p', { text: REP.note || 'Finish matches with real players to raise it. Leaving early lowers it a little. Your friends see it in the lobby.', style: 'margin:0' }),
+      E('p', { text: REP.note || 'Finish matches with real players, or a Riftfall match, to raise it. Leaving early lowers it a little. Your friends see it in the lobby.', style: 'margin:0' }),
     ]);
   }
 

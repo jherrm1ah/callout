@@ -1,8 +1,9 @@
 // Car skins: what there is, what each one costs, the offer of the day, and the daily login rewards. Plain data and dates
 // only, so the tests can read it. The artwork is in game/src/skins.js.
 (function (root, factory) { const api = factory(); if (typeof module === 'object' && module.exports) module.exports = api; else root.SKINDATA = api; })(typeof self !== 'undefined' ? self : this, function () {
-  const TIERS = { common: ['Common', '#b9bcc1', 700], rare: ['Rare', '#ffffff', 1600], epic: ['Epic', '#ffc94d', 3200], ultra: ['Ultra', '#ff4a3d', 6500] };
-  // id, name, tier, price, one line, [roughness, metalness, clear coat], and for the top ones [glow, colour shift, the colour it shifts to]
+  const TIERS = { common: ['Common', '#b9bcc1', 700], rare: ['Rare', '#ffffff', 1600], epic: ['Epic', '#ffc94d', 3200], ultra: ['Ultra', '#ff4a3d', 150] };
+  // Coins pay for every car, upgrade and skin, except the Ultra skins and the Mythics: those cost gems.
+  // id, name, tier, price (gems for the Ultra ones, coins for the rest), one line, [roughness, metalness, clear coat], and for the top ones [glow, colour shift, the colour it shifts to]
   const LIST = [
     ['trackday', 'Track Day', 'common', 600, 'White, twin red stripes and a race number on the doors.', [.2, .1, 1]],
     ['stealth', 'Stealth', 'common', 600, 'Folded graphite panels with one thin red line.', [.46, .5, .3]],
@@ -22,20 +23,20 @@
     ['carbon', 'Carbon Hex', 'epic', 3200, 'Red cells burning away to carbon.', [.28, .6, 1]],
     ['warpaint', 'War Paint', 'epic', 3100, 'Olive drab, riveted plates and a mouth full of teeth.', [.6, .35, .1]],
     ['nightraid', 'Night Raid', 'epic', 3400, 'Matte black armour. Only the red markers give it away.', [.66, .4, .1]],
-    ['mercury', 'Mercury', 'ultra', 5000, 'Liquid chrome. It wears whatever is around it.', [.05, 1, 1], [0, .55, 0x4a0a08]],
-    ['mantle', 'Mantle', 'ultra', 6500, 'Black crust over live lava. It breathes.', [.62, .1, .2], [1.7, 0, 0]],
-    ['openline', 'Open Line', 'ultra', 6500, 'A voice on the line, lit down both sides.', [.3, .5, 1], [1.5, 0, 0]],
-    ['tracer', 'Tracer Fire', 'ultra', 6000, 'Gunmetal under fire, and every round leaves a light.', [.44, .75, .3], [1.6, 0, 0]],
-    ['shift', 'Colour Shift', 'ultra', 5500, 'Green from the front, gold along the edges.', [.16, .85, 1], [0, 1, 0xe8a020]],
+    ['mercury', 'Mercury', 'ultra', 120, 'Liquid chrome. It wears whatever is around it.', [.05, 1, 1], [0, .55, 0x4a0a08]],
+    ['mantle', 'Mantle', 'ultra', 150, 'Black crust over live lava. It breathes.', [.62, .1, .2], [1.7, 0, 0]],
+    ['openline', 'Open Line', 'ultra', 150, 'A voice on the line, lit down both sides.', [.3, .5, 1], [1.5, 0, 0]],
+    ['tracer', 'Tracer Fire', 'ultra', 140, 'Gunmetal under fire, and every round leaves a light.', [.44, .75, .3], [1.6, 0, 0]],
+    ['shift', 'Colour Shift', 'ultra', 120, 'Green from the front, gold along the edges.', [.16, .85, 1], [0, 1, 0xe8a020]],
     ['firstlight', 'First Light', 'ultra', 0, 'Not for sale. Only from seven days of logging in.', [.24, .45, 1], [1.2, 0, 0]],
     ['dropzone', 'Drop Zone', 'ultra', 0, 'Not for sale. Only from the First Drop event.', [.34, .4, .9], [1.1, 0, 0]],
     ['ironclad', 'Ironclad', 'ultra', 0, 'Not for sale. Only from the Iron Fortnight event.', [.42, .85, .35]],
     ['nightshift', 'Night Shift', 'ultra', 0, 'Not for sale. Only from the Night Shift event.', [.12, .5, 1], [1.5, 0, 0]],
-  ].map(([id, name, tier, price, line, fin, fx]) => ({ id, name, tier, price, line, fin, fx: fx || [0, 0, 0] }));
+  ].map(([id, name, tier, price, line, fin, fx]) => ({ id, name, tier, price, line, fin, fx: fx || [0, 0, 0], cur: tier === 'ultra' ? 'gems' : 'coins' }));
   const of = (id) => LIST.find((s) => s.id === id) || null, SALE = LIST.filter((s) => s.price > 0);
   const num = (day) => Math.floor(Date.parse(day + 'T00:00:00Z') / 864e5) || 0;
   /** The skin that is 30% off on a day: the same for everybody, and over time every one of them. */
-  function deal(day) { const s = SALE[((num(day) * 5) % SALE.length + SALE.length) % SALE.length]; return { id: s.id, price: Math.round(s.price * .7 / 50) * 50, was: s.price }; }
+  function deal(day) { const s = SALE[((num(day) * 5) % SALE.length + SALE.length) % SALE.length]; return { id: s.id, price: s.cur === 'gems' ? Math.round(s.price * .7 / 5) * 5 : Math.round(s.price * .7 / 50) * 50, was: s.price }; }
   const price = (id, day) => { const s = of(id), d = day && deal(day); return !s ? 0 : d && d.id === id ? d.price : s.price; };
 
   // Seven days of logging in. A missed day costs nothing: the next one is simply still waiting.

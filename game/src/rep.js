@@ -1,4 +1,4 @@
-// Track Rep: how good a driver is to play with, 40 to 100. Only matches with real people count, and it is light on
+// Track Rep: how good a driver is to play with, 40 to 100. Matches with real people count, and so does Riftfall. It is light on
 // purpose: finishing earns it, walking out costs a little, the first walk-out of a day is only a reminder, a lost
 // signal costs nothing, and nothing in the game is ever locked because of it.
 (() => {
@@ -22,7 +22,7 @@
   if (get(OPEN)) { put(OPEN, null); walkout(); }
   window.REP = {
     LOW, TOP, tier,
-    get v() { return S.v; }, get matches() { return S.n; }, get note() { return note; },
+    get v() { return S.v; }, get matches() { return S.n; }, get note() { return note; }, get free() { return S.warn !== day(); },      // today's first walk-out costs nothing
     start() { open = true; note = ''; put(OPEN, '1'); },
     finish() { if (!open) return; close(); S.n++; const was = S.v; S.v = clamp(S.v + WIN); note = S.v > was ? `Track Rep ${S.v} (+${S.v - was}): you finished the match.` : `Track Rep ${S.v}: you finished the match.`; save(); },
     leave(alone) { if (!open) return; close(); if (!alone) walkout(); },   // alone: everybody else had already gone

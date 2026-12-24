@@ -35,8 +35,11 @@ test('a person: moves are checked, crates are opened, kits repair, the zone burn
   assert.ok(m.power(0) || c.cd > 0); m.zone.i = 3; m.zone.hurt = 7; m.zone.r = 10; m.zone.x = 1500; m.zone.still = true; m.zone.t = 99; const was = c.hp; c.x = 0; c.z = 500; for (let i = 0; i < 30; i++) m.tick(1 / 30); assert.ok(c.hp < was);
 });
 test('rewards stay under a thousand coins, and the ranks go up', () => {
-  assert.ok(R.reward({ place: 1, teams: 20, kos: 19 }).coins <= 990); assert.ok(R.reward({ place: 1, teams: 20, kos: 2 }).coins > R.reward({ place: 9, teams: 20, kos: 2 }).coins); assert.ok(R.reward({ place: 20, teams: 20, kos: 0 }).points < 0); assert.ok(R.reward({ place: 1, teams: 5, kos: 0 }).points > 50);
-  assert.strictEqual(R.tier(0).n, 'Drifter'); assert.strictEqual(R.tier(5000).n, 'Riftborn'); assert.strictEqual(R.tier(300).i, 2);
+  assert.ok(R.reward({ place: 1, teams: 20, kos: 19 }).coins <= 990); assert.ok(R.reward({ place: 1, teams: 20, kos: 2 }).coins > R.reward({ place: 9, teams: 20, kos: 2 }).coins); 
+  const P = (o, at = 0) => R.points(Object.assign({ place: 20, teams: 40, squad: 1, sec: 300, kos: 0 }, o), at).total; assert.ok(P({ place: 40, sec: 60 }, 600) < 0); assert.ok(P({ place: 1, kos: 3 }) > 40); assert.strictEqual(P({ place: 40, sec: 10 }, 0), 0, 'nobody falls below nothing');
+  for (const k of ['kos', 'assists', 'revives', 'objectives', 'challenges', 'sec']) assert.ok(P({ [k]: k === 'sec' ? 440 : 2 }) > P({ sec: k === 'sec' ? 0 : 300 }), `${k} earns points`); assert.ok(P({ place: 1, teams: 10, squad: 4 }) > P({ place: 1, teams: 10 }), 'a squad victory'); assert.ok(P({ kos: 3 }, 2600) < P({ kos: 3 }, 100), 'harder at the top'); assert.ok(P({ quit: true, kos: 8 }, 900) < -20);
+  assert.strictEqual(R.tier(0).n, 'Drifter V'); assert.strictEqual(R.tier(499).n, 'Drifter I'); assert.strictEqual(R.tier(500).n, 'Scout V'); assert.strictEqual(R.tier(2499).n, 'Warlord I'); assert.strictEqual(R.tier(2500).n, 'Riftborn'); assert.strictEqual(R.tier(5000).n, 'Rift Sovereign'); assert.strictEqual(R.tier(350).at, 50);
+  for (let s = 0; s < 50; s++) assert.strictEqual(new Set(R.feats(s).map((f) => f.k)).size, 3); assert.deepStrictEqual(R.feats(9), R.feats(9));
 });
 test('a snapshot is small enough to send ten times a second', () => { const m = R.create({ seed: 2, cars: field(20), world }); for (let i = 0; i < 2000; i++) m.tick(1 / 30); assert.ok(JSON.stringify(m.snapshot()).length < 2600); });
 
@@ -48,4 +51,18 @@ test('a player spends ammunition, is put back on land, and can leave', () => {
 });
 test('what matters in a match is never dropped from the news, however long nobody listens', () => {
   const m = R.create({ seed: 9, cars: field(20), world }); while (!m.over && m.t < 760) m.tick(1 / 30); const L = m.drain(); assert.ok(m.over); assert.strictEqual(L.filter((e) => e.t === 'end').length, 1); assert.strictEqual(L.filter((e) => e.t === 'ko').length, 19);
+});
+test('a Recall Station: a car stops under it, the time runs, and everybody of the squad who is out comes back', () => {
+  assert.ok(world.recalls.length >= 9); for (const q of world.recalls) { assert.ok(!W.push(world, q.x, q.z, q.y, 1.5).hit); const p = W.push(world, q.x, q.z, q.y, 1.5); assert.ok(Math.hypot(p[0] - q.x, p[1] - q.z) < .01, 'a car fits under it'); assert.ok(W.path(world, 16, 16, q.x, q.z)); }
+  for (const lost of [[1], [1, 2], [1, 2, 3]]) {
+    const m = R.create({ seed: 4, squad: 4, cars: field(40, 4, 0), world }); while (!m.truck.open) m.tick(1 / 30); for (let i = 0; i < 8; i++) m.deploy(i); m.tick(1 / 30); const me = m.by.get(0), q = m.recalls[0], stand = (n, f) => { for (let i = 0; i < n * 30; i++) { Object.assign(me, { x: q.x, y: q.y, z: q.z, v: 0, air: false, hp: me.max }); if (f) f(); m.tick(1 / 30); } };
+    for (const c of m.cars) if (c.team && c.i > 7) c.x = c.x; for (const i of lost) { m.hurt(i, 1000, 5, 'gun'); m.hurt(i, 1000, 5, 'gun'); assert.strictEqual(m.by.get(i).state, 'out'); } m.drain(); for (const i of [1, 2, 3]) if (!lost.includes(i)) Object.assign(m.by.get(i), { human: true });
+    stand(4); assert.ok(q.t > 3.5); assert.strictEqual(m.fallen(0).length, lost.length); const foe = m.by.get(4); foe.human = true; stand(3, () => Object.assign(foe, { x: q.x + 4, y: q.y, z: q.z, v: 0, air: false, hp: foe.max, state: 'live' })); assert.ok(q.held && q.t < 4.5, 'a rival under it holds it up'); foe.x = 900; foe.z = 900; foe.y = W.floor(world, 900, 900, 99).y; stand(5);
+    const e = m.drain(); assert.strictEqual(m.fallen(0).length, 0, 'all of them'); assert.strictEqual(e.find((x) => x.t === 'recall').at.length, lost.length); for (const i of lost) { const c = m.by.get(i); assert.strictEqual(c.state, 'live'); assert.strictEqual(c.place, 0); assert.strictEqual(c.weapon, 'rattler'); } assert.strictEqual(me.revives, lost.length); assert.strictEqual(me.objectives, 1); assert.ok(q.cool > 60); assert.ok(!m.over);
+  }
+});
+test('assists, boxes with a name on them, and mates who go where a player points', () => {
+  const m = R.create({ seed: 6, squad: 4, cars: field(40, 4, 0), world }); while (!m.truck.open) m.tick(1 / 30); for (let i = 0; i < 8; i++) m.deploy(i); for (let i = 0; i < 240; i++) m.tick(1 / 30); const [me, a, , , x] = m.cars; x.hp = x.max; x.armour = 0; x.hits = {}; m.hurt(x.id, 20, 1, 'gun'); m.hurt(x.id, 900, 0, 'gun'); assert.strictEqual(me.kos, 1); assert.strictEqual(a.assists, 1); assert.strictEqual(me.assists, 0);
+  m.hurt(x.id, 900, 0, 'gun'); const b = m.crates[m.crates.length - 1]; assert.strictEqual(b.own.who, 4); m.drain(); Object.assign(me, { x: b.x, y: b.y, z: b.z, v: 0 }); m.tick(1 / 30); assert.strictEqual(m.drain().find((e) => e.t === 'loot').of, 4);
+  assert.ok(!m.order(0, 'constructor', 0, 0)); assert.ok(!m.order(0, 'go', 1e9, 0)); const to = world.recalls.slice().sort((p, q) => Math.hypot(p.x - a.x, p.z - a.z) - Math.hypot(q.x - a.x, q.z - a.z))[0]; for (const c of m.cars) if (c.team) { c.state = 'out'; } m.cars[8].state = 'live'; m.cars[8].human = true; const d0 = Math.hypot(a.x - to.x, a.z - to.z); Object.assign(me, { x: to.x + 30, z: to.z, moved: m.t }); assert.ok(m.order(0, 'go', to.x, to.z)); assert.ok(!m.order(0, 'go', to.x, to.z), 'not twice at once'); for (let i = 0; i < 400; i++) { m.tick(1 / 30); } assert.ok(Math.hypot(a.x - to.x, a.z - to.z) < d0 * .75 || d0 < 40, 'on the way');
 });
