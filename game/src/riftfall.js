@@ -33,9 +33,11 @@
     // Looking for real players and getting the island ready happen at the same time.
     const on = (r, left) => { const n = r ? r.players.length : 1; tell({ real: n, text: r && r.quick && r.quick.go ? left ? `Match starts in ${left}` : 'Starting' : 'Looking for players', list: r ? r.players.map((p) => ({ name: p.name, av: window.AVATAR ? AVATAR.who(p.name, p.av) : '', human: true, me: p.id === privateMatch.state.id })) : null }); };
     const got = LN ? LN.find(squad === 4 ? 'riftsquad' : 'riftfall', on) : Promise.resolve(null), out = () => { if (LN) LN.leave(); };
+    const suit = armoured() ? ARMOUR.get(SUITS.cur().id) : null;
     await MP.prepare((v) => P(v * .4)); if (J.stop) return; tell({ chart: MP.chart() });
     await new Promise((ok) => GRANDPRIX.field((v) => { P(.4 + .22 * v); }, ok)); if (J.stop) return;
     const world = WD.world, g = new X.Group(), it = MP.build(g); for (;;) { const t = performance.now() + 14; let r; do { r = it.next(); } while (!r.done && performance.now() < t); if (r.done) break; P(.62 + .33 * (r.value || 0)); await next(); if (J.stop) return; }
+    if (suit) { await Promise.race([suit, wait(6000)]); if (J.stop) return; }
     MP.staged = g; const ship = window.RIFTCARRIER.make(), stop = () => { ship.dispose(); out(); }; P(1); let m = await got; if (J.stop) return stop(); if (m && m.seats.length < 2) { out(); m = null; J.alone = true; }
     const seed = m ? m.seed : (D() * 1e9) | 0, way = m ? m.way : D(), route = way * world.routes.length | 0, id = m ? m.seats.indexOf(privateMatch.state.id) : 0, list = field(seed, m ? m.cars : [['YOU', curCar]], id), n = m ? m.seats.length : 1; if (id < 0) return stop();
     const hard = m || !window.LEVEL ? { harm: 1, think: 1 } : Object.assign({}, LEVEL.hard()); if (!m && ranked) { const t = SM.tier(RK.pts).i; hard.harm *= 1 + .06 * t; hard.think *= 1 - .05 * t; } const sim = SM.create({ seed, squad, route, cars: list, hard, world });
@@ -238,7 +240,7 @@
     if (G.rigMeshes) for (let i = 0; i < G.rigMeshes.length; i++) { const g = G.rigMeshes[i], r = M.rigs[i]; if (!g || !r) continue; const occ = M.cars.find((c) => c.inRig === r.i && c.state !== 'out'); if (occ) { g.position.set(occ.x, occ.y + .02, occ.z); g.rotation.set(0, occ.h, 0); g.visible = true; } else { g.position.set(r.x, ground(r.x, r.z, r.y + 1) + .02, r.z); g.rotation.set(0, r.h, 0); g.visible = hyp(r.x - eye4.x, r.z - eye4.z) < SEEN; } }
     const m = G.me; car.visible = m.state !== 'truck' || seen0 || inBay(); if (m.state === 'truck') { seat(m, car); window._cy = T.h; } else if (m.state !== 'out') { lie(G, m, dt, h); car.position.set(m.x, m.y + .02, m.z); car.rotation.set(G.px, h, G.rz); if (G.tk) { if (trick(G.tk, car, dt)) { if (Math.random() < dt * 40) G.sys.puff('smoke', m.x - Math.sin(h) * 1.6, m.y + .5, m.z - Math.cos(h) * 1.6, 0, .4, 0, .5, 2.2, .8); } else G.tk = null; } wear2(m, dt); } else car.position.set(G.view.x, G.view.y - 40, G.view.z);
     if (m.state === 'live' && m.foot > 0) {
-      if (G.foot) { const fy = ground(m.x, m.z, m.y + 1), mv = Math.abs(m.v) > 1; G.foot.visible = true; G.foot.position.set(m.x, fy, m.z); G.foot.rotation.set(0, h, 0); const ud = G.foot.userData; if (ud && ud.rig) { try { RIG.solve(ud.rig, footPose(ud.rig, G.walkT || 0, G.t || 0, mv)); } catch (e) {} } else if (ud && ud.legL) { const sw = Math.sin((G.walkT || 0) * 6) * (mv ? .5 : .05), bob = mv ? Math.abs(Math.sin((G.walkT || 0) * 6)) * .05 : 0; G.foot.position.y = fy + bob; ud.legL.rotation.x = sw; ud.legR.rotation.x = -sw; } if (G.footShadow) { G.footShadow.visible = true; G.footShadow.position.set(m.x, fy + .03, m.z); } }
+      if (G.foot) { const fy = ground(m.x, m.z, m.y + 1), mv = Math.abs(m.v) > 1; G.foot.visible = true; G.foot.position.set(m.x, fy, m.z); G.foot.rotation.set(0, h, 0); const ud = G.foot.userData; if (ud && ud.tick) ud.tick(dt, m.v); else if (ud && ud.rig) { try { RIG.solve(ud.rig, footPose(ud.rig, G.walkT || 0, G.t || 0, mv)); } catch (e) {} } else if (ud && ud.legL) { const sw = Math.sin((G.walkT || 0) * 6) * (mv ? .5 : .05), bob = mv ? Math.abs(Math.sin((G.walkT || 0) * 6)) * .05 : 0; G.foot.position.y = fy + bob; ud.legL.rotation.x = sw; ud.legR.rotation.x = -sw; } if (G.footShadow) { G.footShadow.visible = true; G.footShadow.position.set(m.x, fy + .03, m.z); } }
       if (m.husk) { car.visible = true; car.position.set(m.husk.x, ground(m.husk.x, m.husk.z, m.husk.y + 1) + .02, m.husk.z); car.rotation.set(0, m.husk.h, 0); } else car.visible = false;
     } else { if (G.foot) G.foot.visible = false; if (G.footShadow) G.footShadow.visible = false; if (m.state === 'live' && m.inRig >= 0) car.visible = false; }
   }
@@ -391,9 +393,11 @@
     for (let i = 0; i < 4; i++) { const sc = scale(.09 - i * .008, .04, false); const m = put('chest', sc, 0, chY + .12 - i * .085, -.08); m.rotation.set(PI + .2, 0, 0); }
   }
 
+  const armoured = () => !!(window.ARMOUR && window.SUITS && SUITS.cur() && ARMOUR.has(SUITS.cur().id));
   function makeFootDriver() {
     if (!window.RIG || !window.DRIVERS) return makePerson(); const D = DRIVERS, me = D.me;
     try {
+      const real = armoured() && ARMOUR.make(SUITS.cur().id, me.sel, makeRifle(D.glow || 0xff5a3a)); if (real) return real;            // an outfit with a model of its own
       // HELMET: off while we build the character, so the face is visible (flip FOOT_HELMET back to 1 when the look is finished).
       const FOOT_HELMET = 0;
       const g = new X.Group(), F = D.figure(me.sel, { helm: FOOT_HELMET, dense: 1, gaunt: 1 }), r = RIG.make(F, g);
