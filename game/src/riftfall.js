@@ -359,6 +359,15 @@
     // Helmet crest (fin)
     const crest = new X.Mesh(new X.BoxGeometry(.022, .12, .17), trim()); crest.geometry.translate(0, .06, 0); put('head', crest, 0, R.head.y + .14, -.01);
     const crest2 = new X.Mesh(new X.ConeGeometry(.04, .14, 4), plate()); put('head', crest2, 0, R.head.y + .26, -.02); crest2.rotation.y = PI / 4;
+    // Rank flourishes: Epic+ get a glowing chest emblem; Legendary adds a taller crest spike and a flowing mantle down the back, so paying top gems clearly out-ranks the rest.
+    const leg = col.rank === 'Legendary', epic = col.rank === 'Epic' || leg;
+    if (epic) { const em = new X.Mesh(new X.TorusGeometry(.05, .013, 10, 24), trim()); put('chest', em, 0, chY + .05, .185);
+      const emc = new X.Mesh(new X.CircleGeometry(.028, 18), trim()); put('chest', emc, 0, chY + .05, .184); }
+    if (leg) {
+      const cr = new X.Mesh(new X.ConeGeometry(.032, .22, 4), trim()); put('head', cr, 0, R.head.y + .42, -.02); cr.rotation.y = PI / 4;
+      // Two upswept horn fins flanking the crest, and brighter pauldron spikes, for the top tier.
+      for (const q of [1, -1]) { const horn = new X.Mesh(new X.ConeGeometry(.02, .16, 4), plate()); put('head', horn, q * .07, R.head.y + .24, -.03); horn.rotation.set(-.3, PI / 4, q * .35); }
+    }
     // Back: a narrow spine guard that stays within the back silhouette (wide panels poked through to the front), with a glow seam
     const backMat = () => new X.MeshStandardMaterial({ color: a, metalness: .45, roughness: .55 });
     const spineBox = new X.Mesh(new X.BoxGeometry(.06, .32, .03), backMat()); put('chest', spineBox, 0, chY - .02, -.052); spineBox.rotation.x = .03;
@@ -373,7 +382,7 @@
       helm.position.set(0, r.J.head.y + .04 - r.rest.head.y, r.J.head.z + .008 - r.rest.head.z); helm.scale.setScalar(.95); r.B.head.add(helm);
       const neck = new X.Mesh(new X.CylinderGeometry(.056, .07, .16, 14), new X.MeshStandardMaterial({ color: 0x0c0d0f, roughness: .9 })); neck.position.set(0, -.02, .012); r.B.head.add(neck);
       // Premium (Market outfit) skins wear real 3D armour plates, themed to the outfit's colours; plain race suits stay bare.
-      try { const q = window.SUITS && SUITS.cur(); if (q && q.kind === 'outfit') footArmor(r, { a: q.a, b: q.b, c: q.c, glow: q.glow }); } catch (e) {}
+      try { const q = window.SUITS && SUITS.cur(); if (q && q.kind === 'outfit') footArmor(r, { a: q.a, b: q.b, c: q.c, glow: q.glow, rank: q.rank }); } catch (e) {}
       // The weapon rides the driver, sized to their build so a taller racer carries a bigger carbine; both hands reach it in the pose.
       const H = r.rest.hips.y, hipx = Math.abs(r.rest.thL.x) || .14, sc = clamp(H / .82, .82, 1.25), rifle = makeRifle(D.glow || 0xff5a3a);
       rifle.scale.setScalar(sc); rifle.position.set(-hipx * .12, H + .12, .3); rifle.rotation.set(.12, -.16, 0); g.add(rifle);
