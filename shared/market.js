@@ -14,7 +14,7 @@
   /** The season a day falls in: {n, from, to, left}. Days before the first season count as the first. */
   function season(day) { const d = Math.max(0, num(day) - num(SEASON.first)), n = Math.floor(d / SEASON.days), from = num(SEASON.first) + n * SEASON.days, iso = (k) => new Date(k * DAY).toISOString().slice(0, 10); return { n: n + 1, from: iso(from), to: iso(from + SEASON.days), left: SEASON.days - d % SEASON.days }; }
   const tier = (points) => Math.min(SEASON.tiers, Math.floor(whole(points) / SEASON.step));
-  const FREE = { 5: { gems: 10 }, 10: { skin: 'nightcamo' }, 15: { gems: 15 }, 20: { skin: 'ink' }, 25: { gems: 15 }, 30: { gems: 40 } };
+  const FREE = { 5: { gems: 10 }, 8: { av: 'whiteout' }, 10: { skin: 'nightcamo' }, 15: { gems: 15 }, 18: { av: 'ember' }, 20: { skin: 'ink' }, 25: { gems: 15 }, 30: { gems: 40 } };
   const PASS = { 1: { mythic: 1 }, 10: { gun: 'hornets' }, 15: { mythic: 1 }, 20: { skin: 'shatter' }, 25: { mythic: 1 }, 30: { skin: 'openline' } };
   /** What a tier gives on the free row (pass false) or the pass row (pass true). */
   function reward(t, pass) { if (!(t >= 1 && t <= SEASON.tiers)) return null; const s = (pass ? PASS : FREE)[t]; if (s) return s; return pass ? t % 3 === 0 ? { gems: 15 } : { coins: 400 + 10 * t } : { coins: 150 + 10 * t }; }
@@ -24,7 +24,7 @@
   /** What is reached and not taken yet: [[tier, on the pass row?], ...]. */
   function ready(s) { const L = []; for (let t = 1; t <= tier(s.pts); t++) { if (!s.f.includes(t)) L.push([t, false]); if (s.pass && !s.p.includes(t)) L.push([t, true]); } return L; }
   /** Coins in place of a thing the player already has. */
-  const INSTEAD = { skin: 700, gun: 900, skill: 900, racer: 2000 };
+  const INSTEAD = { av: 300, skin: 700, gun: 900, skill: 900, racer: 2000 };
 
   // ---- the daily spin: free, once a day, and the odds are printed on the wheel. It can never be bought.
   const SPIN = [{ coins: 200, w: 34 }, { coins: 400, w: 25 }, { coins: 800, w: 14 }, { gems: 5, w: 15 }, { gems: 15, w: 7 }, { skin: 1, w: 4 }, { gems: 60, w: 1 }];

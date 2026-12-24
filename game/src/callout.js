@@ -244,7 +244,7 @@
   }
   addEventListener('resize', () => setTimeout(fit, 60)); setInterval(fit, 400);      // the view, the map or the buttons may have moved
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-  const badge = (n, dim) => { const w = RV.who(n); return `<div class="av" style="background:${dim ? '#2f3033' : w.color}">${esc(w.short)}</div>`; };      // the round badge of a rival
+  const badge = (n, dim) => { const w = RV.who(n); return window.AVATAR ? `<div class="av" style="${AVATAR.css(AVATAR.who(n))};box-shadow:0 0 0 2px ${dim ? '#0000' : w.color}${dim ? ';filter:grayscale(.6) brightness(.8)' : ''}"></div>` : `<div class="av" style="background:${dim ? '#2f3033' : w.color}">${esc(w.short)}</div>`; };      // the round picture of a rival
   const who = (c, st) => c.garage ? `<div class="who">${badge(c.rival)}
     <div><b>${esc(RV.who(c.rival).name)}</b><div class="st">${esc(st)}</div></div></div>` : `<div class="who"><span class="ico phi"></span><b>${esc(RV.who(c.rival).name)}</b></div><div class="st">${esc(st)}</div>`;
   const COLORS = { busted: '#52d273', duel: '#ffffff', burned: '#ff5a4a', fooled: '#ffb02e', missed: '#a3a4a6' };

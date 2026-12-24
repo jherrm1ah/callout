@@ -12,15 +12,15 @@
 #bn .t{position:absolute;left:12px;top:9px;right:70px;line-height:1.15}#bn .t small{font:800 9.5px Inter,system-ui,sans-serif;letter-spacing:.13em;display:block;opacity:.92}#bn .t b{font:italic 900 18px/1.05 Inter,system-ui,sans-serif;display:block;margin:3px 0 4px}#bn .t span{font:600 11px Inter,system-ui,sans-serif;opacity:.95}#bn .go{position:absolute;right:10px;bottom:10px;background:#fff;color:#121314;font:italic 900 14px Inter,system-ui,sans-serif;padding:7px 14px;border-radius:6px}#bn .o{position:absolute;right:12px;top:9px;display:flex;gap:4px}#bn .o i{width:5px;height:5px;border-radius:50%;background:#fff6}#bn .o i.on{background:#fff}`; document.head.appendChild(css); pg.el.classList.add('lg');
 
   // ---- the seven days
-  const what = (i) => D.pays(i, SK.st.own);
+  const avs = () => window.AVATAR ? AVATAR.st.got : [], what = (i) => D.pays(i, SK.st.own, avs());
   function open(got) {
-    const w = wait(), done = w ? w.i : (st.n % 7 || (st.n ? 7 : 0)), cells = D.WEEK.map((q, i) => { const p = i < done && q.skin && SK.own(q.skin) ? { skin: q.skin } : what(i), s = p.skin && SK.of(p.skin), c = (i < done ? ' got' : w && i === w.i ? ' now' : '') + (i === 6 ? ' big' : '') + (s ? ' pic' : ''); return `<div class="d${c}">${s ? VAULT.pic(p.skin, i === 6 ? '15%' : '-4%') : ''}<small>${w && i === w.i ? 'TODAY' : 'DAY ' + (i + 1)}</small><b>${s ? `${s.name}<br><i>${D.TIERS[s.tier][0]} skin</i>` : `${p.cr.toLocaleString()}<br><i>coins</i>`}</b></div>`; });
+    const w = wait(), done = w ? w.i : (st.n % 7 || (st.n ? 7 : 0)), cells = D.WEEK.map((q, i) => { const p = i < done && q.skin && SK.own(q.skin) ? { skin: q.skin } : i < done && q.av && avs().includes(q.av) ? { av: q.av } : what(i), a = p.av && AVATARDATA.of(p.av), s = p.skin && SK.of(p.skin), c = (i < done ? ' got' : w && i === w.i ? ' now' : '') + (i === 6 ? ' big' : '') + (s ? ' pic' : ''); return `<div class="d${c}">${s ? VAULT.pic(p.skin, i === 6 ? '15%' : '-4%') : a ? `<span style="position:absolute;right:6px;top:6px;width:42px;height:42px;border-radius:8px;${AVATAR.css(p.av)}"></span>` : ''}<small>${w && i === w.i ? 'TODAY' : 'DAY ' + (i + 1)}</small><b>${a ? `${a.name}<br><i>avatar card</i>` : s ? `${s.name}<br><i>${D.TIERS[s.tier][0]} skin</i>` : `${p.cr.toLocaleString()}<br><i>coins</i>`}</b></div>`; });
     pg.open(`<div class="top"><h2>DAILY REWARDS</h2><button data-x>Close</button></div><p style="margin:4px 0 0;opacity:.85">Come back on seven days for the First Light skin. A day you miss costs nothing: your next reward waits.</p><div class="g">${cells.join('')}</div><div style="display:flex;justify-content:flex-end;align-items:center;gap:12px"><span style="font-size:12px;opacity:.85">${typeof got === 'string' ? `<b>${got}</b> ` : ''}${w ? '' : 'Come back tomorrow for the next one.'}</span>${w ? '<button class="go" data-take>TAKE TODAY\'S REWARD</button>' : ''}</div>`);
     const b = pg.el.querySelector('[data-take]'); if (b) b.onclick = take;
   }
   function take() {
     const w = wait(); if (!w) return; const p = what(w.i); st.d = SK.today(); st.n = w.n + 1; save('apex-login', JSON.stringify(st));
-    if (p.skin) SK.add(p.skin); else MODES.money(p.cr); try { if (window.GEAR && GEAR.clunk) GEAR.clunk(); } catch (e) {} gDraw(); open(p.skin ? `${SK.of(p.skin).name} is in your Vault.` : `+${p.cr.toLocaleString()} coins.`);
+    if (p.skin) SK.add(p.skin); else if (p.av) AVATAR.give(p.av); else MODES.money(p.cr); try { if (window.GEAR && GEAR.clunk) GEAR.clunk(); } catch (e) {} gDraw(); open(p.av ? `The ${AVATARDATA.of(p.av).name} avatar is yours. Tap your picture on Home to show it.` : p.skin ? `${SK.of(p.skin).name} is in your Vault.` : `+${p.cr.toLocaleString()} coins.`);
   }
 
   // ---- by itself once a day, when Home is quiet

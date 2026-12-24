@@ -5,7 +5,7 @@
 // common start time and records finishing times. Driving runs in each game.
 //
 // Messages, JSON, client to server:
-//   hello {name, car}            who you are (first message)
+//   hello {name, car, av?}       who you are (first message)
 //   create {mode, map, v}        new room (v: the version of the tracks, GHOST.V in shared/ghost.js; everybody in a room needs the same roads); mode 'versus', 'team', 'battle' (Stadium Battle), 'teambattle' (Stadium Battle, humans and AI allies against the rivals) 'gunrace' (a race with guns, players only), 'cashrun' (players only, most money banked wins) or 'chase' (Police Chase: one runs, the others drive the police cars, and it is somebody else's turn to run next time)
 //   join {code, v}               join a room
 //   set {mode?, map?, runner?}   host changes the room; runner: the player who runs in the next chase
@@ -38,7 +38,7 @@
 const { WebSocketServer } = require('ws');
 const crypto = require('crypto');
 const { MemoryStore } = require('./store');
-const FAIR = require('../shared/fair');
+const FAIR = require('../shared/fair'), AV = require('../shared/avatars');
 
 const CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I/L
 const MODES = ['versus', 'team', 'battle', 'teambattle', 'gunrace', 'cashrun', 'chase'];
@@ -84,7 +84,7 @@ class Rooms {
     });
     return { room, out: out || {} };
   }
-  seat(p) { return { id: p.id, key: p.key, sid: p.sid, inst: p.inst, name: p.name, car: p.car, rep: p.rep, lv: p.fair ? p.fair.lvl : undefined, at: p.fair ? p.fair.at : undefined, md: p.fair ? p.fair.modes : undefined, up: p.fair && p.fair.up || undefined, off: 0 }; }
+  seat(p) { return { id: p.id, key: p.key, sid: p.sid, inst: p.inst, name: p.name, car: p.car, av: p.av, rep: p.rep, lv: p.fair ? p.fair.lvl : undefined, at: p.fair ? p.fair.at : undefined, md: p.fair ? p.fair.modes : undefined, up: p.fair && p.fair.up || undefined, off: 0 }; }
   async create(p, { mode, map, v }, quick) {
     for (let k = 0; k < 8; k++) {
       const code = this.code(); let taken = false;
@@ -146,7 +146,7 @@ class Rooms {
   edit(code, p, m) {
     return this.change(code, (r, out) => {
       const x = r.players.find((q) => q.id === p.id); if (!x) return;
-      if (m.name != null) { x.name = p.name; x.rep = p.rep; out.ok = true; }
+      if (m.name != null) { x.name = p.name; x.av = p.av; x.rep = p.rep; out.ok = true; }
       if (m.car != null) { x.car = p.car; out.ok = true; }
       if (r.host === p.id && !racing(r) && !r.quick) {
         if (MODES.includes(m.mode)) { r.mode = m.mode; out.ok = true; }
@@ -224,7 +224,7 @@ class Rooms {
       const q = r.quick; if (!q || r.round || !q.go || this.now() < q.go - 400) return; const here = r.players.filter((x) => !x.off);
       if (here.length < 2 && !(here.length && isRift(r))) { if (here.length) { out.left = r.players.filter((x) => x.off).map((x) => x.id); r.players = here; r.host = here[0].id; this.fill(r); out.ok = true; } return; }
       r.players = here; if (!here.some((x) => x.id === r.host)) r.host = here[0].id; r.round = 1; r.race = { at: this.now() + this.startDelayMs, times: {}, over: false }; out.on = true;
-      if (isRift(r)) Object.assign(r.race, { seats: here.map((x) => x.id), cars: here.map((x) => [x.name, x.car]), seed: Math.floor(this.roll() * 1e9), way: this.roll() });      // everybody builds the same match from these
+      if (isRift(r)) Object.assign(r.race, { seats: here.map((x) => x.id), cars: here.map((x) => x.av ? [x.name, x.car, x.av] : [x.name, x.car]), seed: Math.floor(this.roll() * 1e9), way: this.roll() });      // everybody builds the same match from these
     });
   }
   /** Who runs in the next chase: the one whose turn it is, or the host. */
@@ -251,7 +251,7 @@ class Rooms {
   }
   view(r) {
     return { code: r.code, v: r.v || 1, mode: r.mode, map: r.map, host: r.host, round: r.round, racing: racing(r), near: !!r.near, runner: r.mode === 'chase' ? this.runner(r) : undefined, quick: r.quick ? { go: r.quick.go, since: r.quick.since, modes: r.quick.modes } : undefined,
-      players: r.players.map((x) => ({ id: x.id, name: x.name, car: x.car, rep: x.rep, lv: x.lv, up: x.up, off: x.off ? true : undefined })) };
+      players: r.players.map((x) => ({ id: x.id, name: x.name, car: x.car, av: x.av, rep: x.rep, lv: x.lv, up: x.up, off: x.off ? true : undefined })) };
   }
 }
 
@@ -362,7 +362,7 @@ function attachMatches(server, { store = new MemoryStore(), log = console, metri
       const h = p.hub;
       switch (m.t) {
         case 'hello': {
-          p.name = cleanName(m.name); p.car = cleanCar(m.car); if (m.rep != null) p.rep = cleanRep(m.rep); send({ t: 'hello', id: p.id, key: p.key });
+          p.name = cleanName(m.name); p.car = cleanCar(m.car); p.av = AV.clean(m.av); if (m.rep != null) p.rep = cleanRep(m.rep); send({ t: 'hello', id: p.id, key: p.key });
           if (h) await announce(h, await rooms.edit(h.code, p, { name: 1, car: 1 }));
           break;
         }
@@ -404,7 +404,7 @@ function attachMatches(server, { store = new MemoryStore(), log = console, metri
           const got = await rooms.resume(p, code).catch((e) => { release(n); throw e; });
           if (!got) { [p.id, p.key] = was; release(n); no(); break; }
           const room = got.room, seat = room.players.find((x) => x.id === p.id), old = n.conns.get(p.id);
-          p.name = seat.name; p.car = seat.car; p.rep = seat.rep; enter(n);
+          p.name = seat.name; p.car = seat.car; p.av = seat.av; p.rep = seat.rep; enter(n);
           if (old) { old.hub = null; release(n); old.ws.close(4000, 'moved'); }
           send({ t: 'resumed', ok: true, id: p.id });
           await tell(n, [roomMsg(room)], { room });

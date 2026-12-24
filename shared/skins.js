@@ -40,10 +40,10 @@
   const price = (id, day) => { const s = of(id), d = day && deal(day); return !s ? 0 : d && d.id === id ? d.price : s.price; };
 
   // Seven days of logging in. A missed day costs nothing: the next one is simply still waiting.
-  const WEEK = [{ cr: 300 }, { cr: 400 }, { skin: 'chequer', cr: 500 }, { cr: 500 }, { cr: 600 }, { cr: 800 }, { skin: 'firstlight', cr: 1500 }];
+  const WEEK = [{ cr: 300 }, { cr: 400 }, { skin: 'chequer', cr: 500 }, { cr: 500 }, { av: 'dawn', cr: 600 }, { cr: 800 }, { skin: 'firstlight', cr: 1500 }];
   /** st: {d: the last day claimed, n: rewards taken so far}. The reward waiting today, or null when it is taken. */
   function waiting(st, day) { if (st && st.d === day) return null; const n = (st && st.n | 0) || 0; return { i: n % 7, n }; }
-  /** What a day pays: its skin the first time, credits (`cr`) when that skin is already owned. */
-  const pays = (i, own) => { const w = WEEK[i]; return w.skin && !own.includes(w.skin) ? { skin: w.skin } : { cr: w.cr }; };
+  /** What a day pays: its skin or its avatar card the first time, credits (`cr`) when that is already owned. avs: the avatar cards that were given. */
+  const pays = (i, own, avs = []) => { const w = WEEK[i]; return w.skin && !own.includes(w.skin) ? { skin: w.skin } : w.av && !avs.includes(w.av) ? { av: w.av } : { cr: w.cr }; };
   return { TIERS, LIST, SALE, WEEK, of, deal, price, waiting, pays };
 });
