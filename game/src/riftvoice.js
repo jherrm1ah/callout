@@ -8,13 +8,14 @@
   function pack(f, st) { const at = [st.p, st.i], b = new Uint8Array(f.length >> 1); for (let k = 0; k < f.length; k++) { const d = Math.max(-1, Math.min(1, f[k])) * 32767 - st.p, q = STEPS[st.i]; let e = Math.abs(d), n = d < 0 ? 8 : 0; if (e >= q) { n |= 4; e -= q; } if (e >= q / 2) { n |= 2; e -= q / 2; } if (e >= q / 4) n |= 1; turn(st, n); b[k >> 1] |= k & 1 ? n << 4 : n; } let s = ''; for (const c of b) s += String.fromCharCode(c); return { v: btoa(s), s: at }; }
   function unpack(d) { if (!d || typeof d.v !== 'string' || d.v.length > 4000 || !Array.isArray(d.s)) return null; let s; try { s = atob(d.v); } catch (e) { return null; } const st = { p: Math.max(-32768, Math.min(32767, +d.s[0] || 0)), i: Math.max(0, Math.min(88, d.s[1] | 0)) }, f = new Float32Array(s.length * 2); for (let k = 0; k < s.length; k++) { const c = s.charCodeAt(k); f[k * 2] = turn(st, c & 15) / 32768; f[k * 2 + 1] = turn(st, c >> 4) / 32768; } return f; }
 
-  let mic = null, busy = false, listen = true; const next = new Map(), talk = new Map(), now = () => performance.now();
-  function stop() { if (mic) { try { mic.node.onaudioprocess = null; mic.node.disconnect(); mic.src.disconnect(); } catch (e) {} for (const t of mic.stream.getTracks()) t.stop(); } mic = null; talk.clear(); next.clear(); }
+  let mic = null, busy = false, listen = true, turnNo = 0; const next = new Map(), talk = new Map(), now = () => performance.now();
+  function stop() { turnNo++; if (mic) { try { mic.node.onaudioprocess = null; mic.node.disconnect(); mic.src.disconnect(); } catch (e) {} for (const t of mic.stream.getTracks()) t.stop(); } mic = null; talk.clear(); next.clear(); }
   /** Turns the microphone on or off. Resolves with '' or with what went wrong. */
   async function toggle() {
-    if (mic) { stop(); return ''; } if (busy) return ''; const D = navigator.mediaDevices; if (!D || !D.getUserMedia) return 'This phone gives the game no microphone'; busy = true;
+    if (mic) { stop(); return ''; } if (busy) return ''; const D = navigator.mediaDevices; if (!D || !D.getUserMedia) return 'This phone gives the game no microphone'; busy = true; const mineNo = turnNo;
     try {
-      audio(); const stream = await D.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } }), src = A.createMediaStreamSource(stream), node = A.createScriptProcessor(2048, 1, 1), hush = A.createGain(), st = { p: 0, i: 0 }; let buf = new Float32Array(SIZE), n = 0, pos = 0, sum = 0, cnt = 0, open = 0; hush.gain.value = 0;
+      audio(); const stream = await D.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } }); if (mineNo !== turnNo) { for (const t of stream.getTracks()) t.stop(); return ''; } // the match ended while the phone was asking
+      const src = A.createMediaStreamSource(stream), node = A.createScriptProcessor(2048, 1, 1), hush = A.createGain(), st = { p: 0, i: 0 }; let buf = new Float32Array(SIZE), n = 0, pos = 0, sum = 0, cnt = 0, open = 0; hush.gain.value = 0;
       node.onaudioprocess = (e) => {
         const x = e.inputBuffer.getChannelData(0), k = A.sampleRate / RATE; let p = 0; for (const s of x) p += s * s; if (Math.sqrt(p / x.length) > .011) open = now() + 450; for (const s of x) { sum += s; cnt++; if (++pos >= k) { pos -= k; buf[n++] = sum / cnt; sum = cnt = 0; if (n === SIZE) { n = 0; if (now() < open && window.RIFTLINE) { talk.set(-1, now()); RIFTLINE.say(pack(buf, st)); } } } }
       }; src.connect(node); node.connect(hush); hush.connect(A.destination); mic = { stream, src, node }; return '';

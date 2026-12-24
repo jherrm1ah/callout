@@ -14,7 +14,7 @@
   const sum = (s) => { const t = JSON.stringify(s); let a = 5381, b = 52711; for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = (a * 33 ^ c) >>> 0; b = (b * 31 + c) >>> 0; } return a.toString(36) + b.toString(36) + t.length; };
   const note = (rev, sm) => { sy = { rev, sum: sm, at: Date.now() }; save('rift-sync', JSON.stringify(sy)); };
   async function call(path, body, c) {
-    let r; try { r = await fetch(`${BASE}api/account${path}`, body === undefined ? {} : { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, c ? { Authorization: 'Bearer ' + c } : {}), body: JSON.stringify(body), keepalive: document.hidden }); } catch (e) { throw Object.assign(new Error('No internet right now'), { net: true }); }
+    const text = body === undefined ? '' : JSON.stringify(body); let r; try { r = await fetch(`${BASE}api/account${path}`, body === undefined ? {} : { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, c ? { Authorization: 'Bearer ' + c } : {}), body: text, keepalive: document.hidden && text.length < 20000 }); } catch (e) { throw Object.assign(new Error('No internet right now'), { net: true }); }
     const j = await r.json().catch(() => null); if (!r.ok || !j) throw Object.assign(new Error((j && j.error) || 'The server is not answering'), { s: r.status }); return j;
   }
   /** Is saving online switched on at the server? */

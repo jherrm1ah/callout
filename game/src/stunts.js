@@ -19,7 +19,7 @@
     5: [{ k: 'jump', u: .336, o: 7.4, w: 2.8 }, { k: 'train', u: .5218 }],
   };
   const sites = () => window.MAPTH ? MAPTH.sites || SITES[map()] || [] : [];
-  const trainOn = () => !!(window.MODES && MODES.on && MODES.on.train), map = () => Math.max(0, MAPS.indexOf(window.MAPTH));
+  const trainOn = () => !!(window.MODES && MODES.on && MODES.on.train), map = () => MAPS.indexOf(window.MAPTH); // -1: a road or an island of its own, which has only the stunts it brings along
   const off = () => garage || (window.arena && arena.on) || (window.MODES && MODES.on && /^(drag|highway|police)$/.test(MODES.on.id));
 
   let W = null, key = '';                                                  // what is built: {root, list, cars}
@@ -115,16 +115,16 @@
     const nm = pic(512, 64, (g) => { g.fillStyle = '#11141c'; g.fillRect(0, 0, 512, 64); g.fillStyle = s.look === 'neon' ? '#ffb08a' : '#fff'; g.font = '900 44px sans-serif'; g.textAlign = 'center'; g.fillText(name, 256, 48, 490); }), a = at(s.i), t = new X.Mesh(new X.PlaneGeometry(10, 1.25), new X.MeshBasicMaterial({ map: nm, toneMapped: false })); t.position.copy(spot(s.i - .15 / metre(), 0, 9.1)); t.rotation.y = Math.atan2(a.dx, a.dz) + Math.PI; root.add(t);
     // Out in the open the mountain, or the city, goes over the top.
     const hill = s.look === 'alp' ? window.VALLEY : s.look === 'coast' ? window.COAST : null, ov = hill ? [[-22, 11.6], [-16, 12.4], [-12.5, 12.3], [0, 13], [12.5, 12.3], [16, 12.4], [22, 11.6]] : [[-w - 2.4, -.3], [-w - 2.4, 9.8], [0, 9.9], [w + 2.4, 9.8], [w + 2.4, -.3]];
-    root.add(sheet(s.i, n, (k) => ov.map(([o, y], j) => [o, y + (s.look === 'neon' ? 0 : Math.sin(k * 2.3 + j * 1.7) * .5), .6 + (L - 1.2) * k / n]), hill ? hill.skin() : std({ color: 0x2a2c38, flatShading: true }), hill ? () => [0, 0] : null));
+    root.add(sheet(s.i, n, (k) => ov.map(([o, y], j) => [o, y + (s.look === 'neon' ? 0 : Math.sin(k * 2.3 + j * 1.7) * .5), .6 + (L - 1.2) * k / n]), hill && hill.skin() || std({ color: hill ? 0x6d6a62 : 0x2a2c38, flatShading: true }), hill ? () => [0, 0] : null));
   }
   function build() {
-    if (W) { S.remove(W.root); const seen = new Set(); W.root.traverse((o) => { if (!o.isMesh) return; o.geometry.dispose(); if (!seen.has(o.material)) { seen.add(o.material); for (const t of [o.material.map, o.material.emissiveMap]) if (t) t.dispose(); o.material.dispose(); } }); }
+    if (W) { S.remove(W.root); const seen = new Set(); W.root.traverse((o) => { if (!o.isMesh) return; o.geometry.dispose(); if (o.material && !seen.has(o.material)) { seen.add(o.material); for (const t of [o.material.map, o.material.emissiveMap]) if (t) t.dispose(); o.material.dispose(); } }); }
     W = { root: new X.Group(), list: [], cars: [], blink: [], glow: [], spin: [], ring: null, steel: std({ color: 0xc8ccd0, metalness: .8, roughness: .4 }) }; const t = trainOn();
     for (const q of sites()) { const s = Object.assign({}, q); if (s.k === 'train' || s.train && t) { if (!t) continue; s.k = 'train'; } W.list.push(s); (s.k === 'jump' ? addJump : s.k === 'train' ? addTrain : s.k === 'loop' ? addLoop : s.k === 'sky' ? addSky : addTunnel)(W.root, s); }
     // Posts and rails standing where a road crosses would show through; everything here is one group, so a map change takes it all.
     S.add(W.root); if (window.envScale) envScale(W.root); if (typeof track !== 'undefined') track = null;
   }
-  const want = () => (window.MAPTH && MAPTH.sites ? MAPTH.n : map()) + (trainOn() ? 't' : '') + len.toFixed(1);
+  const want = () => (window.MAPTH && (MAPTH.sites || map() < 0) ? MAPTH.n : map()) + (trainOn() ? 't' : '') + len.toFixed(1);
   const lm0 = loadMap; window.loadMap = function (i) { const r = lm0.apply(this, arguments); key = want(); build(); return r; };
   const clear = () => { bots.forEach((b) => { b.wreck = null; }); ALL.forEach((b) => { b.wreck = null; }); Object.assign(me, { wreck: null, H: 0, vy: 0, air: false, t: 0, pitch: 0, loop: null, sky: null, skip: null, on: null, from: null, spin: null, roll: 0, yaw: 0, sq: 0, sv: 0, gr: null, wt: 0, up: 0, lap: 0 }); me.told.clear(); droop(0); cam.up.set(0, 1, 0); };
   const reset0 = reset; reset = function () { const r = reset0.apply(this, arguments); clear(); if (key !== want()) { key = want(); build(); } return r; };

@@ -62,10 +62,12 @@
   function leave(broken) {
     if (!G) return; const g = G, b = g.back, me = g.me; const early = !g.paid && broken !== true && me.state !== 'truck' && !g.sim.over; if (early) { if (me.state === 'live' || me.state === 'down') REP.leave(); g.sim.leave(g.id); settle(true); } else if (g.net && !g.sim.over && me.state !== 'out') g.sim.leave(g.id); if (LN) LN.leave(); REP.drop();
     H.cover('Back to the garage'); H.show(null); H.result(null); run = false; $('m').classList.remove('pz'); $('m').style.display = 'none';
+    // Each step by itself: whatever goes wrong in one of them, the player ends up in the garage and not in front of a black screen.
+    const go = (f) => { try { f(); } catch (e) { console.warn('riftfall out', e); } };
     setTimeout(() => {
-      for (const s of g.slots) drop(s); GU.remove(car); if (window.CRASH) CRASH.repair(); g.sys.clear(); if (g.wave) g.wave.clear(); S.remove(g.root); g.ship.dispose(); g.root.traverse((o) => { if (o.isMesh || o.isInstancedMesh) { o.geometry.dispose(); } }); for (const q of GRANDPRIX.cars) { q.g.visible = false; S.remove(q.g); } for (const q of ALL) { q.g.rotation.set(0, 0, 0); q.v = 0; }
-      G = null; K.fire = false; cam.up.set(0, 1, 0); car.visible = true; car.rotation.set(0, 0, 0); document.body.classList.remove('arena-on', 'arena-tch'); wx = b.wx; assist = b.assist; v = kick = 0; vb.style.display = ''; for (const e of [hud, map2, board2]) e.style.visibility = ''; bots.splice(0, bots.length, ...b.bots); duel = b.duel; H.result(null);
-      try { window.loadMap(b.map); } catch (e) { console.warn('riftfall out', e); } MP.drop(); try { tm = b.tm; setTime(); setMode(b.duel); } catch (e) {} S.fog.near = b.near; S.fog.far = b.far; garage = true; lscr = 'home'; tab = 'Studio'; try { show(); ui(); } catch (e) {} H.cover(''); if (g.again) open(); else if (early && REP.note) MODES.toast(REP.note);
+      for (const s of g.slots) go(() => drop(s)); go(() => GU.remove(car)); if (window.CRASH) go(() => CRASH.repair()); if (g.sys) go(() => g.sys.clear()); if (g.wave) go(() => g.wave.clear()); S.remove(g.root); go(() => g.ship.dispose()); go(() => g.root.traverse((o) => { if (o.isMesh || o.isInstancedMesh) { o.geometry.dispose(); } })); for (const q of GRANDPRIX.cars) { q.g.visible = false; S.remove(q.g); } for (const q of ALL) { q.g.rotation.set(0, 0, 0); q.v = 0; }
+      G = null; K.fire = false; cam.up.set(0, 1, 0); car.visible = true; car.rotation.set(0, 0, 0); document.body.classList.remove('arena-on', 'arena-tch'); wx = b.wx; assist = b.assist; v = kick = 0; vb.style.display = ''; for (const e of [hud, map2, board2]) e.style.visibility = ''; bots.splice(0, bots.length, ...b.bots); duel = b.duel; go(() => H.result(null));
+      go(() => window.loadMap(b.map)); go(() => MP.drop()); go(() => { tm = b.tm; setTime(); setMode(b.duel); }); S.fog.near = b.near; S.fog.far = b.far; garage = true; lscr = 'home'; tab = 'Studio'; go(show); go(ui); H.cover(''); if (g.again) open(); else if (broken === true) MODES.toast('The match could not start. Try again.'); else if (early && REP.note) MODES.toast(REP.note);
     }, 40);
   }
   let kick = 0;
