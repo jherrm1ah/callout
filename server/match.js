@@ -17,7 +17,7 @@
 //   nearby {}                    which such rooms are there? Answer: nearby {list}
 //   find {modes, map, arena, v, me}   a match with strangers, in whichever of these modes fills first. me is what shared/fair.js needs to know. Sent again every few seconds while
 //                                waiting, because the search gets wider the longer it takes. go {} when the countdown has run out
-//                                Riftfall ('riftfall' alone, 'riftsquad' in squads of four) is looked for by itself: up to 40 in one lobby, which leaves after 30 to 60 seconds
+//                                Riftfall ('riftfall' alone, 'riftsquad' in squads of four) is looked for by itself: up to 100 in one lobby, which leaves after 30 to 60 seconds
 //                                with whoever is there (shared/fair.js RIFT). The game fills the other places with AI rivals.
 //   r {d}                        Riftfall: from the player whose phone leads the match to everybody, from anybody else to that player only
 //   q {d}                        Riftfall: to one's own squad (a mark on the map, a bit of voice)

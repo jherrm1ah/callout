@@ -1,4 +1,4 @@
-// Riftfall: the open-world battle royale. Forty cars ride out on the carrier, drop where they like, look for weapons and
+// Riftfall: the open-world battle royale. A hundred cars ride out on the carrier, drop where they like, look for weapons and
 // parts, and fight while the zone closes; the last car, or the last squad, wins. The island is shared/riftworld.js, the
 // match and its rules are shared/riftsim.js, real players meet through riftline.js and share a match with shared/riftnet.js, the pictures are
 // riftmap.js and riftcarrier.js, the glass is rifthud.js. This file drives the player's car, puts the others where the
@@ -7,10 +7,12 @@
 (() => {
   if (!window.RIFTSIM || !window.RIFTMAP || !window.RIFTHUD || !window.RIFTCARRIER || !window.GUN || !window.GRANDPRIX || !window.arena || typeof step !== 'function') return;
   const X = THREE, WD = window.RIFTWORLD, SM = window.RIFTSIM, MP = window.RIFTMAP, H = window.RIFTHUD, GU = window.GUN, AR = window.arena, PI = Math.PI, { clamp, mix } = WD, ang = (a) => Math.atan2(Math.sin(a), Math.cos(a)), hyp = Math.hypot;
-  const LN = window.RIFTLINE, MANY = window.FAIRDATA ? FAIRDATA.RIFT.max : 40, SEEN = 420, WRECK = 13, SPEED = 170;
+  const LN = window.RIFTLINE, MANY = window.FAIRDATA ? FAIRDATA.RIFT.max : 100, SEEN = 420, WRECK = 13, SPEED = 170;
   // The rivals the game plays itself, and what each of them drives. Every phone in a match has the same list.
   const RIVALS = ['MERCER b8k', 'BRANDT vanta', 'COLE razor', 'HARLOW mantis', 'ROURKE brute', 'VOSS fiend', 'CALDER razor', 'OKORO kestrel', 'REYES mantis', 'STRAND brute', 'IBARRA vanta', 'HOLT grudge', 'MARLOW anvil', 'FINCH mastodon', 'ASHBY veyronis', 'QUADE fiend', 'SLOANE concept', 'DRAPER b8k', 'WHITLOW kestrel', 'TANNER auron', 'NAKAO b8z', 'VARGA grudge', 'LINDEN concept', 'OSEI anvil', 'PRYCE auron',
-    'SOLVEIG b8v', 'KESSLER fiend', 'ADEYEMI vanta', 'BLACKWOOD grudge', 'CORTEZ b8z', 'DUVAL veyronis', 'EKLUND mastodon', 'FARROW b8v', 'GRANGER brute', 'HADLEY razor', 'IWATA kestrel', 'JARVI anvil', 'KOVAC b8k', 'LOCKE concept', 'MBEKI mantis'].map((e) => e.split(' '));
+    'SOLVEIG b8v', 'KESSLER fiend', 'ADEYEMI vanta', 'BLACKWOOD grudge', 'CORTEZ b8z', 'DUVAL veyronis', 'EKLUND mastodon', 'FARROW b8v', 'GRANGER brute', 'HADLEY razor', 'IWATA kestrel', 'JARVI anvil', 'KOVAC b8k', 'LOCKE concept', 'MBEKI mantis',
+    'ABARA razor', 'ALDRIDGE kestrel', 'ANSARI b8z', 'ARCHER vanta', 'BAPTISTE fiend', 'BECKETT brute', 'BELLAMY mantis', 'BRISCOE anvil', 'CALLOWAY auron', 'CARDEN b8k', 'CASTILLO veyronis', 'CHANDRA concept', 'CRANE razor', 'DALTON grudge', 'DARROW vanta', 'DELACROIX b8v', 'DIALLO mastodon', 'DONOVAN brute', 'EASTON kestrel', 'ELDRIN mantis', 'FALK b8z', 'FENWICK concept', 'FUJITA auron', 'GALLO fiend', 'GARRICK anvil', 'HALE b8k', 'HARGROVE vanta', 'HAWKE razor', 'IDRIS veyronis', 'INGRAM grudge',
+    'JENSEN kestrel', 'KAMARA mantis', 'KESTER b8v', 'KIMURA razor', 'LARKIN brute', 'LENNOX b8z', 'LOWELL concept', 'MADDOX mastodon', 'MALIK auron', 'MERRICK fiend', 'MORROW vanta', 'NILSSON anvil', 'NOVAK b8k', 'OBI kestrel', 'PEMBER grudge', 'PETROV mastodon', 'QUILL mantis', 'RAMOS razor', 'REDFERN brute', 'RIVAS b8v', 'SABLE vanta', 'SATO veyronis', 'SHAW concept', 'STERLING auron', 'SVENSON anvil', 'THORNE fiend', 'TREMAINE b8z', 'UDOKA b8k', 'VANCE grudge', 'WINSLOW kestrel', 'YATES mantis', 'ZHANG razor'].map((e) => e.split(' '));
   const RK = (() => { try { return Object.assign({ pts: 0, games: 0, wins: 0, kos: 0, best: 0 }, JSON.parse(load('apex-rift') || '{}')); } catch (e) { return { pts: 0, games: 0, wins: 0, kos: 0, best: 0 }; } })(), keepRank = () => save('apex-rift', JSON.stringify(RK));
   let G = null, squad = +(load('apex-rift-mode') || 1) === 4 ? 4 : 1, ranked = load('apex-rift-rank') === '1', job = null;                       // job: a lobby that is filling
 
@@ -50,7 +52,7 @@
   // ------------------------------------------------------------------ in and out
   function enter(sim, route, ship, id, net, seed) {
     if (inside) view(); const back = { duel, wx, assist, bots: bots.slice(), near: S.fog.near, far: S.fog.far, map: MODES.mapNow(), tm }; duel = false; wx = 0; assist = false; done = false; for (const k in K) K[k] = false;
-    const root = new X.Group(); root.name = 'riftfall'; const me = sim.by.get(id);
+    const root = new X.Group(); root.name = 'riftfall'; const me = sim.by.get(id); sim.own = id;
     G = { id, net, ranked, feats: SM.feats(seed).map((f) => Object.assign({ v: 0 }, f)), pings: [], sim, route, ship, me, view: me, squad: sim.squad, root, back, hold: true, acc: 0, t: 0, chart: MP.chart(), ride: true, hits: new Map(), loud: new Map(), kx: 0, kz: 0, wet: 0, px: 0, rz: 0, sy: me.y, slots: [], seeT: 0, tickT: 0, look: .5, lift: 0, door: 0, blend: 1, foul: 0, lock: null, lockT: 0, at: 0, over: 0, paid: false, sent: 0, dust: 0, mark: null, kos: () => me.kos, known, sees: (o) => seen(o) };
     window.loadMap(MP.TRACK); hemi.intensity = .62; R.toneMappingExposure = 1.1; S.add(root); root.add(ship.g); bots.splice(0, bots.length, ...ALL.slice(0, 5), ...GRANDPRIX.cars); for (const b of GRANDPRIX.cars) S.add(b.g);
     G.slots = bots.map((b, i) => ({ b, car: idOf(b, names[i]), c: null, rig: null, px: 0, rz: 0, hot: 0, to: null, smoke: 0 })); for (const s of G.slots) { s.b.g.rotation.order = 'YXZ'; s.b.g.visible = false; if (window.CRASH) CRASH.repair(s.b.g); }
@@ -81,7 +83,7 @@
   }
   function mine(dt) {
     if (menu()) for (const k in K) K[k] = false;                                               // nobody at the wheel: the car rolls on by itself
-    const c = G.me, w = G.sim.w; if (c.state === 'truck' || c.state === 'out') { x = G.view.x; y = G.view.y; z = G.view.z; v = 0; steer = 0; RPM += (1000 - RPM) * Math.min(1, dt * 4); return; } if (G.auto) { x = c.x; y = c.y; z = c.z; h = va = c.h; v = c.v; return; }                 // the match drives this car itself (a demo, or a test)
+    const c = G.me, w = G.sim.w; if (c.state === 'truck' || c.state === 'out') { x = G.view.x; y = G.view.y; z = G.view.z; v = 0; steer = 0; RPM += ((G.go ? 7600 : 1100 + Math.max(0, Math.sin(G.t * 1.3)) ** 6 * 2600) - RPM) * Math.min(1, dt * (G.go ? 9 : 4)); return; } if (G.auto) { x = c.x; y = c.y; z = c.z; h = va = c.h; v = c.v; return; }                 // the match drives this car itself (a demo, or a test)
     const live = c.state === 'live' && !G.sim.over, boost = live && K.nitro && nitro > 0 && v > 5 && !c.air; nitro = clamp(nitro + (boost ? -.27 : .05) * dt, 0, 1);
     const gas = live && (K.up || boost), s0 = Math.sin(h), q0 = Math.cos(h), v0 = v; if (!live) K.up = false; drive(dt, boost); v = v0;                              // drive() keeps the gears and the sound of the engine; how fast it goes is up to the match
     const up = c.up, road = c.onRoad ? 1 : 0, top = G.sim.speedOf(c) * (boost ? 1.2 : 1), grip = 1.05 * c.K.grip * (road ? 1 : .88 + .04 * up.tyres); let a = 0;
@@ -100,7 +102,7 @@
       const into = -(Math.sin(va) * nx + Math.cos(va) * nz) * v; if (into < 1.5) return; const side = (nx * Math.cos(va) - nz * Math.sin(va)) > 0 ? 1 : -1; v -= Math.sign(v) * into * (into > 7 ? 1 : .7); h = ang2(h, side * Math.min(.07, into * .005)); va = ang2(va, side * Math.min(.1, into * .008)); if (into < 4 || G.t - G.foul < .25) return; G.foul = G.t;
       const x1 = nx1 - nx * 1.4, z1 = nz1 - nz * 1.4; shake = Math.max(shake, Math.min(.7, into * .02)); GU.own(into > 14 ? 'slam' : 'thud', Math.min(.9, into / 22)); if (window.CRASH) { CRASH.fx(x1, c.y + .6, z1, nx, nz, clamp(into / 32, .12, 1), 0, 0, 0x8d9096); if (into > 9) CRASH.dentAt(car, wheels, c.x, c.z, h, { x: x1, z: z1 }, nx, nz, clamp(into / 34, .27, 1)); } if (into > 13) G.sim.hurt(G.id, (into - 13) * .55, null, 'crash');
     }); nx1 = p[0]; nz1 = p[1]; if (!G.sim.truck.gone || G.door > 0) [nx1, nz1] = hull(nx1, nz1, c);
-    if (live) feat(dt, sp, road, boost, slip); const was = c.air, fly = c.fly || 0, fl = WD.floor(w, nx1, nz1, c.y).y, hit = SM.settle(c, fl, dt); if (hit && live && fly > .1) { did('air', fly, true); if (fly > .5) did('jump', 1); } if (hit > 3.5) { shake = Math.max(shake, Math.min(.6, hit * .035)); pv += hit * .03; GU.own(hit > 9 ? 'slam' : 'thud', Math.min(.8, hit / 14)); v *= 1 - Math.min(.16, hit * .008); for (let i = 0; i < 8; i++) dust(c, 1.2, 1); if (hit > 17) G.sim.hurt(G.id, (hit - 17) * 2.2, null, 'crash'); }
+    if (live) feat(dt, sp, road, boost, slip); const was = c.air, fly = c.fly || 0, fl = WD.floor(w, nx1, nz1, c.y).y, hit = SM.settle(c, fl, dt); if (hit && live && fly > .1) { did('air', fly, true); if (fly > .5) did('jump', 1); } if (hit > 3.5) { shake = Math.max(shake, Math.min(.6, hit * .035)); pv += hit * .03; GU.own(hit > 9 ? 'slam' : 'thud', Math.min(.8, hit / 14)); v *= 1 - Math.min(.16, hit * .008); for (let i = 0; i < 8; i++) dust(c, 1.2, 1); const drop1 = G.sim.t - (c.at || 0) < 4; if (drop1 && !G.landed) { G.landed = true; shake = .75; GU.own('slam', .9); for (let i = 0; i < 26; i++) dust(c, 2, 2.4); for (let i = 0; i < 12; i++) G.sys.spark(c.x + Math.random() * 2.4 - 1.2, c.y + .2, c.z + Math.random() * 2.4 - 1.2, 1.6); } if (hit > 17 && !drop1) G.sim.hurt(G.id, (hit - 17) * 2.2, null, 'crash'); }
     if (c.y < -1.3) { G.wet += dt; v *= Math.exp(-2.4 * dt); if (G.wet > 1.5) { G.wet = 0; const r = G.sim.rescue(G.id); if (r) { nx1 = r.x; nz1 = r.z; v = 0; G.kx = G.kz = 0; G.blend = .6; H.msg('OUT OF THE WATER', 'That cost you some armour', '#ff7a6a'); } } } else G.wet = 0;
     G.sim.move(G.id, nx1, c.y, nz1, h, v, c.air); x = c.x; z = c.z; y = c.y; if (slide > .12 && sp > 8 && road && !c.air) try { mark(); } catch (e) {} if (!road && !c.air && sp > 7 && Math.random() < dt * (14 + sp * .7)) dust(c, 1);
   }
@@ -148,7 +150,7 @@
   function hear(e) {
     const M = G.sim, me = G.me, by = M.by, c = e.id != null ? by.get(e.id) : null, mineE = c === me; switch (e.t) {
       case 'open': GU.own('servo', .8); setTimeout(() => G && GU.own('hall', .5), 500); H.msg('THE DOORS ARE OPEN', 'Deploy where you like', '#fff', 2600); break;
-      case 'deploy': if (mineE) { if (!G.began) { G.began = true; REP.start(); } x = c.x; z = c.z; h = va = c.h; v = c.v; G.px = -.2; G.kx = G.kz = 0; G.blend = 1; nitro = 1; G.rig.up = -.5; GU.own('slam', .5); setTimeout(() => G && GU.deploy(), 700); H.msg('GO', WD.placeAt(c.x, c.z) ? WD.placeAt(c.x, c.z).n : 'Find a weapon', '#fff', 1600); } else if (near(c, 90)) { GU.own('thud', .35); } break;
+      case 'deploy': if (mineE) { if (!G.began) { G.began = true; REP.start(); } x = c.x; z = c.z; h = va = c.h; v = c.v; G.px = -.2; G.kx = G.kz = 0; G.go = null; G.tk = stunt(c, STUNTS[Math.random() * STUNTS.length | 0]); G.blend = 0; nitro = 1; G.rig.up = -.5; GU.own('slam', .5); GU.own('rocket', .6); shake = .35; setTimeout(() => G && GU.deploy(), 700); H.msg('GO', WD.placeAt(c.x, c.z) ? WD.placeAt(c.x, c.z).n : 'Find a weapon', '#fff', 1600); } else { if (near(c, 200)) c.tk = stunt(c, STUNTS[(c.i * 7 + 3) % 4]); if (near(c, 90)) GU.own('thud', .35); } break;
       case 'gone': break;
       case 'zone': if (e.k === 'soon') { const p = WD.placeAt(M.zone.nx, M.zone.nz); H.msg(e.i ? 'NEW ZONE' : 'THE ZONE IS SET', p ? `Around ${p.n}` : 'White ring on the map', '#fff', 2400); } else { H.msg('THE ZONE IS CLOSING', 'Stay inside the wall', '#ff6a5a', 2400); GU.own('hall', .7, .7); } break;
       case 'drop': H.feed('Supply drop on the way'); H.msg('SUPPLY DROP', 'The red box on the map. Best weapons, and everyone sees it', '#fff', 2600); break;
@@ -208,15 +210,15 @@
     let d = 20; while (d < 220 && !WD.blocked(M.w, c.x, c.y + 2, c.z, c.x + Math.sin(L) * (d + 20), c.y + 3, c.z + Math.cos(L) * (d + 20))) d += 20; M.order(G.id, k || 'go', c.x + Math.sin(L) * d, c.z + Math.cos(L) * d);
   }
   async function voice() { if (!window.RIFTVOICE || !G) return; const why = await RIFTVOICE.toggle(); if (G) H.msg(why ? 'NO MICROPHONE' : RIFTVOICE.on ? 'MICROPHONE ON' : 'MICROPHONE OFF', why || (RIFTVOICE.on ? 'Your squad can hear you' : ''), why ? '#ff7a6a' : '#fff', 1800); }
-  function press(k) { if (!G || !run || G.hold || menu()) return; const me = G.me; if (k === 'deploy') G.sim.deploy(G.id); else if (me.state !== 'live') return; else if (k === 'power') { if (!G.sim.power(G.id) && me.cd > 0) GU.own('empty', .4); } else if (k === 'kit') { if (!G.sim.kit(G.id)) GU.own('empty', .4); } }
+  function press(k) { if (!G || !run || G.hold || menu()) return; const me = G.me; if (k === 'deploy') { const T = G.sim.truck; if (me.state === 'truck' && T.open && !T.gone && !G.go) { G.go = { t: 0 }; GU.own('clamp', .9); GU.own('servo', .8); } } else if (me.state !== 'live') return; else if (k === 'power') { if (!G.sim.power(G.id) && me.cd > 0) GU.own('empty', .4); } else if (k === 'kit') { if (!G.sim.kit(G.id)) GU.own('empty', .4); } }
   addEventListener('keydown', (e) => { if (!G || e.repeat || !run || menu()) return; const k = e.key.toLowerCase(), t = G.me.state === 'truck'; if (t && (k === 'f' || k === 'enter')) press('deploy'); else if (k === 'e') press('power'); else if (k === 'r') press('kit'); else if (k === 'm') H.map(!H.mapOn); else if (k === 'g') ping(); else if (k === 'v' && LN && LN.others && G.squad > 1) voice(); else if (G.view !== G.me && k === 'arrowright') watch(1); else if (G.view !== G.me && k === 'arrowleft') watch(-1); });
   let grab = null; R.domElement.addEventListener('pointerdown', (e) => { if (G && (G.me.state === 'truck' || G.view !== G.me)) grab = e.clientX; }); addEventListener('pointermove', (e) => { if (grab == null || !G) return; G.look -= (e.clientX - grab) * .006; grab = e.clientX; }); addEventListener('pointerup', () => { grab = null; });
 
   // ------------------------------------------------------------------ putting everything where it is
   function drop(s) { if (s.rig) { GU.remove(s.b.g); s.rig = null; } if (s.c && window.CRASH && CRASH.bent.has(s.b.g)) CRASH.repair(s.b.g); s.c = null; s.b.g.visible = false; }
-  /** Fifteen models for thirty-nine rivals: the nearest get one, each their own car as long as it is free. */
+  /** Fifteen models for ninety-nine rivals: the nearest get one, each their own car as long as it is free. */
   function assign(all) {
-    const f = G.view, M = G.sim, want = M.cars.filter((c) => c !== G.me && (c.state !== 'out' || M.t - c.out < WRECK)).map((c) => [c, hyp(c.x - f.x, c.z - f.z)]).filter((e) => e[1] < SEEN).sort((a, b) => a[1] - b[1]).slice(0, G.slots.length).map((e) => e[0]);
+    const f = G.view, M = G.sim, want = M.cars.filter((c) => c !== G.me && (c.state !== 'truck' || SM.seatOf(c.i, M.cars.length, G.id)[2] < 5) && (c.state !== 'out' || M.t - c.out < WRECK)).map((c) => [c, hyp(c.x - f.x, c.z - f.z)]).filter((e) => e[1] < SEEN).sort((a, b) => a[1] - b[1]).slice(0, G.slots.length).map((e) => e[0]);
     for (const s of G.slots) if (s.c && !want.includes(s.c)) drop(s); let n = all ? 99 : 2; for (const c of want) { if (n <= 0) break; if (G.slots.some((s) => s.c === c)) continue; const s = G.slots.find((q) => !q.c && q.car === c.car) || G.slots.find((q) => !q.c && !M.cars.some((o) => o !== c && o.car === q.car && o.state !== 'out' && !slotOf(o))) || G.slots.find((q) => !q.c); if (!s) break; s.c = c; s.px = s.rz = 0; s.hot = 0; s.rig = GU.fit(s.b.g, s.car, null, c.weapon); n--; }
   }
   const P0 = new X.Vector3(), aim3 = new X.Vector3(), eye3 = new X.Vector3(), eye4 = new X.Vector3();       // eye4: where our camera was last
@@ -226,16 +228,26 @@
     const seen0 = G.hold || G.door > .02;       // nobody sees the cars behind closed doors, so nobody draws them
     for (const s of G.slots) {
       const c = s.c, g = s.b.g; if (!c) { g.visible = false; s.b.v = 0; continue; } const d = hyp(c.x - eye4.x, c.z - eye4.z); g.visible = d < SEEN || c === G.view; s.b.v = c.state === 'truck' ? 0 : c.v;
-      if (c.state === 'truck') { seat(c, g); g.visible = seen0 && (G.hold || inSight(c)); continue; } if (d < 170) lie(s, c, dt); else { s.px *= .9; s.rz *= .9; } g.position.set(c.x, c.y + .02, c.z); g.rotation.set(s.px, c.h, s.rz);
+      if (c.state === 'truck') { seat(c, g); g.visible = SM.seatOf(c.i, M.cars.length, G.id)[2] < 5 && (seen0 || inBay()); continue; } if (d < 170) lie(s, c, dt); else { s.px *= .9; s.rz *= .9; } g.position.set(c.x, c.y + .02, c.z); g.rotation.set(s.px, c.h, s.rz); if (c.tk && !trick(c.tk, g, dt)) c.tk = null;
       for (const w of s.b.ws || []) w.rotation.x += c.v * dt / (w.userData.r || .36); if (s.rig && s.rig.arm.id !== c.weapon && c.state !== 'out') { GU.remove(g); s.rig = GU.fit(g, s.car, null, c.weapon); }
       if (s.rig) { s.hot -= dt; const o = s.to; let yaw = 0, pit = 0; if (s.hot > 0 && o) { yaw = ang(Math.atan2(o.x - c.x, o.z - c.z) - c.h); pit = s.rig.pitch; } GU.aim(s.rig, yaw, pit, dt, s.hot > .3); s.rig.cd -= dt; }
       if (d < 150) { if (!c.onRoad && c.v > 9 && !c.air && Math.random() < dt * 11) dust(c, 1); wear2(c, dt); }
     }
-    const m = G.me; car.visible = m.state !== 'truck' || seen0; if (m.state === 'truck') { seat(m, car); window._cy = T.h; } else if (m.state !== 'out') { lie(G, m, dt, h); car.position.set(m.x, m.y + .02, m.z); car.rotation.set(G.px, h, G.rz); wear2(m, dt); } else car.position.set(G.view.x, G.view.y - 40, G.view.z);
+    const m = G.me; car.visible = m.state !== 'truck' || seen0 || inBay(); if (m.state === 'truck') { seat(m, car); window._cy = T.h; } else if (m.state !== 'out') { lie(G, m, dt, h); car.position.set(m.x, m.y + .02, m.z); car.rotation.set(G.px, h, G.rz); if (G.tk) { if (trick(G.tk, car, dt)) { if (Math.random() < dt * 40) G.sys.puff('smoke', m.x - Math.sin(h) * 1.6, m.y + .5, m.z - Math.cos(h) * 1.6, 0, .4, 0, .5, 2.2, .8); } else G.tk = null; } wear2(m, dt); } else car.position.set(G.view.x, G.view.y - 40, G.view.z);
   }
-  /** Through the open side you see the two outer rows; the two behind them show once a gap opens. */
-  function inSight(c) { const L = G.sim.cars, r = c.i - c.i % 4; return c === G.view || c.i < 20 && (c.i % 4 % 2 === 1 || [1, 3].some((k) => L[r + k] && L[r + k].state !== 'truck')); }
-  function seat(c, g) { const [o, u] = SM.seatOf(c.i, G.sim.cars.length), T = G.ship.g; P0.set(o, SM.DECK, u).applyMatrix4(T.matrixWorld); g.position.copy(P0); g.rotation.set(T.rotation.x, T.rotation.y, 0); }
+  function seat(c, g) { let [o, u] = SM.seatOf(c.i, G.sim.cars.length, G.id), a = 0; const T = G.ship.g; if (c === G.me && G.go) { const t = clamp(G.go.t / OUT, 0, 1), k = t * t * (3 - 2 * t); o = mix(o, -8.2, k * k); u = mix(u, -2, k); a = -.42 * k - Math.sin(k * PI) * .5; } P0.set(o, SM.DECK, u).applyMatrix4(T.matrixWorld); g.position.copy(P0); g.rotation.set(T.rotation.x, T.rotation.y + a, a * .16); }
+
+  // ------------------------------------------------------------------ the drop
+  // Deploy: the clamps let go, the car slides sideways out of the door (OUT seconds), and does a stunt in the air before it lands.
+  const OUT = .62, STUNTS = ['roll', 'spin', 'flip', 'twist'], ease = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }, up0 = new X.Vector3();
+  /** How long a car that jumps now stays in the air. */
+  function airtime(c) { const f = ground(c.x + Math.sin(c.h) * c.v, c.z + Math.cos(c.h) * c.v, c.y + 1), d = Math.max(0, c.y - f); return (c.vy + Math.sqrt(Math.max(0, c.vy * c.vy + 28 * d))) / 14; }
+  const stunt = (c, k) => ({ c, t: 0, T: Math.max(.7, airtime(c)), k, s: c.i % 2 ? 1 : -1 });
+  /** Turns a car over while it is in the air, about its middle. Done well before the wheels touch down. */
+  function trick(q, g, dt) {
+    q.t += dt; const t = q.t / (q.T * .86); if (t >= 1 || !q.c.air && q.t > .2 || q.c.state !== 'live') return false; const a = ease(t) * PI * 2; up0.set(0, .62, 0).applyQuaternion(g.quaternion); g.position.add(up0);
+    if (q.k === 'spin') g.rotateY(a * q.s); else if (q.k === 'flip') g.rotateX(-a); else if (q.k === 'twist') { g.rotateY(Math.sin(t * PI) * .5 * q.s); g.rotateZ(a * q.s); } else g.rotateZ(a * q.s); up0.set(0, .62, 0).applyQuaternion(g.quaternion); g.position.sub(up0); return true;
+  }
   /** What a hurt car looks like: smoke, then more of it, then fire. A shield shows as a glow of sparks. */
   function wear2(c, dt) {
     const k = c.state === 'out' ? 0 : c.state === 'down' ? .08 : c.hp / c.max; if (c.state === 'out' && G.sim.t - c.out > WRECK - 2) return; const s = Math.sin(c.h), q = Math.cos(c.h); if (k < .6 && Math.random() < dt * (4 + (0.6 - k) * 26)) G.sys.puff('smoke', c.x + s * 1.1 + Math.random() - .5, c.y + .95, c.z + q * 1.1 + Math.random() - .5, s * c.v * .5, 1.9, q * c.v * .5, .4, 1.9 + (1 - k), .9); if (k < .28 && Math.random() < dt * (c.state === 'out' ? 22 : 11)) G.sys.puff('fire', c.x + s * 1.2 + (Math.random() - .5) * .9, c.y + .85, c.z + q * 1.2 + (Math.random() - .5) * .9, s * c.v * .8, 1.6, q * c.v * .8, .32, .95, .32);
@@ -248,16 +260,26 @@
   function falling() { const b = G.sim.falls.find((q) => q.fall > 0), g = G.chute; g.visible = !!b; if (!b) return; const u = b.fall; g.position.set(b.x + Math.sin(u * .6) * u * .5, b.y + 1 + u * 9, b.z + Math.cos(u * .5) * u * .4); g.rotation.set(Math.sin(u * 1.1) * .07, u * .25, Math.cos(u) * .07); if (Math.random() < .2) G.sys.puff('smoke', b.x, b.y + .4, b.z, 0, 4, 0, .8, 3.4, 1.6); }
 
   // ------------------------------------------------------------------ the camera
+  /** Is the camera in the bay, next to our own car? The first moments show the carrier from outside. */
+  const inBay = () => !!G && G.view === G.me && G.me.state === 'truck' && !G.go && G.t > FROM, FROM = 2.4;
+  /** Beside the car as it leaves the door, then round to its back: k runs from 0 to 1. Mixes into the ordinary camera at the end. */
+  function dropCam(c, g, h1, k) {
+    const e = ease(k), a = h1 - mix(.95, PI, e), r = mix(6.7, 7, e), px = g.position.x, py = g.position.y, pz = g.position.z, m = ease((k - .72) / .28); let X1 = px + Math.sin(a) * r, Y1 = c.y + mix(.7, 2.45, e), Z1 = pz + Math.cos(a) * r; const f = WD.floor(G.sim.w, X1, Z1, c.y + 1).y + .6; if (Y1 < f) Y1 = f;
+    if (m > 0) { eye3.set(mix(X1, eye3.x, m), mix(Y1, eye3.y, m), mix(Z1, eye3.z, m)); aim3.set(mix(px, aim3.x, m), mix(py + .6, aim3.y, m), mix(pz, aim3.z, m)); } else { eye3.set(X1, Y1, Z1); aim3.set(px, py + .6, pz); }
+  }
   function camera(dt) {
-    const c = G.view, own = c === G.me, T = G.sim.truck; G.blend = Math.max(0, G.blend - dt * .8); let fov = 60, tight = 1 - Math.exp(-(G.blend > 0 ? 3 + 20 * (1 - G.blend) : 26) * dt);
-    if (c.state === 'truck') { const a = T.h + PI + G.look + Math.sin(G.t * .11) * .1, d = 47; eye3.set(T.x + Math.sin(a) * d, T.y + 15.5 + Math.sin(G.t * .17) * 1.5, T.z + Math.cos(a) * d); const f = Math.max(G.sim.w.height(eye3.x, eye3.z), T.y - 4) + 2.5; if (eye3.y < f) eye3.y = f; aim3.set(T.x + Math.sin(T.h) * 7, T.y + 4.5, T.z + Math.cos(T.h) * 7); fov = 58; }
+    const c = G.view, own = c === G.me, T = G.sim.truck; G.blend = Math.max(0, G.blend - dt * .8); let fov = 60, tight = 1 - Math.exp(-(G.blend > 0 ? 3 + 20 * (1 - G.blend) : 26) * dt), cut = false; const inn = inBay(); if (inn !== G.inn) { G.inn = inn; cut = true; }
+    if (inn) {
+      const M4 = G.ship.g.matrixWorld, [o, u] = SM.seatOf(c.i, G.sim.cars.length, G.id), a = 2.72 + (G.look - .5), r = 5.3, n = G.t; eye3.set(clamp(o + Math.sin(a) * r, -4.4, 3.9), 5.05 + Math.sin(n * 2.3) * .03, u + Math.cos(a) * r).applyMatrix4(M4); aim3.set(o - .15, 3.35, u + .8).applyMatrix4(M4); shake = Math.max(shake, .03); fov = 64; cut = true;
+    } else if (c === G.me && G.go) { dropCam(c, car, T.h + car.rotation.y - G.ship.g.rotation.y, .28 * clamp(G.go.t / OUT, 0, 1)); fov = 64; cut = true; }
+    else if (c.state === 'truck') { const a = T.h + PI + G.look + Math.sin(G.t * .11) * .1, d = 47; eye3.set(T.x + Math.sin(a) * d, T.y + 15.5 + Math.sin(G.t * .17) * 1.5, T.z + Math.cos(a) * d); const f = Math.max(G.sim.w.height(eye3.x, eye3.z), T.y - 4) + 2.5; if (eye3.y < f) eye3.y = f; aim3.set(T.x + Math.sin(T.h) * 7, T.y + 4.5, T.z + Math.cos(T.h) * 7); fov = 58; }
     else {
       const px = c.x, pz = c.z, c0 = own && c.state !== 'out' ? va + ang(h - va) * .3 : c.h; if (first || window._cy == null) window._cy = c0; else window._cy += ang(c0 - window._cy) * (1 - Math.exp(-(own ? 6.5 : 4) * dt)); const orbit = G.over && G.res && G.res.won || !own || c.state === 'out', cy = window._cy + (orbit ? G.over ? G.over * .35 : G.look - .5 : 0), s = Math.sin(cy), q = Math.cos(cy); G.sy = Math.abs(G.sy - c.y) > 9 ? c.y : G.sy + (c.y - G.sy) * (1 - Math.exp(-(c.air ? 9 : 17) * dt)); if (first) { G.sy = c.y; first = false; }
       let bk = 6.9 + Math.min(80, Math.abs(c.v)) * .018, up = 2.45; if (c.state === 'out') { bk = 11; up = 5; } const A = WD.ahead(G.sim.w, px, pz, c.y + 1.3, -s, -q, bk + .7, .25); if (A && A.s.k !== 'tree' && A.s.k !== 'post') bk = Math.max(2.6, A.t * (bk + .7) - .6); eye3.set(px - s * bk, G.sy + up, pz - q * bk); const f = WD.floor(G.sim.w, eye3.x, eye3.z, G.sy + 1).y + .75; if (eye3.y < f) eye3.y = f;
       aim3.set(px + s * 7, G.sy + 1.25 - clamp(own ? G.px : 0, -.3, .3) * 4, pz + q * 7); fov = 60 + Math.min(80, Math.abs(c.v)) * .2 + (own && K.nitro && nitro > 0 && v > 5 ? 7 : 0);
     }
     if (c.state === 'live' && !T.gone && hyp(eye4.x - T.x, eye4.z - T.z) < 70) { const s = Math.sin(T.h), q = Math.cos(T.h), out = (e, m) => { const dx = e.x - T.x, dz = e.z - T.z, u = dx * s + dz * q, o = dx * q - dz * s, side = (c.x - T.x) * q - (c.z - T.z) * s < 0 ? -1 : 1; if (Math.abs(u) < 43 && Math.abs(o) < m && e.y < T.y + 14) { e.x += q * (side * m - o); e.z -= s * (side * m - o); e.y = Math.max(e.y, T.y + 4.2); } }; out(eye3, 15); }
-    if (dt >= 1 || !G.cam) { eye4.copy(eye3); G.cam = aim3.clone(); } else { eye4.lerp(eye3, tight); G.cam.lerp(aim3, G.blend > 0 ? tight : 1); }
+    if (own && G.tk && c.state === 'live') { dropCam(c, car, h, .28 + .72 * clamp(G.tk.t / (G.tk.T * .86), 0, 1)); fov = 66; cut = true; } if (dt >= 1 || !G.cam || cut) { eye4.copy(eye3); G.cam = aim3.clone(); } else { eye4.lerp(eye3, tight); G.cam.lerp(aim3, G.blend > 0 ? tight : 1); }
     cam.up.set(0, 1, 0); cam.position.copy(eye4); const n = performance.now() * .001, k = shake + (own && c.state === 'live' ? Math.max(0, Math.abs(v) - 38) * .0011 + (c.onRoad || c.air ? 0 : Math.min(40, Math.abs(v)) * .0007) : 0); cam.position.x += (Math.sin(n * 31.7) + .6 * Math.sin(n * 19.3 + 1.3)) * k * .32; cam.position.y += (Math.sin(n * 37.9 + 2.1) + .5 * Math.sin(n * 23.3)) * k * .3; cam.lookAt(G.cam); cam.fov += (fov - cam.fov) * Math.min(1, dt * 5); cam.near = .1; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
     sky.position.copy(cam.position); const fx = c.state === 'truck' ? T.x - Math.cos(T.h) * 5 : c.x, fz = c.state === 'truck' ? T.z + Math.sin(T.h) * 5 : c.z, fy = c.y; sun.position.set(fx - 21, fy + 12, fz + 19); sun.target.position.set(fx, fy, fz);
   }
@@ -287,7 +309,7 @@
   function frame(dt) {
     if (G.late > 0) { catchUp(); if (!G || G.late > 0) return; }
     const on = run && !G.hold, M = G.sim; dt = Math.min(dt, .1); if (on) {
-      G.t += dt; let left = G.acc; G.acc = 0; while (left > 1e-4 && !M.over) { const d = Math.min(left, .05); M.tick(d); left -= d; } for (const e of M.drain()) try { hear(e); } catch (q) { if (!G.err) { G.err = q; console.warn('riftfall event', e.t, q); } } if (!G) return; if (M.truck.gone) G.ride = false; if (M.over && !G.over) over(M.winner); if (G.fresh && G.net && !G.net.stale) { G.fresh = false; x = G.me.x; y = G.me.y; z = G.me.z; h = va = G.me.h; v = G.me.v; G.kx = G.kz = 0; assign(true); } if (G.over) G.over += dt;
+      G.t += dt; if (G.go) { G.go.t += dt; if (G.me.state !== 'truck') G.go = null; else if (G.go.t >= OUT && G.t - (G.asked || -9) > .4) { G.asked = G.t; if (!G.sim.deploy(G.id)) G.go = null; } } let left = G.acc; G.acc = 0; while (left > 1e-4 && !M.over) { const d = Math.min(left, .05); M.tick(d); left -= d; } for (const e of M.drain()) try { hear(e); } catch (q) { if (!G.err) { G.err = q; console.warn('riftfall event', e.t, q); } } if (!G) return; if (M.truck.gone) G.ride = false; if (M.over && !G.over) over(M.winner); if (G.fresh && G.net && !G.net.stale) { G.fresh = false; x = G.me.x; y = G.me.y; z = G.me.z; h = va = G.me.h; v = G.me.v; G.kx = G.kz = 0; assign(true); } if (G.over) G.over += dt;
       G.seeT -= dt; if (G.seeT <= 0) { G.seeT = .3; assign(false); } place(dt); guns(dt); G.sys.tick(dt, meets, boom); if (G.wave) G.wave.tick(dt); falling();
       if (G.later && (G.later.t -= dt) <= 0) { const o = G.later.to; G.later = null; if (G.view.state === 'out') { if (o && o.state !== 'out') { G.view = o; G.blend = 1; seenAt.clear(); } else watch(1); } } else if (!G.later && G.view.state === 'out' && !M.over && G.view !== G.me) G.later = { t: 1.6, to: null };
       if (G.show && (G.show -= dt) <= 0) { G.show = 0; results(); }
@@ -302,5 +324,5 @@
   window.RIFTFALL = { open, leave, get on() { return !!G; }, get state() { return G; }, rank: RK, press, watch, get job() { return job; }, get menu() { return menu(); }, get words() { return words(); }, ping, field };
   // Everything that leaves the arena alone leaves this alone too.
   window.arena = new Proxy(AR, { get: (t, k) => k === 'on' ? t.on || !!G : k === 'leave' ? G ? leave : t.leave : t[k], set: (t, k, q) => { t[k] = q; return true; } });
-  MODES.groups.Action.unshift('Riftfall'); MODES.extra.push(() => ['Riftfall', 'Open-world battle royale. Drop from the carrier, find weapons, and be the last one driving.', '40 CARS  |  SOLO OR SQUAD  |  RANKED', open]);
+  MODES.groups.Action.unshift('Riftfall'); MODES.extra.push(() => ['Riftfall', 'Open-world battle royale. Drop from the carrier, find weapons, and be the last one driving.', '100 CARS  |  SOLO OR SQUAD  |  RANKED', open]);
 })();

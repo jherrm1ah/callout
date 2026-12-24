@@ -3,9 +3,9 @@ const W = require('../shared/riftworld'), R = require('../shared/riftsim'), NET 
 const { Rooms } = require('../server/match'), { MemoryStore } = require('../server/store'), { createApp } = require('../server/app'), { load } = require('../server/config');
 const world = W.build(), ids = Object.keys(R.CARS), quiet = { info() {}, warn() {}, error() {} };
 
-/** n real players in a match of 40, every message through JSON, `lag` pictures late. */
+/** n real players in a match of 100, every message through JSON, `lag` pictures late. */
 function table(n, squad = 1) {
-  const cars = () => Array.from({ length: 40 }, (_, i) => ({ id: i, name: 'D' + i, car: ids[i % ids.length], team: Math.floor(i / squad), human: i < n })), P = []; let line = [], now = 0, leader = 0, most = 0;
+  const cars = () => Array.from({ length: 100 }, (_, i) => ({ id: i, name: 'D' + i, car: ids[i % ids.length], team: Math.floor(i / squad), human: i < n })), P = []; let line = [], now = 0, leader = 0, most = 0;
   for (let i = 0; i < n; i++) { const sim = R.create({ seed: 7, route: 0, squad, cars: cars(), world: { ...world } }); const p = { i, sim, me: sim.by.get(i), news: [], here: true }; p.net = NET.join(sim, { me: i, host: i === 0, send: (d) => { const s = JSON.stringify(d); most = Math.max(most, s.length); line.push([now + 3, i, s]); } }); P.push(p); }
   const T = { P, get leader() { return leader; }, get most() { return most; }, lead(i) { leader = i; for (const p of P) if (p.here) { if (p.i === i) p.net.lead(); else p.net.follow(); } },
     run(sec, each) { for (let k = 0; k < sec * 30; k++) { now++; const due = line.filter((m) => m[0] <= now); line = line.filter((m) => m[0] > now); for (const [, from, s] of due) for (const p of P) if (p.here && p.i !== from && (from === leader || p.i === leader)) p.net.hear(from, JSON.parse(s), from === leader); for (const p of P) if (p.here) { if (each) each(p, 1 / 30); p.sim.tick(1 / 30); p.news.push(...p.sim.drain()); } } } };
@@ -33,13 +33,13 @@ test('the lead changes hands and the match goes on; a player who is gone is out,
   const n = A.left(); T.P[1].net.alone(); T.run(300, cruise); assert.ok(A.over || A.left() < n, 'and with no line at all it still ends');
 });
 test('the lobby leaves after 30 to 60 seconds, sooner the more real players are in it', () => {
-  const s = 1000; assert.strictEqual(F.leaves(1, 0, 0), 60 * s); assert.strictEqual(F.leaves(4, 0, 20 * s), 60 * s); assert.strictEqual(F.leaves(6, 0, 20 * s), 45 * s); assert.strictEqual(F.leaves(12, 0, 20 * s), 30 * s); assert.strictEqual(F.leaves(12, 0, 40 * s), 44 * s, 'more keep coming'); assert.strictEqual(F.leaves(25, 0, 58 * s), 60 * s, 'never longer than a minute'); assert.strictEqual(F.leaves(40, 0, 10 * s), 13 * s, 'full');
-  for (let n = 1; n <= 40; n++) for (let l = 0; l <= 60; l += 5) { const t = F.leaves(n, 0, l * s); assert.ok(t <= 60 * s && (n >= 40 || t >= 30 * s)); }
+  const s = 1000; assert.strictEqual(F.leaves(1, 0, 0), 60 * s); assert.strictEqual(F.leaves(4, 0, 20 * s), 60 * s); assert.strictEqual(F.leaves(6, 0, 20 * s), 45 * s); assert.strictEqual(F.leaves(12, 0, 20 * s), 30 * s); assert.strictEqual(F.leaves(12, 0, 40 * s), 44 * s, 'more keep coming'); assert.strictEqual(F.leaves(25, 0, 58 * s), 60 * s, 'never longer than a minute'); assert.strictEqual(F.leaves(100, 0, 10 * s), 13 * s, 'full');
+  for (let n = 1; n <= 100; n++) for (let l = 0; l <= 60; l += 5) { const t = F.leaves(n, 0, l * s); assert.ok(t <= 60 * s && (n >= 100 || t >= 30 * s)); }
 });
-test('strangers of any level fill one lobby up to 40; the next one gets a new lobby; alone it leaves after a minute', async () => {
+test('strangers of any level fill one lobby up to 100; the next one gets a new lobby; alone it leaves after a minute', async () => {
   let t = 1e6, id = 0; const M = new Rooms({ store: new MemoryStore(), now: () => t }), who = (mode = 'riftfall') => ({ id: 'p' + ++id, key: 'k', sid: 's' + id, inst: 'i', name: 'P' + id, car: 'vanta', fair: { at: 1 + id * 3 % 60, lvl: 1, modes: [mode] } }), L = [];
-  for (let i = 0; i < 41; i++) { const p = who(), r = await M.find(p, { v: 2 }, null); L.push(r.code); t += 200; } assert.strictEqual(new Set(L.slice(0, 40)).size, 1); assert.notStrictEqual(L[40], L[0]);
-  const s = await M.find(who('riftsquad'), { v: 2 }, null), v = await M.find(who('versus'), { v: 2 }, null); assert.ok(!L.includes(s.code) && !L.includes(v.code)); assert.strictEqual((await M.go(s.code)).out.on, undefined, 'too early'); t += 60000; const g = await M.go(s.code); assert.ok(g.out.on, 'one real player and 39 rivals'); assert.strictEqual(g.room.race.seats.length, 1); assert.ok(g.room.race.seed >= 0);
+  for (let i = 0; i < 101; i++) { const p = who(), r = await M.find(p, { v: 2 }, null); L.push(r.code); t += 90; } assert.strictEqual(new Set(L.slice(0, 100)).size, 1); assert.notStrictEqual(L[100], L[0]);
+  const s = await M.find(who('riftsquad'), { v: 2 }, null), v = await M.find(who('versus'), { v: 2 }, null); assert.ok(!L.includes(s.code) && !L.includes(v.code)); assert.strictEqual((await M.go(s.code)).out.on, undefined, 'too early'); t += 60000; const g = await M.go(s.code); assert.ok(g.out.on, 'one real player and 99 rivals'); assert.strictEqual(g.room.race.seats.length, 1); assert.ok(g.room.race.seed >= 0);
   assert.strictEqual((await M.create(who(), { mode: 'riftfall', map: 0, v: 2 })).mode, 'versus', 'not to be had with a code');
 });
 test('over the wire: the leader is heard by all, the others only by the leader, and a silent leader is replaced', async () => {
