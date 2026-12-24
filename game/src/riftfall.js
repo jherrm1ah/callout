@@ -55,7 +55,7 @@
     if (inside) view(); const back = { duel, wx, assist, bots: bots.slice(), near: S.fog.near, far: S.fog.far, map: MODES.mapNow(), tm }; duel = false; wx = 0; assist = false; done = false; for (const k in K) K[k] = false;
     const root = new X.Group(); root.name = 'riftfall'; const me = sim.by.get(id); sim.own = id;
     G = { id, net, ranked, feats: SM.feats(seed).map((f) => Object.assign({ v: 0 }, f)), pings: [], sim, route, ship, me, view: me, squad: sim.squad, root, back, hold: true, acc: 0, t: 0, chart: MP.chart(), ride: true, hits: new Map(), loud: new Map(), kx: 0, kz: 0, wet: 0, px: 0, rz: 0, sy: me.y, slots: [], seeT: 0, tickT: 0, look: .5, lift: 0, door: 0, blend: 1, foul: 0, lock: null, lockT: 0, at: 0, over: 0, paid: false, sent: 0, dust: 0, mark: null, kos: () => me.kos, known, sees: (o) => seen(o) };
-    window.loadMap(MP.TRACK); hemi.intensity = .62; R.toneMappingExposure = 1.1; S.add(root); root.add(ship.g); bots.splice(0, bots.length, ...ALL.slice(0, 5), ...GRANDPRIX.cars); for (const b of GRANDPRIX.cars) S.add(b.g);
+    window.loadMap(MP.TRACK); hemi.intensity = .74; R.toneMappingExposure = 1.2; S.add(root); root.add(ship.g); bots.splice(0, bots.length, ...ALL.slice(0, 5), ...GRANDPRIX.cars); for (const b of GRANDPRIX.cars) S.add(b.g);
     G.slots = bots.map((b, i) => ({ b, car: idOf(b, names[i]), c: null, rig: null, px: 0, rz: 0, hot: 0, to: null, smoke: 0 })); for (const s of G.slots) { s.b.g.rotation.order = 'YXZ'; s.b.g.visible = false; if (window.CRASH) CRASH.repair(s.b.g); }
     G.sys = GU.system(root); if (window.SHOCK) { G.ring = new X.Group(); root.add(G.ring); G.wave = SHOCK.system(G.ring); } G.rig = GU.fit(car, curCar, null, me.weapon); G.rig.up = -9; chutes();
     G.rigMeshes = (sim.rigs || []).map(() => { const r = makeRig(); r.visible = false; root.add(r); return r; }); G.foot = makePerson(); G.foot.visible = false; root.add(G.foot);
@@ -280,12 +280,28 @@
   }
   /** A driver out of the car: a small figure that walks. */
   function makePerson() {
-    const g = new X.Group(); const cloth = new X.MeshStandardMaterial({ color: 0x2f3b46, roughness: .85 }), skin = new X.MeshStandardMaterial({ color: 0xcf9b74, roughness: .7 }), dark = new X.MeshStandardMaterial({ color: 0x1b2026, roughness: .8 });
+    const g = new X.Group();
+    const cloth = new X.MeshStandardMaterial({ color: 0x434b36, roughness: .9 }),      // olive fatigues
+      skin = new X.MeshStandardMaterial({ color: 0xcf9b74, roughness: .7 }),
+      gear = new X.MeshStandardMaterial({ color: 0x2a2f26, roughness: .78 }),            // plate carrier + helmet
+      pack = new X.MeshStandardMaterial({ color: 0x55513c, roughness: .94 }),            // rucksack
+      boot = new X.MeshStandardMaterial({ color: 0x3b3022, roughness: .82 }),            // tan boots
+      red = new X.MeshStandardMaterial({ color: 0xd42a20, roughness: .55 });             // medic cross
     const add = (geo, mat, x, y, z, p) => { const m = new X.Mesh(geo, mat); m.position.set(x, y, z); (p || g).add(m); return m; };
-    const legL = add(new X.BoxGeometry(.22, .82, .26), dark, -.16, -.41, 0), legR = add(new X.BoxGeometry(.22, .82, .26), dark, .16, -.41, 0);      // legs, pivoting at the hip (y 0)
-    legL.geometry.translate(0, -.41, 0); legR.geometry.translate(0, -.41, 0); legL.position.y = legR.position.y = 0;
-    add(new X.BoxGeometry(.62, .82, .36), cloth, 0, .42, 0); add(new X.BoxGeometry(.18, .62, .22), cloth, -.42, .46, 0); add(new X.BoxGeometry(.18, .62, .22), cloth, .42, .46, 0); // torso + arms
-    add(new X.SphereGeometry(.2, 12, 10), skin, 0, 1.02, 0); add(new X.SphereGeometry(.24, 12, 8, 0, 6.3, 0, 2), dark, 0, 1.06, 0);              // head + helmet
+    // legs pivot at the hip (y .82) and hang to the ground, with boots
+    const legL = add(new X.BoxGeometry(.23, .82, .26), cloth, -.16, .82, 0), legR = add(new X.BoxGeometry(.23, .82, .26), cloth, .16, .82, 0);
+    legL.geometry.translate(0, -.41, 0); legR.geometry.translate(0, -.41, 0);
+    add(new X.BoxGeometry(.26, .16, .36), boot, 0, -.74, .05, legL); add(new X.BoxGeometry(.26, .16, .36), boot, 0, -.74, .05, legR);
+    // torso, plate carrier front/back, arms
+    add(new X.BoxGeometry(.58, .76, .34), cloth, 0, 1.24, 0);
+    add(new X.BoxGeometry(.5, .56, .13), gear, 0, 1.3, .2); add(new X.BoxGeometry(.5, .56, .11), gear, 0, 1.3, -.19);
+    add(new X.BoxGeometry(.17, .66, .21), cloth, -.4, 1.26, 0); add(new X.BoxGeometry(.17, .66, .21), cloth, .4, 1.26, 0);
+    // rucksack with a red medic cross
+    add(new X.BoxGeometry(.46, .66, .3), pack, 0, 1.3, -.33);
+    add(new X.BoxGeometry(.24, .08, .05), red, 0, 1.34, -.49); add(new X.BoxGeometry(.08, .24, .05), red, 0, 1.34, -.49);
+    // neck, head, helmet
+    add(new X.BoxGeometry(.16, .12, .16), skin, 0, 1.68, 0); add(new X.SphereGeometry(.19, 12, 10), skin, 0, 1.82, 0);
+    add(new X.SphereGeometry(.24, 14, 9, 0, 6.3, 0, 2), gear, 0, 1.86, 0);
     g.rotation.order = 'YXZ'; g.traverse((o) => { o.frustumCulled = false; }); g.userData = { legL, legR }; return g;
   }
   /** On foot: the driver walks where the wheel and the pedal point, slower than any car and out in the open. */
@@ -325,8 +341,8 @@
     else if (c.state === 'truck') { const a = T.h + PI + G.look + Math.sin(G.t * .11) * .1, d = 47; eye3.set(T.x + Math.sin(a) * d, T.y + 15.5 + Math.sin(G.t * .17) * 1.5, T.z + Math.cos(a) * d); const f = Math.max(G.sim.w.height(eye3.x, eye3.z), T.y - 4) + 2.5; if (eye3.y < f) eye3.y = f; aim3.set(T.x + Math.sin(T.h) * 7, T.y + 4.5, T.z + Math.cos(T.h) * 7); fov = 58; }
     else {
       const px = c.x, pz = c.z, c0 = own && c.state !== 'out' ? va + ang(h - va) * .3 : c.h; if (first || window._cy == null) window._cy = c0; else window._cy += ang(c0 - window._cy) * (1 - Math.exp(-(own ? 6.5 : 4) * dt)); const orbit = G.over && G.res && G.res.won || !own || c.state === 'out', cy = window._cy + (orbit ? G.over ? G.over * .35 : G.look - .5 : 0), s = Math.sin(cy), q = Math.cos(cy); G.sy = Math.abs(G.sy - c.y) > 9 ? c.y : G.sy + (c.y - G.sy) * (1 - Math.exp(-(c.air ? 9 : 17) * dt)); if (first) { G.sy = c.y; first = false; }
-      let bk = 6.9 + Math.min(80, Math.abs(c.v)) * .018, up = 2.45; const big = c.car === 'tanker'; if (c.state === 'out') { bk = 11; up = 5; } if (big) { bk = 16; up = 9.5; } const A = WD.ahead(G.sim.w, px, pz, c.y + 1.3, -s, -q, bk + .7, .25); if (A && A.s.k !== 'tree' && A.s.k !== 'post') bk = Math.max(big ? 11 : 2.6, A.t * (bk + .7) - .6); eye3.set(px - s * bk, G.sy + up, pz - q * bk); const f = WD.floor(G.sim.w, eye3.x, eye3.z, G.sy + 1).y + (big ? 2.5 : .75); if (eye3.y < f) eye3.y = f;
-      aim3.set(px + s * 7, G.sy + 1.25 + (big ? 3 : 0) - clamp(own ? G.px : 0, -.3, .3) * 4, pz + q * 7); fov = 60 + Math.min(80, Math.abs(c.v)) * .2 + (own && K.nitro && nitro > 0 && v > 5 ? 7 : 0);
+      const foot = own && c.state === 'live' && c.foot > 0; let bk = 6.9 + Math.min(80, Math.abs(c.v)) * .018, up = 2.45; const big = c.car === 'tanker'; if (c.state === 'out') { bk = 11; up = 5; } if (big) { bk = 16; up = 9.5; } if (foot) { bk = 3.6; up = 2.4; } const A = WD.ahead(G.sim.w, px, pz, c.y + 1.3, -s, -q, bk + .7, .25); if (A && A.s.k !== 'tree' && A.s.k !== 'post') bk = Math.max(foot ? 1.9 : big ? 11 : 2.6, A.t * (bk + .7) - .6); eye3.set(px - s * bk, G.sy + up, pz - q * bk); const f = WD.floor(G.sim.w, eye3.x, eye3.z, G.sy + 1).y + (big ? 2.5 : foot ? .95 : .75); if (eye3.y < f) eye3.y = f;
+      aim3.set(px + s * (foot ? 4.4 : 7), G.sy + (foot ? 1.45 : 1.25) + (big ? 3 : 0) - clamp(own ? G.px : 0, -.3, .3) * 4, pz + q * (foot ? 4.4 : 7)); fov = 60 + Math.min(80, Math.abs(c.v)) * .2 + (foot ? 3 : 0) + (own && K.nitro && nitro > 0 && v > 5 ? 7 : 0);
     }
     if (c.state === 'live' && !T.gone && hyp(eye4.x - T.x, eye4.z - T.z) < 70) { const s = Math.sin(T.h), q = Math.cos(T.h), out = (e, m) => { const dx = e.x - T.x, dz = e.z - T.z, u = dx * s + dz * q, o = dx * q - dz * s, side = (c.x - T.x) * q - (c.z - T.z) * s < 0 ? -1 : 1; if (Math.abs(u) < 43 && Math.abs(o) < m && e.y < T.y + 14) { e.x += q * (side * m - o); e.z -= s * (side * m - o); e.y = Math.max(e.y, T.y + 4.2); } }; out(eye3, 15); }
     if (own && G.tk && c.state === 'live') { dropCam(c, car, h, .28 + .72 * clamp(G.tk.t / (G.tk.T * .86), 0, 1)); fov = 66; cut = true; } if (dt >= 1 || !G.cam || cut) { eye4.copy(eye3); G.cam = aim3.clone(); } else { eye4.lerp(eye3, tight); G.cam.lerp(aim3, G.blend > 0 ? tight : 1); }
