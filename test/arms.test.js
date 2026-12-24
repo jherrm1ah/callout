@@ -15,7 +15,7 @@ test('names, prices and ids are complete and different', () => {
 });
 test('every skill for sale is one the arena knows, and every car skill is for sale', () => {
   const s = fs.readFileSync(path.join(__dirname, '../game/src/stadium.js'), 'utf8'), at = s.indexOf('const SK = {'), known = [...s.slice(at, s.indexOf('};', at)).matchAll(/^\s+(\w+): \{ n:/gm)].map((m) => m[1]).sort();
-  assert.deepEqual(Object.keys(A.SKILLS).sort(), known); assert.equal(known.length, 12);
+  assert.deepEqual(Object.keys(A.SKILLS).sort(), known); assert.equal(known.length, 15);
 });
 test('saved things are cleaned: nothing unknown, nothing twice, always the machine gun', () => {
   assert.deepEqual(A.clean(null), { w: ['rattler'], s: [], fresh: [] });

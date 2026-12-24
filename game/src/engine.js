@@ -21,6 +21,9 @@
     mantis:   { label: 'Twin-turbo flat-plane V8', cyl: 8, idle: .58, span: 1.12, low: 3, pf: 480, pg: 5, hi: 2, synth: .12, turbo: .9, sc: 0, burble: 0, crackle: .7 },
     brute:    { label: 'Supercharged V8', cyl: 8, idle: .47, span: .94, low: 8, pf: 300, pg: 5, hi: 0, synth: .13, turbo: 0, sc: 1.0, burble: 1.1, crackle: .6 },
     kestrel:  { label: 'High-revving flat six', cyl: 6, idle: .64, span: 1.22, low: 3, pf: 540, pg: 6, hi: 3, synth: .14, turbo: 0, sc: 0, burble: .25, crackle: .6 },
+    grudge:   { label: 'Supercharged off-road V8', cyl: 8, idle: .42, span: .88, low: 10, pf: 240, pg: 6, hi: -2, synth: .16, turbo: 0, sc: .8, burble: 1.4, crackle: .9 },
+    anvil:    { label: 'Twin-turbo diesel V8', cyl: 8, idle: .36, span: .66, low: 11, pf: 200, pg: 6, hi: -5, synth: .12, turbo: 1.15, sc: 0, burble: .5, crackle: .1 },
+    mastodon: { label: 'Turbo diesel straight six', cyl: 6, idle: .30, span: .56, low: 12, pf: 160, pg: 7, hi: -6, synth: .12, turbo: 1.3, sc: 0, burble: .3, crackle: 0 },
     b8z:      { label: 'Dual electric motors', electric: true },
   };
   const FALLBACK = ['concept', 'auron', 'b8v', 'veyronis'];

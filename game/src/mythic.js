@@ -167,14 +167,14 @@
   const loose = (q) => !!q.userData.fx || q.name === 'core'; // fire and cores stay meshes of their own
   /** Puts level l of skin id on a car's group, or takes it off. */
   function fit(root, car0, id, l) {
-    drop(root); if (!D.of(id) || !l || !D.fits(id, car0)) return null; const S = window.GEARKIT.probe(car0), zR = (LAB.SPEC[car0] || { zR: -2.2 }).zR, C = { root, car: car0, id, l, all: [], on: 1, p: root.position.clone(), v: 0, open: 0, brake: 0, t: Math.random() * 9 }; fitted.set(root, C);
+    drop(root); if (!D.of(id) || !l || !D.fits(id, car0)) return null; const S = window.GEARKIT.low(car0), up = window.GEARKIT.lift(car0), zR = (LAB.SPEC[car0] || { zR: -2.2 }).zR, C = { root, car: car0, id, l, all: [], on: 1, p: root.position.clone(), v: 0, open: 0, brake: 0, t: Math.random() * 9 }; fitted.set(root, C);
     if (l > 2) C.ex = exhaust(C, S);
-    if (l > 3) { const K = new X.Group(); K.name = 'mythkit'; K.userData = { keep: true, mv: [], on: 1, car: car0 }; BUILD[id](K, S, l, zR); const fire = D.of(id).fire, rich = !(typeof gfx === 'number' && gfx < 1); for (const o of K.userData.mv) { if (!o.userData.done) { LAB.mergeParts(o, loose); if (rich && o.userData.glow) F.halo(o, fire); } o.userData.keep = true; } root.add(K); C.K = K; C.all.push(K); }
+    if (l > 3) { const K = new X.Group(); K.name = 'mythkit'; K.userData = { keep: true, mv: [], on: 1, car: car0 }; K.position.y = up; BUILD[id](K, S, l, zR); const fire = D.of(id).fire, rich = !(typeof gfx === 'number' && gfx < 1); for (const o of K.userData.mv) { if (!o.userData.done) { LAB.mergeParts(o, loose); if (rich && o.userData.glow) F.halo(o, fire); } o.userData.keep = true; } root.add(K); C.K = K; C.all.push(K); }
     if (l > 4) { C.air = aura(id, 60); C.air.name = 'mythair'; root.add(C.air); C.all.push(C.air); C.air.userData.own = [C.air.material]; }
     arm(root); return C;
   }
   function exhaust(C, S) {
-    const h = D.of(C.id).hue, E = new X.Group(), L = pipes(C.car, S), z = Math.min(...L.map((p) => p[2])); E.name = 'mythpipes'; E.userData.keep = true; E.position.z = z - .035;
+    const h = D.of(C.id).hue, E = new X.Group(), L = pipes(C.car, S), z = Math.min(...L.map((p) => p[2])); E.name = 'mythpipes'; E.userData.keep = true; E.position.z = z - .035; E.position.y = window.GEARKIT.lift(C.car);
     const cone = (r, d) => { const G = new X.Group(); for (const [x, y] of L) { const g = new X.ConeGeometry(r, d, 12, 1, true); g.translate(0, d / 2, 0); g.rotateX(-PI / 2); put(G, g, C0, x, y, 0); } return G; }, C0 = light(h, 1.3, { opacity: .55 }), C1 = light([1, .9, .8], .9, { opacity: .5 }), GL = light(h, 1.5, { map: dot() }), RD = light(h, .5, { map: dot() });
     const a = LAB.mergeParts(cone(.06, .5)), b = cone(.032, .3); b.children.forEach((m) => { m.material = C1; }); LAB.mergeParts(b); const g = new X.Group(); for (const [x, y] of L) put(g, new X.PlaneGeometry(.34, .34).rotateY(PI), GL, x, y, -.01); LAB.mergeParts(g); // a glow in each pipe
     const fl = F.flames(L.flatMap(([x, y]) => [[x, y, .03, 0, .03, -.62, .15], [x, y, .03, .03, .05, -.4, .11], [x, y, .03, -.03, .02, -.34, .1]]), D.of(C.id).fire); E.add(fl);

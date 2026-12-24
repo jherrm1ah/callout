@@ -8,7 +8,7 @@
   // What a step of each upgrade is worth on the road, in points. All parts at three steps make 48.
   const PARTS = { engine: 3, tyres: 3, weight: 2, nitro: 2, transmission: 1.5, aero: 1.5, suspension: 1, brakes: 1, skill: 1 };
   // How hard a car pulls for its weight, 0 to 10. Every car is free to pick, so this counts for little.
-  const CARS = { concept: 0, b8k: 0, brute: 1, fiend: 2, kestrel: 2, veyronis: 3, auron: 3, razor: 4, b8z: 4, b8v: 6, mantis: 6, vanta: 10 };
+  const CARS = { mastodon: 0, concept: 0, b8k: 0, anvil: 1, brute: 1, grudge: 2, fiend: 2, kestrel: 2, veyronis: 3, auron: 3, razor: 4, b8z: 4, b8v: 6, mantis: 6, vanta: 10 };
   const FULL = Object.values(PARTS).reduce((a, w) => a + 3 * w, 0), RICH = 21000, USUAL = 3;
   const PER = .4, LOW = -4, HIGH = 18;            // levels for a point of setup, and the most it can move somebody
 

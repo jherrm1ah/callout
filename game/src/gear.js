@@ -26,9 +26,13 @@
     };
   }
 
+  // Tall cars: parts are measured and built as if the body sat at the usual height, then stand on `lift`.
+  const lift = (id) => (LAB.SPEC[id] || {}).lift || 0, lows = {};
+  function low(id) { const u = lift(id), S = probe(id); if (!u) return S; const d = (q) => { q.y -= u; return q; }; return lows[id] = lows[id] || { top: (x, z) => d(S.top(x, z)), side: (s, z, y) => d(S.side(s, z, y + u)), face: (s, x, y) => d(S.face(s, x, y + u)) }; }
+
   // ---- parts. Each part is a group with userData.from: where it flies in from.
   function parts(id, kind, l) {
-    const M = mats(), S = probe(id), out = [];
+    const M = mats(), S = low(id), out = [];
     const part = (from) => { const g = new X.Group(); g.userData.from = new V3(...from); out.push(g); return g; };
     const add = (p, g, m, x = 0, y = 0, z = 0) => { const o = new X.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; }, box = (w, h, d) => new X.BoxGeometry(w, h, d);
     const tube = (p, pts, r, m) => add(p, new X.TubeGeometry(new X.CatmullRomCurve3(pts), Math.max(8, pts.length * 6), r, 8), m);
@@ -67,7 +71,7 @@
   function remove(root) { const k = root.children.find((c) => c.name === 'gearkit'); if (k) { k.traverse((o) => { if (o.isMesh) o.geometry.dispose(); }); root.remove(k); } }
   function fit(root, id, gear) {
     remove(root); if (!gear) return null;
-    const kit = new X.Group(); kit.name = 'gearkit'; kit.userData.keep = true;
+    const kit = new X.Group(); kit.name = 'gearkit'; kit.userData.keep = true; kit.position.y = lift(id);
     for (const k of ['armour', 'ram', 'rack', 'shield']) { const l = Math.max(0, Math.min(3, gear[k] | 0)); if (!l) continue; for (const p of parts(id, k, l)) { p.userData.kind = k; kit.add(p); } }
     root.add(kit); return kit;
   }
@@ -109,5 +113,5 @@
     at('hiss', .5, last + 1.05); if (kind === 'shield' || kind === 'skill') at('servo', .5, last + .95, 2.6);
     return true;
   }
-  window.GEARKIT = { fit, remove, mount, sound, probe, get busy() { return anim.length; } };
+  window.GEARKIT = { low, lift, fit, remove, mount, sound, probe, get busy() { return anim.length; } };
 })();

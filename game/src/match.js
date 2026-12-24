@@ -358,7 +358,7 @@
     if (Math.abs(tp - b.p) > 25) b.p = tp; else { b.p += st.v * dt / step; b.p += (tp - b.p) * Math.min(1, dt * 10); }
     b.off += (st.o - b.off) * Math.min(1, dt * 8); b.v = st.v;
     if (st.k && window.trackAlt) window.trackAlt.pose(b.g, L0 + b.p, b.off); else pose(b.g, L0 + b.p, b.off);
-    for (const w of b.ws || []) w.rotation.x += b.v * dt / .36;
+    for (const w of b.ws || []) w.rotation.x += b.v * dt / (w.userData.r || .36);
     if (isChase()) return;                       // duo.js: here the cars are solid
     // Same contact push the rivals use.
     const dx = x - b.g.position.x, dz = z - b.g.position.z, d = Math.hypot(dx, dz);

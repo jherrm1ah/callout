@@ -75,19 +75,19 @@
     return spin(g, 0, .02, 0, (b) => { for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2; put(b, new X.CylinderGeometry(.0125, .0125, .44, 7).rotateX(PI / 2), M.web, Math.cos(a) * .036, Math.sin(a) * .036, .28); } for (const w of [.16, .32, .47]) put(b, new X.TorusGeometry(.04, .011, 6, 14), M.trim, 0, 0, w); });
   }
   /** Flat sheets bolted together into an arch over a wheel. */
+  let WR = .4; // height of the wheel centres
   function arch(o, M, s, x, z0, R, w) {
     const A = [14, 46, 78, 110, 142, 168].map((d) => d / 180 * PI); for (let i = 0; i + 1 < A.length; i++) { const a = A[i], b = A[i + 1], p = [Math.cos(a) * R, Math.sin(a) * R], q = [Math.cos(b) * R, Math.sin(b) * R], L = Math.hypot(q[0] - p[0], q[1] - p[1]), m = (a + b) / 2, g = new X.Group(); g.position.set(x, WR + (p[1] + q[1]) / 2, z0 + (p[0] + q[0]) / 2); g.rotation.x = Math.atan2(-(q[1] - p[1]), q[0] - p[0]);
       put(g, box(w, .026, L * .985, .006, .005), M.shell, s * w * .5 - s * .06, 0, 0); put(g, box(.024, .1, L * .985, .006, .004), M.shell, s * (w - .062), -.04 * (Math.sin(m) > 0 ? 1 : -1) * Math.sign(Math.cos(g.rotation.x)), 0); for (const t of [-.32, 0, .32]) put(g, bolt(), M.web, s * (w * .62), (Math.cos(g.rotation.x) > 0 ? 1 : -1) * .018, t * L); o.add(g); }
   }
-  const WR = .4;
 
   Object.assign(Q.BUILD, {
     warhound(K, S, l, zR) {
-      const M0 = mat('warhound'), M = l > 4 ? Object.assign({}, M0, { shell: M0.steel }) : M0, Z = LAB.SPEC[K.userData.car] || { wf: 1.36, wr: -1.36, zF: 2.1 };
+      const M0 = mat('warhound'), M = l > 4 ? Object.assign({}, M0, { shell: M0.steel }) : M0, Z = LAB.SPEC[K.userData.car] || { wf: 1.36, wr: -1.36, zF: 2.1 }, big = Z.R ? Z.R * 1.14 + .06 : 0, by = Z.axles ? .30 : 0; WR = Z.R ? Z.R - Z.lift : .4;
       for (const s of [-1, 1]) {
         // Arches, and four blocks of armour between them: all of it stands further out as the car goes faster.
-        for (const [z0, R, w, at] of [[Z.wf, .5, .2, .08], [Z.wr, .52, .25, .16]]) { const p = S.side(s, z0 + (z0 > 0 ? -.5 : .5), .62), o = pivot(K, Math.abs(p.x) * s - s * .03, 0, 0, [s * .9, .1, 0], at, (o, q) => { o.position.x = o.userData.home.x + s * .045 * q.open; }); arch(o, M, s, 0, z0, R, w); }
-        const a0 = Z.wf - .66, a1 = Z.wr + .68, n = 4, d = (a0 - a1) / n; for (let i = 0; i < n; i++) { const z = a0 - d * (i + .5), p = S.side(s, z, .44), o = pivot(K, p.x + s * .012, .43, z, [s * 1.2, 0, 0], .2 + i * .05, (o, q) => { const u = cl(q.open * 1.6 - i * .16); o.position.x = o.userData.home.x + s * (.012 + .07 * u); o.rotation.z = -s * .16 * u; }); put(o, box(.24, d * .92, .05, .035).rotateX(PI / 2).rotateZ(PI / 2), M.shell); put(o, box(.12, d * .6, .024, .02).rotateX(PI / 2).rotateZ(PI / 2), M.trim, s * .034, .02, 0); put(o, new X.BoxGeometry(.012, .02, d * .5), M.lit, s * .048, .02, 0); for (const u of [-1, 1]) for (const y of [-.09, .09]) put(o, bolt().rotateZ(PI / 2), M.web, s * .036, y, u * d * .37); }
+        for (const [z0, R, w, at] of (Z.axles ? Z.axles.map((q, i) => [q[0], big, .2, .08 + i * .04]) : [[Z.wf, big || .5, .2, .08], [Z.wr, big || .52, .25, .16]])) { const p = S.side(s, z0 + (z0 > 0 ? -.5 : .5), .62), o = pivot(K, Math.abs(p.x) * s - s * .03, 0, 0, [s * .9, .1, 0], at, (o, q) => { o.position.x = o.userData.home.x + s * .045 * q.open; }); arch(o, M, s, 0, z0, R, w); }
+        const a0 = Z.wf - .66, a1 = Z.wr + .68, n = 4, d = (a0 - a1) / n; for (let i = 0; i < n; i++) { const z = a0 - d * (i + .5), p = S.side(s, z, .44 + by), o = pivot(K, p.x + s * .012, .43 + by, z, [s * 1.2, 0, 0], .2 + i * .05, (o, q) => { const u = cl(q.open * 1.6 - i * .16); o.position.x = o.userData.home.x + s * (.012 + .07 * u); o.rotation.z = -s * .16 * u; }); put(o, box(.24, d * .92, .05, .035).rotateX(PI / 2).rotateZ(PI / 2), M.shell); put(o, box(.12, d * .6, .024, .02).rotateX(PI / 2).rotateZ(PI / 2), M.trim, s * .034, .02, 0); put(o, new X.BoxGeometry(.012, .02, d * .5), M.lit, s * .048, .02, 0); for (const u of [-1, 1]) for (const y of [-.09, .09]) put(o, bolt().rotateZ(PI / 2), M.web, s * .036, y, u * d * .37); }
         const p = S.side(s, 0, .24), st = pivot(K, 0, 0, 0, [0, -.4, 0], .3, null); put(st, box(.09, .06, a0 - a1 + .1, .014), M.trim, p.x + s * .03, .19, (a0 + a1) / 2); for (let i = 0; i < 5; i++) put(st, box(.1, .02, .08, .006), M.web, p.x + s * .045, .222, a1 + (i + .5) * (a0 - a1) / 5);
       }
       // A flat wing on four struts: the back half of it stands up as a brake.

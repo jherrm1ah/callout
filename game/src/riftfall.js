@@ -7,7 +7,7 @@
 (() => {
   if (!window.RIFTSIM || !window.RIFTMAP || !window.RIFTHUD || !window.RIFTCARRIER || !window.GUN || !window.GRANDPRIX || !window.arena || typeof step !== 'function') return;
   const X = THREE, WD = window.RIFTWORLD, SM = window.RIFTSIM, MP = window.RIFTMAP, H = window.RIFTHUD, GU = window.GUN, AR = window.arena, PI = Math.PI, { clamp, mix } = WD, ang = (a) => Math.atan2(Math.sin(a), Math.cos(a)), hyp = Math.hypot;
-  const MANY = 20, SPARE = [['QUADE', 'fiend'], ['SLOANE', 'mantis'], ['DRAPER', 'b8k'], ['WHITLOW', 'kestrel']], SEEN = 420, WRECK = 13, SPEED = 170;
+  const MANY = 20, SPARE = [['QUADE', 'grudge'], ['SLOANE', 'anvil'], ['DRAPER', 'mastodon'], ['WHITLOW', 'kestrel']], SEEN = 420, WRECK = 13, SPEED = 170;
   const RK = (() => { try { return Object.assign({ pts: 0, games: 0, wins: 0, kos: 0, best: 0 }, JSON.parse(load('apex-rift') || '{}')); } catch (e) { return { pts: 0, games: 0, wins: 0, kos: 0, best: 0 }; } })(), keepRank = () => save('apex-rift', JSON.stringify(RK));
   let G = null, squad = +(load('apex-rift-mode') || 1) === 4 ? 4 : 1, job = null;                       // job: a lobby that is filling
 
@@ -190,7 +190,7 @@
     for (const s of G.slots) {
       const c = s.c, g = s.b.g; if (!c) { g.visible = false; s.b.v = 0; continue; } const d = hyp(c.x - eye4.x, c.z - eye4.z); g.visible = d < SEEN || c === G.view; s.b.v = c.state === 'truck' ? 0 : c.v;
       if (c.state === 'truck') { seat(c, g); continue; } if (d < 170) lie(s, c, dt); else { s.px *= .9; s.rz *= .9; } g.position.set(c.x, c.y + .02, c.z); g.rotation.set(s.px, c.h, s.rz);
-      for (const w of s.b.ws || []) w.rotation.x += c.v * dt / .36; if (s.rig && s.rig.arm.id !== c.weapon && c.state !== 'out') { GU.remove(g); s.rig = GU.fit(g, s.car, null, c.weapon); }
+      for (const w of s.b.ws || []) w.rotation.x += c.v * dt / (w.userData.r || .36); if (s.rig && s.rig.arm.id !== c.weapon && c.state !== 'out') { GU.remove(g); s.rig = GU.fit(g, s.car, null, c.weapon); }
       if (s.rig) { s.hot -= dt; const o = s.to; let yaw = 0, pit = 0; if (s.hot > 0 && o) { yaw = ang(Math.atan2(o.x - c.x, o.z - c.z) - c.h); pit = s.rig.pitch; } GU.aim(s.rig, yaw, pit, dt, s.hot > .3); s.rig.cd -= dt; }
       if (d < 150) { if (!c.onRoad && c.v > 9 && !c.air && Math.random() < dt * 11) dust(c, 1); wear2(c, dt); }
     }

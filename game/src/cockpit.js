@@ -17,8 +17,12 @@
     mantis: { lea: 0x121316, two: 0x1c1e22, tr: 0xf2c200, seat: 0x17181b, wh: 'flat', scr: '#ffd23a' },
     brute: { lea: 0x131416, two: 0x222327, tr: 0xc4101a, seat: 0x3a1114, wh: 'round', scr: '#ff5a4a' },
     kestrel: { lea: 0x14161a, two: 0x20242b, tr: 0x3a8fe8, seat: 0x1b2028, wh: 'round', scr: '#6fb8ff' },
+    grudge: { lea: 0x12130f, two: 0x23261a, tr: 0x8a7440, seat: 0x1c1e15, wh: 'round', scr: '#e8c070' },
+    anvil: { lea: 0x101213, two: 0x1c2022, tr: 0xc9a227, seat: 0x16191a, wh: 'flat', scr: '#ffd06a' },
+    mastodon: { lea: 0x11130e, two: 0x1f2416, tr: 0x6d7a48, seat: 0x181b12, wh: 'round', scr: '#b8d878' },
     concept: { lea: 0x141518, two: 0x1c1d20, tr: 0x9fb4c8, seat: 0x1a1b1e, wh: 'gt', scr: '#ffa040' },
   };
+  const seatUp = (id) => (window.CARLAB && CARLAB.SPEC[id] || {}).up || 0; // tall cars: the whole cabin sits higher
   const EYE = [.3, .97, -.06], WH = [.3, .745, .375], R0 = .165;
 
   // ------------------------------------------------------------------ materials
@@ -149,13 +153,13 @@ c*=(.86+.28*fbm(b*vec3(30.,9.,30.)))*(1.-.45*min(seam,1.));diffuseColor.rgb=c;rg
     }
     sheet(upIn, ALC, 30, 16, (a, t) => { const x = lerp(-.62, .62, a), z = lerp(.075, -1.0, t); return [x, 1.128 - .045 * Math.pow(Math.abs(x) / .62, 3) - .012 * sm(.05, 0, t), z]; }); tube(upIn, ALC, [[-.61, 1.092, .07], [-.3, 1.118, .095], [0, 1.124, .10], [.3, 1.118, .095], [.61, 1.092, .07]], .017, 40, 12);
     // Scuttle: closes the body where it is cut away ahead of the dash, following that car's own bonnet line.
-    { const gc = window.CARLAB && CARLAB.geoCache[id]; if (gc) { const pr = new X.Mesh(gc.body, new X.MeshBasicMaterial({ side: X.DoubleSide })), rc = new X.Raycaster(), top = []; for (let i = 0; i <= 48; i++) { const x = lerp(-1.02, 1.02, i / 48); rc.set(new V3(x, 3, .992), new V3(0, -1, 0)); const h = rc.intersectObject(pr)[0]; if (h) top.push([x, h.point.y - .003]); } const pos = [], idx = []; top.forEach(([x, y], i) => { pos.push(x, y, .988, x, .30, .988); if (i) { const o = i * 2; idx.push(o - 2, o - 1, o, o, o - 1, o + 1); } }); const q1 = new X.BufferGeometry(); q1.setAttribute('position', new X.Float32BufferAttribute(pos, 3)); q1.setIndex(idx); q1.computeVertexNormals(); put(g, q1, new X.MeshStandardMaterial({ color: 0x1b1c20, roughness: .85, envMapIntensity: .45, side: X.DoubleSide })); } }
+    { const gc = window.CARLAB && CARLAB.geoCache[id]; if (gc) { const pr = new X.Mesh(gc.body, new X.MeshBasicMaterial({ side: X.DoubleSide })), rc = new X.Raycaster(), top = []; for (let i = 0; i <= 48; i++) { const x = lerp(-1.02, 1.02, i / 48); rc.set(new V3(x, 3, .992), new V3(0, -1, 0)); const h = rc.intersectObject(pr)[0]; if (h) top.push([x, h.point.y - .003 - seatUp(id)]); } const pos = [], idx = []; top.forEach(([x, y], i) => { pos.push(x, y, .988, x, .30, .988); if (i) { const o = i * 2; idx.push(o - 2, o - 1, o, o, o - 1, o + 1); } }); const q1 = new X.BufferGeometry(); q1.setAttribute('position', new X.Float32BufferAttribute(pos, 3)); q1.setIndex(idx); q1.computeVertexNormals(); put(g, q1, new X.MeshStandardMaterial({ color: 0x1b1c20, roughness: .85, envMapIntensity: .45, side: X.DoubleSide })); } }
     // Floor, bulkhead, pedals, column
     put(g, new X.BoxGeometry(1.72, .05, 2.2), ALC, 0, .285, -.05); put(g, new X.BoxGeometry(1.5, .85, .03), ALC, 0, .70, -1.06); for (const [dx, w] of [[.10, .055], [0, .07], [-.09, .05]]) put(g, rbox(w, .10, .008, .004), MET, ex + dx, .40, .86, -.5); put(g, new X.CylinderGeometry(.04, .055, .20, 24), BLK, ex, .690, .52, PI / 2 - .36);
     for (const sx of [-1, 1]) tube(g, BLK, [[ex + sx * .03, .722, .452], [ex + sx * .10, .728, .445], [ex + sx * .135, .736, .440]], .0055, 14, 10);
     // Seats
     for (const x of [ex, -ex]) { sheet(g, SEAT, 26, 40, (a, t) => { const k = (a - .5) * 2, b = Math.pow(Math.abs(k), 3), z = t < .5 ? lerp(-.22, -.70, t * 2) : lerp(-.70, -.93, (t - .5) * 2), y = t < .5 ? lerp(.43, .39, t * 2) : lerp(.39, 1.02, (t - .5) * 2); return [x + k * (.24 - .05 * sm(.8, 1, t)), y + (t < .5 ? .075 * b : 0), z + (t >= .5 ? .11 * b * (1 - sm(.85, 1, t)) : 0)]; }); for (const k of [-.055, .055]) sheet(g, TR, 2, 16, (a, t) => [x + k + (a - .5) * .045, lerp(.55, 1.0, t), lerp(-.755, -.915, t)]); }
-    g.traverse((o) => { o.castShadow = false; o.receiveShadow = false; if (o.isMesh) o.frustumCulled = false; }); g.visible = false; car.add(g); return g;
+    g.traverse((o) => { o.castShadow = false; o.receiveShadow = false; if (o.isMesh) o.frustumCulled = false; }); g.visible = false; g.position.y = seatUp(id); car.add(g); return g;
   }
   // The scanned car has its own cabin and the others hide their roof; both need the shell cut away inside.
   // Trim outside the doors (the arm of a door mirror) would hang in the air once the door skin is gone, so it goes too,
@@ -172,7 +176,7 @@ c*=(.86+.28*fbm(b*vec3(30.,9.,30.)))*(1.-.45*min(seam,1.));diffuseColor.rgb=c;rg
     nitroFx(); mirrorFx(ins && !gar); if (!wheel) return;
     if (!scan && !INT[id] && on) INT[id] = buildCabin(s, id); for (const k in INT) { INT[k].visible = on && k === id; INT[k].userData.up.scale.y = gar ? 1 : 1.5; }
     if (bodyM && !scan) bodyM.traverse((o) => { if (o.isMesh && o.material && o.material.name === 'Paint 1') { cutaway(o.material); if (o.material.userData.u) o.material.userData.u.value = on ? 1 : 0; } });
-    if (wheel !== lastW) { lastW = wheel; while (wheel.children.length) wheel.remove(wheel.children[0]); if (scan) { eye.set(0, 1.066, .16); wheel.position.set(0, .845, .60); } else { eye.set(...EYE); wheel.position.set(...WH); } WF = buildWheel(s); wheel.add(WF); held = null; }
+    if (wheel !== lastW) { lastW = wheel; while (wheel.children.length) wheel.remove(wheel.children[0]); if (scan) { eye.set(0, 1.066, .16); wheel.position.set(0, .845, .60); } else { eye.set(...EYE); wheel.position.set(...WH); eye.y += seatUp(id); wheel.position.y += seatUp(id); } WF = buildWheel(s); wheel.add(WF); held = null; }
     WF.visible = on || (!Q('run', false) && gar === false); if (held !== D3.me.sel || !cur) { if (cur) { if (cur.G.parent) cur.G.parent.remove(cur.G); cur.slv.forEach((o) => car.remove(o)); } held = D3.me.sel; cur = rig(held); }
     if (cur.G.parent !== WF) WF.add(cur.G); cur.slv.forEach((o) => { if (o.parent !== car) car.add(o); o.visible = on; }); cur.G.visible = on; if (!on) return;
     car.updateMatrixWorld(true);

@@ -13,6 +13,7 @@
     kestrel: { top: 57, acc: 14.5, hp: 95, grip: 1.18, rough: .76, mass: .92, kind: 'scan' }, concept: { top: 55, acc: 14, hp: 115, grip: 1.02, rough: .82, mass: 1.1, kind: 'bulwark' },
     fiend: { top: 56, acc: 17, hp: 120, grip: .85, rough: .78, mass: 1.25, kind: 'shock' }, veyronis: { top: 65, acc: 16, hp: 105, grip: .92, rough: .66, mass: 1.2, kind: 'swarm' },
     auron: { top: 61, acc: 15.5, hp: 90, grip: 1.08, rough: .7, mass: 1, kind: 'surge' }, b8v: { top: 60, acc: 15, hp: 105, grip: 1, rough: .74, mass: 1.1, kind: 'emp' },
+    grudge: { top: 53, acc: 14, hp: 130, grip: .98, rough: .95, mass: 1.35, kind: 'surge' }, anvil: { top: 50, acc: 13, hp: 145, grip: .92, rough: .95, mass: 1.5, kind: 'bulwark' }, mastodon: { top: 44, acc: 11, hp: 175, grip: .82, rough: .97, mass: 1.9, kind: 'swarm' },
     b8k: { top: 54, acc: 14, hp: 125, grip: .94, rough: .84, mass: 1.25, kind: 'bulwark' }, b8z: { top: 59, acc: 15, hp: 105, grip: 1.02, rough: .76, mass: 1.08, kind: 'emp' },
   };
   const POWERS = {
