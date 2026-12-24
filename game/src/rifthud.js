@@ -5,7 +5,7 @@
   const WD = window.RIFTWORLD, SM = window.RIFTSIM, HALF = WD.HALF, stage = $('stage'), PI2 = Math.PI * 2, mk = (t, id, html) => { const e = document.createElement(t); if (id) e.id = id; if (html != null) e.innerHTML = html; stage.appendChild(e); return e; };
   const esc = (s) => String(s).replace(/[&<>"]/g, ''), mmss = (s) => { s = Math.max(0, Math.ceil(s)); return `${s / 60 | 0}:${String(s % 60).padStart(2, '0')}`; }, clamp = WD.clamp;
   const css = document.createElement('style'); css.textContent = `
-body.rift-on #mtoast{bottom:auto!important;top:calc(64px + var(--t))!important}body.rift-on #vbtn,body.rift-on #vsub,body.rift-on #coCall,body.rift-on #gbox,body.rift-on #coCard,body.rift-on #gauge,body.rift-on #spd{display:none!important}
+body.rift-on #mtoast{bottom:auto!important;top:calc(64px + var(--t))!important}body.rift-see .c,body.rift-see #cslide{display:none!important}body.rift-on #vbtn,body.rift-on #vsub,body.rift-on #coCall,body.rift-on #gbox,body.rift-on #coCard,body.rift-on #gauge,body.rift-on #spd{display:none!important}
 #rfh{position:absolute;inset:0;z-index:4;display:none;pointer-events:none;color:#fff;font:700 12px/1.25 Inter,system-ui,sans-serif;text-align:left}#rfh small{position:static;margin:0;max-width:none;font-size:inherit}
 #rfh .mm{position:absolute;left:calc(68px + var(--l));top:calc(10px + var(--t));width:132px;height:132px;border-radius:50%;border:3px solid #ffffffd8;box-shadow:0 2px 12px #0009;pointer-events:auto;background:#20262a}#rfh .pl{position:absolute;left:calc(68px + var(--l));top:calc(148px + var(--t));width:138px;text-align:center;font-size:11px;text-shadow:0 1px 4px #000}
 #rfh .top{position:absolute;left:50%;top:calc(10px + var(--t));transform:translateX(-50%);display:flex;background:#121314c8;border:1px solid #fff2;border-radius:10px;overflow:hidden;white-space:nowrap}#rfh .top>div{padding:5px 13px;text-align:center;border-left:1px solid #fff2}#rfh .top>div:first-child{border:0}#rfh .top b{display:block;font-size:19px;font-weight:900;font-style:italic;line-height:1.05;font-variant-numeric:tabular-nums}#rfh .top small{display:block;font-size:9px;letter-spacing:1px;opacity:.75}#rfh .top .z.hot{background:#c3241d}
@@ -76,7 +76,7 @@ body.rift-on #mtoast{bottom:auto!important;top:calc(64px + var(--t))!important}b
   let placeWas = '', n10 = 0;
   /** Ten times a second. */
   function tick(G) {
-    last = G; const S = G.sim, c = G.view, Z = S.zone, me = G.me, own = c === me, ride = me.state === 'truck'; hud.classList.toggle('ride', ride); hud.classList.toggle('see', !own); hud.classList.toggle('out', c.state === 'out'); hud.classList.toggle('card', card.style.display === 'block'); n10++;
+    last = G; const S = G.sim, c = G.view, Z = S.zone, me = G.me, own = c === me, ride = me.state === 'truck'; hud.classList.toggle('ride', ride); hud.classList.toggle('see', !own); document.body.classList.toggle('rift-see', ride || !own || c.state === 'out' || card.style.display === 'block'); hud.classList.toggle('out', c.state === 'out'); hud.classList.toggle('card', card.style.display === 'block'); n10++;
     put(E.lf, String(S.left())); put(E.ko, String(G.kos())); const hot = Z.i >= 0 && !Z.still; put(E.zt, Z.i < 0 ? '--' : Z.t > 9999 ? '0:00' : mmss(Z.t)); put(E.zn, Z.i < 0 ? 'ZONE' : hot ? 'ZONE CLOSING' : 'ZONE CLOSES IN'); E.z.classList.toggle('hot', hot);
     const p = WD.placeAt(c.x, c.z), nm = p ? p.n : ''; if (nm !== placeWas) { placeWas = nm; put(E.pl, nm); }
     if (ride) { const o = S.truck.open; E.dp.disabled = !o; put(E.dp, o ? 'DEPLOY' : 'DOORS OPEN SOON'); } else {
@@ -102,7 +102,7 @@ body.rift-on #mtoast{bottom:auto!important;top:calc(64px + var(--t))!important}b
   }
   /** a: where the shot came from, turned to the way the camera looks. */
   const hurt = (n, a) => { hurtT = Math.min(1, Math.max(hurtT, .25) + n * .03); if (a != null) dirA = a; }, hit = () => { hitT = 1; };
-  function show(h) { on = h || null; hud.style.display = h ? 'block' : 'none'; hud.classList.toggle('keys', !(typeof touch !== 'undefined' && touch)); document.body.classList.toggle('rift-on', !!h); if (!h) { map(false); last = null; E.feed.innerHTML = ''; } placeWas = '?'; E.m.style.opacity = 0; hurtT = hitT = 0; }
+  function show(h) { on = h || null; hud.style.display = h ? 'block' : 'none'; hud.classList.toggle('keys', !(typeof touch !== 'undefined' && touch)); document.body.classList.toggle('rift-on', !!h); document.body.classList.remove('rift-see'); if (!h) { map(false); last = null; E.feed.innerHTML = ''; } placeWas = '?'; E.m.style.opacity = 0; hurtT = hitT = 0; }
 
   // ------------------------------------------------------------------ the lobby
   const lob = mk('div', 'rfl'); let LB = null;

@@ -38,7 +38,7 @@
   /** opts: {seed, squad (1 to 4), route, cars: [{id, name, car, team, human}], hard: {harm, think}, world}. */
   function create(opts) {
     const w = opts.world || WORLD.build(), rnd = WORLD.dice((opts.seed >>> 0) || 1), rng = (a, b) => a + rnd() * (b - a), any = (a) => a[rnd() * a.length | 0], hard = Object.assign({ harm: 1, think: 1 }, opts.hard);
-    const ev = [], say = (t, o) => { if (ev.length < 600) ev.push(Object.assign({ t }, o)); };
+    const ev = [], SMALL = { shot: 1, hurt: 1, bump: 1, power: 1, fixed: 1 }, say = (t, o) => { if (ev.length < 600 || !SMALL[t]) ev.push(Object.assign({ t }, o)); };
     const cars = opts.cars.map((o, i) => { const K = CARS[o.car] || CARS.vanta; return { id: o.id == null ? i : o.id, i, name: o.name, car: CARS[o.car] ? o.car : 'vanta', K, team: o.team == null ? i : o.team, human: !!o.human, x: 0, y: 0, z: 0, h: 0, v: 0, vy: 0, air: false, hp: K.hp, max: K.hp, armour: 0, weapon: 'rattler', ammo: DRUM, up: { engine: 0, armour: 0, tyres: 0, gun: 0 }, kits: 1, kitT: 0, state: 'truck', kos: 0, dmg: 0, dist: 0, place: 0, cd: 8, on: 0, emp: 0, seen: 0, last: null, lastT: -99, hurtT: -99, down: 0, tow: 0, wet: 0, bleed: 0, out: 0, gunT: 0, burst: 0, ai: { goal: '', gx: 0, gz: 0, path: null, k: 0, think: rnd(), stuck: 0, back: 0, foe: null, see: 0, turn: 0, want: 0, px: 0, pz: 0, pt: 0, home: null, late: rnd() } }; });
     const by = new Map(cars.map((c) => [c.id, c])), teams = [...new Set(cars.map((c) => c.team))];
     const crates = w.crates.map((c, i) => ({ i, x: c.x, y: c.y, z: c.z, tier: c.tier, open: false, own: null })), stations = w.stations.map((s) => ({ x: s.x, y: s.y, z: s.z, ry: s.ry, r: s.r, left: 150 })), falls = [];

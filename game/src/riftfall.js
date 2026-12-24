@@ -68,7 +68,7 @@
     const k = 1 - Math.exp(-(c.air ? 3 : 15) * dt); o.px += (a - o.px) * k; o.rz += (r - o.rz) * k;
   }
   function mine(dt) {
-    const c = G.me, w = G.sim.w; if (c.state === 'truck' || c.state === 'out') { v = 0; steer = 0; RPM += (1000 - RPM) * Math.min(1, dt * 4); return; } if (G.auto) { x = c.x; y = c.y; z = c.z; h = va = c.h; v = c.v; return; }                 // the match drives this car itself (a demo, or a test)
+    const c = G.me, w = G.sim.w; if (c.state === 'truck' || c.state === 'out') { x = G.view.x; y = G.view.y; z = G.view.z; v = 0; steer = 0; RPM += (1000 - RPM) * Math.min(1, dt * 4); return; } if (G.auto) { x = c.x; y = c.y; z = c.z; h = va = c.h; v = c.v; return; }                 // the match drives this car itself (a demo, or a test)
     const live = c.state === 'live' && !G.sim.over, boost = live && K.nitro && nitro > 0 && v > 5 && !c.air; nitro = clamp(nitro + (boost ? -.27 : .05) * dt, 0, 1);
     const gas = live && (K.up || boost), s0 = Math.sin(h), q0 = Math.cos(h), v0 = v; if (!live) K.up = false; drive(dt, boost); v = v0;                              // drive() keeps the gears and the sound of the engine; how fast it goes is up to the match
     const up = c.up, road = c.onRoad ? 1 : 0, top = G.sim.speedOf(c) * (boost ? 1.2 : 1), grip = 1.05 * c.K.grip * (road ? 1 : .88 + .04 * up.tyres); let a = 0;
@@ -183,12 +183,12 @@
     const f = G.view, M = G.sim, want = M.cars.filter((c) => c !== G.me && (c.state !== 'out' || M.t - c.out < WRECK)).map((c) => [c, hyp(c.x - f.x, c.z - f.z)]).filter((e) => e[1] < SEEN).sort((a, b) => a[1] - b[1]).slice(0, G.slots.length).map((e) => e[0]);
     for (const s of G.slots) if (s.c && !want.includes(s.c)) drop(s); let n = all ? 99 : 2; for (const c of want) { if (n <= 0) break; if (G.slots.some((s) => s.c === c)) continue; const s = G.slots.find((q) => !q.c && q.car === c.car) || G.slots.find((q) => !q.c); if (!s) break; s.c = c; s.px = s.rz = 0; s.hot = 0; s.rig = GU.fit(s.b.g, s.car, null, c.weapon); n--; }
   }
-  const P0 = new X.Vector3();
+  const P0 = new X.Vector3(), aim3 = new X.Vector3(), eye3 = new X.Vector3(), eye4 = new X.Vector3();       // eye4: where our camera was last
   function place(dt) {
     const M = G.sim, T = M.truck, ship = G.ship.g; if (!G.far0) { const y1 = ground(T.x + Math.sin(T.h) * 22, T.z + Math.cos(T.h) * 22, T.y + 1), y0 = ground(T.x - Math.sin(T.h) * 22, T.z - Math.cos(T.h) * 22, T.y + 1), a = -Math.atan2(clamp(y1 - y0, -14, 14), 44); G.tp = (G.tp || 0) + (a - (G.tp || 0)) * Math.min(1, dt * 3); ship.position.set(T.x, T.gone ? ground(T.x, T.z, T.y + 1) : T.y, T.z); ship.rotation.order = 'YXZ'; ship.rotation.set(G.tp, T.h, 0); ship.updateMatrixWorld(); }
     G.door = clamp(G.door + ((T.open && !T.gone ? 1 : 0) - G.door) * Math.min(1, dt * 2.2), 0, 1); if (G.door < .004 && T.gone) G.door = 0; G.ship.set(G.door); if (!T.gone && dt) { G.ship.roll(T.v * dt, G.t); G.dust -= dt; if (G.dust <= 0) { G.dust = .07; const s = Math.sin(T.h), q = Math.cos(T.h), o = Math.random() < .5 ? -7 : 7, u = -30 + Math.random() * 50; G.sys.puff('dust', T.x + s * u + q * o, T.y + .8, T.z + q * u - s * o, s * 5 + q * o * .4, 1.5, q * 5 - s * o * .4, 1.8, 7, 1.5); } } const gone = T.gone && hyp(T.x - G.view.x, T.z - G.view.z) > 700; ship.visible = !gone;
     for (const s of G.slots) {
-      const c = s.c, g = s.b.g; if (!c) { g.visible = false; s.b.v = 0; continue; } const d = hyp(c.x - cam.position.x, c.z - cam.position.z); g.visible = d < SEEN; s.b.v = c.state === 'truck' ? 0 : c.v;
+      const c = s.c, g = s.b.g; if (!c) { g.visible = false; s.b.v = 0; continue; } const d = hyp(c.x - eye4.x, c.z - eye4.z); g.visible = d < SEEN || c === G.view; s.b.v = c.state === 'truck' ? 0 : c.v;
       if (c.state === 'truck') { seat(c, g); continue; } if (d < 170) lie(s, c, dt); else { s.px *= .9; s.rz *= .9; } g.position.set(c.x, c.y + .02, c.z); g.rotation.set(s.px, c.h, s.rz);
       for (const w of s.b.ws || []) w.rotation.x += c.v * dt / .36; if (s.rig && s.rig.arm.id !== c.weapon && c.state !== 'out') { GU.remove(g); s.rig = GU.fit(g, s.car, null, c.weapon); }
       if (s.rig) { s.hot -= dt; const o = s.to; let yaw = 0, pit = 0; if (s.hot > 0 && o) { yaw = ang(Math.atan2(o.x - c.x, o.z - c.z) - c.h); pit = s.rig.pitch; } GU.aim(s.rig, yaw, pit, dt, s.hot > .3); s.rig.cd -= dt; }
@@ -209,7 +209,6 @@
   function falling() { const b = G.sim.falls.find((q) => q.fall > 0), g = G.chute; g.visible = !!b; if (!b) return; const u = b.fall; g.position.set(b.x + Math.sin(u * .6) * u * .5, b.y + 1 + u * 9, b.z + Math.cos(u * .5) * u * .4); g.rotation.set(Math.sin(u * 1.1) * .07, u * .25, Math.cos(u) * .07); if (Math.random() < .2) G.sys.puff('smoke', b.x, b.y + .4, b.z, 0, 4, 0, .8, 3.4, 1.6); }
 
   // ------------------------------------------------------------------ the camera
-  const aim3 = new X.Vector3(), eye3 = new X.Vector3(), eye4 = new X.Vector3();
   function camera(dt) {
     const c = G.view, own = c === G.me, T = G.sim.truck; G.blend = Math.max(0, G.blend - dt * .8); let fov = 60, tight = 1 - Math.exp(-(G.blend > 0 ? 3 + 20 * (1 - G.blend) : 26) * dt);
     if (c.state === 'truck') { const a = T.h + PI + G.look + Math.sin(G.t * .11) * .1, d = 47; eye3.set(T.x + Math.sin(a) * d, T.y + 15.5 + Math.sin(G.t * .17) * 1.5, T.z + Math.cos(a) * d); const f = Math.max(G.sim.w.height(eye3.x, eye3.z), T.y - 4) + 2.5; if (eye3.y < f) eye3.y = f; aim3.set(T.x + Math.sin(T.h) * 7, T.y + 4.5, T.z + Math.cos(T.h) * 7); fov = 58; }
@@ -227,7 +226,7 @@
   // ------------------------------------------------------------------ every picture
   function frame(dt) {
     const on = run && !G.hold, M = G.sim; dt = Math.min(dt, .1); if (on) {
-      G.t += dt; let left = G.acc; G.acc = 0; while (left > 1e-4 && !M.over) { const d = Math.min(left, .05); M.tick(d); left -= d; } for (const e of M.drain()) try { hear(e); } catch (q) { if (!G.err) { G.err = q; console.warn('riftfall event', e.t, q); } } if (!G) return; if (M.truck.gone) G.ride = false; if (G.over) G.over += dt;
+      G.t += dt; let left = G.acc; G.acc = 0; while (left > 1e-4 && !M.over) { const d = Math.min(left, .05); M.tick(d); left -= d; } for (const e of M.drain()) try { hear(e); } catch (q) { if (!G.err) { G.err = q; console.warn('riftfall event', e.t, q); } } if (!G) return; if (M.truck.gone) G.ride = false; if (M.over && !G.over) over(M.winner); if (G.over) G.over += dt;
       G.seeT -= dt; if (G.seeT <= 0) { G.seeT = .3; assign(false); } place(dt); guns(dt); G.sys.tick(dt, meets, boom); if (G.wave) G.wave.tick(dt); falling();
       if (G.later && (G.later.t -= dt) <= 0) { const o = G.later.to; G.later = null; if (G.view.state === 'out') { if (o && o.state !== 'out') { G.view = o; G.blend = 1; seenAt.clear(); } else watch(1); } } else if (!G.later && G.view.state === 'out' && !M.over && G.view !== G.me) G.later = { t: 1.6, to: null };
       if (G.show && (G.show -= dt) <= 0) { G.show = 0; results(); }

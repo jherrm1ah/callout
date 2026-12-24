@@ -39,7 +39,7 @@
       for (let i = 0; i < M; i += s) { const e = (k, t) => at0 + k * 4 + t; I.push(i, i + s, e(i, 0), i + s, e(i + s, 0), e(i, 0)); const q = M * N1; I.push(q + i, e(i, 1), q + i + s, q + i + s, e(i, 1), e(i + s, 1)); I.push(i * N1, e(i, 2), (i + s) * N1, (i + s) * N1, e(i, 2), e(i + s, 2)); I.push(i * N1 + M, (i + s) * N1 + M, e(i, 3), (i + s) * N1 + M, e(i + s, 3), e(i, 3)); }
       const g = new X.BufferGeometry(); g.setAttribute('position', pos); g.setAttribute('normal', nor); g.setIndex(I); g.boundingSphere = sphere; return g;
     });
-    const m = new X.Mesh(lods[2], mat); m.matrixAutoUpdate = false; m.receiveShadow = true; m.lods = lods; m.cx = sphere.center.x; m.cz = sphere.center.z; m.geometry.addEventListener('dispose', () => lods.forEach((g) => g !== m.geometry && g.dispose())); if (hi < -3) m.visible = false; m.deep = hi < -3; return m;
+    const m = new X.Mesh(lods[2], mat); m.matrixAutoUpdate = false; m.receiveShadow = true; m.lods = lods; m.cx = sphere.center.x; m.cz = sphere.center.z; let gone = false; for (const g of lods) g.addEventListener('dispose', () => { if (gone) return; gone = true; lods.forEach((q) => q.dispose()); }); if (hi < -3) m.visible = false; m.deep = hi < -3; return m;
   }
 
   // ------------------------------------------------------------------ building kit: textured faces and coloured lumps
@@ -182,7 +182,7 @@
   }
 
   // ------------------------------------------------------------------ the zone, the rift over the city, crates
-  const U = { uTime: { value: 0 }, uR: { value: 100 } };
+  const U = { uTime: { value: 0 }, uR: { value: 100 }, uEye: { value: new X.Vector2() } };
   function extras() {
     wallM = new X.Mesh(new X.CylinderGeometry(1, 1, 1, 128, 1, true).translate(0, .5, 0), new X.ShaderMaterial({ transparent: true, depthWrite: false, side: X.DoubleSide, blending: X.AdditiveBlending, uniforms: U, vertexShader: 'varying vec3 vW;varying vec2 vU;varying float vD;void main(){vU=uv;vec4 q=modelMatrix*vec4(position,1.);vW=q.xyz;vec4 m=viewMatrix*q;vD=-m.z;gl_Position=projectionMatrix*m;}',
       fragmentShader: 'uniform float uTime,uR;varying vec3 vW;varying vec2 vU;varying float vD;void main(){float a=vU.x*6.28318*uR,y=vW.y;vec2 p=vec2(a,y-uTime*5.)/7.;p.x+=floor(p.y)*.5;vec2 f=abs(fract(p)-.5);float g=smoothstep(.42,.5,max(f.x,f.y)),s=.5+.5*sin(y*.09-uTime*2.2+sin(a*.021)*2.);float near=1.-smoothstep(30.,260.,vD);float e=pow(1.-vU.y,2.2);float k=e*(.1+.17*s+.5*g*near)+.5*exp(-max(0.,y-2.)*.16)*(.4+.6*s)*step(vU.y,.4);gl_FragColor=vec4(mix(vec3(1.,.16,.1),vec3(1.,.75,.6),g*near*.6)*k*(1.-.55*smoothstep(500.,2200.,vD)),1.);}' })); wallM.frustumCulled = false; wallM.visible = false; wallM.renderOrder = 6; G.add(wallM);
@@ -210,7 +210,7 @@
     for (let j = 0, p = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++, p += 6) { const a = j * n + i, b = a + n; I[p] = a; I[p + 1] = b; I[p + 2] = a + 1; I[p + 3] = a + 1; I[p + 4] = b; I[p + 5] = b + 1; } const lg = new X.BufferGeometry(); lg.setAttribute('position', new X.BufferAttribute(V, 3)); lg.setAttribute('normal', new X.BufferAttribute(Q, 3)); lg.setAttribute('uv', new X.BufferAttribute(new Float32Array(n * n * 2), 2)); lg.setIndex(new X.BufferAttribute(I, 1)); yield .1;
     const map = K.bake(lg, tex, PAINT, [1024, 2048, 2048][gfx] || 2048, L), keep = new X.Mesh(lg, new X.MeshBasicMaterial()); keep.visible = false; keep.isLand = true; G.add(keep); yield .16; const skin = K.ground('rift', tex, map, L, '', 'c=mix(c,mix(vec3(.06,.052,.048),vec3(.42,.36,.31),e.b*e.b*1.5),k*(1.-smoothstep(.45,.66,n.y)));');
     for (let j = 0; j < NC; j++) { for (let i = 0; i < NC; i++) { const m = square(i, j, skin); tiles.push(m); G.add(m); } yield .16 + .3 * j / NC; }
-    { const o = COAST.water(map, L, 0, 0, 0, null, ['.16,.4,.36', '.03,.15,.17', '.008,.04,.07'], .8, .5); S.remove(o); G.add(o); } yield .5; roads(); yield .56; floors(); yield .64; buildings(); yield .76; decks(); yield .8; grow(); yield .92; extras(); chart(); yield 1;
+    { const o = COAST.water(map, L, 0, 0, 0, null, ['.16,.4,.36', '.03,.15,.17', '.008,.04,.07'], .8, .5); S.remove(o); G.add(o); } yield .5; roads(); yield .56; floors(); yield .64; buildings(); yield .76; decks(); yield .8; grow(); grass(); yield .92; extras(); chart(); yield 1;
   }
   let chartC = null;
   /** The map in the player's hand: the island from above, 1024 pixels wide. */
@@ -221,14 +221,37 @@
     g.lineJoin = g.lineCap = 'round'; for (const pass of [0, 1]) for (const r of w.roads) { g.strokeStyle = pass ? r.dirt ? '#c9a47a' : '#f1ede4' : 'rgba(20,18,16,.55)'; g.lineWidth = (r.dirt ? 2 : 3.4) + (pass ? 0 : 2.4); g.setLineDash(r.dirt && pass ? [5, 4] : []); g.beginPath(); r.p.forEach((q, k) => { const t = q.in || (r.id === 'gap' && Math.abs(q.z + 515) < 9); if (k && !t) g.lineTo(px(q.x), px(q.z)); else g.moveTo(px(q.x), px(q.z)); }); g.stroke(); } g.setLineDash([]);
     g.fillStyle = '#d8d4cc'; g.fillRect(px(520), px(-1172), 1008 / s, 60 / s); for (const b of w.buildings) { g.save(); g.translate(px(b.x), px(b.z)); g.rotate(-b.ry); g.fillStyle = b.kind === 'pyramid' ? '#d9a566' : b.kind === 'house' || b.kind === 'church' ? '#8a5a45' : '#45403b'; const a = (b.kind === 'frame' ? b.a * 4.5 : b.a) / s, e = (b.kind === 'frame' ? b.b * 4.5 : b.b) / s; g.fillRect(-a, -e, 2 * a, 2 * e); g.restore(); } return chartC = c;
   }
+  // ------------------------------------------------------------------ grass around the camera
+  // A square carpet of clumps that travels with the camera: each clump has its own place on the island, and only those that
+  // come in on the far side are laid again. They sway, and shrink away at the edge.
+  let turf = null; const FAR = 50, D2 = WD.PLACES.find((p) => p.id === 'desert') || { x: -1150, z: 1130 }, F2 = WD.PLACES.find((p) => p.id === 'forest') || { x: 60, z: -1240 };
+  function grass() {
+    turf = null; if (!gfx) return; const n = gfx === 2 ? 46 : 34, c = FAR * 2 / n, blades = K.pic(256, 128, (g) => { K.reseed(91); for (let k = 0; k < 250; k++) { const a = (K.rnd() - .5) * 1.1, l = 44 + K.rnd() * 76, x = 14 + K.rnd() * 228, e = 1 - Math.abs(x - 128) / 150; g.strokeStyle = `hsl(${44 + K.rnd() * 26},${22 + K.rnd() * 18}%,${22 + K.rnd() * 30}%)`; g.lineWidth = 1.6 + K.rnd() * 1.7; g.beginPath(); g.moveTo(x, 128); g.quadraticCurveTo(x + Math.sin(a) * l * .25, 128 - l * .65 * e, x + Math.sin(a) * l, 128 - Math.cos(a) * l * e); g.stroke(); } });
+    const m = K.leaves(blades), was = m.onBeforeCompile; m.alphaTest = .34; m.customProgramCacheKey = () => 'rift-grass'; m.onBeforeCompile = (sh) => { was(sh); sh.uniforms.uTime = U.uTime; sh.uniforms.uEye = U.uEye; sh.vertexShader = 'uniform float uTime;uniform vec2 uEye;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vec2 gp=vec2(instanceMatrix[3].x,instanceMatrix[3].z);transformed*=1.-smoothstep(${(FAR * .62).toFixed(1)},${(FAR - 1).toFixed(1)},distance(gp,uEye));transformed.x+=sin(uTime*1.7+gp.x*.21+gp.y*.17)*.07*position.y;`); };
+    const one = K.cross(0, 1), mesh = new X.InstancedMesh(one, m, n * n); mesh.frustumCulled = false; mesh.receiveShadow = false; mesh.instanceColor = new X.InstancedBufferAttribute(new Float32Array(n * n * 3).fill(1), 3); turf = { mesh, n, c, at: new Int32Array(n * n * 2).fill(1e9), x: 1e9, z: 1e9 }; G.add(mesh);
+  }
+  const GM = new X.Matrix4(), GQ = new X.Quaternion(), GP = new X.Vector3(), GS = new X.Vector3(), GE = new X.Euler(), GC = new X.Color();
+  function lay(x, z) {
+    const T = turf, n = T.n, c = T.c; T.x = x; T.z = z; const i0 = Math.floor(x / c) - (n >> 1), j0 = Math.floor(z / c) - (n >> 1); let any = false;
+    for (let j = j0; j < j0 + n; j++) for (let i = i0; i < i0 + n; i++) {
+      const k = (((j % n) + n) % n) * n + (((i % n) + n) % n); if (T.at[k * 2] === i && T.at[k * 2 + 1] === j) continue; T.at[k * 2] = i; T.at[k * 2 + 1] = j; any = true;
+      const r = WD.hash(i, j), r2 = WD.hash(i + 71, j - 33), px = (i + .1 + r * .8) * c, pz = (j + .1 + r2 * .8) * c, y = w.height(px, pz); let s = 0;
+      if (y > 1.8 && y < 96 && !floorAt(px, pz)) { const dry = 1 - sm((Math.hypot(px - D2.x, pz - D2.z) - 600) / 160), wood = 1 - sm((Math.hypot(px - F2.x, pz - F2.z) - 430) / 170), steep = Math.hypot(w.height(px + 3, pz) - w.height(px - 3, pz), w.height(px, pz + 3) - w.height(px, pz - 3)) / 6, patch = K.vn(px * .035, pz * .035); const road = w.roadAt(px, pz);
+        if (steep < .5 && (!road.q || road.d > road.q.w + .9) && r2 < -.12 + patch * 1.55 - dry * 1.1 + wood * .2) { s = (.5 + .55 * r) * (.7 + .5 * patch) * (1 - dry * .3); const v = .5 + .4 * r2; GC.setRGB(v * mix(mix(1.02, .5, wood), 1.5, dry), v * mix(mix(.96, .62, wood), 1.2, dry), v * mix(mix(.8, .5, wood), .95, dry)); GC.toArray(T.mesh.instanceColor.array, k * 3); } }
+      GP.set(px, y - .05, pz); GQ.setFromEuler(GE.set(0, r * 6.28, 0)); GS.set(s * 1.7, s, s * 1.7); GM.compose(GP, GQ, GS); GM.toArray(T.mesh.instanceMatrix.array, k * 16);
+    }
+    if (any) T.mesh.instanceMatrix.needsUpdate = T.mesh.instanceColor.needsUpdate = true;
+  }
   let lod = 0;
   /** Every picture: coarser squares far off, and the small things around the camera. */
   function frame(t) {
     if (!G) return; const x = cam.position.x, z = cam.position.z, near = [230, 330, 460][gfx] || 330, midd = near * 2.1; U.uTime.value = t % 3600; if (rift) { rift.rocks.rotation.y = t * .02; rift.rocks.position.y = Math.sin(t * .4) * 2; }
     if (++lod % 6 === 0 || Math.hypot(x - lastX, z - lastZ) > 60) for (const m of tiles) { if (m.deep) continue; const d = Math.max(Math.abs(x - m.cx), Math.abs(z - m.cz)) - 128, k = d < near * .5 ? 0 : d < midd ? 1 : 2; if (m.geometry !== m.lods[k]) m.geometry = m.lods[k]; }
+    U.uEye.value.set(x, z); if (turf && Math.hypot(x - turf.x, z - turf.z) > 3) lay(x, z);
     if (Math.hypot(x - lastX, z - lastZ) > 22) { lastX = x; lastZ = z; for (const f of flocks) f.fill(x, z); }
   }
   const TRACK = { n: 'Riftfall', tm: 1, fog: [0xc9bfae, 0xd39a72, 0x1a1822], hor: [1.15, .62, .34, .5], hw: 10.5, pts: Array.from({ length: 24 }, (_, k) => [Math.cos(k / 24 * TAU) * 2600, 0, Math.sin(k / 24 * TAU) * 2600]), build() { const g = window.RIFTMAP.staged || new X.Group(); if (!window.RIFTMAP.staged) { const it = build(g); while (!it.next().done); } window.RIFTMAP.staged = null; G = g; lastX = 1e9; S.add(g); } };
-  function drop() { G = null; flocks = []; tiles = []; wallM = rift = live = null; }
+  function drop() { G = null; flocks = []; tiles = []; wallM = rift = live = turf = null; }
   window.RIFTMAP = { TRACK, prepare, build, frame, crates, chart, drop, staged: null, uni: U, wall(x, z, r, on) { if (!wallM) return; wallM.visible = on; wallM.position.set(x, -12, z); wallM.scale.set(r, 150, r); U.uR.value = r; }, get group() { return G; }, get world() { return w; }, get tiles() { return tiles; }, get flocks() { return flocks; } };
 })();

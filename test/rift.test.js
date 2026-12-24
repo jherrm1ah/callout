@@ -39,3 +39,13 @@ test('rewards stay under a thousand coins, and the ranks go up', () => {
   assert.strictEqual(R.tier(0).n, 'Drifter'); assert.strictEqual(R.tier(5000).n, 'Riftborn'); assert.strictEqual(R.tier(300).i, 2);
 });
 test('a snapshot is small enough to send ten times a second', () => { const m = R.create({ seed: 2, cars: field(20), world }); for (let i = 0; i < 2000; i++) m.tick(1 / 30); assert.ok(JSON.stringify(m.snapshot()).length < 2600); });
+
+test('a player spends ammunition, is put back on land, and can leave', () => {
+  const m = R.create({ seed: 5, cars: field(20, 1, 0), world }); while (!m.truck.open) m.tick(1 / 30); assert.ok(m.deploy(0)); m.tick(1 / 30); const me = m.by.get(0), had = me.ammo;
+  assert.ok(m.spend(0, 5)); assert.strictEqual(me.ammo, had - 5); assert.strictEqual(m.spend(0, 1e6), false); assert.strictEqual(me.ammo, had - 5);
+  const hp = me.hp + me.armour; me.x = 1990; me.z = 1990; me.y = -4; const at = m.rescue(0); assert.ok(at && at.y > 0, 'back on land'); assert.ok(me.hp + me.armour < hp, 'and it cost something');
+  m.leave(0); assert.strictEqual(me.state, 'out'); assert.ok(me.place > 1); assert.strictEqual(m.spend(0, 1), false);
+});
+test('what matters in a match is never dropped from the news, however long nobody listens', () => {
+  const m = R.create({ seed: 9, cars: field(20), world }); while (!m.over && m.t < 760) m.tick(1 / 30); const L = m.drain(); assert.ok(m.over); assert.strictEqual(L.filter((e) => e.t === 'end').length, 1); assert.strictEqual(L.filter((e) => e.t === 'ko').length, 19);
+});
