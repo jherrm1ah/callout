@@ -50,7 +50,8 @@
       E('div', 'font-size:12px;opacity:.85;margin:4px 0 8px', d.line, pan);
       const p = E('div', 'background:#121314d0;border-radius:8px;padding:8px 10px', null, pan); E('div', 'font-size:12px;font-weight:800;color:#fff', d.perk, p); E('div', 'font-size:12px', d.does, p);
       if (me.sel === id) act('DRIVING FOR YOU', '#2c7a4b', null, 'sel'); else if (own) act('SELECT', '#fff;color:#121314', () => { me.sel = id; D.save(); redraw(); }, 'sel');
-      else act(`HIRE FOR ${d.price.toLocaleString()}`, credits >= d.price ? '#fff;color:#121314' : '#5b5c63', () => { if (spend(d.price)) { me.own.push(id); me.sel = id; D.save(); } redraw(); }, 'buy');
+      else act(`HIRE FOR ${d.price.toLocaleString()}`, credits >= d.price ? '#fff;color:#121314' : '#5b5c63', () => { if (spend(d.price)) { me.own.push(id); me.sel = id; D.save(); redraw(); if (window.HOP) HOP.play(id, null, true); return; } redraw(); }, 'buy');
+      if (own && window.HOP) { const b = E('button', A + 'position:absolute;right:calc(14px + var(--r));bottom:calc(196px + var(--b));border-radius:8px;padding:10px 18px;font-weight:900;font-size:13px;letter-spacing:.5px;color:#fff;background:#1b1c1fd9;border:1px solid #ffffff59', 'ON THE CAR', GU); b.dataset.lk = 'hop'; b.onclick = () => HOP.play(id); }
       const row = E('div', A + 'touch-action:pan-x;position:absolute;left:calc(124px + var(--l));right:calc(14px + var(--r));bottom:calc(54px + var(--b));height:82px;display:flex;gap:8px;overflow-x:auto', null, GU);
       for (const c of D.CAST) {
         const has = me.own.includes(c.id), b = E('button', A + `flex:1 0 96px;max-width:170px;position:relative;overflow:hidden;border-radius:10px;padding:0;text-align:left;color:#fff;border:2px solid ${c.id === id ? ACC : '#fff3'};background:#252628 ${FACES[c.id] ? `url(${FACES[c.id]}) right 22%/62% auto no-repeat` : ''}`, null, row); b.dataset.lk = 'd-' + c.id;
@@ -68,5 +69,5 @@
     }
     if (msg) { const m = E('div', 'margin-top:8px;font-size:12px;color:#fff', msg, pan); m.setAttribute('role', 'status'); }
   }
-  window.LOCKER = { prep, draw, FACES, show(k, v) { tab = k; msg = ''; pv = k === 'driver' ? v : null; lvl = k === 'helmet' ? v : null; rot = 0; gDraw(); }, get tab() { return tab; } };
+  window.LOCKER = { prep, draw, FACES, stage, show(k, v) { tab = k; msg = ''; pv = k === 'driver' ? v : null; lvl = k === 'helmet' ? v : null; rot = 0; gDraw(); }, get tab() { return tab; } };
 })();
