@@ -149,7 +149,11 @@
       if (near < 0) return; shootAI(c, foe, dt);
     }
     /** Somebody wedged where no driving helps is put on the nearest good spot. */
-    function free(c) { let b = null, bd = 1e9; const i0 = Math.floor((c.x + HALF) / 32), j0 = Math.floor((c.z + HALF) / 32); for (let j = j0 - 3; j <= j0 + 3; j++) for (let i = i0 - 3; i <= i0 + 3; i++) { const p = j * WORLD.HN + i; if (!(w.cost[p] > 0) || w.cost[p] > 3) continue; const d = hyp(w.wayX[p] - c.x, w.wayZ[p] - c.z); if (d < bd) { bd = d; b = p; } } if (b != null) { c.x = w.wayX[b]; c.z = w.wayZ[b]; c.y = WORLD.floor(w, c.x, c.z, w.height(c.x, c.z) + 1).y; c.v = 0; } }
+    function free(c) {
+      const N = WORLD.HN, i0 = Math.floor((c.x + HALF) / 32), j0 = Math.floor((c.z + HALF) / 32); let b = null, bd = 1e9;
+      for (let r = 3; b == null && r < N * 2; r *= 2) for (let j = Math.max(0, j0 - r); j <= Math.min(N - 1, j0 + r); j++) for (let i = Math.max(0, i0 - r); i <= Math.min(N - 1, i0 + r); i++) { const p = j * N + i; if (!(w.cost[p] > 0) || w.cost[p] > 3) continue; const d = hyp(w.wayX[p] - c.x, w.wayZ[p] - c.z); if (d < bd) { bd = d; b = p; } }
+      if (b != null) { c.x = w.wayX[b]; c.z = w.wayZ[b]; c.y = WORLD.floor(w, c.x, c.z, w.height(c.x, c.z) + 1).y; c.v = 0; }
+    }
     function ground(c, dt) {
       const p = WORLD.push(w, c.x, c.z, c.y, 1.45, (nx, nz, e, s) => { const into = -(Math.sin(c.h) * nx + Math.cos(c.h) * nz) * c.v; if (into > 2) { if (into > 13 && c.state === 'live') hurt(c, (into - 13) * .55, null, 'crash'); c.v -= into * .9 * Math.sign(c.v || 1) * (into > 6 ? 1 : .6); if (!c.human) c.h = ang(c.h + ((nx * Math.cos(c.h) - nz * Math.sin(c.h)) > 0 ? 1 : -1) * Math.min(.05, into * .006)); } }); c.x = p[0]; c.z = p[1]; const f = WORLD.floor(w, c.x, c.z, c.y); c.deck = f.d; settle(c, f.y, dt); if (c.y < -1.3) { c.wet += dt; c.v *= Math.max(0, 1 - 2.5 * dt); if (c.wet > 1.6) { c.wet = 0; hurt(c, 25, null, 'water'); if (c.state === 'live') free(c); } } else c.wet = 0;
     }
