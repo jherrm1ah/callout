@@ -149,10 +149,11 @@ else if(vK>2.5)totalEmissiveRadiance+=diffuseColor.rgb*(.12+uNight*1.7);`).repla
   // The weights decide who gives way: a hatchback is thrown forward, a bus hardly notices.
   function crash(c, dl, dw, on) {
     const K2 = KINDS[c.k], rear = Math.abs(dl) - (K2.l + 4.5) / 2 > Math.abs(dw) - (K2.w + 1.95) / 2, now = performance.now(), CR = window.CRASH, i = wrap(idx), kg = K2.l * K2.w * K2.h * 118, share = kg / (kg + (CR ? CR.mine : 1500)), s = Math.sign(-dw) || 1, fresh1 = c.hit <= 0;
-    let close = 0; const push = (a, b, w) => { if (CR) CR.kick(D[i].x * a + D[i].z * b, D[i].z * a - D[i].x * b, w); else v += a; };
-    if (rear) { close = dl > 0 ? v - c.v : c.v - v; const u = Math.max(0, close) * 1.2, q = dl > 0 ? 1 : -1; if (u) { push(-q * u * share, 0, -q * dw * u * .035 * share); c.v = Math.max(0, c.v + q * u * (1 - share)); } c.p += q * .8 / m1(); }
-    else { close = Math.max(0, -s * (Math.sin(va - Math.atan2(D[i].x, D[i].z)) * v - (c.vy || 0))); const u = (close + 1.5) * 1.2; x += D[i].z * s * .35; z -= D[i].x * s * .35; if (fresh1) { v *= .95; push(0, s * u * share, 0); c.kv = -s * u * (1 - share) * 1.6; } c.off -= s * .12; }
-    if (Math.abs(c.rv || 0) < 1) c.rv = (rear ? (Math.abs(dw) > .3 ? Math.sign(dw) : Math.random() < .5 ? -1 : 1) * (.8 + close * .17) : Math.sign(dw) * (.8 + close * .3)) * Math.min(1, (1 - share) * 2); c.haz = 7; if (!fresh1) return; c.hit = 1.6; carT = now; shake = Math.max(shake, rear ? .6 : .3);
+    let close = 0; const push = (a, b, w, firm) => { if (CR) CR.kick(D[i].x * a + D[i].z * b, D[i].z * a - D[i].x * b, w, firm); else v += a; };      // firm: you drove into it, so you keep control
+    if (rear) { close = dl > 0 ? v - c.v : c.v - v; const u = Math.max(0, close) * 1.2, q = dl > 0 ? 1 : -1; if (u) { push(-q * u * share, 0, -q * dw * u * .035 * share * (dl > 0 ? .12 : 1), dl > 0); c.v = Math.max(0, c.v + q * u * (1 - share)); } c.p += q * .8 / m1(); }
+    else { close = Math.max(0, -s * (Math.sin(va - Math.atan2(D[i].x, D[i].z)) * v - (c.vy || 0))); const u = (close + 1.5) * 1.2; x += D[i].z * s * .35; z -= D[i].x * s * .35; if (fresh1) { v *= .95; push(0, s * u * share, 0, true); c.kv = -s * u * (1 - share) * 1.6; } c.off -= s * .12; }
+    if (Math.abs(c.rv || 0) < 1) c.rv = (rear ? (Math.abs(dw) > .3 ? Math.sign(dw) : Math.random() < .5 ? -1 : 1) * (.8 + close * .17) : Math.sign(dw) * (.8 + close * .3)) * Math.min(1, (1 - share) * 2); c.haz = 7; if (!fresh1) return; if (rear && dl > 0 && close > 11 && share < .75) { c.cruise = Math.min(c.cruise, 7); c.haz = 60; }      // a hard hit: it limps on with its hazard lights going
+    c.hit = 1.6; carT = now; shake = Math.max(shake, rear ? .6 : .3);
     if (CR) CR.at(dl, dw, Math.max(rear ? .25 : .15, CR.force(close)), c.col); else try { if (snd) snd.thud(rear ? 1 : .5); } catch (e) {}
     on.crash(rear && dl > 0);
   }

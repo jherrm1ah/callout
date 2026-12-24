@@ -12,7 +12,7 @@
 
   function start(def) {
     if (busy()) return false; if (CO.state.active || CO.card.style.display !== 'none') CO.hangUp();
-    keep = { all: ALL.slice(), names: names.slice(), tops: ALL.map((b) => b.top), duel, label: mb.textContent, laps: LAPS };
+    keep = { all: ALL.slice(), names: names.slice(), tops: ALL.map((b) => b.top), duel, label: mb.textContent, laps: LAPS, map: mapNow() };
     if (def.map != null && def.map !== mapNow()) loadMap(def.map);
     if (def.join) def.join(); const all = ALL.slice(), nm = names.slice();
     // Whoever is in this race moves to the front: the game's lists always race the first few.
@@ -27,7 +27,7 @@
     const m = M, k = keep; M = keep = null; try { if (m.traffic) highway.road.close(); if (m.end) m.end(); } catch (e) { console.warn('mode end', e); }
     if (k.lent) { LAPS = k.laps; if (m.map && typeof m.map === 'object' && !stay) loadMap(mapNow()); return; }
     LAPS = k.laps; ALL.splice(0, ALL.length, ...k.all); names.splice(0, names.length, ...k.names); setMode(k.duel); ALL.forEach((b, i) => { b.top = k.tops[i]; }); mb.textContent = k.label; document.body.classList.remove('solo');
-    if (m.map && typeof m.map === 'object') loadMap(mapNow());
+    if (m.map && typeof m.map === 'object' || mapNow() !== k.map) loadMap(k.map);      // the track you chose yourself, not the one this race was on
   }
   /** A match with friends can run a mode too (duo.js): the race, the strip and the read-outs follow it, the cars stay as the match set them up. Null gives it back; stay: the next race loads its own track. */
   function lend(def, stay) { if (M && keep.lent) end(stay || !!def); if (!def) return; keep = { lent: true, laps: LAPS }; M = def; if (def.begin) def.begin(); }
