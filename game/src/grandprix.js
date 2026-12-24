@@ -43,14 +43,15 @@
     sub: () => `Lap ${Math.min(lapN, LAPS)} of ${LAPS}  ·  Position ${rank()} of ${CARS}`,
     result: (place) => ({ title: place === 1 ? 'Grand Prix winner' : place < 4 ? 'On the podium' : place < 9 ? 'A strong finish' : 'Lost in the pack', line: place === 1 ? 'I beat fifteen cars to win the Grand Prix' : `P${place} of ${CARS} in the Grand Prix` }),
   };
-  /** Build the cars a few a frame, with their lighter versions, so the race itself has nothing left to make. */
+  /** Build the ten extra cars a few a frame, with their lighter versions, so the event itself has nothing left to make. Riftfall uses the same ones. */
+  function field(progress, done) {
+    const jobs = EXTRA.slice(made.length).map((e) => () => make(e)); if (window.smooth && smooth.ready) for (let i = 0; i < CARS - 1; i++) jobs.push(() => smooth.ready(i < 5 ? ALL[i] : made[i - 5]));
+    const n = jobs.length; (function next() { if (!jobs.length) return done(); if (progress(1 - jobs.length / n) === false) return; const till = performance.now() + 60; do { try { jobs.shift()(); } catch (e) { console.warn('grand prix', e); } } while (jobs.length && performance.now() < till); requestAnimationFrame(next); })();
+  }
   function start() {
-    if (lining || MODES.busy()) return; lining = true; const jobs = EXTRA.slice(made.length).map((e) => () => make(e)); if (window.smooth && smooth.ready) for (let i = 0; i < CARS - 1; i++) jobs.push(() => smooth.ready(i < 5 ? ALL[i] : made[i - 5]));
-    const n = jobs.length; (function next() {
-      if (MODES.busy()) { lining = false; return; } if (!jobs.length) { lining = false; MODES.start(DEF); return; }
-      MODES.toast(`Lining up 16 cars  ${Math.round((1 - jobs.length / n) * 100)}%`); const till = performance.now() + 60; do { try { jobs.shift()(); } catch (e) { console.warn('grand prix', e); } } while (jobs.length && performance.now() < till); requestAnimationFrame(next);
-    })();
+    if (lining || MODES.busy()) return; lining = true;
+    field((k) => { if (MODES.busy()) return lining = false; MODES.toast(`Lining up 16 cars  ${Math.round(k * 100)}%`); }, () => { lining = false; if (!MODES.busy()) MODES.start(DEF); });
   }
   MODES.extra.push(() => ['Grand Prix', 'Start at the back of a full grid on a longer, wider Mesa Speedway.', `${CARS} CARS  |  ${LAPS2} LAPS`, start]);
-  window.GRANDPRIX = { start, DEF, TRACK };
+  window.GRANDPRIX = { start, DEF, TRACK, field, get cars() { return made; }, names: EXTRA.map((e) => e[0]) };
 })();

@@ -81,8 +81,8 @@ body.res-on #stage>:not(.gl):not(#rs):not(#coCard):not(.keep){visibility:hidden}
   function menu() {                                            // #m is showing over a race
     if (!$m.classList.contains('pz')) {
       $m.classList.add('pz'); $m.classList.remove('set'); h1.textContent = 'PAUSED';
-      again.classList.toggle('no', battle() || online()); quit.textContent = battle() ? 'Leave the arena' : 'Leave to garage';
-      sub.textContent = online() ? 'Your friends are still driving.' : battle() ? 'Stadium Battle' : window.MODES && MODES.on ? MODES.sub() : `Lap ${Math.min(lapN, LAPS)} of ${LAPS}  ·  Position ${rank()} of ${bots.length + 1}`;
+      again.classList.toggle('no', battle() || online()); quit.textContent = battle() ? window.RIFTFALL && RIFTFALL.on ? 'Leave the match' : 'Leave the arena' : 'Leave to garage';
+      sub.textContent = online() ? 'Your friends are still driving.' : battle() ? window.RIFTFALL && RIFTFALL.on ? 'Riftfall. The match goes on without you.' : 'Stadium Battle' : window.MODES && MODES.on ? MODES.sub() : `Lap ${Math.min(lapN, LAPS)} of ${LAPS}  ·  Position ${rank()} of ${bots.length + 1}`;
     }
   }
 
