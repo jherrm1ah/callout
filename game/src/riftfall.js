@@ -47,7 +47,7 @@
     G.sys = GU.system(root); if (window.SHOCK) { G.ring = new X.Group(); root.add(G.ring); G.wave = SHOCK.system(G.ring); } G.rig = GU.fit(car, curCar, null, me.weapon); G.rig.up = -9; chutes();
     garage = false; ui(); $('m').style.display = 'none'; for (const e of [hud, map2, board2]) e.style.visibility = 'hidden'; vb.style.display = 'none'; tags.forEach((e) => { e.style.display = 'none'; });
     document.body.classList.add('arena-on'); const t = typeof touch !== 'undefined' && !!touch; document.body.classList.toggle('arena-tch', t); S.fog.near = 260; S.fog.far = [1050, 1350, 1600][gfx] || 1350; count = 0; time = 0; v = 0; nitro = 1; first = true; window._cy = me.h; run = true; car.visible = true;
-    H.show({ power: () => press('power'), kit: () => press('kit'), deploy: () => press('deploy'), watch, leave }); assign(true); H.tick(G); place(0); camera(1); MP.frame(0); try { R.compile(S, cam); } catch (e) {}
+    H.show({ power: () => press('power'), kit: () => press('kit'), deploy: () => press('deploy'), watch, leave }); assign(true); H.tick(G); place(0); camera(1); MP.frame(0); if (window.FINISH) FINISH.warm([...MYTHIC.fitted.keys()]); try { R.compile(S, cam); } catch (e) {}
   }
   function leave(broken) {
     if (!G) return; const g = G, b = g.back, me = g.me; if (!g.paid && broken !== true && me.state !== 'truck' && !g.sim.over) { g.sim.leave(0); settle(true); }
@@ -148,7 +148,7 @@
       case 'fixed': if (mineE) { H.msg('REPAIRED', `+${SM.KIT}`, '#4dff88', 1100); GU.own('clamp', .7); } break;
       case 'down': case 'ko': {
         const k = e.by != null ? by.get(e.by) : null, dead = e.t === 'ko', us = c.team === me.team; if (near(c, 260)) { G.sys.burst(c.x, c.y + .8, c.z, dead ? 2.4 : 1.4); GU.own('blast', Math.min(.8, 14 / Math.max(14, hyp(G.view.x - c.x, G.view.z - c.z)))); if (dead) for (let i = 0; i < 6; i++) G.sys.puff('fire', c.x + Math.random() * 2 - 1, c.y + .6, c.z + Math.random() * 2 - 1, Math.random() * 6 - 3, 4 + Math.random() * 4, Math.random() * 6 - 3, .7, 2.6, .7); }
-        H.feed(k ? `${nm(k)} ${dead ? 'wrecked' : 'knocked down'} ${nm(c)}` : `${nm(c)} ${dead ? 'is out' : 'is down'}  ·  ${WAYS[e.how] || ''}`, k === me || mineE); if (k === me && !mineE) { H.msg(dead ? 'WRECKED' : 'KNOCKED DOWN', `${H.esc(c.name)}${dead ? `  ·  ${e.left} left` : ''}`, '#fff', 1900); GU.own('slam', .6); if (window.MODES) MODES.count('wreck'); }
+        H.feed(k ? `${nm(k)} ${dead ? 'wrecked' : 'knocked down'} ${nm(c)}` : `${nm(c)} ${dead ? 'is out' : 'is down'}  ·  ${WAYS[e.how] || ''}`, k === me || mineE); const ks = k && k !== me && slotOf(k), kg = k === me ? car : ks && ks.b.g, fin = dead && k && kg && window.FINISH && FINISH.at(kg, c.x, c.y, c.z); if (k === me && !mineE) { if (!(fin && FINISH.card(car, H.esc(c.name), `Wrecked  ·  ${e.left} left`))) H.msg(dead ? 'WRECKED' : 'KNOCKED DOWN', `${H.esc(c.name)}${dead ? `  ·  ${e.left} left` : ''}`, '#fff', 1900); GU.own('slam', .6); if (window.MODES) MODES.count('wreck'); }
         if (dead) { if (mineE) { K.fire = false; car.visible = false; GU.own('slam', .9); shake = .7; G.lock = null; } if (us || c === G.view) outNow(c, k); } else if (mineE) H.msg('YOU ARE DOWN', 'Roll to a mate, they can tow you back up', '#ff7a6a', 3000); else if (us) H.msg(`${H.esc(c.name)} IS DOWN`, 'Stop beside them to tow them up', '#ffb03a', 2600); break;
       }
       case 'up': if (c.team === me.team) { H.msg(mineE ? 'BACK IN IT' : `${H.esc(c.name)} IS BACK`, '', '#4dff88', 1500); GU.own('clamp', .8); } break;

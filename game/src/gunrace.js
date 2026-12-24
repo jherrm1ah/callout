@@ -49,7 +49,7 @@ body.gun-race.touchui #gauge{right:calc(236px + var(--r));width:112px;height:112
     const side = (g, id, b, name, fid) => ({ g, b, name, rig: GU.fit(g, id, null, roof({ b, name, id: fid })), hp: 100, burn: 0, rds: mode === 'duel' ? START : 120, dead: 0, safe: 0, out: false, t: 0, rest: 1 + Math.random() * 2, x: 0, y: 0, z: 0, h: 0, v: 0, hit: -1e9, last: -9, run: 0, side: 1, sting: 0, gr: b ? b.gr || 0 : 0 });
     const me = side(car, curCar, null, 'YOU'), foes = list.map(([b, name, id]) => Object.assign(side(b.g, b.car || carOf(name), b, name, id), { id, pend: 0, ny: 0, np: 0, nt: 0 }));
     G = { mode, name: foes[0].name, root, sys: GU.system(root), box: boxes(), me, foes, F: [me, ...foes], it: foes[0], b: foes[0].b, wrecks: [0, 0], over: 0, seen: foes[0], ring: 0 };
-    for (const f of G.F) f.rig.up = -.3; hudE.style.display = 'block'; document.body.classList.add('gun-race'); K.fire = false; GU.ready(); setTimeout(() => G && GU.deploy(), 600); q('.k').style.display = mode === 'duel' ? 'none' : ''; q('.k small').textContent = mode === 'hunt' ? 'HUNTERS' : mode === 'net' ? 'KNOCKOUTS' : 'RIVALS';
+    for (const f of G.F) f.rig.up = -.3; hudE.style.display = 'block'; document.body.classList.add('gun-race'); K.fire = false; if (window.FINISH) FINISH.warm([...MYTHIC.fitted.keys()]); GU.ready(); setTimeout(() => G && GU.deploy(), 600); q('.k').style.display = mode === 'duel' ? 'none' : ''; q('.k small').textContent = mode === 'hunt' ? 'HUNTERS' : mode === 'net' ? 'KNOCKOUTS' : 'RIVALS';
     fb.style.display = typeof touch !== 'undefined' && touch ? '' : 'none'; const a = document.querySelector('#arh [data-a=fire]'); if (a) for (const k of ['translate', 'scale', 'opacity']) fb.style[k] = a.style[k];
     const key = fb.style.display ? `Hold ${window.CONTROLS ? window.CONTROLS.label('fire') : 'F'}` : 'Hold FIRE';
     msg(mode === 'duel' || mode === 'net' ? 'GUN RACE' : mode === 'hunt' ? 'HUNTED' : 'FREE FOR ALL', mode === 'duel' ? `${key} to shoot whoever is ahead` : mode === 'hunt' ? `Stay alive for ${LAPS2} laps. ${key} to shoot back` : mode === 'net' ? `First home wins. ${key} to shoot` : `Everyone is a target. ${key} to shoot`);
@@ -89,7 +89,7 @@ body.gun-race.touchui #gauge{right:calc(236px + var(--r));width:112px;height:112
       M.ko.set(id, (M.ko.get(id) || 0) + 1); privateMatch.send({ t: 'e', d: { k: 'gw', by: id } });
     } else if (d.k === 'gw') {                                              // by is out of action: who did it?
       const mineK = d.by === M.id, o = foe(d.by); if (!mineK && !o) return; M.ko.set(d.by, (M.ko.get(d.by) || 0) + 1); by.hp = 0; by.dead = .6;
-      if (mineK) { G.wrecks[0]++; WALLET.give('coins', 30, 'gun'); GU.own('slam', .5); msg(`${esc(by.name)} IS OUT OF ACTION`, '+30 coins. Go!'); } else msg(`${esc(by.name)} IS OUT OF ACTION`, `${esc(o.name)} got them`);
+      const fin = window.FINISH && FINISH.at(mineK ? car : o.g, by.x, by.y, by.z); if (mineK) { G.wrecks[0]++; WALLET.give('coins', 30, 'gun'); GU.own('slam', .5); if (!(fin && FINISH.card(car, esc(by.name), '+30 coins. Go!'))) msg(`${esc(by.name)} IS OUT OF ACTION`, '+30 coins. Go!'); } else msg(`${esc(by.name)} IS OUT OF ACTION`, `${esc(o.name)} got them`);
     }
   }
   const esc = (s) => String(s).replace(/[&<>"]/g, '');
@@ -102,9 +102,9 @@ body.gun-race.touchui #gauge{right:calc(236px + var(--r));width:112px;height:112
     if (G.mode === 'net') { if (f !== G.me && by === G.me && live(f)) { f.pend += n; f.hit = performance.now(); G.seen = f; } return; }     // their phone takes it from here
     if (!live(f) || f.safe > 0 || done) return; const me = f === G.me, mine = by === G.me; f.hp -= n * (me ? TAKEN[G.mode] * (EVEN[by.rig.arm.id] || 1) * (window.LEVEL ? LEVEL.hard().harm : 1) : mine ? HIT[G.mode] : 1.3); if (me) shake = Math.max(shake, Math.min(.4, .05 + n * .02));
     else { f.sting = Math.min(1, f.sting + (mine ? .14 : .05) * Math.min(5, n)); if (mine) { f.hit = performance.now(); G.seen = f; } if (time - f.last > 1.2) { f.run = 0; f.side = f.b.off > 0 ? -1 : 1; } f.last = time; f.run++; if (f.run % 9 === 0) f.side = -f.side; }
-    if (f.hp > 0) return; f.hp = 0; f.cap = Math.abs(f.v); f.dead = DEAD; if (mine || me) G.wrecks[mine ? 0 : 1]++; f.out = G.mode !== 'duel';
+    if (f.hp > 0) return; f.hp = 0; f.cap = Math.abs(f.v); f.dead = DEAD; if (mine || me) G.wrecks[mine ? 0 : 1]++; f.out = G.mode !== 'duel'; const fin = window.FINISH && by && by.g && FINISH.at(by.g, me ? x : f.x, me ? y : f.y, me ? z : f.z);
     if (me) { GU.own('slam', .8); shake = .6; if (f.out) { msg('WRECKED', `${by.name} got you`, '#ff5a4a'); G.over = time + 1.7; } else msg('ENGINE HIT', 'Repairing. Green boxes give armour', '#ff5a4a'); return; }
-    const rest = alive(), money = f.out ? 50 : 30; if (mine) { WALLET.give('coins', money, 'gun'); GU.own('slam', .5); msg(`${f.name} IS OUT${f.out ? '' : ' OF ACTION'}`, `+${money} coins. ${f.out ? rest ? rest + ' left' : 'That was the last one' : 'Go!'}`, '#fff'); } else msg(`${f.name} IS OUT`, `${by.name} got them. ${rest} left`, '#fff');
+    const rest = alive(), money = f.out ? 50 : 30; if (mine) { WALLET.give('coins', money, 'gun'); GU.own('slam', .5); const sub = `+${money} coins. ${f.out ? rest ? rest + ' left' : 'That was the last one' : 'Go!'}`; if (!(fin && FINISH.card(car, f.name, sub))) msg(`${f.name} IS OUT${f.out ? '' : ' OF ACTION'}`, sub, '#fff'); } else msg(`${f.name} IS OUT`, `${by.name} got them. ${rest} left`, '#fff');
     if (f.out && !rest) G.over = time + 1.6;
   }
   /** Who a gun holds on to. Rivals look ahead; in the big fights yours looks ahead first and then all round. */

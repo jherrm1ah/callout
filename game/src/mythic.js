@@ -162,7 +162,8 @@
 
   // ---- fitting it to a car
   const fitted = new Map(); // car group -> what it carries
-  function drop(root) { const C = fitted.get(root); if (!C) return; fitted.delete(root); endShow(C); for (const o of C.all) { root.remove(o); o.traverse((q) => { if (q.geometry) q.geometry.dispose(); if (q.userData.own) for (const m of [].concat(q.userData.own)) m.dispose(); }); } }
+  const arm = (root) => { if (window.GUN && GUN.dress) GUN.dress(root); };
+  function drop(root) { const C = fitted.get(root); if (!C) return; fitted.delete(root); arm(root); endShow(C); for (const o of C.all) { root.remove(o); o.traverse((q) => { if (q.geometry) q.geometry.dispose(); if (q.userData.own) for (const m of [].concat(q.userData.own)) m.dispose(); }); } }
   const loose = (q) => !!q.userData.fx || q.name === 'core'; // fire and cores stay meshes of their own
   /** Puts level l of skin id on a car's group, or takes it off. */
   function fit(root, car0, id, l) {
@@ -170,7 +171,7 @@
     if (l > 2) C.ex = exhaust(C, S);
     if (l > 3) { const K = new X.Group(); K.name = 'mythkit'; K.userData = { keep: true, mv: [], on: 1 }; BUILD[id](K, S, l, zR); const fire = D.of(id).fire, rich = !(typeof gfx === 'number' && gfx < 1); for (const o of K.userData.mv) { if (!o.userData.done) { LAB.mergeParts(o, loose); if (rich && o.userData.glow) F.halo(o, fire); } o.userData.keep = true; } root.add(K); C.K = K; C.all.push(K); }
     if (l > 4) { C.air = aura(id, 60); C.air.name = 'mythair'; root.add(C.air); C.all.push(C.air); C.air.userData.own = [C.air.material]; }
-    return C;
+    arm(root); return C;
   }
   function exhaust(C, S) {
     const h = D.of(C.id).hue, E = new X.Group(), L = pipes(C.car, S), z = Math.min(...L.map((p) => p[2])); E.name = 'mythpipes'; E.userData.keep = true; E.position.z = z - .035;
@@ -233,7 +234,7 @@
   const enter = (root) => { const C = fitted.get(root); if (C && C.l > 4) begin(C, 'enter', 2.9); }, win = (root) => { const C = fitted.get(root || car); if (C && C.l > 4) begin(C, 'win', 9); };
   const star = () => { const C = fitted.get(car); return !!(C && C.show && C.show.kind === 'win'); };
   function frame() {
-    requestAnimationFrame(frame); const t = performance.now(), dt = Math.min(.05, (t - last) / 1000); last = t; try { mine(); } catch (e) { was = 'x'; }
+    requestAnimationFrame(frame); const t = performance.now(), dt = Math.min(.05, (t - last) / 1000); last = t; try { mine(); } catch (e) { was = 'x'; } if (window.FINISH && FINISH.live.length) FINISH.tick(dt);
     const c0 = typeof count === 'number' ? count : 0, on = !!(window.arena && arena.on); if (fitted.size) { if (!garage && c0 > 0 && cnt <= 0 || on && !arenaOn) for (const r of fitted.keys()) enter(r); const pl = !!(window.GARAGE && GARAGE.playing); if (played && !pl && garage) enter(car); played = pl; } cnt = c0; arenaOn = on; if (fitted.size) F.tick(dt, garage ? 0 : (fitted.get(car) || { v: 0 }).v); if (home !== garage) { home = garage; for (const C of fitted.values()) if (C.show && C.show.kind === 'win') endShow(C); }
     let top = 0; for (const C of fitted.values()) {
       if (!C.root.parent) { if (C.root !== car) drop(C.root); continue; } C.t += dt; if (dt > 0) { S0.copy(C.root.position).sub(C.p); const d = S0.length(); C.p.copy(C.root.position); if (d < 8) { const v = d / dt; C.a = (C.a || 0) * .8 + (v - C.v) / dt * .2; C.v += (v - C.v) * Math.min(1, dt * 8); } }
@@ -250,5 +251,5 @@
   const hear = () => window.MODES ? MODES.ears.push((w, i) => { if (w === 'finish') end(i && i.won); }) : setTimeout(hear, 200); hear();
   function end(won) { if (won) return win(car); const b = bots.filter((q) => q.p > prog).sort((a, c) => c.p - a.p)[0]; if (b && fitted.has(b.g)) win(b.g); }
 
-  window.MYTHIC = { kit: { ART, MATS, BUILD, BEAT, SHOWS, mat, put, plate, pivot, orb, pipes, light, bolt, std, glow, spokes, ring, dot, bits, decal, both, bg, grad, poly, line, spots, rnd, ease, cl }, D, LIST: D.LIST, st, lv, level, shown, now, look, wear, buy, cores, beat, fit, drop, enter: () => enter(car), win, end, star, fitted, get peek() { return peek; }, unpeek() { peek = 0; }, flame: () => { const n = now(); return n && n[1] > 2 ? n[0] : ''; } };
+  window.MYTHIC = { kit: { ART, MATS, BUILD, BEAT, SHOWS, mat, put, plate, pivot, orb, pipes, light, bolt, std, glow, spokes, ring, dot, bits, decal, both, bg, grad, poly, line, spots, rnd, ease, cl }, D, LIST: D.LIST, sound, st, lv, level, shown, now, look, wear, buy, cores, beat, fit, drop, enter: () => enter(car), win, end, star, fitted, get peek() { return peek; }, unpeek() { peek = 0; }, flame: () => { const n = now(); return n && n[1] > 2 ? n[0] : ''; } };
 })();

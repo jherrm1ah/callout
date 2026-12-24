@@ -52,6 +52,26 @@
     return shapes[id] = Object.assign(m, { head: fuse(m.head), bars: m.bars.map(([l, ...at]) => [fuse(l), ...at]), lit: m.lit ? fuse(m.lit) : null });
   }
   function remove(root) { const o = root.children.find((c) => c.name === 'cargun'); if (o) { root.remove(o); (o.userData.own || []).forEach((m) => m.dispose()); } }
+  // The same weapon in the colours of a Mythic: from its second level on, whatever is on the roof belongs to the car. Numbers over
+  // 1 in the last column make a part shine. Shapes stay the same, only the colours in the vertices are swapped (once per theme).
+  const THEME = {
+    wyrm: { gun: 0x35100c, dark: 0x120807, steel: 0x6b5248, white: 0x8c1a10, blue: 0x241512, brass: [0xff5a14, 2.4], red: [0xff3c0c, 2.6], lens: [0xff8a2a, 2.6], hot: 0xff5210, pale: 0xffe0a8, amber: 0xff8a2a },
+    tempest: { gun: 0x66727f, dark: 0x20262d, steel: 0xc4d2e2, white: 0xf4f8ff, blue: 0x39434f, brass: [0x9ad2ff, 2.2], red: [0x7cc4ff, 2.6], lens: [0xc4e6ff, 2.6], hot: 0x9ad2ff, pale: 0xffffff, amber: 0xb8dcff },
+    ronin: { gun: 0xf1ece2, dark: 0x1a1416, steel: 0xc79a3c, white: 0xb0101a, blue: 0x2c2a2e, brass: 0xd8a83c, red: [0xe0141c, 2], lens: [0xff2a24, 2.6], hot: 0xff2018, pale: 0xffe4dc, amber: 0xff4a30 },
+    sunder: { gun: 0x101014, dark: 0x060607, steel: 0x3c3c46, white: 0x1d1d24, blue: 0x0c0c10, brass: [0xff6418, 2.8], red: [0xff5210, 3], lens: [0xff7a20, 3], hot: 0xff6214, pale: 0xffdca0, amber: 0xff8a2a },
+    hellmaw: { gun: 0x1a1210, dark: 0x0a0605, steel: 0x7a6858, white: 0xdccfb4, blue: 0x2a1c18, brass: [0xc22a18, 1.8], red: [0xd81a10, 2.4], lens: [0xff2814, 3], hot: 0xff2814, pale: 0xffd0c0, amber: 0xff4a24 },
+    dawnwing: { gun: 0xf6f2ea, dark: 0x6a5020, steel: 0xdcab3c, white: 0xffffff, blue: 0xcf9c30, brass: [0xffcf5c, 1.8], red: [0xffbe3a, 2], lens: [0xffe08a, 2.6], hot: 0xffc850, pale: 0xfff6dc, amber: 0xffd060 },
+  }, tinted = new WeakMap(), lin = (n) => { const [x, k] = Array.isArray(n) ? n : [n, 1]; return new X.Color(x).convertSRGBToLinear().multiplyScalar(k); };
+  function tint(geo, id) {
+    let m = tinted.get(geo); if (!m) tinted.set(geo, m = {}); if (m[id]) return m[id]; const from = Object.keys(HUE).map((k) => [lin(HUE[k]), THEME[id][k] == null ? lin(HUE[k]) : lin(THEME[id][k])]), a = geo.attributes.color, C = new Float32Array(a.count * 3);
+    for (let i = 0; i < a.count; i++) { let b = null, d = 9; for (const q of from) { const e = Math.abs(q[0].r - a.getX(i)) + Math.abs(q[0].g - a.getY(i)) + Math.abs(q[0].b - a.getZ(i)); if (e < d) { d = e; b = q[1]; } } C[i * 3] = b.r; C[i * 3 + 1] = b.g; C[i * 3 + 2] = b.b; }
+    const g = new X.BufferGeometry(); for (const k of ['position', 'normal']) g.setAttribute(k, geo.attributes[k]); g.setAttribute('color', new X.BufferAttribute(C, 3)); return m[id] = g;
+  }
+  /** Gives the weapon on a car the colours of the Mythic it wears, or its own ones back. */
+  function dress(root) {
+    const o = root.children.find((c) => c.name === 'cargun'); if (!o) return; const C = window.MYTHIC && MYTHIC.fitted.get(root), id = C && C.l > 1 && THEME[C.id] ? C.id : ''; if ((o.userData.theme || '') === id) return; o.userData.theme = id;
+    const h = id ? lin(THEME[id].hot) : null; o.traverse((m) => { if (m.isSprite) { m.material.color.set(0xffffff); if (h) m.material.color.lerp(h, .7).multiplyScalar(1.3); return; } if (!m.isMesh) return; if (m.material.vertexColors) { const g = m.userData.geo || (m.userData.geo = m.geometry); m.geometry = id ? tint(g, id) : g; } else if (m.userData.live) { if (m.userData.c0 == null) m.userData.c0 = m.material.color.getHex(); m.material.color.setHex(m.userData.c0); if (h && m.userData.c0 !== 0xffffff) m.material.color.copy(h); } });
+  }
   /** Bolts a weapon to the roof of a car. The rig remembers where it points (yaw is relative to the car). */
   function fit(root, id, gear, arm) {
     remove(root); const K = parts(), w = DATA.weapon(arm), M = shape(w.id), g = new X.Group(), head = new X.Group(), z = gear && gear.rack > 1 ? .12 : -.28; g.name = 'cargun'; g.userData.keep = true;
@@ -62,7 +82,7 @@
     const r = { g, all, up: 1, head, bars, fl, y: y - .01, z, yaw: 0, pitch: 0, spin: 0, kick: 0, ft: 0, lock: null, lost: 0, cd: 0, arm: w, muz: M.muz, mx: M.mx || 0, turns: !!M.spin, side: 0, heat: 0, on: 0 };
     if (M.lit) { const m = new X.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), l = new X.Mesh(M.lit, m); l.userData.live = 1; r.lit = m; g.userData.own.push(m); head.add(l); }
     if (w.kind === 'beam') { r.ray = new X.Group(); r.ray.position.set(0, UP, M.muz); r.ray.visible = false; for (const [q, c, o] of [[.022, 0xffffff, 1], [.06, 0xff3020, .75], [.17, 0xff1a10, .2]]) { const m = new X.MeshBasicMaterial({ color: c, opacity: o, transparent: true, blending: X.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false }), t = new X.Mesh(tube(), m); t.scale.set(q, q, 1); t.frustumCulled = false; t.userData.live = 1; g.userData.own.push(m); r.ray.add(t); } head.add(r.ray); }
-    voice(w); return r;
+    voice(w); dress(root); return r;
   }
   let tubeG = null; const tube = () => tubeG || (tubeG = new X.CylinderGeometry(1, 1, 1, 8, 1, true).rotateX(PI / 2).translate(0, 0, .5));
   /** Turns the turret toward `yaw` (relative to the car) and keeps the moving parts moving. */
@@ -229,5 +249,5 @@
   function make(k) { if (!A) return; const n = VAR[k] || 1, M = made[k] = made[k] || []; for (let i = 0; i < n; i++) if (!M[i]) { const [sec, f] = MAKE[k], sr = rate(A, k), b = A.createBuffer(1, Math.ceil(sec * sr), sr); f(b.getChannelData(0), sr); M[i] = b; return; } }
   let readied = false; const ready = () => { try { if (readied || !A) return; readied = true; const L = recordings(), next = () => { const k = L.shift(); if (!k) return; make(k); setTimeout(next, 30); }; next(); } catch (e) {} };
 
-  window.GUN = { MODELS, build: { box, cyl, drum, puck, rod, UP }, voice, fit, remove, aim, lead, system, play, own, ready, recordings, make, deploy, room, mark, buffer, MUZ, MAKE };
+  window.GUN = { dress, MODELS, build: { box, cyl, drum, puck, rod, UP }, voice, fit, remove, aim, lead, system, play, own, ready, recordings, make, deploy, room, mark, buffer, MUZ, MAKE };
 })();

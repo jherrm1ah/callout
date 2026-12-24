@@ -309,12 +309,12 @@
     if (by && by !== f) by.ko++;
     // A duel from a phone call: knocking out your caller within 20 seconds counts double.
     if (!AR.net && by && by !== f && (by.me || f.me) && by.duel > performance.now() && f.duel > performance.now()) { by.ko++; by.duel = f.duel = 0; feed(`${by.name} wins the duel: double knockout`, '#ffd23a'); if (by.me) banner('DUEL WON', '#ffd23a', 'Knockout counts double'); }
-    explode(f.x, f.z, 1.6, 'big'); if (AR.bowl) { AR.bowl.pop(.8); AR.bowl.ribbon(by && by !== f ? `KNOCKOUT|${by.name}|KNOCKOUT|${by.name}` : 'KNOCKOUT|WRECKED'); clearTimeout(AR.ribT); AR.ribT = setTimeout(() => AR.bowl.ribbon('RIFT3|VIRT TECHNOLOGIES|STADIUM BATTLE|MAKE SOME NOISE'), 5000); } g('cheer', 0); try { cheer = 1; } catch (e) {}
+    explode(f.x, f.z, 1.6, 'big'); const fin = !!(window.FINISH && by && by !== f && FINISH.at(by.g || car, f.x, 0, f.z)), own = fin && by.me && FINISH.card(by.g || car, f.name, 'KNOCKOUT'); if (AR.bowl) { AR.bowl.pop(.8); AR.bowl.ribbon(by && by !== f ? `KNOCKOUT|${by.name}|KNOCKOUT|${by.name}` : 'KNOCKOUT|WRECKED'); clearTimeout(AR.ribT); AR.ribT = setTimeout(() => AR.bowl.ribbon('RIFT3|VIRT TECHNOLOGIES|STADIUM BATTLE|MAKE SOME NOISE'), 5000); } g('cheer', 0); try { cheer = 1; } catch (e) {}
     const how = f.last && f.last.why ? f.last.why : 'a wreck';
     feed(by && by !== f ? `${by.name} wrecked ${f.name}` : `${f.name} wrecked`, by && by.me ? '#ffd23a' : f.me || (AR.team && f.side === 'H') ? '#ff5d5d' : AR.team && by && by.side === 'H' ? '#7dff9a' : '#fff');
     if (f.me) { banner('WRECKED', '#ff4a3a', AR.team ? 'A teammate can revive you' : 'Back in 3'); say(by && by !== f ? 'ar_dead_by' : AR.team ? 'ar_dead_team' : 'ar_dead', 3, { a: by ? by.name : '' }); if (by && by.ai) phoneLater(by, 'wrecked', 2.2); }
     else if (by && by.me && f.ai && Math.random() < .45) phoneLater(f, 'revenge', 4.5);
-    else if (by && by.me) { banner('KNOCKOUT', '#ffd23a', f.name); say('ar_ko_me', 3, { a: f.name, w: how }); }
+    else if (by && by.me) { if (!own) banner('KNOCKOUT', '#ffd23a', f.name); say('ar_ko_me', 3, { a: f.name, w: how }); }
     else if (by) say('ar_ko', 1, { a: by.name, b: f.name });
     if (AR.net && owns(f)) AR.net.send({ k: 'ko', f: f.i, by: by ? by.i : -1 });
   }
@@ -1173,7 +1173,7 @@ ${choose('Weapon', A1.W.map((w) => w.id), A1.gun(), 'Weapons')}${choose('Skill',
     AR.net = opts.net || null; AR.team = !!(opts.team || (AR.net && AR.net.team)); AR.opts = opts;
     if (AR.net) { const raw = AR.net.raw; AR.net.send = (d) => raw(out(d)); }
     for (const c of CRATES) { c.on = true; c.t = 0; }
-    makeFighters();
+    makeFighters(); if (window.FINISH) FINISH.warm([...MYTHIC.fitted.keys()]);
     calls = 0; callT = -1e9; clearTimeout(callTimer); callTimer = 0;
     const me = AR.F[0]; x = me.x; z = me.z; h = va = me.h; v = 0; G = 0; nitro = 1; idx = 0; prog = 0; done = false; count = 0; first = true; window._cy = me.h; time = 0;
     try { track = null; } catch (e) {}
