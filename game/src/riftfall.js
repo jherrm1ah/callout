@@ -381,8 +381,8 @@
       const helm = D.buildHelmet(F.d, me.lvl | 0, D.shell || 0, D.glow || 0, 0);   // full detailed helmet (not the through-glass dome)
       helm.position.set(0, r.J.head.y + .04 - r.rest.head.y, r.J.head.z + .008 - r.rest.head.z); helm.scale.setScalar(.95); r.B.head.add(helm);
       const neck = new X.Mesh(new X.CylinderGeometry(.056, .07, .16, 14), new X.MeshStandardMaterial({ color: 0x0c0d0f, roughness: .9 })); neck.position.set(0, -.02, .012); r.B.head.add(neck);
-      // Premium (Market outfit) skins wear real 3D armour plates, themed to the outfit's colours; plain race suits stay bare.
-      try { const q = window.SUITS && SUITS.cur(); if (q && q.kind === 'outfit') footArmor(r, { a: q.a, b: q.b, c: q.c, glow: q.glow, rank: q.rank }); } catch (e) {}
+      // The on-foot driver wears the exact purchased suit (the dressed figure already carries its texture); no bolted-on plates, so it matches the garage.
+      // (footArmor is kept available but not applied — the garage look is the pure suit, and that is what the battlefield should show.)
       // The weapon rides the driver, sized to their build so a taller racer carries a bigger carbine; both hands reach it in the pose.
       const H = r.rest.hips.y, hipx = Math.abs(r.rest.thL.x) || .14, sc = clamp(H / .82, .82, 1.25), rifle = makeRifle(D.glow || 0xff5a3a);
       rifle.scale.setScalar(sc); rifle.position.set(-hipx * .12, H + .12, .3); rifle.rotation.set(.12, -.16, 0); g.add(rifle);

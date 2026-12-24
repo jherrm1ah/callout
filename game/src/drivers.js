@@ -157,7 +157,7 @@ float belt=smoothstep(.02,.0,abs(b.y-1.05)-.17);c=mix(c,uB*.8,belt);float knee=s
 // zip, seams, quilting
 float seam=0.;seam=max(seam,smoothstep(.020,.008,abs(b.x))*step(.3,nn.z)*step(1.2,b.y));seam=max(seam,smoothstep(.018,.006,abs(abs(b.y-1.05)-.17)));seam=max(seam,arm*smoothstep(.022,.008,abs(al-.10)));seam=max(seam,smoothstep(.02,.008,abs(abs(b.y+4.15)-.55))*step(.35,nn.z)*(1.-arm));
 float q=smoothstep(.05,.0,abs(fract((b.y+ax*.4)*3.2)-.5))*max(yoke,knee)*.9;
-if(uHas>.5){vec2 w=v_uvs;if(nn.z<-.1&&arm<.5&&uRace>.5){float k=w.x-.5;w.x=.5+(k<0.?-1.:1.)*max(abs(k),.055);}c=pow(texture2D(uPic,w).rgb,vec3(2.2))*1.12;seam=0.;q=0.;em=c*uGlow*1.4*smoothstep(.3,.75,max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b)));}
+if(uHas>.5){vec2 w=v_uvs;if(nn.z<-.1&&arm<.5&&uRace>.5){float k=w.x-.5;w.x=.5+(k<0.?-1.:1.)*max(abs(k),.055);}c=pow(texture2D(uPic,w).rgb,vec3(2.2))*1.12;seam=0.;q=0.;float el=dot(c,vec3(.3,.59,.11));bh=(el-.33)*.0055;em=c*uGlow*1.4*smoothstep(.3,.75,max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b)));}
 vec2 pt=vec2(b.x/1.05,(b.y-3.35)/1.05);if(uRace>.5&&nn.z>.25&&arm<.5&&abs(pt.x)<1.&&abs(pt.y)<1.){vec4 tx=texture2D(uFront,pt*.5+.5);c=mix(c,tx.rgb,tx.a);}
 vec2 pb=vec2(-b.x/1.25,(b.y-3.6)/1.25);if(uRace>.5&&nn.z<-.25&&arm<.5&&abs(pb.x)<1.&&abs(pb.y)<1.){vec4 tx=texture2D(uBack,pb*.5+.5);c=mix(c,tx.rgb,tx.a);}
 float wv=sin(b.x*260.)*sin(b.y*260.+b.z*120.);float dirt=fbm(b*2.4);c*=.90+.18*dirt;c*=1.-.55*seam;diffuseColor.rgb=c;
