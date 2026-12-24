@@ -113,7 +113,7 @@ public final class MainActivity extends Activity {
     /** Everything under http://localhost comes from the app's own files, or from a newer version that the player fetched. */
     private final class Files extends WebViewClient {
         private final Map<String, String> types = new HashMap<>();
-        Files() { types.put("html", "text/html"); types.put("js", "text/javascript"); types.put("jpg", "image/jpeg"); types.put("png", "image/png"); types.put("css", "text/css"); types.put("json", "application/json"); }
+        Files() { types.put("html", "text/html"); types.put("js", "text/javascript"); types.put("jpg", "image/jpeg"); types.put("png", "image/png"); types.put("webp", "image/webp"); types.put("css", "text/css"); types.put("json", "application/json"); }
         private WebResourceResponse none() { return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", Collections.emptyMap(), new ByteArrayInputStream(new byte[0])); }
 
         @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {

@@ -14,7 +14,8 @@
   /** The season a day falls in: {n, from, to, left}. Days before the first season count as the first. */
   function season(day) { const d = Math.max(0, num(day) - num(SEASON.first)), n = Math.floor(d / SEASON.days), from = num(SEASON.first) + n * SEASON.days, iso = (k) => new Date(k * DAY).toISOString().slice(0, 10); return { n: n + 1, from: iso(from), to: iso(from + SEASON.days), left: SEASON.days - d % SEASON.days }; }
   const tier = (points) => Math.min(SEASON.tiers, Math.floor(whole(points) / SEASON.step));
-  const FREE = { 5: { gems: 10 }, 8: { av: 'whiteout' }, 10: { skin: 'nightcamo' }, 15: { gems: 15 }, 18: { av: 'ember' }, 20: { skin: 'ink' }, 25: { gems: 15 }, 30: { gems: 40 } };
+  const FREE = { 2: { suit: 1 }, 5: { gems: 10 }, 7: { suit: 2 }, 8: { av: 'blackgold' }, 10: { skin: 'nightcamo' }, 12: { suit: 3 }, 15: { gems: 15 }, 17: { suit: 4 }, 18: { av: 'redshield' }, 20: { skin: 'ink' }, 22: { suit: 5 }, 25: { gems: 15 }, 30: { gems: 40 } };
+  // suit: 1 to 5 of the player's own five race suits (shared/suits.js), so the free row differs from player to player.
   const PASS = { 1: { mythic: 1 }, 10: { gun: 'hornets' }, 15: { mythic: 1 }, 20: { skin: 'shatter' }, 25: { mythic: 1 }, 30: { skin: 'openline' } };
   /** What a tier gives on the free row (pass false) or the pass row (pass true). */
   function reward(t, pass) { if (!(t >= 1 && t <= SEASON.tiers)) return null; const s = (pass ? PASS : FREE)[t]; if (s) return s; return pass ? t % 3 === 0 ? { gems: 15 } : { coins: 400 + 10 * t } : { coins: 150 + 10 * t }; }
@@ -24,7 +25,7 @@
   /** What is reached and not taken yet: [[tier, on the pass row?], ...]. */
   function ready(s) { const L = []; for (let t = 1; t <= tier(s.pts); t++) { if (!s.f.includes(t)) L.push([t, false]); if (s.pass && !s.p.includes(t)) L.push([t, true]); } return L; }
   /** Coins in place of a thing the player already has. */
-  const INSTEAD = { av: 300, skin: 700, gun: 900, skill: 900, racer: 2000 };
+  const INSTEAD = { av: 300, suit: 400, skin: 700, gun: 900, skill: 900, racer: 2000 };
 
   // ---- the daily spin: free, once a day, and the odds are printed on the wheel. It can never be bought.
   const SPIN = [{ coins: 200, w: 34 }, { coins: 400, w: 25 }, { coins: 800, w: 14 }, { gems: 5, w: 15 }, { gems: 15, w: 7 }, { skin: 1, w: 4 }, { gems: 60, w: 1 }];
@@ -41,6 +42,13 @@
   // the season pass. Coins: upgrades, helmets, every other skin, weapon, skill and racer.
   // Cars: gems for each; the ones that cost nothing are there from the start.
   const CARS = { concept: 0, brute: 0, kestrel: 0, auron: 60, mantis: 70, fiend: 80, vanta: 90, grudge: 100, razor: 120, anvil: 130, b8z: 150, b8k: 170, b8v: 200, mastodon: 220, veyronis: 260 };
+  // Avatars from the Market. Animals and dragons: ten for coins, the rest for a few gems. Hoods: ten plain ones for the coins
+  // that 15 gems are worth, the rest for gems.
+  const AVATARS = { greyhunter: [800, 'coins'], timberwolf: [800, 'coins'], brownwolf: [800, 'coins'], silverwolf: [800, 'coins'], crow: [900, 'coins'], nightwolf: [1000, 'coins'], redwolf: [1000, 'coins'], snowwolf: [1000, 'coins'], fullmoon: [1200, 'coins'], mossdragon: [1500, 'coins'],
+    whitewolf: [10, 'gems'], tealdragon: [10, 'gems'], silverdragon: [10, 'gems'], copperdragon: [10, 'gems'], duskdragon: [10, 'gems'], hooded: [10, 'gems'], warhelm: [10, 'gems'],
+    redeye: [15, 'gems'], bluefire: [15, 'gems'], magmadragon: [15, 'gems'], sundragon: [15, 'gems'], crimsondragon: [15, 'gems'], irondragon: [15, 'gems'], stormdragon: [15, 'gems'], violeteyes: [15, 'gems'],
+    ...Object.fromEntries(['crimsonhood', 'foresthood', 'ashhood', 'paleeyes', 'violethood', 'deserthood', 'redscarf', 'greyhood', 'purplehood', 'olivehood'].map((k) => [k, [1500, 'coins']])),
+    ...Object.fromEntries(['royalhood', 'tealhood', 'silvervine', 'starhood', 'outlaw', 'ironmask'].map((k) => [k, [10, 'gems']])), ...Object.fromEntries(['whitehood', 'hornedone', 'darkking', 'tattered', 'keykeeper', 'hornedlord', 'skullhood', 'iceprince'].map((k) => [k, [15, 'gems']])) };
   /** What the player owns out of a saved list. played: this phone had a game before cars were sold, so nothing is taken away. */
   function cars(list, played) { const all = Object.keys(CARS); if (!Array.isArray(list) && played) return all; return all.filter((id) => !CARS[id] || (Array.isArray(list) && list.includes(id))); }
   /** A price in coins, only to compare things that are paid with different money. */
@@ -56,5 +64,5 @@
   function bundlePrice(b, value, has) { let all = 0, rest = 0; for (const r of b.has) { const v = value(r); all += v; if (r.coins || !has(r)) rest += v; } const left = b.has.some((r) => !r.coins && !has(r)); return !left ? 0 : b.cur === 'gems' ? Math.max(5, Math.round(b.price * rest / all / 5) * 5) : Math.max(50, Math.round(b.price * rest / all / 50) * 50); }
   const ADS = Object.freeze({ on: false, coins: 150, day: 5 }); // a rewarded advert, by choice, never in a race
   const PACKS = Object.freeze({ on: false, list: Object.freeze([{ id: 'g100', gems: 100 }, { id: 'g550', gems: 550 }, { id: 'g1200', gems: 1200 }]) });
-  return { levelGems, SEASON, season, tier, reward, mine, ready, INSTEAD, bundlePrice, ADS, SPIN, odds, land, racer, cut, CARS, cars, worth, BUNDLES, bundle, PACKS };
+  return { levelGems, SEASON, season, tier, reward, mine, ready, INSTEAD, bundlePrice, ADS, SPIN, odds, land, racer, cut, CARS, AVATARS, cars, worth, BUNDLES, bundle, PACKS };
 });

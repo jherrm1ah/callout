@@ -1,0 +1,18 @@
+const test = require('node:test'), assert = require('node:assert'), fs = require('fs'), path = require('path'), D = require('../shared/suits.js'), M = require('../shared/market.js'), A = path.join(__dirname, '../game/assets');
+test('25 race suits and 25 outfits, each with its own name and picture', () => {
+  assert.equal(D.RACE.length, 25); assert.equal(D.OUTFITS.length, 25); assert.equal(new Set(D.LIST.map((q) => q.id)).size, 50); assert.equal(new Set(D.LIST.map((q) => q.name)).size, 50); assert.equal(new Set(D.OUTFITS.map((q) => q.i)).size, 25);
+  for (const q of D.LIST) assert.ok(fs.existsSync(path.join(A, 'suits', `${q.kind}-${String(q.i).padStart(2, '0')}.webp`)), q.id);
+});
+test('every player has five race suits of their own: always the same, never all, and different from others', () => {
+  const seen = new Set(), all = new Set(); for (let s = 0; s < 400; s++) { const f = D.five(s * 7919); assert.equal(new Set(f).size, 5); assert.deepEqual(f, D.five(s * 7919)); f.forEach((id) => { assert.equal(D.of(id).kind, 'race'); all.add(id); }); seen.add(f.slice().sort().join()); }
+  assert.equal(all.size, 25, 'every suit reaches somebody'); assert.ok(seen.size > 390, 'two players seldom share the same five');
+});
+test('the season hands out the five, on the free row', () => { const got = []; for (let t = 1; t <= M.SEASON.tiers; t++) { if (M.reward(t).suit) got.push(M.reward(t).suit); assert.ok(!M.reward(t, true).suit); } assert.deepEqual(got, [1, 2, 3, 4, 5]); assert.ok(M.INSTEAD.suit > 0); });
+test('outfit prices climb with their rank', () => {
+  const worth = (q) => q.cur === 'gems' ? M.worth(q.price, 'gems') : q.price, order = ['Rare', 'Epic', 'Legendary'];
+  const coins = D.OUTFITS.filter((q) => q.cur === 'coins'), gems = D.OUTFITS.filter((q) => q.cur === 'gems'); for (const L of [coins, gems]) for (let i = 1; i < L.length; i++) assert.ok(L[i].price >= L[i - 1].price && order.indexOf(L[i].rank) >= order.indexOf(L[i - 1].rank), L[i].id); assert.ok(worth(gems.at(-1)) > worth(coins.at(-1)));
+});
+test('a damaged save is made safe', () => {
+  const r = () => .5; for (const s of [null, 3, 'x', [], {}, { seed: -1 }, { seed: 'a', got: 5, on: {} }, { seed: 7, got: [null, 'nope', 'prism', 'prism', {}], on: 'sunking' }]) { const c = D.clean(s, r); assert.ok(Number.isInteger(c.seed) && c.seed >= 0); assert.equal(D.five(c.seed).length, 5); assert.equal(c.on, ''); assert.ok(c.got.every((id) => D.of(id))); }
+  assert.deepEqual(D.clean({ seed: 7, got: ['prism', 'prism'], on: 'prism' }, r), { seed: 7, got: ['prism'], on: 'prism' }); const other = D.RACE.find((q) => !D.five(7).includes(q.id)).id; assert.deepEqual(D.clean({ seed: 7, got: [other] }, r).got, [], 'nobody holds a race suit that is not one of their five');
+});

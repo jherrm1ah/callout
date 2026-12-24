@@ -216,14 +216,14 @@
     }
     // Tyre roar and wind as it goes by.
     const rush = A.createBufferSource(); rush.buffer = nb; rush.loop = true;
-    r.rushG = gain(0, pan); rush.connect(filt('bandpass', 700, .6, r.rushG)); rush.start(A.currentTime, Math.random());
+    r.rushG = gain(0, pan); rush.connect(filt('bandpass', 700, .6, r.rushG)); rush.start(A.currentTime, Math.random()); r.rush = rush;
     return r;
   }
 
   const rivalKey = (b, idx) => b.car ? 'car:' + b.car : 'name:' + ((g('names', [])[idx]) || idx);
   function dropVoice(r) {
     for (const n of [r.out, r.rushG]) try { n.gain.cancelScheduledValues(0); n.gain.value = 0; n.disconnect(); } catch (e) {}
-    for (const o of [r.clip, r.fire, r.e1, r.e2]) try { if (o) o.stop(); } catch (e) {}
+    for (const o of [r.clip, r.fire, r.e1, r.e2, r.rush]) try { if (o) o.stop(); } catch (e) {}
   }
 
   function rivalPop(r, amt) {
@@ -253,7 +253,7 @@
       if (!b || !b.g) continue;
       live.add(b);
       let r = rv.get(b); if (r) r.gone = 0;
-      const bi = Math.max(0, all.indexOf(b));
+      const bi = Math.max(0, all.includes(b) ? all.indexOf(b) : bots.indexOf(b)); // big fields and Riftfall bring cars of their own
       if (r && r.key !== rivalKey(b, bi)) { dropVoice(r); r = null; } // a friend took this car over, or handed it back
       if (!r) { r = rivalVoice(b, bi); rv.set(b, r); }
       const o = b.g.position;
@@ -291,7 +291,7 @@
       }
     }
     // Cars removed from the race (duel mode) fall silent.
-    for (const [b, r] of rv) if (!all.includes(b)) { dropVoice(r); rv.delete(b); } else if (!live.has(b)) { r.gone = (r.gone || 0) + dt; if (bots.length > 6 && r.gone > .4) { dropVoice(r); rv.delete(b); continue; } r.out.gain.setTargetAtTime(0, t, .05); r.rushG.gain.setTargetAtTime(0, t, .05); }
+    for (const [b, r] of rv) if (!all.includes(b) && !bots.includes(b)) { dropVoice(r); rv.delete(b); } else if (!live.has(b)) { r.gone = (r.gone || 0) + dt; if (bots.length > 6 && r.gone > .4) { dropVoice(r); rv.delete(b); continue; } r.out.gain.setTargetAtTime(0, t, .05); r.rushG.gain.setTargetAtTime(0, t, .05); }
   }
 
   const orig = sound;

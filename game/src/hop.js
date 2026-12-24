@@ -58,7 +58,7 @@
 
   // ------------------------------------------------------------------ the show
   const free = () => { if (!last) return; if (last.r.g.parent) last.r.g.parent.remove(last.r.g); last.r.g.traverse((o) => { if (o.isMesh) o.geometry.dispose(); }); last = null; };
-  function body(id) { if (last && last.id === id) return last.r; free(); const g = new X.Group(); g.userData.garage = 1; g.rotation.order = 'YXZ'; last = { id, r: RIG.make(D.figure(id, { hop: 1 }), g) }; return last.r; }
+  function body(id) { const k = id + (window.SUITS ? SUITS.key : ''); if (last && last.id === k) return last.r; free(); const g = new X.Group(); g.userData.garage = 1; g.rotation.order = 'YXZ'; last = { id: k, r: RIG.make(D.figure(id, { hop: 1 }), g) }; return last.r; }
   const spotOf = () => SPOTS.some((s) => s[0] === me.seat) ? me.seat : 'roof';
   function play(id, spot, hired) {
     if (!garage || !bodyM || typeof car === 'undefined') return false; try { audio(); } catch (e) {} if (window.GARAGE && GARAGE.stop) GARAGE.stop(); if (window.ARMS) ARMS.hide(); if (spot) { me.seat = spot; D.save(); }

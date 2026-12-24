@@ -1,15 +1,30 @@
-const test = require('node:test'), assert = require('node:assert/strict'), A = require('../shared/avatars'), R = require('../shared/riftsim'), M = require('../shared/market'), E = require('../shared/event'), S = require('../shared/skins'), V = require('../shared/rivals');
-const me = (o) => Object.assign({ drivers: ['ace'], got: [], rank: 0 }, o);
+const test = require('node:test'), assert = require('node:assert/strict'), A = require('../shared/avatars'), R = require('../shared/riftsim'), M = require('../shared/market'), E = require('../shared/event'), S = require('../shared/skins'), V = require('../shared/rivals'), L = require('../shared/level');
+const me = (o) => Object.assign({ drivers: ['ace'], got: [], level: 1, career: 0, rank: 0 }, o), kind = (k) => A.LIST.filter((a) => a.kind === k);
 
 test('every reward card can really be got, and says where', () => {
   const given = new Set(); for (let t = 1; t <= M.SEASON.tiers; t++) for (const p of [false, true]) { const r = M.reward(t, p); if (r.av) { given.add(r.av); assert.equal(p, false, 'never behind the pass'); assert.ok(A.of(r.av).from.endsWith(`tier ${t}`), r.av); } }
   E.EVENTS.forEach((e, n) => { const r = E.TRACK.map((_, i) => E.reward(n, i)).filter((q) => q.av); assert.equal(r.length, 1); assert.equal(r[0].av, e.av); assert.ok(A.of(e.av).from.includes(e.name)); given.add(e.av); }); S.WEEK.forEach((w) => w.av && given.add(w.av));
-  assert.deepEqual([...given].sort(), A.LIST.filter((a) => a.kind === 'gift').map((a) => a.id).sort()); assert.deepEqual(A.LIST.filter((a) => a.kind === 'rank').map((a) => a.from), R.RANKS.slice(1).map((_, i) => i + 1), 'one for every rank after the first');
+  assert.deepEqual([...given].sort(), kind('gift').map((a) => a.id).sort());
+});
+test('levels, the career and the ranks each hand out theirs, one at a time', () => {
+  const from = (k) => kind(k).map((a) => a.from).sort((a, b) => a - b);
+  assert.deepEqual(from('rank'), R.RANKS.slice(1).map((_, i) => i + 1), 'one for every rank after the first'); assert.deepEqual(from('career'), [1, 2, 3, 4, 5, 6]);
+  const lv = from('level'); assert.equal(new Set(lv).size, lv.length); assert.ok(lv[0] === 2 && lv[lv.length - 1] <= L.TOP); assert.ok(lv.every((n, i) => !i || n - lv[i - 1] <= 3), 'never long without a new one');
+});
+test('the Market: every avatar has a price, twenty of them in coins, the rest 10 or 15 gems', () => {
+  assert.deepEqual(kind('shop').map((a) => a.id).sort(), Object.keys(M.AVATARS).sort()); const P = Object.values(M.AVATARS); assert.equal(P.filter((p) => p[1] === 'coins').length, 20); for (const k of ['whitehood', 'darkking', 'hornedone', 'hornedlord', 'tattered']) assert.deepEqual(M.AVATARS[k], [15, 'gems']); assert.equal(M.AVATARS.crimsonhood[0], M.worth(15, 'gems'));
+  for (const [n, cur] of P) assert.ok(cur === 'coins' ? n >= 500 && n <= 2000 : cur === 'gems' && (n === 10 || n === 15));
+});
+test('few human faces, no name twice, and every card on its sheet', () => {
+  assert.equal(A.SHEETS.people.length, 12); assert.equal(new Set(A.LIST.map((a) => a.id)).size, A.LIST.length); assert.equal(new Set(A.LIST.map((a) => a.name)).size, A.LIST.length); assert.ok(kind('free').length >= 10);
+  for (const a of A.LIST) { assert.ok(a.i < A.ACROSS[a.sheet] * A.ROWS[a.sheet], a.id); assert.match(A.place(a), /^[\d.]+% [\d.]+%\/\d+% \d+% no-repeat$/); }
 });
 test('who may use what', () => {
-  assert.ok(A.has('rookie', me())); assert.ok(A.has('ace', me())); assert.ok(!A.has('nova', me())); assert.ok(A.has('nova', me({ drivers: ['ace', 'nova'] }))); assert.ok(!A.has('dawn', me())); assert.ok(A.has('dawn', me({ got: ['dawn'] }))); assert.ok(!A.has('hunter', me({ rank: 1 }))); assert.ok(A.has('hunter', me({ rank: 2 }))); assert.ok(!A.has('kane', me({ got: ['kane'], rank: 6 }))); assert.ok(!A.has('nobody', me()));
+  assert.ok(A.has('eagle', me())); assert.ok(A.has('ace', me())); assert.ok(!A.has('nova', me())); assert.ok(A.has('nova', me({ drivers: ['ace', 'nova'] }))); assert.ok(!A.has('pearl', me())); assert.ok(A.has('pearl', me({ got: ['pearl'] }))); assert.ok(!A.has('golddragon', me({ rank: 1 }))); assert.ok(A.has('golddragon', me({ rank: 2 })));
+  assert.ok(!A.has('circuit', me({ level: 19 }))); assert.ok(A.has('circuit', me({ level: 20 }))); assert.ok(!A.has('shadowwolf', me({ career: 5 }))); assert.ok(A.has('shadowwolf', me({ career: 6 }))); assert.ok(!A.has('whitewolf', me({ level: 60, career: 6, rank: 6 }))); assert.ok(A.has('whitewolf', me({ got: ['whitewolf'] }))); assert.ok(!A.has('circuit', { drivers: [], got: ['circuit'] }));
+  assert.ok(!A.has('kane', me({ got: ['kane'], rank: 6 }))); assert.ok(!A.has('nobody', me()));
 });
 test('a face for every name, and only known ones travel', () => {
-  for (const n of Object.keys(V.RIVALS)) assert.equal(A.of(A.face(n)).kind, 'rival', n); assert.equal(A.face('OKORO'), A.face('okoro')); assert.ok(new Set(['OKORO', 'REYES', 'STRAND', 'IBARRA', 'HOLT', 'MARLOW', 'FINCH', 'ASHBY', 'QUADE', 'SLOANE'].map(A.face)).size > 4); for (const n of ['', null, undefined, 'constructor']) assert.ok(A.of(A.face(n)));
-  assert.equal(A.clean('phantom'), 'phantom'); for (const x of ['kane', '<img>', null, 7, {}, ['ace'], 'constructor', undefined]) assert.equal(A.clean(x), undefined);
+  for (const n of Object.keys(V.RIVALS)) assert.equal(A.of(A.face(n)).kind, 'rival', n); assert.equal(A.face('OKORO'), A.face('okoro')); assert.ok(new Set(['OKORO', 'REYES', 'STRAND', 'IBARRA', 'HOLT', 'MARLOW', 'FINCH', 'ASHBY', 'QUADE', 'SLOANE'].map(A.face)).size > 6); for (const n of ['', null, undefined, 'constructor']) assert.ok(A.of(A.face(n)));
+  assert.equal(A.clean('overload'), 'overload'); for (const x of ['kane', '<img>', null, 7, {}, ['ace'], 'constructor', undefined]) assert.equal(A.clean(x), undefined);
 });

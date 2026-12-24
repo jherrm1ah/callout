@@ -20,7 +20,8 @@
   window.LEVEL = { D, add, hard, field, up, got, st, earn: (i) => add(D.earn(i)), get n() { return D.level(st.xp).n; }, get xp() { return st.xp; }, get now() { return D.level(st.xp); }, get name() { return D.name(D.level(st.xp).n); }, get last() { return last; } };
   if (window.MODES) MODES.ears.push((w, i) => { if (w === 'finish') LEVEL.earn(i); });
   up.push((n, a) => {
+    const card = window.AVATARDATA && AVATARDATA.LIST.filter((c) => c.kind === 'level' && c.from > a && c.from <= n).pop();
     let g = 0; if (window.WALLET && window.MARKETDATA) for (let k = a + 1; k <= n; k++) g += WALLET.give('gems', MARKETDATA.levelGems(k), 'level', 'level-' + k);
-    if (window.MODES) setTimeout(() => MODES.toast(`Level ${n}: ${D.name(n)}. ${g ? `+${g} gems, and the` : 'The'} rivals step up with you.`, 4200), 900);
+    if (window.MODES) setTimeout(() => MODES.toast(`Level ${n}: ${D.name(n)}. ${g ? `+${g} gems, and the` : 'The'} rivals step up with you.${card ? ` New avatar: ${card.name}.` : ''}`, 4600), 900);
   });
 })();

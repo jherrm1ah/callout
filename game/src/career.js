@@ -13,6 +13,8 @@
   ];
   const PAY = [500, 600, 700, 800, 950];
   const st = (() => { try { const s = JSON.parse(load('apex-career') || '{}'); return { c: Math.max(0, Math.min(6, s.c | 0)), s: s.s === 1 ? 1 : 0 }; } catch (e) { return { c: 0, s: 0 }; } })(), keep = () => save('apex-career', JSON.stringify(st));
+  /** Every rival you beat leaves you an avatar (shared/avatars.js). */
+  const card = () => { const a = window.AVATARDATA && AVATARDATA.LIST.find((c) => c.kind === 'career' && c.from === st.c); if (a) MODES.toast(`New avatar: ${a.name}`, 4000); };
   let live = null, won = false;                       // the step being raced right now, and whether it was just passed
   const duelDef = (r, k) => ({
     id: 'career', name: `Career: ${r.who}`, laps: 2, map: r.map, train: r.train, traffic: r.traffic, duel: true, bots: [names.indexOf(r.who)], callAt: 11,
@@ -30,8 +32,8 @@
   }
   MODES.ears.push((w, i) => {
     if (w !== 'finish' || !live) return; won = false; const { c, s } = live; if (c !== st.c || s !== st.s) return;
-    if (c === 5) { if (i.id === 'boss' && i.won) { st.c = 6; won = true; keep(); MODES.toast('Career complete. The road is yours.', 4000); } return; }
-    if (s === 0 ? ROAD[c].goal[1](i) : i.id === 'career' && i.won) { won = true; if (s) { st.c++; st.s = 0; } else { st.s = 1; MODES.money(300); MODES.toast(`Career: ${ROAD[c].who} will race you now  +300`, 4000); } keep(); }
+    if (c === 5) { if (i.id === 'boss' && i.won) { st.c = 6; won = true; keep(); MODES.toast('Career complete. The road is yours. New avatar: Shadow Wolf.', 4000); } return; }
+    if (s === 0 ? ROAD[c].goal[1](i) : i.id === 'career' && i.won) { won = true; if (s) { st.c++; st.s = 0; card(); } else { st.s = 1; MODES.money(300); MODES.toast(`Career: ${ROAD[c].who} will race you now  +300`, 4000); } keep(); }
   });
   (function watch() { if (live && garage && !MODES.on && !MODES.busy()) live = null; setTimeout(watch, 500); })();
 

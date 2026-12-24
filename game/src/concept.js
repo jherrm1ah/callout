@@ -110,7 +110,7 @@
   const scrap = (g) => g.traverse((o) => { if (o.isMesh) o.geometry.dispose(); });
   /** Puts a driver into a body; the one who sat there leaves. */
   function man(m, g) { for (const o of m.children.slice()) if (o.userData.man) m.remove(o); m.updateMatrix(); g.applyMatrix4(m.matrix.clone().invert()); g.visible = !m.userData.rin; m.add(g); }
-  const who = () => ({ id: D.me.sel, lvl: D.me.lvl, shell: D.shell, glow: D.glow }), key = () => [D.me.sel, D.me.lvl, D.me.shell, D.me.glow].join(); let had = '', mine = null;
+  const who = () => ({ id: D.me.sel, lvl: D.me.lvl, shell: D.shell, glow: D.glow }), key = () => [D.dressed, D.me.lvl, D.me.shell, D.me.glow].join(); let had = '', mine = null;
 
   /** Once, when the scan has just been read: `m` hangs in the car, which stands at the origin. */
   function fit(m) {

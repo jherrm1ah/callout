@@ -114,9 +114,9 @@ c*=(.86+.28*fbm(b*vec3(30.,9.,30.)))*(1.-.45*min(seam,1.));diffuseColor.rgb=c;rg
   }
   const SG = sleeveGeo(), grips = {};
   function rig(id) {
-    if (grips[id]) return grips[id]; const h = D3.gripHand(id), s = h.d.suit, G0 = new X.Group(), m = shade({ key: 'slv', m: { side: X.DoubleSide, envMapIntensity: .22 }, vh: 'uniform float uLen;' }, {}, { uA: u('vec3', lin(s.a)), uB: u('vec3', lin(s.b)), uC: u('vec3', lin(s.c)) }, SLEEVE, 1);
+    const gk = D3.dressed; if (grips[gk]) return grips[gk]; const h = D3.gripHand(id), s = h.d.suit, G0 = new X.Group(), m = shade({ key: 'slv', m: { side: X.DoubleSide, envMapIntensity: .22 }, vh: 'uniform float uLen;' }, {}, { uA: u('vec3', lin(s.a)), uB: u('vec3', lin(s.b)), uC: u('vec3', lin(s.c)) }, SLEEVE, 1);
     const hands = [1, -1].map((sx) => { const g = new X.Group(), k = new X.Mesh(h.geo, h.mat), a = 9 * PI / 180; k.scale.x = sx; k.frustumCulled = false; g.add(k); const W = new X.Object3D(); W.position.set(h.wrist.x * sx, h.wrist.y, h.wrist.z); g.add(W); g.position.set(-sx * Math.cos(a) * R0, Math.sin(a) * R0, 0); g.rotation.z = -sx * a; g.userData = { W, sx }; G0.add(g); return g; });
-    const slv = [0, 1].map(() => { const o = new X.Mesh(SG, m); o.frustumCulled = false; return o; }); return grips[id] = { G: G0, hands, slv };
+    const slv = [0, 1].map(() => { const o = new X.Mesh(SG, m); o.frustumCulled = false; return o; }); return grips[gk] = { G: G0, hands, slv };
   }
 
   // ------------------------------------------------------------------ the cabin
@@ -177,7 +177,7 @@ c*=(.86+.28*fbm(b*vec3(30.,9.,30.)))*(1.-.45*min(seam,1.));diffuseColor.rgb=c;rg
     if (!scan && !INT[id] && on) INT[id] = buildCabin(s, id); for (const k in INT) { INT[k].visible = on && k === id; INT[k].userData.up.scale.y = gar ? 1 : 1.5; }
     if (bodyM && !scan) bodyM.traverse((o) => { if (o.isMesh && o.material && o.material.name === 'Paint 1') { cutaway(o.material); if (o.material.userData.u) o.material.userData.u.value = on ? 1 : 0; } });
     if (wheel !== lastW) { lastW = wheel; while (wheel.children.length) wheel.remove(wheel.children[0]); if (scan) { eye.set(0, 1.066, .16); wheel.position.set(0, .845, .60); } else { eye.set(...EYE); wheel.position.set(...WH); eye.y += seatUp(id); wheel.position.y += seatUp(id); } WF = buildWheel(s); wheel.add(WF); held = null; }
-    WF.visible = on || (!Q('run', false) && gar === false); if (held !== D3.me.sel || !cur) { if (cur) { if (cur.G.parent) cur.G.parent.remove(cur.G); cur.slv.forEach((o) => car.remove(o)); } held = D3.me.sel; cur = rig(held); }
+    WF.visible = on || (!Q('run', false) && gar === false); if (held !== D3.dressed || !cur) { if (cur) { if (cur.G.parent) cur.G.parent.remove(cur.G); cur.slv.forEach((o) => car.remove(o)); } held = D3.dressed; cur = rig(D3.me.sel); }
     if (cur.G.parent !== WF) WF.add(cur.G); cur.slv.forEach((o) => { if (o.parent !== car) car.add(o); o.visible = on; }); cur.G.visible = on; if (!on) return;
     car.updateMatrixWorld(true);
     cur.hands.forEach((h, i) => { h.userData.W.getWorldPosition(tp); car.worldToLocal(tp); const sx = h.userData.sx; te.set(eye.x - sx * (scan ? .25 : .36), eye.y - .43, eye.z - .02); td.subVectors(tp, te); const len = td.length(); td.divideScalar(len); tp.addScaledVector(td, .022); const o = cur.slv[i]; o.position.copy(tp); o.quaternion.setFromUnitVectors(UP1, td.negate()); o.scale.set(sx, len + .05, 1); });

@@ -16,17 +16,22 @@ function emit(name, ext, body, packed) {
 
 // name: [body, wait for it on the loading screen]
 const files = { car: [packGlb(A('car.glb')), 1], sky: [packHdr(A('sky.hdr')), 1], drivers: [A('drivers.bin'), 1] };
+files.people = [A('people.bin'), 0];
 for (const s of ['engine', 'gear', 'bang', 'wind', 'gravel']) files[s] = [A(s + '.wav'), 0];
 const manifest = {}; for (const k in files) manifest[k] = [emit(k, 'bin', files[k][0], true), files[k][0].length, 1, files[k][1]];
 
 const put = (text, map) => { for (const [k, v] of Object.entries(map)) { if (!text.includes(k)) throw new Error('placeholder missing: ' + k); text = text.split(k).join(v); } return text; };
 const faces = {}; for (const [k, v] of Object.entries(JSON.parse(A('driver-faces.json')))) faces[k] = emit('face-' + k, 'jpg', Buffer.from(v.split(',').pop(), 'base64'));
 
+const people = JSON.parse(A('people.json')); people.tex = {}; for (const f of fs.readdirSync(at('game/assets')).filter((f) => /^(skin|hair|brow).*\.webp$/.test(f)).sort()) people.tex[f.slice(0, -5)] = emit(f.slice(0, -5), 'webp', A(f));
+
+const suits = {}; for (const k of ['race', 'outfit']) { suits[k] = Array.from({ length: 25 }, (_, i) => emit(`${k}-${i}`, 'webp', A(`suits/${k}-${String(i).padStart(2, '0')}.webp`))); suits[k + 'Menu'] = emit('suits-' + k, 'webp', A(`suits-${k}.webp`)); }
+
 let html = src('game/src/index.html');
 const m = /<script>\n([\s\S]*?)<\/script>\s*/.exec(html); if (!m || !html.includes('<!--@CALLOUT@-->')) throw new Error('index.html has changed shape');
 const images = {}; for (const f of ['b8v', 'b8k', 'b8z']) images[`@${f}.jpg@`] = emit(f, 'jpg', A(f + '.jpg'));
 const main = put(m[1], images);
-const parts = ['shared/rivals.js', 'shared/ghost.js', 'shared/daily.js', 'shared/skins.js', 'shared/contact.js', 'shared/arms.js', 'shared/level.js', 'shared/fair.js', 'shared/market.js', 'shared/event.js', 'shared/mythic.js', 'shared/flight.js', 'shared/riftworld.js', 'shared/riftsim.js', 'shared/riftnet.js', 'shared/avatars.js', ...['tracks', 'wallet', 'callout', 'fx', 'entry', 'cars', 'warcars', 'looks', 'skins', 'gear', 'gun', 'shock', 'drivers', 'circuit', 'real', 'engine', 'commentary', 'rep', 'match', 'railyard', 'desert', 'valley', 'coast', 'redwood', 'port', 'racecraft', 'arenas', 'bowl', 'stadium', 'controls', 'cockpit', 'garage', 'arms', 'forge', 'carshop', 'mythic', 'signature', 'warkit', 'mythpage', 'finish', 'vault', 'rig', 'concept', 'marshal', 'locker', 'garagecall', 'gunrace', 'cashrun', 'smooth', 'lamps', 'polish', 'swipe', 'modes', 'level', 'quick', 'grudge', 'ring', 'stunts', 'trial', 'highway', 'boss', 'nightcity', 'chasekit', 'police', 'duo', 'drag', 'career', 'missions', 'challenges', 'avatar', 'welcome', 'gifts', 'season', 'offers', 'event', 'hop', 'cloud', 'grandprix', 'riftmap', 'riftcarrier', 'riftrank', 'rifthud', 'crash', 'riftline', 'riftvoice', 'riftfall', 'replay', 'share', 'demo', 'update'].map((f) => `game/src/${f}.js`)];
+const parts = ['shared/rivals.js', 'shared/ghost.js', 'shared/daily.js', 'shared/skins.js', 'shared/contact.js', 'shared/arms.js', 'shared/level.js', 'shared/fair.js', 'shared/market.js', 'shared/event.js', 'shared/mythic.js', 'shared/flight.js', 'shared/riftworld.js', 'shared/riftsim.js', 'shared/riftnet.js', 'shared/avatars.js', 'shared/suits.js', ...['tracks', 'wallet', 'sound', 'callout', 'fx', 'entry', 'cars', 'warcars', 'looks', 'skins', 'gear', 'gun', 'shock', 'people', 'suits', 'drivers', 'circuit', 'real', 'engine', 'commentary', 'rep', 'match', 'railyard', 'desert', 'valley', 'coast', 'redwood', 'port', 'racecraft', 'arenas', 'bowl', 'stadium', 'controls', 'cockpit', 'garage', 'arms', 'forge', 'carshop', 'mythic', 'signature', 'warkit', 'mythpage', 'finish', 'vault', 'rig', 'concept', 'marshal', 'locker', 'garagecall', 'gunrace', 'cashrun', 'smooth', 'lamps', 'polish', 'swipe', 'modes', 'level', 'quick', 'grudge', 'ring', 'stunts', 'trial', 'highway', 'boss', 'nightcity', 'chasekit', 'police', 'duo', 'drag', 'career', 'missions', 'challenges', 'avatar', 'welcome', 'gifts', 'season', 'offers', 'event', 'hop', 'cloud', 'grandprix', 'riftmap', 'riftcarrier', 'riftrank', 'rifthud', 'crash', 'riftline', 'riftvoice', 'riftfall', 'replay', 'share', 'demo', 'update'].map((f) => `game/src/${f}.js`)];
 // three.js stops the page to wait for each shader. Here it asks the graphics chip for all of them and goes on:
 // while R.lazy is set, a thing whose shader is not ready yet is left out of the picture for those frames.
 const three = (() => {
@@ -40,7 +45,7 @@ const three = (() => {
 const scripts = [
   emit('three', 'js', [three, ...['GLTFLoader.js', 'BufferGeometryUtils.js'].map((f) => src('game/vendor/' + f))].join('\n;\n')),
   emit('main', 'js', main),
-  emit('game', 'js', `window.DRV={index:${A('drivers.json')},faces:${JSON.stringify(faces)}};window.PICS={water:'${emit('water', 'jpg', A('water.jpg'))}',skins:'${emit('skins', 'jpg', A('skins.jpg'))}',cars:'${emit('cars', 'jpg', A('cars.jpg'))}',avatars:'${emit('avatars', 'jpg', A('avatars.jpg'))}',arms:'${emit('arms', 'jpg', A('arms.jpg'))}',mythic:'${emit('mythic', 'jpg', A('mythic.jpg'))}',event:{${['drop', 'iron', 'night'].map((k) => `${k}:'${emit('event-' + k, 'jpg', A(`event-${k}.jpg`))}'`).join()}}};\n` + parts.map((f) => `// ${f}\n${src(f)}`).join('\n;\n')),
+  emit('game', 'js', `window.DRV={index:${A('drivers.json')},people:${JSON.stringify(people)},faces:${JSON.stringify(faces)},suits:${A('suits.json')}};window.PICS={suits:${JSON.stringify(suits)},water:'${emit('water', 'jpg', A('water.jpg'))}',skins:'${emit('skins', 'jpg', A('skins.jpg'))}',cars:'${emit('cars', 'jpg', A('cars.jpg'))}',avatars:{people:'${emit('avatars-people', 'webp', A('avatars-people.webp'))}',icons:'${emit('avatars-icons', 'webp', A('avatars-icons.webp'))}',helmets:'${emit('avatars-helmets', 'webp', A('avatars-helmets.webp'))}',market:'${emit('avatars-market', 'webp', A('avatars-market.webp'))}',hoods:'${emit('avatars-hoods', 'webp', A('avatars-hoods.webp'))}'},arms:'${emit('arms', 'jpg', A('arms.jpg'))}',mythic:'${emit('mythic', 'jpg', A('mythic.jpg'))}',event:{${['drop', 'iron', 'night'].map((k) => `${k}:'${emit('event-' + k, 'jpg', A(`event-${k}.jpg`))}'`).join()}}};\n` + parts.map((f) => `// ${f}\n${src(f)}`).join('\n;\n')),
 ];
 // The loading screens (made by tools/shots.js). A visit shows one of them; the next one is fetched while the game is played.
 const SHOTS = ['razor', 'fiend', 'vanta', 'lineup', 'veyronis', 'kestrel'].map((n) => emit('load-' + n, 'jpg', A(`load-${n}.jpg`)));

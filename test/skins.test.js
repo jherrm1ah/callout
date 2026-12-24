@@ -27,6 +27,6 @@ test('login rewards: one a day, a missed day costs nothing, and the week starts 
     const w = K.waiting(st, day(n)), p = K.pays(w.i, own, avs); assert.equal(w.i, got.length % 7); if (p.skin) own.push(p.skin); if (p.av) avs.push(p.av); got.push(p.skin || p.av || p.cr); st = { d: day(n), n: w.n + 1 };
     assert.equal(K.waiting(st, day(n)), null, 'only once a day');
   }
-  assert.deepEqual(got, [300, 400, 'chequer', 500, 'dawn', 800, 'firstlight', 300, 400, 500], 'a skin already owned pays coins instead');
+  assert.deepEqual(got, [300, 400, 'chequer', 500, 'pearl', 800, 'firstlight', 300, 400, 500], 'a skin already owned pays coins instead');
   assert.ok(K.waiting(null, day(0)).i === 0 && K.waiting({}, day(0)).i === 0);
 });

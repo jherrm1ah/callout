@@ -123,6 +123,9 @@ rg=.50+.12*n2-.10*exp(-pow(ax*4.,2.))*front-.16*lip+.1*bd;bh=(n3*.35+n2*.5)*.000
   }
   function beardMask(x, y, z) { const ax = Math.abs(x), jl = 6.60 + .10 * sm(.24, .40, ax) + .42 * sm(.44, .74, ax); let m = sm(jl + .04, jl - .10, y) * sm(6.02, 6.24, y + .15 * sm(.6, 1.1, z)) * sm(-.02, .35, z); m = Math.max(m, sm(.31, .25, ax) * sm(6.69, 6.73, y) * sm(6.87, 6.81, y) * (z > .9 ? 1 : 0)); const lx = clamp(ax / .29, 0, 1); if (z > .9 && y < 6.70 - .0 * lx && y > 6.485 && ax < .285) m = 0; return m * sm(.735, .68, ax) * (1 - .8 * sm(.9, .3, z) * sm(6.55, 6.35, y)); }
 
+  /** The same beard with a soft cheek line, clear of the neck. */
+  const softBeard = (x, y, z) => { const ax = Math.abs(x), jl = 6.62 + .10 * sm(.24, .42, ax) + .46 * sm(.42, .74, ax); let m = sm(jl + .10, jl - .16, y) * sm(6.10, 6.40, y + .2 * sm(.5, 1.1, z)) * sm(.0, .4, z) * sm(.76, .66, ax); m = Math.max(m, sm(.33, .22, ax) * sm(6.665, 6.73, y) * sm(6.89, 6.79, y) * (z > .9 ? .8 : 0)); if (z > .9 && y < 6.70 && y > 6.485 && ax < .285) m = 0; return m; };
+
   // Hair is drawn as stacked shells: each layer keeps only the strands long enough to reach it.
   function hairShells(T, P, N, bp, len, hc, kind, layers) {
     const n = P.length / 3, use = new Uint8Array(n); for (let i = 0; i < n; i++) use[i] = len[i] > .0004 ? 1 : 0;
@@ -154,8 +157,9 @@ float belt=smoothstep(.02,.0,abs(b.y-1.05)-.17);c=mix(c,uB*.8,belt);float knee=s
 // zip, seams, quilting
 float seam=0.;seam=max(seam,smoothstep(.020,.008,abs(b.x))*step(.3,nn.z)*step(1.2,b.y));seam=max(seam,smoothstep(.018,.006,abs(abs(b.y-1.05)-.17)));seam=max(seam,arm*smoothstep(.022,.008,abs(al-.10)));seam=max(seam,smoothstep(.02,.008,abs(abs(b.y+4.15)-.55))*step(.35,nn.z)*(1.-arm));
 float q=smoothstep(.05,.0,abs(fract((b.y+ax*.4)*3.2)-.5))*max(yoke,knee)*.9;
-vec2 pt=vec2(b.x/1.05,(b.y-3.35)/1.05);if(nn.z>.25&&arm<.5&&abs(pt.x)<1.&&abs(pt.y)<1.){vec4 tx=texture2D(uFront,pt*.5+.5);c=mix(c,tx.rgb,tx.a);}
-vec2 pb=vec2(-b.x/1.25,(b.y-3.6)/1.25);if(nn.z<-.25&&arm<.5&&abs(pb.x)<1.&&abs(pb.y)<1.){vec4 tx=texture2D(uBack,pb*.5+.5);c=mix(c,tx.rgb,tx.a);}
+if(uHas>.5){vec2 w=v_uvs;if(nn.z<-.1&&arm<.5&&uRace>.5){float k=w.x-.5;w.x=.5+(k<0.?-1.:1.)*max(abs(k),.055);}c=pow(texture2D(uPic,w).rgb,vec3(2.2))*1.12;seam=0.;q=0.;em=c*uGlow*1.4*smoothstep(.3,.75,max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b)));}
+vec2 pt=vec2(b.x/1.05,(b.y-3.35)/1.05);if(uRace>.5&&nn.z>.25&&arm<.5&&abs(pt.x)<1.&&abs(pt.y)<1.){vec4 tx=texture2D(uFront,pt*.5+.5);c=mix(c,tx.rgb,tx.a);}
+vec2 pb=vec2(-b.x/1.25,(b.y-3.6)/1.25);if(uRace>.5&&nn.z<-.25&&arm<.5&&abs(pb.x)<1.&&abs(pb.y)<1.){vec4 tx=texture2D(uBack,pb*.5+.5);c=mix(c,tx.rgb,tx.a);}
 float wv=sin(b.x*260.)*sin(b.y*260.+b.z*120.);float dirt=fbm(b*2.4);c*=.90+.18*dirt;c*=1.-.55*seam;diffuseColor.rgb=c;
 rg=.72+.10*vn(b*30.);bh=(fbm(b*vec3(3.4,2.2,3.4)+3.)*.0036+vn(b*11.)*.0004+wv*.00003-seam*.0010-q*.0009);`;
 
@@ -164,6 +168,10 @@ rg=.72+.10*vn(b*30.);bh=(fbm(b*vec3(3.4,2.2,3.4)+3.)*.0036+vn(b*11.)*.0004+wv*.0
   const lin = (c) => col(c).convertSRGBToLinear();
   function patches(d) {
     const S = d.suit, ink = lum(S.a) > .45 ? '#171819' : '#f2f4f6';
+    if (d.plain) return {                                                                       // on a finished suit: a small mark in front, name and number behind
+      front: texOf(256, 256, (x) => { x.fillStyle = ink; x.textAlign = 'center'; x.font = 'italic 900 24px Inter,Arial,sans-serif'; x.fillText('RIFT3', 184, 74); x.font = 'italic 900 17px Inter,Arial,sans-serif'; x.fillText(d.name.toUpperCase(), 72, 74); }),
+      back: texOf(512, 512, (x) => { x.textAlign = 'center'; x.fillStyle = ink; x.font = 'italic 900 62px Inter,Arial,sans-serif'; x.fillText(d.name.toUpperCase(), 256, 130); x.font = 'italic 900 190px Inter,Arial,sans-serif'; x.fillText(S.no, 256, 320); }),
+    };
     return {
       front: texOf(512, 512, (x) => { x.textAlign = 'center'; x.fillStyle = ink; x.font = 'italic 900 58px Inter,Arial,sans-serif'; x.fillText('RIFT3', 256, 214); x.fillStyle = css(S.c); x.fillRect(110, 232, 292, 9); x.font = '700 26px Inter,Arial,sans-serif'; x.fillStyle = ink; x.fillText('RACING DIVISION', 256, 276); x.font = 'italic 900 30px Inter,Arial,sans-serif'; x.textAlign = 'left'; x.fillText(d.name.toUpperCase(), 322, 110); x.fillStyle = css(S.d); x.beginPath(); x.moveTo(120, 78); x.lineTo(176, 78); x.lineTo(160, 118); x.lineTo(104, 118); x.fill(); x.fillStyle = lum(S.d) > .45 ? '#111' : '#fff'; x.textAlign = 'center'; x.font = 'italic 900 34px Inter,Arial,sans-serif'; x.fillText(S.no, 140, 111); }),
       back: texOf(512, 512, (x) => { x.textAlign = 'center'; x.fillStyle = ink; x.font = 'italic 900 62px Inter,Arial,sans-serif'; x.fillText(d.name.toUpperCase(), 256, 120); x.font = 'italic 900 250px Inter,Arial,sans-serif'; x.fillStyle = css(S.c); x.fillText(S.no, 256, 350); }),
@@ -176,10 +184,12 @@ rg=.72+.10*vn(b*30.);bh=(fbm(b*vec3(3.4,2.2,3.4)+3.)*.0036+vn(b*11.)*.0004+wv*.0
   /** A driver standing with the helmet arm bent. With `look` (changes to the cast entry) it is a new, lighter figure of its own;
    *  `look.helm` leaves out the head and the boots, for someone who sits in a car with a helmet on. */
   function figure(id, look) {
-    if (figs[id] && !look) return figs[id];
+    if (figs[id] && !look && (figs[id].real || !(window.PEOPLE && PEOPLE.on))) { figs[id].dress(worn()); return figs[id]; }
     const d = Object.assign({}, of(id), look), lite = look ? 1 : 0, C = IDX.cast[id], G0 = new X.Group(), Q = 16000, J = {}; for (const k in C.j) J[k] = new V3(...C.j[k]);
     const add = (geo, mat, sh = true) => { const o = new X.Mesh(geo, mat); o.castShadow = sh; o.receiveShadow = true; G0.add(o); return o; };
+    const real = !d.helm && window.PEOPLE && PEOPLE.head(d, C, 1 - lite, G0, { shade: (...q) => shade(...q), u, lin, IDX, topo, subdiv, mesh, vec, hairLine });
     if (!d.helm) {                                                                                 // the head
+    if (real) { if (d.beard) G0.add(PEOPLE.beard(real, softBeard, d.beard, lite ? 9000 : 26000, real.hc, (...q) => shade(...q), u)); } else {
     const T = topo('head', 1 - lite), P = T.up(vec(C.head, Q)), bp = T.up(vec(IDX.parts.head.base, 3500)), n = P.length / 3, hm = new Float32Array(n); for (let i = 0; i < n; i++) hm[i] = hairLine(bp[i * 3], bp[i * 3 + 1], bp[i * 3 + 2]);
     const geo = mesh(T, P, { bp: [bp, 3], hm: [hm, 1] }), H = d.hair;
     add(geo, shade({ key: 'skin', m: { side: X.DoubleSide, envMapIntensity: .35 }, post: SKINPOST }, { bp: 'vec3', hm: 'float' }, { uSkin: u('vec3', lin(d.skin)), uLip: u('vec3', lin(d.lip)), uHairC: u('vec3', lin(H.c)), uBrowC: u('vec3', lin(d.browC || H.c)), uBrow: u('float', d.brow), uStub: u('float', d.stub), uScalp: u('float', .92) }, SKIN));
@@ -188,20 +198,29 @@ rg=.72+.10*vn(b*30.);bh=(fbm(b*vec3(3.4,2.2,3.4)+3.)*.0036+vn(b*11.)*.0004+wv*.0
     const hcol = lin(H.c); G0.add(hairShells(T, P, N, bp, len, hcol, H.kind, H.kind === 'curl' ? 22 : 12 - lite * 4));
     if (d.beard) { const bl = new Float32Array(n); for (let i = 0; i < n; i++) bl[i] = d.beard * beardMask(bp[i * 3], bp[i * 3 + 1], bp[i * 3 + 2]); G0.add(hairShells(T, P, N, bp, bl, hcol, 'beard', 12)); }
     extraHair(d, J, G0, P, bp, hcol);
+    }
     // Eyes: the mesh gives the place and size, the iris is drawn.
     { const E = vec(C.eyes, Q), m = E.length / 6; for (const s of [0, 1]) { const bx = new X.Box3(); for (let i = 0; i < m; i++) bx.expandByPoint(new V3(E[(s * m + i) * 3], E[(s * m + i) * 3 + 1], E[(s * m + i) * 3 + 2])); const c = bx.getCenter(new V3()), r = (bx.max.x - bx.min.x) / 2; const o = add(new X.SphereGeometry(r, 32, 24), eyeMat(d.iris), false); o.position.copy(c); o.name = 'eye'; } }
     }
     // Suit, with cloth folds where the body bends
     const TS = topo('suit', d.helm ? 0 : 2 - lite), sb = TS.up(vec(IDX.parts.suit.base, 3500)), SP = TS.up(vec(C.suit, Q)), g0 = mesh(TS, sb, {}), bn = g0.attributes.normal.array, g1 = mesh(TS, SP, {}), sn = g1.attributes.normal.array; g0.dispose(); g1.dispose();
     for (let i = 0; i < SP.length / 3; i++) { const x = sb[i * 3], y = sb[i * 3 + 1], z = sb[i * 3 + 2], ax = Math.abs(x), a = ax > 1.85 && y > 2 ? 1 : 0, al = (ax - 1.75) * .77 + (5.1 - y) * .64; let k = a ? .5 + 1.1 * Math.exp(-Math.pow((al - 1.25) * 1.6, 2)) + sm(2.1, 2.6, al) : .35 + 1.1 * Math.exp(-Math.pow((y + 4.3) * 1.2, 2)) + .9 * Math.exp(-Math.pow((y + .3) * .9, 2)) + 1.5 * sm(-6.2, -7.2, y) + .7 * Math.exp(-Math.pow((y - 1.9) * 1.4, 2)); const w = a ? al : y, ph = Math.sin(x * 2.1 + z * 2.7) * 1.1 + Math.sin(z * 4.3 - x * 3.1) * .5, r = Math.sin(w * 7.3 + ph) * .6 + Math.sin(w * 12.1 + ph * 1.9 + 1.3) * .35, f = (Math.abs(r) - .35) * .0048 * k; const blt = !a && Math.abs(y - 1.05) < .2 ? 0 : 1; for (let c = 0; c < 3; c++) SP[i * 3 + c] += sn[i * 3 + c] * f * blt; }
-    const pt = patches(d); add(mesh(TS, SP, { bp: [sb, 3], bn: [bn, 3] }), shade({ key: 'suit', m: { side: X.DoubleSide, envMapIntensity: .3 } }, { bp: 'vec3', bn: 'vec3' }, { uA: u('vec3', lin(d.suit.a)), uB: u('vec3', lin(d.suit.b)), uC: u('vec3', lin(d.suit.c)), uFront: u('sampler2D', pt.front), uBack: u('sampler2D', pt.back) }, SUIT));
+    const pt = patches(d), SU = { uA: u('vec3', lin(d.suit.a)), uB: u('vec3', lin(d.suit.b)), uC: u('vec3', lin(d.suit.c)), uFront: u('sampler2D', pt.front), uBack: u('sampler2D', pt.back), uPic: u('sampler2D', pt.back), uHas: u('float', 0), uRace: u('float', 1), uGlow: u('float', 0) }, sm0 = add(mesh(TS, SP, { bp: [sb, 3], bn: [bn, 3], uvs: [new Float32Array(sb.length / 3 * 2), 2] }), shade({ key: 'suit', m: { side: X.DoubleSide, envMapIntensity: .3 } }, { bp: 'vec3', bn: 'vec3', uvs: 'vec2' }, SU, SUIT)), BU = { uB: u('vec3', lin(0)), uC: u('vec3', lin(0)) }, GU = [], parts = [sm0];
     // Boots and gloves
     if (!d.helm) {
-    const bm = shade({ key: 'boot', cc: .3, m: { side: X.DoubleSide } }, {}, { uB: u('vec3', lin(lum(d.suit.b) > .25 ? 0x17181c : d.suit.b)), uC: u('vec3', lin(d.suit.c)) }, 'vec3 b=vLp;float sole=smoothstep(.021,.019,b.y);vec3 c=uB*1.1+.006;c=mix(c,uC,smoothstep(.0015,0.,abs(b.y-.030-.14*max(0.,.12-b.z))-.0045)*step(b.z,.135));float lc=smoothstep(.0015,.0,abs(fract(b.z*62.)-.5)*.016-.0035)*step(abs(b.x),.021)*step(.055,b.y)*step(.03,b.z);c=mix(c,vec3(.55),lc*.8);c=mix(c,uC,smoothstep(.0012,0.,abs(b.y-.128)-.007));c=mix(c,vec3(.010),sole);diffuseColor.rgb=c;rg=mix(.42,.9,sole);bh=vn(b*260.)*.00015+lc*.0009+fbm(b*50.)*.0008;', 1);
-    for (const s of ['L', 'R']) { const a = J['foot' + s], t = J['toe' + s], o = new X.Mesh(bootGeo((C.y - .2) / 1.62, s === 'L' ? 1 : -1), bm); o.castShadow = o.receiveShadow = true; o.position.set(a.x, 0, a.z); o.rotation.y = Math.atan2(t.x - a.x, t.z - a.z) * .8; G0.add(o); }
+    const bm = shade({ key: 'boot', cc: .3, m: { side: X.DoubleSide } }, {}, BU, 'vec3 b=vLp;float sole=smoothstep(.021,.019,b.y);vec3 c=uB*1.1+.006;c=mix(c,uC,smoothstep(.0015,0.,abs(b.y-.030-.14*max(0.,.12-b.z))-.0045)*step(b.z,.135));float lc=smoothstep(.0015,.0,abs(fract(b.z*62.)-.5)*.016-.0035)*step(abs(b.x),.021)*step(.055,b.y)*step(.03,b.z);c=mix(c,vec3(.55),lc*.8);c=mix(c,uC,smoothstep(.0012,0.,abs(b.y-.128)-.007));c=mix(c,vec3(.010),sole);diffuseColor.rgb=c;rg=mix(.42,.9,sole);bh=vn(b*260.)*.00015+lc*.0009+fbm(b*50.)*.0008;', 1);
+    for (const s of ['L', 'R']) { const a = J['foot' + s], t = J['toe' + s], o = new X.Mesh(bootGeo((C.y - .2) / 1.62, s === 'L' ? 1 : -1), bm); o.castShadow = o.receiveShadow = true; o.position.set(a.x, 0, a.z); o.rotation.y = Math.atan2(t.x - a.x, t.z - a.z) * .8; G0.add(o); parts.push(o); }
     }
-    for (const s of ['L', 'R']) add(mesh(topo('hand' + s, 0), vec(C['hand' + s], Q)), shade({ key: 'gl' + (d.glove.full ? 1 : 0), m: { side: X.DoubleSide } }, {}, { uB: u('vec3', lin(d.glove.c)), uC: u('vec3', lin(d.glove.c2)), uSkin: u('vec3', lin(d.skin)), uW: u('vec3', J['wrist' + s]), uF: u('vec3', J['fing' + s]) }, `vec3 b=vLp;float t=dot(b-uW,normalize(uF-uW))/distance(uF,uW);vec3 c=uB;c=mix(c,uC,smoothstep(.05,.0,abs(t-.12)-.10));rg=.7;${d.glove.full ? '' : 'float sk=smoothstep(1.18,1.22,t);c=mix(c,uSkin,sk);rg=mix(.7,.5,sk);'}diffuseColor.rgb=c;bh=vn(b*900.)*.0002;`, 1));
-    const F = { g: G0, id, J, d, helmet: null, y: C.y }; G0.userData.F = F; return look ? F : figs[id] = F;
+    for (const s of ['L', 'R']) { const gu = { uB: u('vec3', lin(d.glove.c)), uC: u('vec3', lin(d.glove.c2)) }; GU.push(gu); parts.push(add(mesh(topo('hand' + s, 0), vec(C['hand' + s], Q)), shade({ key: 'gl' + (d.glove.full ? 1 : 0), m: { side: X.DoubleSide } }, {}, { uB: gu.uB, uC: gu.uC, uSkin: u('vec3', lin(d.skin)), uW: u('vec3', J['wrist' + s]), uF: u('vec3', J['fing' + s]) }, `vec3 b=vLp;float t=dot(b-uW,normalize(uF-uW))/distance(uF,uW);vec3 c=uB;c=mix(c,uC,smoothstep(.05,.0,abs(t-.12)-.10));rg=.7;${d.glove.full ? '' : 'float sk=smoothstep(1.18,1.22,t);c=mix(c,uSkin,sk);rg=mix(.7,.5,sk);'}diffuseColor.rgb=c;bh=vn(b*900.)*.0002;`, 1))); }
+    const F = { g: G0, id, J, d, helmet: null, y: C.y, real: !!real || !!d.helm, parts, wears: null }; F.dress = (q) => dress(F, q, { d, SU, BU, GU, mesh: sm0, TS, pt }); F.dress(look && look.suit ? null : worn()); G0.userData.F = F; return look ? F : figs[id] = F;
+  }
+  // ---- what they wear: q is an entry of shared/suits.js, or null for the team's own suit
+  const worn = () => window.SUITS ? SUITS.cur() : null, dark = (c) => lum(c) > .25 ? 0x17181c : c;
+  const cut = (d, q) => q ? { suit: Object.assign({}, d.suit, { a: q.a, b: q.b, c: q.c, d: q.c }), glove: Object.assign({}, d.glove, { c: dark(q.b), c2: q.c }) } : { suit: d.suit, glove: d.glove };
+  function dress(F, q, K) {
+    const id = q ? q.id : ''; if (F.wears === id) return; F.wears = id; const { suit: s, glove: gl } = cut(K.d, q), U = K.SU, set = (k, c) => k.value.copy(lin(c)); set(U.uA, s.a); set(U.uB, s.b); set(U.uC, s.c); set(K.BU.uB, dark(s.b)); set(K.BU.uC, s.c); for (const h of K.GU) { set(h.uB, gl.c); set(h.uC, gl.c2); }
+    U.uHas.value = 0; U.uRace.value = q && q.kind === 'outfit' ? 0 : 1; U.uGlow.value = q && q.glow || 0; if (U.uFront.value !== K.pt.front) { U.uFront.value.dispose(); U.uBack.value.dispose(); } const p = q && q.kind === 'race' ? patches(Object.assign({}, K.d, { suit: s, plain: 1 })) : K.pt; U.uFront.value = p.front; U.uBack.value = p.back;
+    if (!q) return; const at = K.mesh.geometry.attributes.uvs; at.array.set(K.TS.up(SUITS.uv(q.kind), 2)); at.needsUpdate = true; const e = SUITS.pic(q); U.uPic.value = e.t; SUITS.when(e, () => { if (F.wears === id) U.uHas.value = 1; });
   }
   // A race boot: outlines stacked from sole to cuff.
   function bootGeo(k, s) {
@@ -210,7 +229,7 @@ rg=.72+.10*vn(b*30.);bh=(fbm(b*vec3(3.4,2.2,3.4)+3.)*.0036+vn(b*11.)*.0004+wv*.0
     pos.push(0, 0, .05 * k); K.forEach((q) => ring(...q)); for (let i = 0; i < n; i++) { idx.push(0, 1 + (i + 1) % n, 1 + i); for (let j = 0; j < R - 1; j++) { const a = 1 + j * n + i, b = 1 + j * n + (i + 1) % n; idx.push(a, b, a + n, b, b + n, a + n); } }
     const G = new X.BufferGeometry(); G.setAttribute('position', new X.Float32BufferAttribute(pos, 3)); G.setIndex(idx); G.computeVertexNormals(); return G;
   }
-  const eyeMat = (c) => shade({ key: 'eye', cc: 1, m: { envMapIntensity: .9 } }, {}, { uI: u('vec3', lin(c)), uGaze: u('vec3', new V3(0, 0, 1)) }, `vec3 d=normalize(vLp);float a=acos(clamp(dot(d,normalize(uGaze)),-1.,1.));vec3 w=vec3(.46,.43,.41)*(1.-.35*smoothstep(.5,1.3,a));float an=atan(d.y,d.x);w=mix(w,vec3(.55,.18,.14),smoothstep(.62,.9,vn(vec3(an*7.,a*5.,2.)))*.25*smoothstep(.5,1.,a));float fi=vn(vec3(an*16.,a*7.,1.));vec3 ir=uI*(.55+1.5*fi)*(1.2-.9*smoothstep(.38,.50,a));vec3 c=mix(ir,w,smoothstep(.47,.52,a));c=mix(vec3(.004),c,smoothstep(.17,.20,a));c*=.55+.45*smoothstep(.45,-.05,d.y);diffuseColor.rgb=c;rg=.12;`, 1);
+  const eyeMat = (c) => shade({ key: 'eye', cc: 1, m: { envMapIntensity: .9 } }, {}, { uI: u('vec3', lin(c)), uGaze: u('vec3', new V3(0, 0, 1)) }, `vec3 d=normalize(vLp);float a=acos(clamp(dot(d,normalize(uGaze)),-1.,1.));vec3 w=vec3(.36,.325,.30)*(1.-.5*smoothstep(.5,1.15,a));float an=atan(d.y,d.x);w=mix(w,vec3(.55,.18,.14),smoothstep(.62,.9,vn(vec3(an*7.,a*5.,2.)))*.25*smoothstep(.5,1.,a));float fi=vn(vec3(an*16.,a*7.,1.));vec3 ir=uI*(.35+1.0*fi)*(1.15-1.0*smoothstep(.34,.50,a));vec3 c=mix(ir,w,smoothstep(.47,.52,a));c=mix(vec3(.004),c,smoothstep(.17,.20,a));c*=.55+.45*smoothstep(.45,-.05,d.y);diffuseColor.rgb=c;rg=.12;`, 1);
 
   // Ponytail, bun and puff: strand-textured solids placed on the back of the head.
   function extraHair(d, J, G0, P, bp, hc) {
@@ -271,7 +290,7 @@ float nail=smoothstep(2.50,2.56,tip)*smoothstep(3.05,2.98,tip)*smoothstep(.55,.7
 c=mix(c,s,sk);float hem=smoothstep(.05,.0,abs(tip-cut+.03)-.03);c=mix(c,uC*.8,hem*.7);rg=mix(rg,mix(.52,.22,nail),sk);bh=mix(bh,(vn(q*1500.)*.00010+vn(q*420.)*.00022)*(1.-nail)-cr*.0003,sk);`;
   const hands = {};
   function gripHand(id) {
-    const d = of(id), key = d.id; if (hands[key]) return hands[key];
+    const d0 = of(id), q = worn(), d = Object.assign({}, d0, cut(d0, q)), key = d.id + (q ? q.id : ''); if (hands[key]) return hands[key];
     const sex = /nova|yuki|zuri/.test(id) ? 'female' : 'male', T = topo('grip', 1), I = IDX.parts.grip, Gd = IDX.grip[sex], P = T.up(vec(Gd.v, 90000)), al = T.up(vec(I.along, 10000)), tip = T.up(vec(I.tip, 8000), 1), n = P.length / 3; for (let i = 0; i < al.length; i++) al[i] *= .1;
     const g0 = mesh(T, T.up(vec(I.base, 14000))), bn = g0.attributes.normal.array.slice(), gA = mesh(T, al.slice()), an = gA.attributes.normal.array, pn = new Float32Array(n); // along-axes normal: z is the palm side
     for (let i = 0; i < n; i++) pn[i] = an[i * 3 + 2];
@@ -286,5 +305,5 @@ c=mix(c,s,sk);float hem=smoothstep(.05,.0,abs(tip-cut+.03)-.03);c=mix(c,uC*.8,he
     return hands[key] = { geo, mat, wrist: new V3(...Gd.wrist), d };
   }
 
-  window.DRIVERS = { CAST, HELM, GLOW, SHELL, me, of, perk, save, figure, buildHelmet, gripHand, shade: (...a) => shade(...a), u, lin, lum, NOISE, texOf, sm, get cur() { return of(me.sel); }, get level() { return me.lvl; }, get glow() { return GLOW[me.glow][1]; }, get shell() { return SHELL[me.shell][1]; } };
+  window.DRIVERS = { CAST, HELM, GLOW, SHELL, me, of, perk, save, figure, buildHelmet, gripHand, shade: (...a) => shade(...a), u, lin, lum, NOISE, texOf, sm, get dressed() { return me.sel + '/' + (worn() ? worn().id : ''); }, get cur() { return of(me.sel); }, get level() { return me.lvl; }, get glow() { return GLOW[me.glow][1]; }, get shell() { return SHELL[me.shell][1]; } };
 })();
