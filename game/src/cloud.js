@@ -12,7 +12,9 @@
   /** Everything the player has done. The gifts already taken go along, the balances do not: the server has those. */
   function pack() { const s = {}; for (const k of keys()) s[k] = localStorage.getItem(k); s['apex-wallet'] = JSON.stringify({ once: WALLET.st.once }); return s; }
   const sum = (s) => { const t = JSON.stringify(s); let a = 5381, b = 52711; for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = (a * 33 ^ c) >>> 0; b = (b * 31 + c) >>> 0; } return a.toString(36) + b.toString(36) + t.length; };
-  const note = (rev, sm) => { sy = { rev, sum: sm, at: Date.now() }; save('rift-sync', JSON.stringify(sy)); };
+  // What a new day changes without anybody playing (today's tasks, the free spin, a new season). Anything won also shows somewhere else.
+  const DAY = /^apex-(event|daily|spin|season|chal|login|rep-open|wallet)$/, core = (s) => { const o = {}; for (const k in s) if (!DAY.test(k)) o[k] = s[k]; return sum(o); };
+  const note = (rev, sm, co) => { sy = { rev, sum: sm, core: co, at: Date.now() }; save('rift-sync', JSON.stringify(sy)); };
   async function call(path, body, c) {
     const text = body === undefined ? '' : JSON.stringify(body); let r; try { r = await fetch(`${BASE}api/account${path}`, body === undefined ? {} : { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, c ? { Authorization: 'Bearer ' + c } : {}), body: text, keepalive: document.hidden && text.length < 20000 }); } catch (e) { throw Object.assign(new Error('No internet right now'), { net: true }); }
     const j = await r.json().catch(() => null); if (!r.ok || !j) throw Object.assign(new Error((j && j.error) || 'The server is not answering'), { s: r.status }); return j;
@@ -25,7 +27,7 @@
   function put(s, r) {
     const old = read('apex-wallet', {}), w = (() => { try { return JSON.parse(s['apex-wallet']) || {}; } catch (e) { return {}; } })();
     for (const k of keys()) if (!(k in s)) drop(k); for (const k in s) if (/^apex-[a-z0-9-]+$/.test(k) && !STAY.test(k)) save(k, s[k]);
-    const once = [...new Set([...(Array.isArray(w.once) ? w.once : []), ...(code === r.code ? WALLET.st.once : [])])]; save('apex-wallet', JSON.stringify({ g: r.gems, once, log: old.log || [], p: r.left || [] })); save('apex-credits', r.coins); note(r.rev, sum(pack0(once))); location.reload();
+    const once = [...new Set([...(Array.isArray(w.once) ? w.once : []), ...(code === r.code ? WALLET.st.once : [])])]; save('apex-wallet', JSON.stringify({ g: r.gems, once, log: old.log || [], p: r.left || [] })); save('apex-credits', r.coins); const now = pack0(once); note(r.rev, sum(now), core(now)); location.reload();
   }
   const pack0 = (once) => { const s = {}; for (const k of keys()) s[k] = localStorage.getItem(k); s['apex-wallet'] = JSON.stringify({ once }); return s; };
   /** Sends what is new and takes over the server's count. force: 'mine' keeps this phone's progress, 'theirs' the other. */
@@ -34,13 +36,13 @@
     try {
       const r = await call('/sync', { base, moves, save: fresh && force !== 'theirs' ? mine : undefined }, code); WALLET.settle(new Set(moves.map((m) => m[0])), r.coins, r.gems); wait = 0; clash = null;
       if (r.refused && r.refused.length) console.warn('cloud: not counted', r.refused.join(' '));
-      if (r.save) { if (fresh && force !== 'theirs') { clash = { rev: r.rev, save: r.save, coins: r.coins, gems: r.gems }; busy = false; label(); choose(); return; } busy = false; return put(r.save, { ...r, code, left: WALLET.st.p }); }
-      note(r.rev, fresh ? sm : sy.sum); if (garage && !run) gDraw();
+      if (r.save) { if (fresh && force !== 'theirs' && core(mine) !== sy.core) { clash = { rev: r.rev, save: r.save, coins: r.coins, gems: r.gems }; busy = false; label(); choose(); return; } busy = false; return put(r.save, { ...r, code, left: WALLET.st.p }); }
+      if (fresh) note(r.rev, sm, core(mine)); else note(r.rev, sy.sum, sy.core); if (garage && !run) gDraw();
     } catch (e) { why = e.message; wait = Math.min(600e3, (wait || 15e3) * 2); if (e.s === 401) { why = 'This save code no longer works.'; wait = 600e3; } }
     busy = false; label(); if (pg.el.style.display === 'flex' && pg.el.dataset.p === 'main') open();
   }
   const begin = (c) => { code = c; save('rift-code', c); };
-  async function start() { WALLET.track(true); const s = pack(), sm = sum(s), n = WALLET.st.p.length; try { const r = await call('/open', { coins: WALLET.coins, gems: WALLET.gems, once: WALLET.st.once, save: s }); begin(r.code); WALLET.settle(new Set(WALLET.st.p.slice(0, n).map((m) => m[0])), r.coins, r.gems); note(r.rev, sm); } catch (e) { if (!code) WALLET.track(false); throw e; } label(); gDraw(); }
+  async function start() { WALLET.track(true); const s = pack(), sm = sum(s), n = WALLET.st.p.length; try { const r = await call('/open', { coins: WALLET.coins, gems: WALLET.gems, once: WALLET.st.once, save: s }); begin(r.code); WALLET.settle(new Set(WALLET.st.p.slice(0, n).map((m) => m[0])), r.coins, r.gems); note(r.rev, sm, core(s)); } catch (e) { if (!code) WALLET.track(false); throw e; } label(); gDraw(); }
   async function enter(c) { const r = await call('/sync', { base: 0, moves: [] }, c); if (!r.save) throw new Error('Nothing is saved there yet'); return r; }
   function forget() { code = ''; drop('rift-code'); drop('rift-sync'); sy = { rev: 0, sum: '', at: 0 }; WALLET.track(false); clash = null; label(); }
 
