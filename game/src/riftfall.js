@@ -323,13 +323,13 @@
     if (!window.RIG || !window.DRIVERS) return makePerson(); const D = DRIVERS, me = D.me;
     try {
       const g = new X.Group(), F = D.figure(me.sel, { helm: 1 }), r = RIG.make(F, g);
-      const helm = D.buildHelmet(F.d, me.lvl | 0, D.shell || 0, D.glow || 0, 1);
-      helm.position.set(0, r.J.head.y + .045 - r.rest.head.y, r.J.head.z + .008 - r.rest.head.z); r.B.head.add(helm);
+      const helm = D.buildHelmet(F.d, me.lvl | 0, D.shell || 0, D.glow || 0, 0);   // full detailed helmet (not the through-glass dome)
+      helm.position.set(0, r.J.head.y + .04 - r.rest.head.y, r.J.head.z + .008 - r.rest.head.z); helm.scale.setScalar(.95); r.B.head.add(helm);
       const neck = new X.Mesh(new X.CylinderGeometry(.056, .07, .16, 14), new X.MeshStandardMaterial({ color: 0x0c0d0f, roughness: .9 })); neck.position.set(0, -.02, .012); r.B.head.add(neck);
       // The weapon rides the driver, sized to their build so a taller racer carries a bigger carbine; both hands reach it in the pose.
       const H = r.rest.hips.y, hipx = Math.abs(r.rest.thL.x) || .14, sc = clamp(H / .82, .82, 1.25), rifle = makeRifle(D.glow || 0xff5a3a);
       rifle.scale.setScalar(sc); rifle.position.set(-hipx * .12, H + .12, .3); rifle.rotation.set(.12, -.16, 0); g.add(rifle);
-      g.rotation.order = 'YXZ'; g.traverse((o) => { o.frustumCulled = false; if (o.isMesh) o.castShadow = false; }); g.userData = { rig: r, rifle }; return g;
+      g.rotation.order = 'YXZ'; g.scale.set(1.06, 1, 1.06); g.traverse((o) => { o.frustumCulled = false; if (o.isMesh) o.castShadow = false; }); g.userData = { rig: r, rifle }; return g;
     } catch (e) { console.warn('footDriver', e); return makePerson(); }
   }
   /** Stand-and-walk pose for the on-foot driver. `ph` grows with distance (so feet plant, no sliding), `t` is time, `mv` whether moving. */
@@ -337,10 +337,10 @@
     const R = r.rest, H = R.hips.y, fy = R.foL.y, hipx = Math.abs(R.thL.x) || .14, c = Math.cos, s = Math.sin;
     // Both hands hold the carbine across the body (support hand forward), placed and spread to this driver's own build.
     const bob = mv ? c(ph * (2 * PI / 1.4)) * .018 : s(t * 1.5) * .008;
-    const hold = { haR: [-hipx * .55, H + .11 + bob, .22], haL: [hipx * .55, H + .16 + bob, .35], elR: [-.8, -.35, .12], elL: [.5, -.4, -.2] };
-    if (!mv) { const sway = s(t * .6) * .02; return Object.assign({ hips: [0, H - .015, 0], turn: [.04, sway, 0], chest: [.08, 0, 0], head: [.03, s(t * .45) * .08, 0], foL: [hipx * .95, fy, .03], foR: [-hipx * .95, fy, -.05], knL: [.12, .3, 1], knR: [-.12, .3, 1] }, hold); }
+    const hold = { haR: [-hipx * .42, H + .14 + bob, .24], haL: [hipx * .42, H + .17 + bob, .33], elR: [-.5, -.5, .02], elL: [.32, -.5, -.12] };
+    if (!mv) { const sway = s(t * .6) * .018; return Object.assign({ hips: [0, H - .012, 0], turn: [.025, sway, 0], chest: [.045, 0, 0], head: [.02, s(t * .45) * .08, 0], foL: [hipx * .92, fy, .03], foR: [-hipx * .92, fy, -.04], knL: [.12, .3, 1], knR: [-.12, .3, 1] }, hold); }
     const w = ph * (2 * PI / 1.4), leg = (p) => [.3 * c(p), fy + Math.max(0, -s(p)) * .2], L = leg(w), Rr = leg(w + PI), a = s(w), up = Math.abs(c(w)) * .025;
-    return Object.assign({ hips: [0, H - .02 + up, 0], turn: [.11, a * .06, 0], chest: [.1, -a * .09, 0], head: [-.05, a * .07, 0], foL: [hipx * .72, L[1], L[0]], foR: [-hipx * .72, Rr[1], Rr[0]], knL: [.1, .25, 1], knR: [-.1, .25, 1], fL: [clamp(-L[0], -.3, .7), 0, 0], fR: [clamp(-Rr[0], -.3, .7), 0, 0] }, hold);
+    return Object.assign({ hips: [0, H - .018 + up, 0], turn: [.07, a * .05, 0], chest: [.06, -a * .08, 0], head: [-.04, a * .06, 0], foL: [hipx * .72, L[1], L[0]], foR: [-hipx * .72, Rr[1], Rr[0]], knL: [.1, .25, 1], knR: [-.1, .25, 1], fL: [clamp(-L[0], -.3, .7), 0, 0], fR: [clamp(-Rr[0], -.3, .7), 0, 0] }, hold);
   }
   /** On foot: the driver walks where the wheel and the pedal point, slower than any car and out in the open. */
   function walk(dt) {
