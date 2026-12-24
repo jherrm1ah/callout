@@ -40,7 +40,7 @@
     brute: { n: 'IRON HEART', d: 'Repairs the car and throws back everyone close to it.', col: '#7be3a2' },
     kestrel: { n: 'SLOW MOTION', d: 'Time slows for every rival nearby, and their missiles fall. Not for you.', col: '#6fb8ff' },
     grudge: { n: 'HARPOON', d: 'Fires a hook on a chain into a rival, then drags them back to you.', col: '#d8b46a' },
-    anvil: { n: 'SENTRY', d: 'Drops a gun on legs that shoots at the closest rival by itself.', col: '#c9d2d8' },
+    anvil: { n: 'SENTRY', d: 'A gun on legs that shoots the closest rival.', col: '#c9d2d8' },
     mastodon: { n: 'BARRAGE', d: 'Calls mortar shells down around a rival. The rings show where they land.', col: '#ff8a3a' },
     b8z: { n: 'EMP OVERLOAD', d: 'A pulse that shorts every rival nearby: no weapons, no skills, no speed.', col: '#38f2c8' },
   };
@@ -614,9 +614,9 @@
     hd.add(new X.Mesh(k.head, k.steel)); for (const s of [-1, 1]) { const b = new X.Mesh(k.barb, k.steel); b.position.set(s * .15, 0, -.18); b.rotation.y = s * -.6; hd.add(b); } chain.frustumCulled = false; chain.count = 0; g1.add(hd, chain); G0.add(g1);
     WAR.hooks.push({ f, tg: on, g: g1, hd, chain, x: f.x, z: f.z, h: on ? Math.atan2(on.x - f.x, on.z - f.z) : f.h, t: 0, got: false, back: false }); sfx('launch', f.x, f.z, 1.1); sfx('clang', f.x, f.z, .7);
   }
-  // Anvil: a gun on three legs, left behind the car.
+  // Anvil: a gun on three legs, set down beside the car (behind it, it would stand in front of the camera).
   function sentry(f) {
-    const k = warKit(), q = AS.clear(MAP, lx(f.x - Math.sin(f.h) * 5), lz(f.z - Math.cos(f.h) * 5), 1.6), g1 = new X.Group(), hd = new X.Group(), put = (p, g2, m, sx, sy, sz, px, py, pz, rx = 0, ry = 0, rz = 0) => { const o = new X.Mesh(g2, m); o.scale.set(sx, sy, sz); o.position.set(px, py, pz); o.rotation.set(rx, ry, rz); p.add(o); return o; };
+    const k = warKit(), q = AS.clear(MAP, lx(f.x - Math.cos(f.h) * 4.6 + Math.sin(f.h) * 2), lz(f.z + Math.sin(f.h) * 4.6 + Math.cos(f.h) * 2), 1.6), g1 = new X.Group(), hd = new X.Group(), put = (p, g2, m, sx, sy, sz, px, py, pz, rx = 0, ry = 0, rz = 0) => { const o = new X.Mesh(g2, m); o.scale.set(sx, sy, sz); o.position.set(px, py, pz); o.rotation.set(rx, ry, rz); p.add(o); return o; };
     for (let i = 0; i < 3; i++) { const a = i / 3 * 2 * PI, l = new X.Group(); l.rotation.y = a; g1.add(l); put(l, k.box, k.steel, .11, .95, .11, 0, .42, .42, -.75); put(l, k.box, k.dark, .30, .06, .34, 0, .05, .78); } put(g1, k.rod, k.dark, .20, .34, .20, 0, .82, 0);
     hd.position.y = 1.18; g1.add(hd); put(hd, k.box, k.steel, .56, .40, .74, 0, 0, -.05); put(hd, k.box, k.dark, .16, .30, .42, .37, -.02, -.05); for (const s of [-1, 1]) { put(hd, k.rod, k.dark, .055, 1.0, .055, s * .13, .02, .75, PI / 2); put(hd, k.rod, k.steel, .08, .16, .08, s * .13, .02, 1.2, PI / 2); } const eye1 = put(hd, k.box, glow(0xff3020), .22, .06, .02, 0, .13, .33); eye1.castShadow = false;
     g1.position.set(AX + q[0], 0, AZ + q[1]); G0.add(g1); WAR.guns.push({ f, g: g1, hd, x: g1.position.x, z: g1.position.z, t: 9 + 1.5 * f.slv, d: .8, a: f.h }); sfx('servo', f.x, f.z, 1); sfx('clang', f.x, f.z, .8); puff(g1.position.x, .4, g1.position.z, 3, .7, 'smoke');

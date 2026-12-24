@@ -7,7 +7,7 @@
 (() => {
   if (!window.RIFTSIM || !window.RIFTMAP || !window.RIFTHUD || !window.RIFTCARRIER || !window.GUN || !window.GRANDPRIX || !window.arena || typeof step !== 'function') return;
   const X = THREE, WD = window.RIFTWORLD, SM = window.RIFTSIM, MP = window.RIFTMAP, H = window.RIFTHUD, GU = window.GUN, AR = window.arena, PI = Math.PI, { clamp, mix } = WD, ang = (a) => Math.atan2(Math.sin(a), Math.cos(a)), hyp = Math.hypot;
-  const MANY = 20, SPARE = [['QUADE', 'grudge'], ['SLOANE', 'anvil'], ['DRAPER', 'mastodon'], ['WHITLOW', 'kestrel']], SEEN = 420, WRECK = 13, SPEED = 170;
+  const MANY = 20, SPARE = [['QUADE', 'fiend'], ['SLOANE', 'mantis'], ['DRAPER', 'b8k'], ['WHITLOW', 'kestrel']], SEEN = 420, WRECK = 13, SPEED = 170;
   const RK = (() => { try { return Object.assign({ pts: 0, games: 0, wins: 0, kos: 0, best: 0 }, JSON.parse(load('apex-rift') || '{}')); } catch (e) { return { pts: 0, games: 0, wins: 0, kos: 0, best: 0 }; } })(), keepRank = () => save('apex-rift', JSON.stringify(RK));
   let G = null, squad = +(load('apex-rift-mode') || 1) === 4 ? 4 : 1, job = null;                       // job: a lobby that is filling
 
@@ -181,7 +181,7 @@
   /** Fifteen models for nineteen rivals: the nearest get one, each their own car as long as it is free. */
   function assign(all) {
     const f = G.view, M = G.sim, want = M.cars.filter((c) => c !== G.me && (c.state !== 'out' || M.t - c.out < WRECK)).map((c) => [c, hyp(c.x - f.x, c.z - f.z)]).filter((e) => e[1] < SEEN).sort((a, b) => a[1] - b[1]).slice(0, G.slots.length).map((e) => e[0]);
-    for (const s of G.slots) if (s.c && !want.includes(s.c)) drop(s); let n = all ? 99 : 2; for (const c of want) { if (n <= 0) break; if (G.slots.some((s) => s.c === c)) continue; const s = G.slots.find((q) => !q.c && q.car === c.car) || G.slots.find((q) => !q.c); if (!s) break; s.c = c; s.px = s.rz = 0; s.hot = 0; s.rig = GU.fit(s.b.g, s.car, null, c.weapon); n--; }
+    for (const s of G.slots) if (s.c && !want.includes(s.c)) drop(s); let n = all ? 99 : 2; for (const c of want) { if (n <= 0) break; if (G.slots.some((s) => s.c === c)) continue; const s = G.slots.find((q) => !q.c && q.car === c.car) || G.slots.find((q) => !q.c && !M.cars.some((o) => o !== c && o.car === q.car && o.state !== 'out' && !slotOf(o))) || G.slots.find((q) => !q.c); if (!s) break; s.c = c; s.px = s.rz = 0; s.hot = 0; s.rig = GU.fit(s.b.g, s.car, null, c.weapon); n--; }
   }
   const P0 = new X.Vector3(), aim3 = new X.Vector3(), eye3 = new X.Vector3(), eye4 = new X.Vector3();       // eye4: where our camera was last
   function place(dt) {
