@@ -1,37 +1,14 @@
 // The start marshal for duels: a real human body on a small skeleton, and a flag of simulated cloth.
-// Uses DRIVERS.figure (the body), and the game's MS group, which the start sequence shows and places on the line.
+// Uses RIG (the body and its bones), and the game's MS group, which the start sequence shows and places on the line.
 // Exposes window.marshal {build(), pose(t)}: t is the time since the start sequence began; the flag drops at 3.1 s.
 (() => {
-  if (typeof MS === 'undefined' || !window.DRIVERS) return;
+  if (typeof MS === 'undefined' || !window.RIG) return;
   const X = THREE, V3 = X.Vector3, Q4 = X.Quaternion, sm = DRIVERS.sm, v = (x, y, z) => new V3(x, y, z);
   const LOOK = { hair: { kind: 'tail', c: 0x2a1a12, top: .006, side: .004 }, browC: 0x2a1a12, skin: 0xc98f6c, iris: 0x4a3018, suit: { a: 0xf2f3f5, b: 0x14161b, c: 0xd01c24, d: 0x14161b, no: 'GO' }, glove: { full: true, c: 0x17181c, c2: 0xf2f3f5 } };
   let B = null, rest = null, cloth = null;
 
   function build() {
-    if (B) return; const F = DRIVERS.figure('nova', LOOK), J = F.J, suit = F.g.children.find((m) => m.geometry && m.geometry.attributes.bn), G = suit.geometry, P = G.attributes.position, S0 = G.attributes.bp, n = P.count;
-    // `bp` is the same body in one shared pose, so limbs are told apart there and measured on the real pose.
-    const along = (x, y) => (Math.abs(x) - 1.75) * .77 + (5.1 - y) * .64, arm = (x, y) => y > .5 ? sm(1.45, 2.1, Math.abs(x)) : 0;
-    const mean = (f) => { const c = v(0, 0, 0); let k = 0; for (let i = 0; i < n; i++) if (f(S0.getX(i), S0.getY(i), i)) { c.x += P.getX(i); c.y += P.getY(i); c.z += P.getZ(i); k++; } return c.divideScalar(k || 1); };
-    const near = v(0, 0, 0); let el = 0, ek = 0; for (let i = 0; i < n; i++) if (S0.getX(i) > 1.85 && S0.getY(i) > .5 && near.fromBufferAttribute(P, i).distanceTo(J.elbowL) < .07) { el += along(S0.getX(i), S0.getY(i)); ek++; } el /= ek || 1;
-    const R = { hips: v(0, J.hipL.y, J.hipL.z), chest: v(0, J.hipL.y + .16, 0), head: v(0, J.neck.y + .02, J.neck.z) };
-    for (const [s, q] of [['L', 1], ['R', -1]]) {
-      const side = (x) => x * q > 0; R['up' + s] = mean((x, y) => side(x) && arm(x, y) > .3 && Math.abs(along(x, y) - .15) < .25); R['lo' + s] = s === 'L' ? J.elbowL.clone() : mean((x, y) => side(x) && arm(x, y) > .9 && Math.abs(along(x, y) - el) < .2); R['ha' + s] = J['wrist' + s].clone();
-      R['th' + s] = v(J.hipL.x * q, J.hipL.y - .02, J.hipL.z); R['sh' + s] = mean((x, y) => side(x) && Math.abs(y + 4.0) < .15); R['fo' + s] = J['foot' + s].clone();
-    }
-    const UP = { chest: 'hips', head: 'chest', upL: 'chest', upR: 'chest', loL: 'upL', loR: 'upR', haL: 'loL', haR: 'loR', thL: 'hips', thR: 'hips', shL: 'thL', shR: 'thR', foL: 'shL', foR: 'shR' }, names = Object.keys(R), id = (k) => names.indexOf(k);
-    B = {}; rest = R; names.forEach((k) => { B[k] = new X.Bone(); }); names.forEach((k) => { const p = UP[k]; B[k].position.copy(R[k]); if (p) { B[k].position.sub(R[p]); B[p].add(B[k]); } });
-    const sk = new Uint16Array(n * 4), sw = new Float32Array(n * 4), w = {};
-    for (let i = 0; i < n; i++) {
-      const x = S0.getX(i), y = S0.getY(i), a = arm(x, y), s = x > 0 ? 'L' : 'R', f = sm(el - .4, el + .4, along(x, y)); for (const k in w) delete w[k];
-      if (a > 0) { w['up' + s] = a * (1 - f); w['lo' + s] = a * f; }
-      const b = 1 - a, c = sm(.7, 2.3, y), leg = sm(.5, -.7, y), l = sm(-.22, .22, x), kn = sm(-3.5, -4.5, y); w.chest = b * c; w.hips = b * (1 - c) * (1 - leg);
-      if (leg) { const g = b * (1 - c) * leg; w.thL = g * l * (1 - kn); w.thR = g * (1 - l) * (1 - kn); w.shL = g * l * kn; w.shR = g * (1 - l) * kn; }
-      const top = Object.keys(w).sort((p, q) => w[q] - w[p]).slice(0, 4); let t = 0; for (const k of top) t += w[k]; top.forEach((k, j) => { sk[i * 4 + j] = id(k); sw[i * 4 + j] = w[k] / t; });
-    }
-    G.setAttribute('skinIndex', new X.BufferAttribute(sk, 4)); G.setAttribute('skinWeight', new X.BufferAttribute(sw, 4)); suit.material.skinning = true;
-    const body = new X.SkinnedMesh(G, suit.material); body.castShadow = body.receiveShadow = true; body.frustumCulled = false; body.add(B.hips); MS.add(body); body.updateMatrixWorld(true); body.bind(new X.Skeleton(names.map((k) => B[k])));
-    // Everything rigid rides on its bone.
-    for (const o of F.g.children.slice()) { if (o === suit) continue; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); const c = o.geometry.boundingBox.getCenter(v(0, 0, 0)).add(o.position), s = c.x > 0 ? 'L' : 'R', k = c.y > 1.45 ? 'head' : c.y < .3 ? 'fo' + s : 'ha' + s; o.position.sub(R[k]); o.frustumCulled = false; B[k].add(o); }
+    if (B) return; const r = RIG.make(DRIVERS.figure('nova', LOOK), MS), J = r.J, R = rest = r.rest; B = r.B;
     // The flag: a tapered pole through the right fist, and the cloth.
     const pole = new X.Mesh(new X.CylinderGeometry(.009, .014, 1.35, 12).translate(0, .42, 0), new X.MeshStandardMaterial({ color: 0x9a7a52, roughness: .55 })), cap = new X.Mesh(new X.SphereGeometry(.017, 12, 10), new X.MeshStandardMaterial({ color: 0xdadde2, roughness: .25, metalness: .9 })); cap.position.y = 1.1; pole.add(cap); pole.castShadow = true;
     const grip = B.grip = new X.Group(); grip.add(pole); grip.position.copy(J.fingR).sub(R.haR).multiplyScalar(.85); B.haR.add(grip);

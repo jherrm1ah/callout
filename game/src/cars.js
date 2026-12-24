@@ -475,7 +475,7 @@ if(uMyW>-8.)skE+=uMyC*(5.*exp(-abs(vP.z-uMyW)*16.));`;
   const RIVALS = ['b8k', 'auron', 'b8v', 'veyronis', 'b8z'];
   function skinBot(b, id) {
     if (b.skin === id || !ORIG) return; b.skin = id; let P;
-    if (id === 'concept' || !SPEC[id]) { P = { m: ORIG.m.clone(true), w: ORIG.w.map((w) => { const c = w.clone(true); c.rotation.set(0, 0, 0); return c; }) }; P.m.rotation.set(0, 0, 0); if (window.LOOKS) LOOKS.ownPaint(P); } else P = build(id);
+    if (id === 'concept' || !SPEC[id]) { P = { m: ORIG.m.clone(true), w: ORIG.w.map((w) => { const c = w.clone(true); c.rotation.set(0, 0, 0); return c; }) }; P.m.rotation.set(0, 0, 0); if (window.CONCEPT) CONCEPT.rival(P.m); if (window.LOOKS) LOOKS.ownPaint(P); } else P = build(id);
     b.P = P;
     for (const o of b.g.children.slice()) if (!o.userData.keep) b.g.remove(o);
     b.g.add(P.m); b.ws = []; for (const w of P.w) { b.g.add(w); b.ws.push(w); } b.g.traverse((o) => { if (o.isMesh) o.castShadow = false; }); slim(b.g);
