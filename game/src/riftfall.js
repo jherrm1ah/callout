@@ -323,66 +323,72 @@
   function footArmor(r, col) {
     const R = r.rest, B = r.B;
     const a = col.a, b = col.b, c = col.c;
-    const ad = new X.Color(a).multiplyScalar(.66);
-    // The armour wears the outfit's own dragon-scale picture, so the plates read as the same material as the body, not flat plastic.
-    let tex = null; try { const cur = window.SUITS && SUITS.cur(), pe = cur && SUITS.pic(cur); if (pe && pe.t) { tex = pe.t.clone(); tex.encoding = X.sRGBEncoding; tex.needsUpdate = true; } } catch (e) {}
-    const pR = new X.Color(a).multiplyScalar(1.05);
-    const plate = () => new X.MeshStandardMaterial({ color: pR, metalness: .3, roughness: .44, envMapIntensity: .5 });
-    const dark = () => new X.MeshStandardMaterial({ color: b, metalness: .55, roughness: .6 });
-    const trim = () => new X.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: col.glow ? .55 : .28, metalness: .55, roughness: .35 });
+    // Deep crimson scale plate, bright metallic gold edging, dark leather underlayer - the three materials of the reference dragon armour.
+    const redC = new X.Color(a).lerp(new X.Color(0x1c0806), .5), goldC = new X.Color(0xc98a2a);
+    let tex = null; try { const cur = window.SUITS && SUITS.cur(), pe = cur && SUITS.pic(cur); if (pe && pe.t) { tex = pe.t.clone(); tex.encoding = X.sRGBEncoding; tex.wrapS = tex.wrapT = X.RepeatWrapping; tex.repeat.set(2, 2); tex.needsUpdate = true; } } catch (e) {}
+    const red = () => tex ? new X.MeshStandardMaterial({ map: tex, color: new X.Color(a).multiplyScalar(1.1), metalness: .12, roughness: .55, envMapIntensity: .35 }) : new X.MeshStandardMaterial({ color: redC, metalness: .05, roughness: .62, flatShading: true, envMapIntensity: .3 });
+    const gold = () => new X.MeshStandardMaterial({ color: goldC, emissive: new X.Color(0x4a3008), emissiveIntensity: col.glow ? .38 : .22, metalness: .6, roughness: .36, flatShading: true, envMapIntensity: .7 });
+    const dark = () => new X.MeshStandardMaterial({ color: b, metalness: .3, roughness: .66, flatShading: true });
     const put = (key, mesh, cx, cy, cz) => { mesh.position.set(cx - R[key].x, cy - R[key].y, cz - R[key].z); mesh.castShadow = false; mesh.frustumCulled = false; B[key].add(mesh); return mesh; };
     const grp = (key, cx, cy, cz) => { const g = new X.Group(); g.position.set(cx - R[key].x, cy - R[key].y, cz - R[key].z); g.frustumCulled = false; B[key].add(g); return g; };
+    // One dragon scale: a flattened 4-sided plate, pointed tip at +Y, base at origin. Red plate shows only a thin gold rim and a gold tip (a slightly bigger gold plate just behind it); goldTip makes the whole scale gold.
+    const scale = (len, wid, goldTip) => {
+      const g = new X.Group();
+      const bg = new X.ConeGeometry(wid, len, 4); bg.translate(0, len / 2, 0);
+      const body = new X.Mesh(bg, goldTip ? gold() : red()); body.scale.z = .32; g.add(body);
+      if (!goldTip) { const eg = new X.ConeGeometry(wid * 1.07, len * 1.06, 4); eg.translate(0, len * 1.06 / 2, 0); const edge = new X.Mesh(eg, gold()); edge.scale.z = .32; edge.position.set(0, -.003, -.004); g.add(edge);
+        const gt = new X.ConeGeometry(wid * .5, len * .26, 4); gt.translate(0, len - len * .26 / 2, 0); const tip = new X.Mesh(gt, gold()); tip.scale.z = .33; tip.position.z = .002; g.add(tip); }
+      g.frustumCulled = false; return g;
+    };
     const chY = (R.chest.y + R.upL.y) / 2, shY = R.upL.y, shX = Math.abs(R.upL.x), hipx = Math.abs(R.thL.x) || .14;
-    // Cuirass (breastplate)
-    const cu = grp('chest', 0, chY + .06, 0);
-    const shell = new X.Mesh(new X.SphereGeometry(.2, 24, 18), plate()); shell.scale.set(1.0, 1.28, .62); shell.position.set(0, .02, .03); cu.add(shell);
-    const pec = (q) => { const m = new X.Mesh(new X.SphereGeometry(.098, 16, 14), plate()); m.scale.set(.95, .9, .6); m.position.set(q * .085, .1, .08); cu.add(m); }; pec(1); pec(-1);
-    const abs = new X.Mesh(new X.SphereGeometry(.135, 20, 16), plate()); abs.scale.set(.82, .92, .55); abs.position.set(0, -.19, .05); cu.add(abs);
-    const ridge = new X.Mesh(new X.BoxGeometry(.03, .33, .05), trim()); ridge.position.set(0, 0, .17); cu.add(ridge);
-    for (let i = 0; i < 2; i++) { const ab = new X.Mesh(new X.BoxGeometry(.14, .018, .04), trim()); ab.position.set(0, -.11 - i * .08, .13); cu.add(ab); }
-    const collar = new X.Mesh(new X.TorusGeometry(.078, .024, 10, 22, PI * 1.25), dark()); collar.rotation.set(PI / 2.3, 0, 0); collar.position.set(0, .25, .04); cu.add(collar);
-    // Pauldrons: a domed shoulder cap with dragon scales that sweep up and outward, gold-rimmed, so the shoulders read as the garage figure's armour from every side.
+    // ---- Cuirass: a central gold feather emblem over layered red scale pecs, a gold sternum ridge, dark gorget collar.
+    const cu = grp('chest', 0, chY + .05, 0);
+    const shell = new X.Mesh(new X.SphereGeometry(.2, 24, 18), red()); shell.scale.set(1.02, 1.3, .6); shell.position.set(0, .02, .02); cu.add(shell);
+    // overlapping scale rows across the chest
+    for (let row = 0; row < 3; row++) { const n = 4 - (row & 1); for (let k = 0; k < n; k++) { const f = n > 1 ? k / (n - 1) - .5 : 0; const sc = scale(.1 - row * .008, .05, false); sc.position.set(f * .17, .11 - row * .075, .17 - Math.abs(f) * .05 - row * .004); sc.rotation.set(-1.15, -f * .5, 0); cu.add(sc); } }
+    // gold feather/wing emblem fanning up from the sternum
+    for (let k = -3; k <= 3; k++) { const sc = scale(.09 + (3 - Math.abs(k)) * .03, .03, true); sc.position.set(k * .022, .16 + (3 - Math.abs(k)) * .01, .2); sc.rotation.set(-.5, 0, -k * .34); cu.add(sc); }
+    const ridge = new X.Mesh(new X.BoxGeometry(.022, .3, .04), gold()); ridge.position.set(0, -.04, .2); cu.add(ridge);
+    const collar = new X.Mesh(new X.TorusGeometry(.082, .026, 10, 22, PI * 1.3), dark()); collar.rotation.set(PI / 2.2, 0, 0); collar.position.set(0, .27, .03); cu.add(collar);
+    // ---- Pauldrons: big layered dragon-scale shoulder guards sweeping up and outward, top row gold, gold-rimmed red below.
     for (const [s, q] of [['L', 1], ['R', -1]]) {
-      const pg = grp('chest', q * (shX + .015), shY + .07, 0);
-      const cap = new X.Mesh(new X.SphereGeometry(.125, 18, 14, 0, PI * 2, 0, PI / 1.65), plate()); cap.scale.set(1.12, .62, 1.22); cap.position.set(q * .012, -.015, 0); pg.add(cap);
-      for (let i = 0; i < 3; i++) { const sc = new X.Mesh(new X.ConeGeometry(.05 - i * .007, .12 + i * .02, 4), plate()); sc.position.set(q * (.02 + i * .03), .015 + i * .03, .02 - i * .03); sc.rotation.set(-.7, PI / 4, q * (.4 + i * .14)); pg.add(sc);
-        const tip = new X.Mesh(new X.ConeGeometry(.018 - i * .003, .04, 4), trim()); tip.position.set(q * (.02 + i * .03) + Math.sin(q * (.4 + i * .14)) * .045, .015 + i * .03 + .075 + i * .01, .02 - i * .03); tip.rotation.copy(sc.rotation); pg.add(tip); }
-      const rim = new X.Mesh(new X.TorusGeometry(.12, .012, 8, 24, PI * 1.15), trim()); rim.rotation.set(PI / 2, 0, q * .15); rim.position.set(q * .01, -.055, .015); pg.add(rim);
+      const pg = grp('chest', q * (shX + .005), shY - .01, 0);
+      const base = new X.Mesh(new X.SphereGeometry(.1, 12, 10), red()); base.scale.set(1.15, 1.05, 1.15); base.position.set(q * .02, -.01, 0); pg.add(base);
+      // two layers of big pointed scales fanning up and outward — a spiky dragon pauldron
+      const lay = [[-.5, .95, 0], [-.17, 1.05, 0], [.17, 1.05, 0], [.5, .95, 0], [-.33, 1.2, 1], [0, 1.35, 1], [.33, 1.2, 1]];
+      for (const [fan, len, up] of lay) { const sc = scale(.17 * len, .062, up === 1 && Math.abs(fan) < .1); sc.position.set(q * (.05 + up * .012), -.02 + up * .075, fan * .19); sc.rotation.set(-.22 - up * .12, -q * fan * .6, q * (.32 + up * .08)); pg.add(sc); }
     }
-    // Gorget, belt + buckle
-    const gor = new X.Mesh(new X.TorusGeometry(.062, .022, 10, 22), dark()); put('chest', gor, 0, R.head.y - .12, .02); gor.rotation.x = PI / 2;
-    const belt = new X.Mesh(new X.TorusGeometry(hipx + .035, .03, 10, 28), dark()); put('hips', belt, 0, R.hips.y + .05, 0); belt.rotation.x = PI / 2; belt.scale.set(1, 1, .72);
-    const buck = new X.Mesh(new X.BoxGeometry(.06, .055, .028), trim()); put('hips', buck, 0, R.hips.y + .05, hipx + .04);
-    // Thigh guards
-    for (const s of ['L', 'R']) { const ty = (R['th' + s].y + R['sh' + s].y) / 2 + .07, tz = .06;
-      const gd = new X.Mesh(new X.SphereGeometry(.085, 16, 14), plate()); gd.scale.set(.86, 1.35, .56); put('th' + s, gd, R['th' + s].x, ty, tz);
-      const t = new X.Mesh(new X.BoxGeometry(.028, .13, .02), trim()); put('th' + s, t, R['th' + s].x, ty, tz + .045); }
-    // Greaves + kneecaps
-    for (const s of ['L', 'R']) { const sy = (R['sh' + s].y + R['fo' + s].y) / 2 + .05, sz = .058;
-      const gd = new X.Mesh(new X.SphereGeometry(.06, 16, 14), plate()); gd.scale.set(.72, 1.5, .5); put('sh' + s, gd, R['sh' + s].x, sy, sz);
-      const knee = new X.Mesh(new X.SphereGeometry(.046, 16, 12, 0, PI * 2, 0, PI / 1.7), plate()); knee.scale.set(1, .7, .72); knee.rotation.x = .2; put('sh' + s, knee, R['sh' + s].x, R['sh' + s].y - .01, sz + .004);
-      const kt = new X.Mesh(new X.TorusGeometry(.04, .008, 8, 18, PI), trim()); kt.rotation.x = PI / 2; put('sh' + s, kt, R['sh' + s].x, R['sh' + s].y - .03, sz + .012); }
-    // Forearm gauntlets: a tapered guard down the lower arm with a gold cuff at the wrist.
-    for (const s of ['L', 'R']) { const mx = (R['lo' + s].x + R['ha' + s].x) / 2, my = (R['lo' + s].y + R['ha' + s].y) / 2, mz = (R['lo' + s].z + R['ha' + s].z) / 2 + .028;
-      const ga = new X.Mesh(new X.SphereGeometry(.052, 16, 12), plate()); ga.scale.set(.92, 1.55, .92); put('lo' + s, ga, mx, my, mz);
-      const cuff = new X.Mesh(new X.TorusGeometry(.046, .009, 8, 20), trim()); cuff.rotation.x = PI / 2; put('lo' + s, cuff, R['ha' + s].x, R['ha' + s].y + .02, mz);
-      const rdg = new X.Mesh(new X.BoxGeometry(.016, .11, .016), trim()); put('lo' + s, rdg, mx, my, mz + .04); }
-    // Helmet crest (fin)
-    const crest = new X.Mesh(new X.BoxGeometry(.022, .12, .17), trim()); crest.geometry.translate(0, .06, 0); put('head', crest, 0, R.head.y + .14, -.01);
-    const crest2 = new X.Mesh(new X.ConeGeometry(.04, .14, 4), plate()); put('head', crest2, 0, R.head.y + .26, -.02); crest2.rotation.y = PI / 4;
-    // Rank flourishes: Epic+ get a glowing chest emblem; Legendary adds a taller crest spike and a flowing mantle down the back, so paying top gems clearly out-ranks the rest.
+    // ---- Tassets: a central pointed plate at the groin and two hip plates, textured to match, with a thin gold trim.
+    const sk = grp('hips', 0, R.hips.y + .03, 0);
+    const vg = new X.ConeGeometry(.062, .19, 4); vg.translate(0, .095, 0); const vplate = new X.Mesh(vg, red()); vplate.scale.z = .4; vplate.position.set(0, -.05, hipx + .05); vplate.rotation.set(PI - .3, 0, 0); vplate.frustumCulled = false; sk.add(vplate);
+    const vt = new X.Mesh(new X.BoxGeometry(.011, .17, .011), gold()); vt.position.set(0, -.05, hipx + .066); vt.rotation.set(PI - .3, 0, 0); sk.add(vt);
+    for (const q of [1, -1]) { const hp = new X.Mesh(new X.BoxGeometry(.09, .13, .05), red()); hp.position.set(q * (hipx * .7), -.07, hipx * .5); hp.rotation.set(.2, q * .4, 0); sk.add(hp);
+      const ht = new X.Mesh(new X.BoxGeometry(.012, .13, .012), gold()); ht.position.set(q * (hipx * .7 + .04), -.07, hipx * .5 + .02); ht.rotation.copy(hp.rotation); sk.add(ht); }
+    const belt = new X.Mesh(new X.TorusGeometry(hipx + .035, .028, 10, 28), dark()); put('hips', belt, 0, R.hips.y + .055, 0); belt.rotation.x = PI / 2; belt.scale.set(1, 1, .72);
+    const buck = new X.Mesh(new X.ConeGeometry(.045, .07, 4), gold()); buck.rotation.x = PI; put('hips', buck, 0, R.hips.y + .085, hipx + .05);
+    // ---- Thigh guards: a red plate with a pointed gold-edged scale down the front.
+    for (const s of ['L', 'R']) { const ty = (R['th' + s].y + R['sh' + s].y) / 2 + .06, tz = .07, tx = R['th' + s].x;
+      const gd = new X.Mesh(new X.SphereGeometry(.088, 16, 14), red()); gd.scale.set(.9, 1.4, .58); put('th' + s, gd, tx, ty, tz);
+      const t = new X.Mesh(new X.BoxGeometry(.014, .17, .014), gold()); put('th' + s, t, tx, ty, tz + .05); }
+    // ---- Greaves: a red shin plate, a gold-edged kneecap scale, a pointed scale down the shin.
+    for (const s of ['L', 'R']) { const sy = (R['sh' + s].y + R['fo' + s].y) / 2 + .04, sz = .066, sx = R['sh' + s].x;
+      const gd = new X.Mesh(new X.SphereGeometry(.062, 16, 14), red()); gd.scale.set(.78, 1.55, .54); put('sh' + s, gd, sx, sy, sz);
+      const knee = new X.Mesh(new X.SphereGeometry(.04, 12, 10, 0, PI * 2, 0, PI / 1.7), gold()); knee.scale.set(1, .8, .9); put('sh' + s, knee, sx, R['sh' + s].y + .01, sz + .006);
+      const t = new X.Mesh(new X.BoxGeometry(.013, .16, .013), gold()); put('sh' + s, t, sx, sy, sz + .035); }
+    // ---- Boots: a gold toe cap over the dragon-scale boot.
+    for (const s of ['L', 'R']) { const toe = new X.Mesh(new X.SphereGeometry(.05, 14, 12, 0, PI * 2, 0, PI / 1.8), gold()); toe.scale.set(1, .6, 1.5); put('fo' + s, toe, R['fo' + s].x, R['fo' + s].y - .02, R['fo' + s].z + .07); }
+    // ---- Bracers: a red forearm guard with a gold-edged scale, a swept-back spike, and gold claw tips on the fingers.
+    for (const s of ['L', 'R']) { const mx = (R['lo' + s].x + R['ha' + s].x) / 2, my = (R['lo' + s].y + R['ha' + s].y) / 2, mz = (R['lo' + s].z + R['ha' + s].z) / 2 + .03;
+      const ga = new X.Mesh(new X.SphereGeometry(.048, 14, 12), red()); ga.scale.set(.98, 1.5, .98); put('lo' + s, ga, mx, my, mz);
+      const edge = new X.Mesh(new X.BoxGeometry(.012, .13, .012), gold()); put('lo' + s, edge, mx, my, mz + .04);
+      const spike = scale(.1, .026, true); const sp = put('lo' + s, spike, mx, R['lo' + s].y + .04, mz - .05); sp.rotation.set(2.6, 0, 0);
+      const cuff = new X.Mesh(new X.TorusGeometry(.05, .011, 8, 20), gold()); cuff.rotation.x = PI / 2; put('ha' + s, cuff, R['ha' + s].x, R['ha' + s].y + .03, mz);
+      for (let f = -1; f <= 1; f++) { const claw = new X.Mesh(new X.ConeGeometry(.012, .05, 4), gold()); const cl = put('ha' + s, claw, R['ha' + s].x + f * .02, R['ha' + s].y - .07, R['ha' + s].z + .03); cl.rotation.x = .3; } }
+    // ---- Rank flourishes: Legendary gets brighter gold (handled by glow) and a taller central tassette spike already present; Epic a gold chest stud.
     const leg = col.rank === 'Legendary', epic = col.rank === 'Epic' || leg;
-    if (epic) { const em = new X.Mesh(new X.TorusGeometry(.05, .013, 10, 24), trim()); put('chest', em, 0, chY + .05, .185);
-      const emc = new X.Mesh(new X.CircleGeometry(.028, 18), trim()); put('chest', emc, 0, chY + .05, .184); }
-    if (leg) {
-      const cr = new X.Mesh(new X.ConeGeometry(.032, .22, 4), trim()); put('head', cr, 0, R.head.y + .42, -.02); cr.rotation.y = PI / 4;
-      // Two upswept horn fins flanking the crest, and brighter pauldron spikes, for the top tier.
-      for (const q of [1, -1]) { const horn = new X.Mesh(new X.ConeGeometry(.02, .16, 4), plate()); put('head', horn, q * .07, R.head.y + .24, -.03); horn.rotation.set(-.3, PI / 4, q * .35); }
-    }
-    // Back: a narrow spine guard that stays within the back silhouette (wide panels poked through to the front), with a glow seam
-    const backMat = () => new X.MeshStandardMaterial({ color: a, metalness: .45, roughness: .55 });
-    const spineBox = new X.Mesh(new X.BoxGeometry(.06, .32, .03), backMat()); put('chest', spineBox, 0, chY - .02, -.052); spineBox.rotation.x = .03;
-    const spineTrim = new X.Mesh(new X.BoxGeometry(.013, .28, .014), trim()); put('chest', spineTrim, 0, chY - .02, -.067);
+    if (epic) { const stud = new X.Mesh(new X.SphereGeometry(.03, 16, 12), gold()); put('chest', stud, 0, chY + .16, .215); }
+    // ---- Back: a row of gold-edged spine scales down the back.
+    for (let i = 0; i < 4; i++) { const sc = scale(.09 - i * .008, .04, false); const m = put('chest', sc, 0, chY + .12 - i * .085, -.08); m.rotation.set(PI + .2, 0, 0); }
   }
 
   function makeFootDriver() {
@@ -396,7 +402,8 @@
         helm.position.set(0, r.J.head.y + .04 - r.rest.head.y, r.J.head.z + .008 - r.rest.head.z); helm.scale.setScalar(.95); r.B.head.add(helm);
         const neck = new X.Mesh(new X.CylinderGeometry(.056, .07, .16, 14), new X.MeshStandardMaterial({ color: 0x0c0d0f, roughness: .9 })); neck.position.set(0, -.02, .012); r.B.head.add(neck);
       }
-      // The armoured silhouette is sculpted into the body mesh itself (shoulders, chest and limbs pushed out, dragon texture flowing over them), the way the garage relief is built — so it matches from every angle and still animates.
+      // The body sculpt gives the muscular base; real dragon-scale plates (gold-edged pauldrons, chest emblem, tassets, bracers, leg guards) are bolted onto the rig bones over it, matching the reference armour.
+      try { const q = window.SUITS && SUITS.cur(); if (q && q.kind === 'outfit') footArmor(r, { a: q.a, b: q.b, c: q.c, glow: q.glow, rank: q.rank }); } catch (e) { console.warn('footArmor', e); }
       // The weapon rides the driver, sized to their build so a taller racer carries a bigger carbine; both hands reach it in the pose.
       const H = r.rest.hips.y, hipx = Math.abs(r.rest.thL.x) || .14, sc = clamp(H / .82, .82, 1.25), rifle = makeRifle(D.glow || 0xff5a3a);
       rifle.scale.setScalar(sc); rifle.position.set(-hipx * .12, H + .12, .3); rifle.rotation.set(.12, -.16, 0); g.add(rifle);
