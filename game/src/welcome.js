@@ -25,7 +25,7 @@
 
   // ---- by itself once a day, when Home is quiet
   const quiet = () => garage && lscr === 'home' && !document.getElementById('ld') && !document.hidden && !(window.GARAGE && GARAGE.playing) && !(window.callout && callout.state.active) && ![...stage.querySelectorAll('.mpage,#entry,#pm,#arintro,#rep,#ctl,#coSet,#coBook,#grPick')].some((e) => e.style.display && e.style.display !== 'none');
-  let asked = '', calm = 0; setInterval(() => { calm = quiet() ? calm + 1 : 0; const t = SK.today(); if (calm > 3 && asked !== t && wait()) { asked = t; open(); } }, 400);
+  let asked = '', calm = 0; setInterval(() => { if (!garage && pg.el.style.display === 'flex') pg.shut(); calm = quiet() ? calm + 1 : 0; const t = SK.today(); if (calm > 3 && asked !== t && wait()) { asked = t; open(); } }, 400);
 
   // ---- the banner
   const G = window.GHOST, left = (ms) => { const d = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5); return d ? `${d} day${d > 1 ? 's' : ''} ${h} h left` : `${h} h ${Math.floor(ms % 36e5 / 6e4)} min left`; }, night = () => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1) - n; };

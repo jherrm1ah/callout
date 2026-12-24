@@ -160,7 +160,7 @@
 
   // ------------------------------------------------------------------ the race
   const live = () => run && !garage && !done && count <= 0 && !(window.arena && arena.on) && P.length > N;
-  const BO = [], rammed = new Map(); let P1 = null;
+  let ramAt = -1e9; const BO = [], rammed = new Map(); let P1 = null;
   function body(b) { const i = wrap(L0 + b.p), c = b.crash, lat = (b.rc ? b.rc.vy : 0) + (c && c.on ? c.lv : 0); return { b, x: b.g.position.x, z: b.g.position.z, y: b.g.position.y, h: b.g.rotation.y, vx: D[i].x * b.v + D[i].z * lat, vz: D[i].z * b.v - D[i].x * lat, w: c && c.on ? c.w : 0, m: weigh(b) }; }
   function shove(o, px, pz) { const b = o.b; o.x += px; o.z += pz; b.g.position.x += px; b.g.position.z += pz; if (b.net) return; const i = wrap(L0 + b.p); b.p += (px * D[i].x + pz * D[i].z) * N / len; b.off = clamp(b.off + px * D[i].z - pz * D[i].x, -HW + .95, HW - .95); }
   function meet(dt) {
@@ -169,7 +169,7 @@
     if (!(window.STUNT && (STUNT.me.loop || STUNT.me.sky))) for (const o of BO) {
       if (Math.abs(o.y - P1.y) > 1.5) continue; const c = touch(P1, o); if (!c) continue; carT = now(); const net = !!o.b.net, a0 = [P1.vx, P1.vz, P1.w], b0 = [o.vx, o.vz], mine = struck(P1, o, c), theirs = net && struck(o, P1, { nx: -c.nx, nz: -c.nz }), share = net ? 1 : mine ? .2 : o.m / (o.m + P1.m), out = Math.min(c.pen, .6);
       x -= c.nx * out * share; z -= c.nz * out * share; P1.x = x; P1.z = z; if (!net) shove(o, c.nx * out * (1 - share), c.nz * out * (1 - share));
-      const close = solve(P1, o, c); if (!close) continue; let side = 1; if (mine && close > 2.5) { side = Math.sign((o.x - P1.x) * -c.nz + (o.z - P1.z) * c.nx) || 1; { const j = wrap(L0 + o.b.p), lat = -c.nz * D[j].z - c.nx * D[j].x; if (Math.abs(o.b.off) > HW - 3 && Math.sign(lat * side) === Math.sign(o.b.off) && Math.abs(lat) > .5) side = -side; } ram(P1, o, c, { vx: a0[0], vz: a0[1], w: a0[2] }, close, side); const T = now(), again = T - (rammed.get(o.b) || -1e9) < 900; rammed.set(o.b, T); if (again) { P1.vx = a0[0] + (P1.vx - a0[0]) * .15; P1.vz = a0[1] + (P1.vz - a0[1]) * .15; } }
+      const close = solve(P1, o, c); if (!close) continue; let side = 1; if (mine && close > 2.5) { side = Math.sign((o.x - P1.x) * -c.nz + (o.z - P1.z) * c.nx) || 1; { const j = wrap(L0 + o.b.p), lat = -c.nz * D[j].z - c.nx * D[j].x; if (Math.abs(o.b.off) > HW - 3 && Math.sign(lat * side) === Math.sign(o.b.off) && Math.abs(lat) > .5) side = -side; } ram(P1, o, c, { vx: a0[0], vz: a0[1], w: a0[2] }, close, side); const T = now(), again = T - (rammed.get(o.b) || -1e9) < 900; rammed.set(o.b, T); if (close > 4) ramAt = T; if (again) { P1.vx = a0[0] + (P1.vx - a0[0]) * .15; P1.vz = a0[1] + (P1.vz - a0[1]) * .15; } }
       kick(P1.vx - a0[0], P1.vz - a0[1], P1.w - a0[2], mine); if (mine) shake = Math.max(shake, clamp(close * .035, 0, .8)); const dv = Math.hypot(o.vx - b0[0], o.vz - b0[1]), k = force(close);
       if (dv > .8) { throwIt(o.b, o, dv, k); if (o.b.crash && dv > 1.4) o.b.crash.by = now(); if (mine && ruin(o.b, close, side) && window.MODES && MODES.say) MODES.say('WRECKED', nameOf(o.b), '#fff', 1300); } else if (!net) { const i = wrap(L0 + o.b.p); o.b.v = o.vx * D[i].x + o.vz * D[i].z; }
       if (close > 2 && once(o.b, 220)) {
@@ -204,5 +204,5 @@
     const i = wrap(idx), rear = Math.abs(dl) > Math.abs(dw) * 1.6, f = rear ? Math.sign(dl) * 2.2 : clamp(dl / 2, -1.6, 1.6), o = rear ? clamp(dw / 2, -.8, .8) : Math.sign(dw) * .95, X0 = x + D[i].x * f + D[i].z * o, Z0 = z + D[i].z * f - D[i].x * o, n = rear ? [D[i].x * Math.sign(f), D[i].z * Math.sign(f)] : [D[i].z * Math.sign(o), -D[i].x * Math.sign(o)];
     fx(X0, y + .6, Z0, n[0], n[1], k, D[i].x * v * .7, D[i].z * v * .7, c); dentAt(car, wheels, x, z, h, { x: X0, z: Z0 }, -n[0], -n[1], k);
   }
-  window.CRASH = { at, touch, solve, fx, kick, dent, dentAt, repair, mass, force, once, heard, hue, puff, state: st, clean, still: () => { ME.w = ME.loose = 0; }, get mine() { return CAR.mass; }, get loose() { return ME.loose; }, get spin() { return ME.w; }, get bent() { return bent; }, get todo() { return todo.length; }, bits };
+  window.CRASH = { at, touch, solve, fx, kick, dent, dentAt, repair, mass, force, once, heard, hue, puff, state: st, clean, still: () => { ME.w = ME.loose = 0; }, get ramAt() { return ramAt; }, get mine() { return CAR.mass; }, get loose() { return ME.loose; }, get spin() { return ME.w; }, get bent() { return bent; }, get todo() { return todo.length; }, bits };
 })();

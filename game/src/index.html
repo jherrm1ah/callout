@@ -14,7 +14,10 @@ meter{width:110px}#m{position:absolute;inset:0;display:flex;flex-direction:colum
 <script>
 // Saved data that got damaged (a browser killed halfway through a write) must never stop the game from starting: drop it.
 try{for(const k of Object.keys(localStorage)){if(!/^apex-/.test(k))continue;const q=localStorage.getItem(k);if(/^\s*[{\[]/.test(q))try{JSON.parse(q)}catch(e){localStorage.removeItem(k)}}
-const num=(k,a,b)=>{const q=localStorage.getItem(k);if(q!==null&&!(q.trim()!==''&&+q>=a&&+q<=b))localStorage.removeItem(k)};num('apex-credits',0,1e9);num('apex-gfx',0,2);num('apex-map',0,99)}catch(e){}
+const num=(k,a,b)=>{const q=localStorage.getItem(k);if(q!==null&&!(q.trim()!==''&&+q>=a&&+q<=b))localStorage.removeItem(k)};num('apex-credits',0,1e9);num('apex-gfx',0,2);num('apex-map',0,99);
+// The right brackets, but the wrong kind of thing inside: drop that too.
+const kind=(k,ok)=>{const q=localStorage.getItem(k);if(q===null)return;let o;try{o=JSON.parse(q)}catch(e){}if(!ok(o))localStorage.removeItem(k)},obj=o=>!!o&&typeof o=='object'&&!Array.isArray(o);
+for(const k of 'arms boss car career chal chase controls daily drag driver duels event highway layout level login mythic prof rift season skins spin voice wallet'.split(' '))kind('apex-'+k,obj);kind('apex-cars',Array.isArray);for(const k of Object.keys(localStorage))if(/^apex-car-/.test(k))kind(k,obj);kind('callout-hist',o=>Array.isArray(o)&&o.every(obj))}catch(e){}
 const T=THREE,$=i=>document.getElementById(i);
 // How many places the middle of the road is measured at: one every 4.3 m on the longer tracks (loadMap), 700 on the rest.
 let N=700;
@@ -246,7 +249,7 @@ if(since>3000)for(const b of bots){const ex=b.g.position.x-x,ez=b.g.position.z-z
 let best=null;for(let k=4;k<=64;k+=4){const a=D[wrap(idx+k)],b2=D[wrap(idx+k+8)],bend=Math.acos(Math.min(1,a.dot(b2)));if(bend<.02)continue;const ratio=v*v/(19*8*ds/bend+26*k*ds);if(!best||ratio>best.r)best={r:ratio,bend,left:a.z*b2.x-a.x*b2.z>0}}
 if(best&&best.r>.8&&v>20&&!K.down)vsay('coach',best.r>1.5?'speed':'brake',3,{c:best.bend>.3?'tight corner':'corner',d:best.left?'left':'right'});
 if(sp>8&&(slide>.35||(spinW&&sp<30)))vsay('coach','unstable',3);
-if(now-wallT<400||now-carT<400)vsay('coach','crash',2);
+if(now-wallT<400||now-carT<400&&!(window.CRASH&&now-CRASH.ramAt<1500))vsay('coach','crash',2);
 if(nitro<.5)vS.nit=false;else if(nitro>=.98&&!vS.nit&&sp>22&&best&&best.r<.3){vS.nit=true;vsay('coach','nitro',1)}
 if(LAPS>1&&lapN>=LAPS&&!vS.fin){vS.fin=1;vsay('ann','final',2);vsay('coach','final',2)}
 if(lapN==2&&!vS.gap){vS.gap=1;let ah=null,bh=null;for(const b of bots){const dp=b.p-prog;if(dp>0&&(ah==null||dp<ah))ah=dp;if(dp<=0&&(bh==null||-dp<bh))bh=-dp}if(ah!=null||bh!=null)vsay('coach','gap',1,{p:rk,m:Math.round((ah!=null?ah:bh)*ds),w:ah!=null?'behind the car ahead':'ahead of the car behind'})}}
@@ -386,10 +389,10 @@ var SV;let gtab='Cars';
 const goRace=()=>[...tabs.children].find(b=>b.textContent=='Race').click();
 function pick(k,i){cfg[k]=i;apply(k);store();gDraw()}
 window.buyPart=buy;function buy(k){const L=UP[k];if(L>=3)return;const cost=[1500,3000,5000][L];if(credits<cost)note='Not enough coins. Finish races to earn more.';else{const a=perf();WALLET.take('coins',cost,'part '+k);UP[k]++;stats();const b=perf();note=`${k}: 0-100 ${a[0]} to ${b[0]} s, top ${a[1]} to ${b[1]} km/h, braking ${a[2]} to ${b[2]} m`;if(k=='skill'&&window.skillUp)note=skillUp.note(UP[k]);store()}gDraw()}
-var lscr='home',evTab='Races';var prof=JSON.parse(load('apex-prof')||'{"races":0,"wins":0}');
+var lscr='home',evTab='Races';var prof=(()=>{let q=null;try{q=JSON.parse(load('apex-prof')||'null')}catch(e){}if(!q||typeof q!='object'||Array.isArray(q))q={};q.races=Math.max(0,q.races|0);q.wins=Math.max(0,q.wins|0);return q})();
 var CARS=[{id:'vanta',name:'Vanta',cls:'Hybrid Hypercar',col:'#919294'},{id:'razor',name:'Razor',cls:'V12 Wedge',col:'#e0101c'},{id:'mantis',name:'Mantis',cls:'Supercar',col:'#404146'},{id:'brute',name:'Brute',cls:'Muscle Saloon',col:'#eceeef'},{id:'kestrel',name:'Kestrel',cls:'Rear Engine',col:'#0d66c9'},{id:'grudge',name:'Grudge',cls:'Armoured Muscle',col:'#5d6446'},{id:'anvil',name:'Anvil',cls:'Assault Truck',col:'#5c6162'},{id:'mastodon',name:'Mastodon',cls:'Eight-Wheeler',col:'#566038'},{id:'concept',name:'Car Concept',cls:'Concept',col:'#bcbdbf'},{id:'fiend',name:'Fiend',cls:'Drag Muscle',col:'#c3140f'},{id:'veyronis',name:'Veyronis',cls:'Hypercar',col:'#7a5c43'},{id:'auron',name:'Auron',cls:'Supercar',col:'#ff6a00'},{id:'b8v',name:'B8 Velocita',cls:'Sovereign X',col:'#f2c200',img:'@b8v.jpg@'},{id:'b8k',name:'B8 Black',cls:'Sovereign',col:'#555',img:'@b8k.jpg@'},{id:'b8z',name:'B8 Zero',cls:'Sovereign X',col:'#eee',img:'@b8z.jpg@'}];
 CARS.sort((a,b)=>(BASE[a.id].f||3.9)-(BASE[b.id].f||3.9));for(const b of $('m').children)if(/^(Garage|Time:|Weather:|Mode:)/.test(b.textContent))b.classList.add('gbk');
-function startRace(){fpsEl.style.display='';goRace();$('go').click()}
+function startRace(){if(/[?&]debug/.test(location.search))fpsEl.style.display='';goRace();$('go').click()}
 function go2(s){lscr=s;if(s!='home')note='';ui();gDraw()}
 function gDraw(){if(!SV||!CARS)return;
 const E=(t,c,x,p)=>{const e=document.createElement(t);e.style.cssText=c||'';if(x!=null)e.textContent=x;if(p)p.appendChild(e);return e},A='pointer-events:auto;',ACC='#fff',AB='#fff;color:#121314',cl=x=>Math.max(0,Math.min(1,x)),
