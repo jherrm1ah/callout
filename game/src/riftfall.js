@@ -311,13 +311,22 @@
     const g = new X.Group();
     const metal = new X.MeshStandardMaterial({ color: 0x24272c, roughness: .5, metalness: .62 }), dark = new X.MeshStandardMaterial({ color: 0x14161a, roughness: .72, metalness: .35 }), a = new X.MeshStandardMaterial({ color: acc, roughness: .5, metalness: .3, emissive: acc, emissiveIntensity: .3 });
     const add = (geo, mat, x, y, z, rx, ry) => { const m = new X.Mesh(geo, mat); m.position.set(x, y, z); if (rx || ry) m.rotation.set(rx || 0, ry || 0, 0); g.add(m); return m; };
-    add(new X.BoxGeometry(.05, .085, .3), dark, 0, .02, .04);                                 // receiver
-    add(new X.CylinderGeometry(.016, .016, .32, 10).rotateX(PI / 2), metal, 0, .05, .3);       // barrel
-    add(new X.BoxGeometry(.045, .13, .055), dark, 0, -.07, -.03, .34);                         // pistol grip
-    add(new X.BoxGeometry(.04, .12, .065), metal, 0, -.085, .12);                              // magazine
-    add(new X.BoxGeometry(.05, .055, .15), dark, 0, .02, -.17);                                // stock
-    add(new X.BoxGeometry(.03, .04, .14), metal, 0, .085, .2);                                 // handguard
-    add(new X.BoxGeometry(.016, .03, .09), a, 0, .1, .06);                                     // optic accent
+    for (const m of [metal, dark, a]) { m.envMapIntensity = .25; m.color.multiplyScalar(.45); }                              // or the sky washes it out
+    // Seen from the side, a part is an outline [z, y, ...] with its edges broken; w is how wide it is.
+    const cut = (mat, w, p, x) => { const S = new X.Shape(); for (let i = 0; i < p.length; i += 2) S[i ? 'lineTo' : 'moveTo'](-p[i], p[i + 1]); const b = Math.min(.006, w * .2), q = new X.ExtrudeGeometry(S, { depth: w - 2 * b, bevelThickness: b, bevelSize: b, bevelSegments: 1, steps: 1 }); q.translate(0, 0, b - w / 2); q.rotateY(PI / 2); return add(q, mat, x || 0, 0, 0); };
+    const tube = (mat, r0, l, y, z, n) => add(new X.CylinderGeometry(r0, r0, l, n || 12).rotateX(PI / 2), mat, 0, y, z);
+    cut(dark, .046, [-.10, -.012, -.10, .05, -.07, .066, .19, .066, .19, -.006, .15, -.022, -.05, -.022]);                      // receiver
+    cut(metal, .052, [-.06, .02, -.06, .046, .17, .046, .17, .02]);                                                              // its side plates
+    cut(dark, .05, [.185, .0, .185, .07, .40, .064, .42, .05, .42, .012, .38, -.004]);                                           // handguard
+    for (let i = 0; i < 4; i++) for (const s of [-1, 1]) add(new X.BoxGeometry(.004, .012, .032), metal, s * .0255, .036, .225 + i * .048);   // its vents
+    tube(metal, .0105, .22, .036, .50); tube(dark, .0165, .07, .036, .60, 8); for (const z of [.585, .612]) add(new X.BoxGeometry(.036, .006, .01), metal, 0, .036, z);   // barrel and brake
+    cut(metal, .02, [-.08, .066, -.08, .078, .38, .078, .38, .066]);                                                             // rail
+    cut(dark, .036, [.0, .078, .0, .10, .02, .128, .10, .128, .115, .11, .115, .078]); tube(a, .0145, .118, .108, .058, 14); tube(dark, .010, .121, .108, .058, 14);   // sight, with a lit ring
+    cut(dark, .034, [-.045, -.018, .012, -.018, -.004, -.075, -.018, -.125, -.066, -.118, -.058, -.07]);                         // pistol grip
+    cut(metal, .010, [.012, -.018, .066, -.018, .066, -.05, .05, -.058, .018, -.056, .018, -.05, .046, -.05, .056, -.044, .056, -.026, .012, -.026]);   // trigger guard
+    cut(metal, .030, [.074, -.016, .132, -.016, .142, -.07, .162, -.128, .106, -.14, .086, -.075]); cut(a, .032, [.098, -.09, .146, -.083, .149, -.092, .100, -.099]);   // magazine and its mark
+    cut(dark, .034, [-.095, .0, -.095, .05, -.16, .056, -.27, .06, -.28, .05, -.28, -.062, -.255, -.068, -.235, -.03, -.16, -.004]); cut(metal, .038, [-.272, -.062, -.272, .06, -.288, .056, -.288, -.058]);   // stock and butt plate
+    for (const s of [-1, 1]) add(new X.BoxGeometry(.003, .006, .15), a, s * .0268, .056, .06);                                 // the driver's own colour along it
     g.traverse((o) => { o.frustumCulled = false; if (o.isMesh) o.castShadow = false; }); return g;
   }
   /** The on-foot body is the player's own driver, out of the car: the same cast member, suit and helmet, built on the shared rig. */
