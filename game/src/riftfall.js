@@ -352,9 +352,9 @@
       const gd = new X.Mesh(new X.SphereGeometry(.085, 16, 14), plate()); gd.scale.set(.86, 1.35, .56); put('th' + s, gd, R['th' + s].x, ty, tz);
       const t = new X.Mesh(new X.BoxGeometry(.028, .13, .02), trim()); put('th' + s, t, R['th' + s].x, ty, tz + .045); }
     // Greaves + kneecaps
-    for (const s of ['L', 'R']) { const sy = (R['sh' + s].y + R['fo' + s].y) / 2 + .05, sz = .052;
-      const gd = new X.Mesh(new X.SphereGeometry(.062, 16, 14), plate()); gd.scale.set(.82, 1.5, .58); put('sh' + s, gd, R['sh' + s].x, sy, sz);
-      const knee = new X.Mesh(new X.SphereGeometry(.05, 16, 12, 0, PI * 2, 0, PI / 1.7), plate()); knee.scale.set(1, .8, .75); knee.rotation.x = .2; put('sh' + s, knee, R['sh' + s].x, R['sh' + s].y - .01, sz + .006);
+    for (const s of ['L', 'R']) { const sy = (R['sh' + s].y + R['fo' + s].y) / 2 + .05, sz = .058;
+      const gd = new X.Mesh(new X.SphereGeometry(.06, 16, 14), plate()); gd.scale.set(.72, 1.5, .5); put('sh' + s, gd, R['sh' + s].x, sy, sz);
+      const knee = new X.Mesh(new X.SphereGeometry(.046, 16, 12, 0, PI * 2, 0, PI / 1.7), plate()); knee.scale.set(1, .7, .72); knee.rotation.x = .2; put('sh' + s, knee, R['sh' + s].x, R['sh' + s].y - .01, sz + .004);
       const kt = new X.Mesh(new X.TorusGeometry(.04, .008, 8, 18, PI), trim()); kt.rotation.x = PI / 2; put('sh' + s, kt, R['sh' + s].x, R['sh' + s].y - .03, sz + .012); }
     // Helmet crest (fin)
     const crest = new X.Mesh(new X.BoxGeometry(.022, .12, .17), trim()); crest.geometry.translate(0, .06, 0); put('head', crest, 0, R.head.y + .14, -.01);
