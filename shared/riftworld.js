@@ -31,6 +31,8 @@
     { id: 'south', n: 'Millbrook', x: 1250, z: 1330, r: 190, tier: 1 },
     { id: 'plains', n: 'The Plains', x: -640, z: 330, r: 360, tier: 1 },
   ];
+  /** How many of the best crates each place has. */
+  const BEST = { city: 12, works: 8, airport: 7, peaks: 2, plains: 1 };
   const at = (id) => PLACES.find((p) => p.id === id);
   // The river runs from the lake to the sea, everywhere as low as the sea.
   const RIVER = [[-620, -690], [-380, -620], [-150, -555], [100, -545], [400, -515], [620, -450], [715, -230], [735, 20], [770, 260], [850, 620], [815, 1100], [800, 1456], [840, 1700], [900, 2050]], WIDE = 25;
@@ -185,6 +187,9 @@
       lot(-1240, 1020, 3, 2, 6, 150); lot(x, z, 3, 2, 3, 95); lot(DES.x, DES.z, 3, 2, 7, 420); station(-1080, 1080); }
     lot(at('plains').x, at('plains').z, 3, 1, 8, 330); lot(FOR.x, FOR.z, 3, 1, 12, 430); lot(PEAK.x, PEAK.z, 3, 2, 8, 500); station(62, -1180); lot(1250, 760, 3, 1, 7, 300); lot(300, 760, 3, 1, 5, 230); lot(-420, -1000, 3, 1, 5, 260); lot(-900, -300, 3, 1, 5, 250);
     for (const [x, z] of [[-1424, -1240], [-1424, -1080], [-1424, -920]]) { const d = w.decks.find((q) => q.id === 'mountain tunnel'); crate(x, z, 2, deckY(d, x, z)); }
+    // The best crates are few: in each of the good places only the spots furthest from one another keep one, the first of them in the middle.
+    // The others go down to good and plain ones in turn. No dice here, so the rest of the map stays as it is.
+    { const by = {}; for (const c of w.crates) if (c.tier === 3) { const p = placeAt(c.x, c.z), k = p ? p.id : ''; (by[k] = by[k] || []).push(c); } let odd = 0; for (const k in by) { const L = by[k], p = at(k) || L[0], keep = []; for (let n = Math.min(L.length, BEST[k] || 1); n > 0; n--) { let to = null, far = -1; for (const c of L) { if (keep.includes(c)) continue; const d = keep.length ? Math.min(...keep.map((q) => Math.hypot(q.x - c.x, q.z - c.z))) : 1e5 - Math.hypot(p.x - c.x, p.z - c.z); if (d > far) { far = d; to = c; } } keep.push(to); } for (const c of L) if (!keep.includes(c)) c.tier = odd++ % 2 ? 1 : 2; } }
     yield .84;
 
     // Kickers beside the roads and out in the open: x, z, the way they point, length, height.
