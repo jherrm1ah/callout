@@ -25,3 +25,8 @@ test('friends over the wire', async () => {
   assert.equal((await (await say(K('a'), { do: 'add', id: B.id })).json()).said, 'Request sent to B.'); const y = await (await say(K('b'), { do: 'add', id: A.id })).json(); assert.equal(y.friends[0].name, 'A'); assert.equal((await (await say(K('a'), { do: 'who', id: B.id })).json()).who.name, 'B');
   assert.equal((await say('bad')).status, 401); assert.equal((await say(K('a'), { do: 'hello' })).status, 200); assert.equal((await fetch(url)).status, 404); let last; for (let i = 0; i < 70; i++) last = await say(K('c')); assert.equal(last.status, 429); app.server.close();
 });
+test('looking at the list again and again hardly writes', async () => {
+  let t = 1e9, wrote = 0; const s = new MemoryStore(), up = s.upsert.bind(s); s.upsert = (...a) => { wrote++; return up(...a); }; const F = new Friends(s, () => t), me = { name: 'Ann', doing: 'home' };
+  for (let i = 0; i < 12; i++) { await F.hello(K('a'), me); t += 15000; } assert.ok(wrote <= 4 && wrote >= 3, `${wrote} writes in three minutes`); assert.ok(F.isOn(await s.get(F.k(idOf(K('a'))))), 'and still counts as on');
+  const was = wrote; await F.hello(K('a'), { ...me, doing: 'match' }); assert.strictEqual(wrote, was + 1, 'something new is written at once');
+});

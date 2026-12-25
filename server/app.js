@@ -11,6 +11,7 @@ const { Callouts } = require('./callouts');
 const { attachRelay } = require('./relay');
 const { attachMatches } = require('./match');
 const { voiceFor } = require('./rival');
+const { MemoryStore } = require('./store');
 const { Friends, goodKey } = require('./friends');
 const { Weekly } = require('./weekly');
 const { Accounts, Rest, cleanCode, hash } = require('./accounts');
@@ -44,6 +45,7 @@ function createApp({ cfg, store, makeClient, db, log = console, metrics = new Me
   };
   const ip = req => (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress || '?';
   const limit = async (k, max, sec) => (await store.incr('rl:' + k, sec)) <= max;
+  const here = new MemoryStore(), limitHere = async (k, max, sec) => (await here.incr(k, sec)) <= max;      // counted by this process alone, for what is asked all the time
 
   async function player(req) {
     const m = /^Bearer (.+)$/.exec(req.headers.authorization || '');
@@ -264,7 +266,8 @@ function createApp({ cfg, store, makeClient, db, log = console, metrics = new Me
     if (req.method !== 'POST') return send(res, 404, { error: 'not found' });
     const m = /^Bearer (.+)$/.exec(req.headers.authorization || ''), key = m && m[1], b = await json(req, 4000), slow = () => send(res, 429, { error: 'Too fast. Wait a minute.' });
     if (!goodKey(key)) return send(res, 401, { error: 'That did not work. Start the game again.' });
-    if (!await limit('fr:' + ip(req), 900, 60) || !await limit('frk:' + hash(key).slice(0, 24), 60, 60)) return slow();
+    const count = b.do && b.do !== 'hello' ? limit : limitHere;      // looking at the list is asked again and again, and costs the shared store nothing extra
+    if (!await count('fr:' + ip(req), 900, 60) || !await count('frk:' + hash(key).slice(0, 24), 60, 60)) return slow();
     if ((b.do === 'add' || b.do === 'who') && (!await limit('fra:' + hash(key).slice(0, 24), 40, 3600) || !await limit('frai:' + ip(req), 200, 3600))) return send(res, 429, { error: 'Too many requests. Try again in an hour.' });
     let me = await pals.hello(key, b.me || {}); if (b.me && b.me.doing === 'bye') return send(res, 200, {}); let out = {};
     if (['add', 'no', 'drop', 'who', 'invite'].includes(b.do)) { out = await pals[b.do](me, b.id, b.code); me = await store.get(pals.k(me.id)) || me; }

@@ -227,18 +227,16 @@ class Rooms {
   }
   /** Who is waiting. room: the caller's own, which goes on the list or stays on it; gone: codes to take off. */
   async waiting(v, room, gone = []) {
-    const now = this.now(); let L = [];
-    await this.store.upsert('quick:' + cleanV(v), 300, (l) => {
-      L = (l || []).filter((e) => now - e.seen < SEEN && !gone.includes(e.code) && !(room && e.code === room.code));
-      if (room) L.push({ code: room.code, md: room.quick.modes, at: room.quick.at, since: room.quick.since, seen: now, n: room.players.length }); L = L.slice(-300); return L;
-    });
-    return L;
+    const now = this.now(), k = 'looking:' + cleanV(v), put = room ? { [room.code]: { code: room.code, md: room.quick.modes, at: room.quick.at, since: room.quick.since, seen: now, n: room.players.length } } : {};
+    const all = Object.values(await this.store.board(k, 300, { put, drop: gone })), old = all.filter((e) => now - e.seen >= SEEN).map((e) => e.code); if (old.length) await this.store.board(k, 300, { drop: old });
+    return all.filter((e) => now - e.seen < SEEN).sort((a, b) => a.seen - b.seen).slice(-300);
   }
   /** Looks for a public match. p.fair: {at: the level to look for, modes: what they would play}. room: the public room p sits in, if any. Resolves to a room to be in, or null to stay.
       Somebody alone moves over to a match that already has two, or to somebody who has waited longer than they have,
       never the other way round, so two people cannot pass each other. */
   async find(p, m, room) {
     const now = this.now(), want = p.fair.modes; if (room && (!room.quick || room.round)) return null;
+    if (room && room.players.length > 1 && (room.players.find((x) => !x.off) || p).id !== p.id) return null;      // one of them keeps the match on the list for all
     const L = await this.waiting(m.v, room); if (room && room.players.length > 1) return null; const rift = RIFTS.includes(want[0]);
     const near = L.filter((e) => e.n < (rift ? FAIR.RIFT.max : this.maxPlayers) && e.md.some((x) => want.includes(x)) && !(room && e.code === room.code) && (!room || e.n > 1 || e.since < room.quick.since || (e.since === room.quick.since && e.code < room.code)) && (rift || Math.abs(e.at - p.fair.at) <= FAIR.reach((now - e.since) / 1000)))
       .sort((a, b) => rift ? b.n - a.n || a.since - b.since : Math.abs(a.at - p.fair.at) - Math.abs(b.at - p.fair.at)), gone = [];
@@ -283,6 +281,7 @@ class Rooms {
   }
 }
 
+const BUNDLE = 45;            // ms that messages to another instance wait for each other
 const BEAT = 5000;            // how often an instance looks after the rooms it has players in
 const SILENT = 20000;         // no word from another instance's player for this long: their instance is gone
 
@@ -313,6 +312,7 @@ function attachMatches(server, { store = new MemoryStore(), log = console, metri
   const raw = (ws, s) => { if (ws.readyState === ws.OPEN) ws.send(s); };
   /** b: { i: instance, x: skip this player, ms: messages, room: the record after the change, hb: ids alive } */
   function deliver(h, b) {
+    if (b.all) { for (const x of b.all) deliver(h, x); return; }
     const now = Date.now(); if (b.only) { const s = JSON.stringify(b.ms[0]), away = b.ms[0].t === 'kicked'; for (const id of b.only) { const c = h.conns.get(id); if (!c) continue; raw(c.ws, s); if (away) { h.conns.delete(id); c.hub = null; release(h); } } return; }
     if (b.hb) { for (const id of b.hb) h.heard.set(id, now); return; }
     let ms = b.ms || [];
@@ -327,12 +327,16 @@ function attachMatches(server, { store = new MemoryStore(), log = console, metri
     if (b.from) h.heard.set(b.from, now); if (b.said) h.said = [b.said, now];
   }
   const elsewhere = (h) => !!h.room && h.room.players.some((x) => x.inst !== inst);
+  // What the players here say to a leader on another instance goes there in bundles: a hundred phones talk ten times a second.
+  function bundle(h, b) { if (!h.bag) { h.bag = []; h.bagT = setTimeout(() => ship(h), BUNDLE); } h.bag.push(b); }
+  function ship(h) { if (!h.bag) return; const all = h.bag; h.bag = null; clearTimeout(h.bagT); return quietly(store.publish('match:' + h.code, all.length > 1 ? { i: inst, all } : { i: inst, ...all[0] })); }
   /** Tell the room, here and on other instances. */
-  function tell(h, ms, { room, except, only, said } = {}) {
+  function tell(h, ms, { room, except, only, said, soon } = {}) {
     const b = { i: inst, x: except, ms, room, only, said };
     const others = room ? (h.room && elsewhere(h)) || room.players.some((x) => x.inst !== inst) : elsewhere(h);
     deliver(h, b);
-    if (others) return quietly(store.publish('match:' + h.code, b));
+    if (!others || only && !room && only.every((id) => h.conns.has(id) && h.room && h.room.players.some((x) => x.id === id && x.inst === inst))) return;      // everybody it is for is here
+    if (soon) return bundle(h, { ms, only }); ship(h); return quietly(store.publish('match:' + h.code, b));
   }
   const roomMsg = (room) => ({ t: 'room', room: rooms.view(room) });
   /** Announce a change: who left, the new room, and the result if the change ended the race. */
@@ -485,7 +489,7 @@ function attachMatches(server, { store = new MemoryStore(), log = console, metri
       if (m.t === 'r' || m.t === 'q') {                                // Riftfall
         const T = r && r.race && r.race.seats; if (!T || !m.d || typeof m.d !== 'object') return; const i = T.indexOf(p.id); if (i < 0) return;
         if (m.t === 'q') { if (r.mode !== 'riftsquad') return; const k = i >> 2, only = T.filter((id, j) => id && id !== p.id && j >> 2 === k); if (only.length) tell(h, [{ t: 'q', id: p.id, d: m.d }], { only }); return; }
-        if (r.host === p.id) { h.said = [p.id, now]; tell(h, [{ t: 'r', id: p.id, d: m.d, lead: 1 }], { except: p.id, said: p.id }); } else tell(h, [{ t: 'r', id: p.id, d: m.d }], { only: [r.host] }); return;
+        if (r.host === p.id) { h.said = [p.id, now]; tell(h, [{ t: 'r', id: p.id, d: m.d, lead: 1 }], { except: p.id, said: p.id }); } else tell(h, [{ t: 'r', id: p.id, d: m.d }], { only: [r.host], soon: true }); return;
       }
       // Everything else changes the room: one at a time, in the order it was sent.
       if (waiting >= 40) return; waiting++;

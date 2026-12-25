@@ -4,7 +4,7 @@
 // Exposes window.RIFTLINE {party, find, start, now, leave, heard, lost, say, room, net, seats, playing, online}.
 (() => {
   const PM = window.privateMatch, NET = window.RIFTNET; if (!PM || !NET) return;
-  const M = PM.state, V = 500 + 3;                                             // V: only games with the same rules play together
+  const M = PM.state, V = 500 + 4;                                             // V: only games with the same rules play together
   let job = null, net = null, seats = [], poll = 0, asked = 0, told = 0, lan = false, game = null, crew = null;      // crew: {on(room), fail(why)}, while a squad of friends waits
   const rift = (r) => !!r && /^rift/.test(r.mode || ''), off = () => { clearInterval(poll); poll = 0; };
   const restore = () => { if (lan) { lan = false; PM.redial(true); } };

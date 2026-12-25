@@ -25,7 +25,7 @@
     for (const [k, t] of asked) if (Date.now() - t > 20000) asked.delete(k); if (JSON.stringify([L.friends, L.asks]) !== was) { strip(); if (up && page === 'list') draw(); } calls();
   }
   const see = () => going || (going = call().catch(() => null).finally(() => { going = null; }));
-  function turn() { clearTimeout(timer); if (!key || document.hidden) return; timer = setTimeout(() => see().then(turn), busy() ? 60000 : up ? 6000 : 15000); }
+  function turn() { clearTimeout(timer); if (!key || document.hidden) return; timer = setTimeout(() => see().then(turn), busy() ? 60000 : up ? 6000 : L.friends.length || room ? 15000 : 40000); }
   /** From here on this player has an ID and can be found by it. */
   function begin() { if (!key) { key = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => (b % 36).toString(36)).join(''); save('apex-friend', JSON.stringify({ key, id: '' })); } return see().then((j) => { turn(); return j; }); }
   document.addEventListener('visibilitychange', () => { if (!key) return; if (document.hidden) { clearTimeout(timer); if (!room && !busy()) call({}, { ...mine(), doing: 'bye' }).catch(() => {}); } else see().then(turn); });

@@ -90,3 +90,8 @@ test('a squad holds four, and the lobby it sets out with still ends at a hundred
   const gone = await M.create(who(), { party: 1, v: 503 }); await M.leave(gone.code, gone.host, 's6'); await assert.rejects(M.join(who(), gone.code, 503), /closed/); id = 5;
   await M.leave(r.code, 'p4', 's4'); await M.leave(r.code, 'p3', 's3'); await M.setOut(a, r.code, 0); const L = []; for (let i = 0; i < 97; i++) { L.push((await M.find(who(), { v: 503 }, null)).code); t += 50; } assert.strictEqual(L.filter((c) => c === r.code).length, 96); t += 60000; const g = await M.go(r.code); assert.ok(g.out.on); assert.strictEqual(g.room.race.seats.length, 100); assert.deepStrictEqual(g.room.race.seats.slice(0, 5), ['p1', 'p2', null, null, 'p6']);
 });
+test('where the cars are survives being packed', () => {
+  const L = [0, -1883.4, 12.3, 987.6, 3.1, -33.3, 175, 50, 15, 99, 2040.1, -4.2, -0.1, 1.5, 63.8, 0, 0, 0], q = NET.unsqueeze(NET.squeeze(L)); assert.strictEqual(q.length, 18); q.forEach((n, i) => assert.ok(Math.abs(n - L[i]) < .002 + (i % 9 === 5 ? .05 : 0), `${i}: ${n} for ${L[i]}`));
+  assert.deepStrictEqual(NET.unsqueeze(''), []); assert.strictEqual(NET.unsqueeze('%%%'), null); assert.ok(NET.squeeze(Array(900).fill(1)).length < 1800); const S = R.create({ seed: 1, route: 0, squad: 1, cars: ids.map((car, i) => ({ id: i, name: 'x', car, team: i })), world: { ...world } }); assert.ok(S.cars.every((c) => c.max <= 255));
+  const a = NET.unsqueeze(NET.squeeze([1, 0, 0, 0, 40 * Math.PI + 1, 0, 1, 1, 0]))[4]; assert.ok(Math.abs(a - 1) < .002, 'a car that has turned round many times');
+});

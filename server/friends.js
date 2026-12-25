@@ -6,7 +6,7 @@ const crypto = require('crypto');
 const { cleanName, CHARS } = require('./match');
 const AV = require('../shared/avatars');
 
-const TTL = 400 * 24 * 3600, MAX = 50, ASKS = 30, ON = 95e3, INVITE = 120e3, DOING = ['home', 'squad', 'match'];
+const TTL = 400 * 24 * 3600, MAX = 50, ASKS = 30, ON = 95e3, FRESH = 40e3, INVITE = 120e3, DOING = ['home', 'squad', 'match'];
 const err = (status, msg) => Object.assign(new Error(msg), { status });
 const sha = (s) => crypto.createHash('sha256').update(s).digest();
 const goodKey = (k) => typeof k === 'string' && /^[a-z0-9]{24,64}$/.test(k);
@@ -22,9 +22,12 @@ class Friends {
   /** The player behind a key says who they are and what they are doing. Returns their record. */
   async hello(key, me = {}) {
     if (!goodKey(key)) throw err(401, 'That did not work. Start the game again.'); const id = idOf(key), k = sha('friend-key:' + key).toString('base64url');
+    const name = cleanName(me.name), av = AV.clean(me.av), rank = Math.max(0, Math.min(6, me.rank | 0)), on = me.doing !== 'bye', doing = DOING.includes(me.doing) ? me.doing : 'home';
+    const o = await this.store.get(this.k(id)), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);      // nothing new, and written a moment ago: reading is enough
+    if (o && o.k === k && this.now() - o.at < FRESH && o.name === name && same(o.av, av) && o.rank === rank && o.on === on && o.doing === doing) { o.inv = o.inv.filter((i) => this.now() - i.at < INVITE); return o; }
     return this.store.upsert(this.k(id), TTL, (r) => {
       r = r || { id, k, f: [], asks: [], no: [], inv: [] }; if (r.k !== k) throw err(409, 'That did not work. Try again.');
-      r.name = cleanName(me.name); r.av = AV.clean(me.av); r.rank = Math.max(0, Math.min(6, me.rank | 0)); r.at = this.now(); r.on = me.doing !== 'bye'; r.doing = DOING.includes(me.doing) ? me.doing : 'home';
+      Object.assign(r, { name, av, rank, on, doing, at: this.now() });
       r.inv = r.inv.filter((i) => this.now() - i.at < INVITE); return r;
     });
   }

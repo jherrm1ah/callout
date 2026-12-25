@@ -86,3 +86,19 @@ test('two instances share calls, limits and revocations through Redis', { skip: 
     mock.close(); redis.kill();
   }
 });
+
+test('a crowd on two instances finds matches, and the leader hears players from the other one', { skip: !hasRedis && 'redis-server not installed' }, async () => {
+  const port = 20000 + Math.floor(Math.random() * 20000), redis = spawn('redis-server', ['--port', String(port), '--save', '', '--appendonly', 'no'], { stdio: 'ignore' }), apps = [], P = [], errors = [];
+  const until = async (f, why) => { for (let i = 0; i < 300; i++) { if (await f()) return; await new Promise(r => setTimeout(r, 30)); } assert.fail(why); };
+  try {
+    await new Promise(r => setTimeout(r, 300)); const F = require('../shared/fair').RIFT, was = { ...F }; Object.assign(F, { soon: 3, mid: 3, late: 3, more: 0 });
+    for (let i = 0; i < 2; i++) { const a = createApp({ cfg: config.load({ SESSION_SECRET: 'x' }), store: new RedisStore(`redis://127.0.0.1:${port}`), log: { ...quiet, error: (...e) => errors.push(e) } }); a.base = await listen(a.server); apps.push(a); }
+    const s = apps[0].store; await Promise.all(Array.from({ length: 50 }, (_, i) => s.board('b', 60, { put: { ['n' + i]: { i } }, drop: ['x'] }))); assert.strictEqual(Object.keys(await s.board('b', 60)).length, 50, 'no note is lost'); assert.strictEqual(Object.keys(await s.board('b', 60, { drop: ['n1'] })).length, 49);
+    await Promise.all(Array.from({ length: 60 }, () => s.upsert('c', 60, (n) => (n || 0) + 1))); assert.strictEqual(await s.get('c'), 60);
+    for (let i = 0; i < 60; i++) { if (i === 1 || i === 2) await until(() => P.every(p => p.room) && new Set(P.map(p => p.room.code)).size === 1, 'the first ones meet'); const ws = new WebSocket(apps[i % 2].base.replace('http', 'ws') + '/race', { headers: { 'x-forwarded-for': '10.0.0.' + i } }), p = { ws, heard: [] }; P.push(p); p.send = m => ws.send(JSON.stringify(m)); const find = () => p.send({ t: 'find', modes: ['riftfall'], v: 1, me: { lvl: 1 } });
+      ws.on('open', () => { p.send({ t: 'hello', name: 'P' + i, car: 'kestrel' }); find(); p.again = setInterval(() => { if (!p.start) find(); }, 700); }); ws.on('message', b => { const m = JSON.parse(b); if (m.t === 'hello') p.id = m.id; if (m.t === 'room') { p.room = m.room; } if (m.t === 'start') p.start = m; if (m.t === 'r') p.heard.push(m); if (m.t === 'error') errors.push(m.error); }); }
+    await until(() => P.every(p => p.room) && new Set(P.map(p => p.room.code)).size === 1, 'everybody ends up in one match'); await until(() => { const q = P[0].room.quick; if (q && q.go && Date.now() > q.go) P[0].send({ t: 'go' }); return P.every(p => p.start); }, 'it starts for all');
+    const L = P.find(p => p.id === P[0].start.room.host); for (const p of P) if (p !== L) for (let k = 0; k < 3; k++) p.send({ t: 'r', d: { n: k } }); await until(() => L.heard.length === 59 * 3, 'the leader hears everything, once'); for (const p of P) if (p !== L) assert.deepStrictEqual(L.heard.filter(m => m.id === p.id).map(m => m.d.n), [0, 1, 2]);
+    assert.ok(P.every(p => p === L || !p.heard.length), 'nobody else does'); L.send({ t: 'r', d: { p: 1 } }); await until(() => P.every(p => p === L || p.heard.length === 1), 'everybody hears the leader'); assert.deepStrictEqual(errors, []); Object.assign(F, was);
+  } finally { for (const p of P) { clearInterval(p.again); p.ws.terminate(); } for (const a of apps) { a.server.closeAllConnections && a.server.closeAllConnections(); a.server.close(); await a.store.close(); } redis.kill(); }
+});

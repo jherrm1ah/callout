@@ -29,6 +29,11 @@ class MemoryStore {
     return next;
   }
   upsert(k, ttlSec, fn) { return this.update(k, ttlSec, fn, true); }
+  /** A notice board: many hands put up and take down their own notes without waiting for each other. put: {name: note}, drop: names. Resolves to all notes, {name: note}. */
+  async board(k, ttlSec, { put = {}, drop = [] } = {}) {
+    const v = this._get(k), b = v ? JSON.parse(v.val) : {}; for (const f of drop) delete b[f]; Object.assign(b, JSON.parse(JSON.stringify(put)));
+    if (Object.keys(b).length) this.m.set(k, { val: JSON.stringify(b), exp: Date.now() + ttlSec * 1000 }); else this.m.delete(k); return b;
+  }
   /** Channels. subscribe() resolves to a function that ends the subscription. */
   async subscribe(ch, fn) {
     if (!this.subs.has(ch)) this.subs.set(ch, new Set());
@@ -45,6 +50,7 @@ class RedisStore {
     this.WatchError = WatchError; this.createClient = () => createClient({ url });
     // Small pools on serverless: many instances share one Redis, and small plans cap connections.
     this.pool = createClientPool({ url }, { minimum: 1, maximum: process.env.VERCEL ? 5 : 20 });
+    this.line = new Map();      // key -> the last update() of it that this process has begun
     this.pool.on('error', e => console.error('[redis]', e.message));
     this.ready = this.pool.connect();
   }
@@ -61,11 +67,17 @@ class RedisStore {
   async set(k, val, ttlSec) { await this.run(c => c.set(k, JSON.stringify(val), { EX: Math.ceil(ttlSec) })); }
   async del(k) { await this.run(c => c.del(k)); }
   async incr(k, ttlSec) {
-    const [n] = await this.run(c => c.multi().incr(k).expire(k, Math.ceil(ttlSec), 'NX').exec());
-    return Number(n);
+    const n = Number(await this.run(c => c.incr(k)));
+    if (n === 1 || n % 20 === 0) await this.run(c => c.expire(k, Math.ceil(ttlSec), 'NX'));      // now and then again, in case the first one never arrived
+    return n;
+  }
+  // Updates of one key from this process go one after the other, so only other instances can get in between.
+  update(k, ttlSec, fn, upsert = false) {
+    const mine = (this.line.get(k) || Promise.resolve()).then(() => this._update(k, ttlSec, fn, upsert)), done = mine.catch(() => {});
+    this.line.set(k, done); done.then(() => { if (this.line.get(k) === done) this.line.delete(k); }); return mine;
   }
   // Optimistic locking: retry if another instance changed the key between read and write.
-  async update(k, ttlSec, fn, upsert = false) {
+  async _update(k, ttlSec, fn, upsert) {
     for (let i = 0; i < 40; i++) {
       if (i) await new Promise(r => setTimeout(r, Math.random() * Math.min(50, 2 * i)));
       try {
@@ -86,6 +98,12 @@ class RedisStore {
   }
   /** update() that also creates the key: fn receives null when it does not exist yet. */
   upsert(k, ttlSec, fn) { return this.update(k, ttlSec, fn, true); }
+  /** See MemoryStore.board. One trip, all at once. */
+  async board(k, ttlSec, { put = {}, drop = [] } = {}) {
+    const add = Object.entries(put).map(([f, v]) => [f, JSON.stringify(v)]);
+    const all = await this.run(c => { const t = c.multi(); if (drop.length) t.hDel(k, drop); if (add.length) t.hSet(k, Object.fromEntries(add)).expire(k, Math.ceil(ttlSec)); return t.hGetAll(k).exec(); });
+    return Object.fromEntries(Object.entries(all[all.length - 1]).map(([f, s]) => [f, JSON.parse(s)]));
+  }
   // Subscriptions need a connection of their own; it opens with the first one and resubscribes by itself.
   async subscribe(ch, fn) {
     if (!this.sub) {

@@ -9,6 +9,17 @@
   const SMALL = { shot: 1, hurt: 1, bump: 1, power: 1, emp: 1, swarm: 1, shove: 1, fixed: 1, loot: 1 };        // only matters to people close by
   const good = (n) => Number.isFinite(n);
 
+  // Where the cars are, 13 bytes each, as text: number, x, y, z in tenths, heading and flags, speed in tenths, health, armour.
+  const CAR = 13, lim = (n, a, b) => Math.max(a, Math.min(b, Math.round(n) || 0));
+  function squeeze(L) {
+    const n = L.length / 9, v = new DataView(new ArrayBuffer(n * CAR)); for (let k = 0; k < n; k++) { const [i, x, y, z, h, s, hp, ar, f] = L.slice(k * 9, k * 9 + 9), o = k * CAR; v.setUint8(o, i); [x, y, z].forEach((q, j) => v.setInt16(o + 1 + j * 2, lim(q * 10, -32768, 32767))); v.setUint16(o + 7, (Math.round(ang(h) / Math.PI * 2048) & 4095) << 4 | f & 15); v.setInt16(o + 9, lim(s * 10, -32768, 32767)); v.setUint8(o + 11, lim(hp, 0, 255)); v.setUint8(o + 12, lim(ar, 0, 255)); }
+    let t = ''; for (let k = 0; k < v.byteLength; k++) t += String.fromCharCode(v.getUint8(k)); return btoa(t);
+  }
+  function unsqueeze(s) {
+    let t; try { t = atob(s); } catch (e) { return null; } const v = new DataView(Uint8Array.from(t, (c) => c.charCodeAt(0)).buffer), L = [];
+    for (let o = 0; o + CAR <= v.byteLength; o += CAR) { const q = v.getUint16(o + 7), h = q >> 4; L.push(v.getUint8(o), v.getInt16(o + 1) / 10, v.getInt16(o + 3) / 10, v.getInt16(o + 5) / 10, (h > 2047 ? h - 4096 : h) / 2048 * Math.PI, v.getInt16(o + 9) / 10, v.getUint8(o + 11), v.getUint8(o + 12), q & 15); } return L;
+  }
+
   /** sim: this phone's copy. me: the number of this player's car. host: does this phone lead? send(d): to the leader, or to everybody when leading. */
   function join(sim, { me, host, send }) {
     const S = sim, own = S.by.get(me), base = S.w.crates.length, real = {}; for (const k of ['tick', 'drain', 'move', 'hit', 'hurt', 'deploy', 'power', 'kit', 'spend', 'rescue', 'leave', 'order', 'exit', 'enter', 'swap', 'upgrade', 'bring']) real[k] = S[k];
@@ -20,9 +31,9 @@
     // ---- what the leader says
     function pack(full) {
       const P = S.cars.filter((c) => c.human && c.state !== 'out'), d = (x, z) => P.reduce((a, c) => Math.min(a, hyp(c.x - x, c.z - z)), 1e9), c1 = []; turn++;
-      for (const c of S.cars) { if (c.state !== 'live' && c.state !== 'down' || !full && turn % 3 && !c.human && d(c.x, c.z) > FAR) continue; c1.push(c.i, r1(c.x), r1(c.y), r1(c.z), r2(c.h), r1(c.v), Math.ceil(c.hp), Math.round(c.armour), (c.air ? 1 : 0) + (c.onRoad ? 2 : 0) + (c.on > 0 ? 4 : 0) + (c.emp > 0 ? 8 : 0)); }
+      for (const c of S.cars) { if (c.state !== 'live' && c.state !== 'down' || !full && turn % 3 && !c.human && d(c.x, c.z) > FAR) continue; c1.push(c.i, c.x, c.y, c.z, c.h, c.v, Math.ceil(c.hp), Math.round(c.armour), (c.air ? 1 : 0) + (c.onRoad ? 2 : 0) + (c.on > 0 ? 4 : 0) + (c.emp > 0 ? 8 : 0)); }
       const e = []; let n = 0; for (const q of out) { if (SMALL[q.t]) { const c = S.by.get(q.id == null ? q.a : q.id), o = S.by.get(q.to != null ? q.to : q.by != null ? q.by : q.b); if (!(c.human || o && o.human) && (n > 30 || Math.min(d(c.x, c.z), o ? d(o.x, o.z) : 1e9) > NEAR) || n > 80) continue; n++; } const p = Object.assign({}, q); for (const k in p) if (typeof p[k] === 'number') p[k] = r2(p[k]); e.push(p); } out = [];
-      const T = S.truck, m = { t: r2(S.t), k: T.gone ? -1 : r1(T.s), o: T.open ? 1 : 0, c: c1 }; if (e.length) m.e = e; const q = S.recalls.filter((b) => b.t > 0).map((b) => [b.i, r1(b.t), b.team, b.held ? 1 : 0]); if (q.length) m.r = q; if (full) m.f = whole(); return m;
+      const T = S.truck, m = { t: r2(S.t), k: T.gone ? -1 : r1(T.s), o: T.open ? 1 : 0, c: squeeze(c1) }; if (e.length) m.e = e; const q = S.recalls.filter((b) => b.t > 0).map((b) => [b.i, r1(b.t), b.team, b.held ? 1 : 0]); if (q.length) m.r = q; if (full) m.f = whole(); return m;
     }
     /** Everything that is not a position: the zone, the crates, what every car has. */
     function whole() {
@@ -34,7 +45,7 @@
 
     // ---- what the others make of it
     function put(m) {
-      if (!m || !Array.isArray(m.c) || !good(m.t)) return; told = 0; S.t = Math.abs(m.t - S.t) > .4 ? m.t : S.t + (m.t - S.t) * .15; const T = S.truck; if (m.k < 0) T.gone = true; else { T.gone = false; T.s = Math.abs(m.k - T.s) > 9 ? m.k : T.s + (m.k - T.s) * .2; } T.open = !!m.o; for (const b of S.recalls) { const q = (m.r || []).find((e) => e[0] === b.i); if (!q) { b.t = 0; b.team = null; b.held = false; } else { if (Math.abs(b.t - q[1]) > .4) b.t = q[1]; b.team = q[2]; b.held = !!q[3]; } }
+      if (!m || typeof m.c !== 'string' || !good(m.t)) return; const c0 = unsqueeze(m.c); if (!c0) return; m = { ...m, c: c0 }; told = 0; S.t = Math.abs(m.t - S.t) > .4 ? m.t : S.t + (m.t - S.t) * .15; const T = S.truck; if (m.k < 0) T.gone = true; else { T.gone = false; T.s = Math.abs(m.k - T.s) > 9 ? m.k : T.s + (m.k - T.s) * .2; } T.open = !!m.o; for (const b of S.recalls) { const q = (m.r || []).find((e) => e[0] === b.i); if (!q) { b.t = 0; b.team = null; b.held = false; } else { if (Math.abs(b.t - q[1]) > .4) b.t = q[1]; b.team = q[2]; b.held = !!q[3]; } }
       for (const e of m.e || []) news(e);
       for (let j = 0; j + 8 < m.c.length; j += 9) {
         const c = S.cars[m.c[j]]; if (!c || c.state === 'out') continue; const [, x, y, z, h, v, hp, ar, f] = m.c.slice(j, j + 9); c.hp = hp; c.armour = ar; if (!(f & 4)) c.on = 0; else if (!(c.on > 0)) c.on = .5; if (!(f & 8)) c.emp = 0; else if (!(c.emp > 0)) c.emp = .5;
@@ -129,5 +140,5 @@
     function alone() { N.off = true; for (const c of S.cars) if (c.far) { c.human = c.far = false; c.aim = null; } lead(); }
     return N;
   }
-  return { join, EVERY, NEAR };
+  return { join, squeeze, unsqueeze, EVERY, NEAR };
 });
