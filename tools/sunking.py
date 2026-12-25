@@ -75,11 +75,11 @@ def lay(t, poly, off, step=15, fit=None, thick=.007, amp=.004, mirror=False, bac
     q = P[:nb] - N[:nb] * thick; i = np.arange(nb); k = (i + 1) % nb; F = turned(P, F, N); rim = np.r_[np.c_[i, k, k + len(P)], np.c_[i, k + len(P), i + len(P)]]; c = P[:nb].mean(0); nr = np.cross(P[rim[:, 1] % len(P)] - P[rim[:, 0] % len(P)], np.r_[q[k] - P[i], q[k] - P[i]]); s = (nr * (P[rim[:, 0] % len(P)] - c)).sum(); rim = rim if s > 0 else rim[:, ::-1]
     if W is not None: w = np.zeros_like(w); [w.__setitem__((slice(None), b), v) for b, v in W.items()]
     tris(np.r_[P, q], uvA(np.r_[p, p[:nb]]), np.r_[w, w[:nb]], np.r_[F, rim]); return P
-def shell(poly, frame, D, step=15, lid=False, amp=.005, W=None, inner=0., dome=None, weigh=None, back=1.):
+def shell(poly, frame, D, step=15, lid=False, amp=.005, W=None, inner=0., dome=None, back=1., spikes=False):
     """A plate that goes round a limb: its front is the drawing, its back is the front again; both meet along the outline, so points stay thin and sharp."""
     p, nb, F, e = cut(poly, step); ys = np.arange(int(poly[:, 1].min()), int(poly[:, 1].max()) + 1); m = np.zeros((HA, WA), np.uint8); cv2.fillPoly(m, [np.int32(poly)], 1); xl = np.array([np.flatnonzero(m[y])[0] if m[y].any() else 0 for y in ys], float); xr = np.array([np.flatnonzero(m[y])[-1] if m[y].any() else 0 for y in ys], float); a, b = I(p[:, 1], ys, xl), I(p[:, 1], ys, xr); c = a + (b - a) * (.5 - inner * .3); t = np.where(p[:, 0] > c, (p[:, 0] - c) / np.maximum(b - c, 1), (c - p[:, 0]) / np.maximum(c - a, 1) * (1 - inner)); d = np.sqrt(np.clip(1 - t ** 2, 0, 1))
-    if inner == 0: d = np.minimum(d, np.sqrt(np.clip(e / 40, 0, 1)) + (p[:, 1] - ys[0] > 0) * 0 + 1)
     d = d * np.minimum(D(p[:, 1]), (b - a) * K_ * PX * .9 + .004)
+    if spikes: xs = np.arange(int(poly[:, 0].min()), int(poly[:, 0].max()) + 1); yt = np.array([np.flatnonzero(m[:, x])[0] if m[:, x].any() else 0 for x in xs], float); k = sm(955, 1010, p[:, 0]); d = d * (1 - k + k * np.sqrt(np.clip((p[:, 1] - I(p[:, 0], xs, yt)) / 26, .0004, 1)))      # front and back meet in the points along the top
     if dome is not None: d = d * np.sqrt(np.clip(1 - np.clip((dome[1] - p[:, 1]) / (dome[1] - dome[0]), 0, .995) ** 2, 0, 1))
     rel = look(HGT, p) * amp * np.clip(e / 14, 0, 1)
     q = np.stack([c + np.where(p[:, 0] > c, b - c, c - a) * (lambda k: .5 * k + .5 * np.sign(k) * np.arcsin(np.abs(k)) / (pi / 2))(np.clip(np.where(p[:, 0] > c, (p[:, 0] - c) / np.maximum(b - c, 1), -(c - p[:, 0]) / np.maximum(c - a, 1)), -1, 1)), p[:, 1]], -1)
@@ -134,9 +134,9 @@ for k in (0, 1):
         return f
     deep = lambda t, o: (lambda y: I(toR(y), t.rows, np.ptp(t.P[:, :, 0], axis=1) / 2) + o)
     def shoulder(wU, o=0.):                                                       # the shoulder has a place of its own, and the outside of it leans outwards
-        def f(p, d): w = np.zeros((len(p), B0)); w[:, U_] = wU; w[:, 3] = .16; w[:, H_] = .84 - wU; y = .386 - (p[:, 1] - 118) * K_ * PX * 1.02; return np.stack([.084 + d, y, sg * (.151 + (p[:, 0] - 1010) * K_ * PX * 1.02)], -1), w
+        def f(p, d): w = np.zeros((len(p), B0)); w[:, U_] = wU; w[:, 3] = .16; w[:, H_] = .84 - wU; y = .376 - (p[:, 1] - 118) * K_ * PX * .88; return np.stack([.084 + d, y, sg * (.139 + (p[:, 0] - 1010) * K_ * PX * .76)], -1), w
         return f
-    shell(PAD3, shoulder(.70), lambda y: 0 * y + .058, 14); shell(PAD2, shoulder(.60), lambda y: 0 * y + .066, 13, inner=.25); shell(PAD1, shoulder(.50), lambda y: 0 * y + .074, 12, inner=.42, dome=(88, 235), amp=.007, lid=True)
+    shell(PAD3, shoulder(.70), lambda y: 0 * y + .054, 14, spikes=True); shell(PAD2, shoulder(.60), lambda y: 0 * y + .060, 13, inner=.25, spikes=True); shell(PAD1, shoulder(.50), lambda y: 0 * y + .066, 12, inner=.42, dome=(88, 235), amp=.007, lid=True, spikes=True)
     lay(arm, UP, .0055, 15, mirror=m); lay(arm, UP, .0055, 18, mirror=m, back=True)
     shell(VAM, on(arm), deep(arm, .0095), 13, amp=.004)
     lay(leg, KNEE, lambda p: .011 + .022 * np.clip(1 - np.abs(p[:, 0] - 950) / 60 - np.abs(p[:, 1] - 1125) / 125, 0, 1) ** .8, 12, fit=lambda p: (p - [950, 1130]) * [.66, .92] + [938, 1128], thick=.015, mirror=m); shell(GRV, on(leg), deep(leg, .0095), 15, amp=.005)
