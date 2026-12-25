@@ -8,12 +8,12 @@
   // w: the weapon, at: where the right hand holds it, to: where it points, edge: where its cutting side looks; R, L: how far along the haft the hands are;
   // free: the wrist of a hand that holds nothing, off: the other one of a pair {at, to, edge}; el*: where the elbows point.
   const WAY = {
-    ace: { w: 'stormglass', name: 'Storm sword', at: ['s', -.30, -.20, .25], to: [.36, .66, -.62], edge: [-.6, .7, .2], free: ['h', .255, .05, .05], elR: [-.8, -.8, .1], elL: [1, .1, -.75], turn: [0, -.30, -.03], chest: [-.05, -.06, 0], head: [.13, .32, -.05], hip: .03 },
-    nova: { w: 'bloodmoon', name: 'War scythe', at: ['f', -.33, 1.10, .06], to: [.02, 1, -.16], edge: [1, 0, -.12], R: .36, free: ['h', .25, .06, .04], elR: [-1, -.5, -.5], elL: [1, .1, -.75], turn: [0, .26, .05], chest: [-.04, .08, -.03], head: [.12, -.32, .06], hip: -.035 },
-    blaze: { w: 'sunbreaker', name: 'Great axe', at: ['s', -.30, -.27, .25], to: [.10, .82, -.56], edge: [-1, .1, 0], free: ['h', .31, -.06, .08], fist: 1, elR: [-.9, -.8, .1], elL: [1, 0, -.5], turn: [0, .22, 0], chest: [-.09, .10, 0], head: [.17, -.29, .03], hip: 0 },
-    yuki: { w: 'fourleaf', name: 'Long katana', at: ['s', -.23, .03, .27], to: [.86, -.30, .30], edge: [0, -1, 0], free: ['h', .25, .05, .03], elR: [-1, .15, -.3], elL: [1, .1, -.75], turn: [0, -.30, .03], chest: [.02, -.12, .02], head: [.13, .40, -.05], hip: .035 },
-    bear: { w: 'hammer', name: 'War hammer', at: ['h', -.19, .12, .27], to: [.62, .77, -.02], edge: [1, -.6, 0], R: -.04, L: .30, elR: [-1, -.5, -.4], elL: [1, -.6, -.1], turn: [0, .16, 0], chest: [-.03, .06, 0], head: [.17, -.20, -.05], hip: -.02, x: -.07 },
-    zuri: { w: 'deadlock', name: 'Chained sickles', at: ['s', .085, -.10, .29], to: [.42, .90, .05], edge: [1, -.3, 0], off: { at: ['s', -.095, -.08, .24], to: [-.42, .90, .05], edge: [-1, -.3, 0] }, elR: [-.7, -1, .1], elL: [.7, -1, .1], turn: [0, -.10, 0], chest: [-.05, 0, 0], head: [.15, .10, .04], hip: .025 },
+    ace: { w: 'stormglass', name: 'Stormglass', what: 'Storm sword', at: ['s', -.30, -.20, .25], to: [.36, .66, -.62], edge: [-.6, .7, .2], free: ['h', .255, .05, .05], elR: [-.8, -.8, .1], elL: [1, .1, -.75], turn: [0, -.30, -.03], chest: [-.05, -.06, 0], head: [.13, .32, -.05], hip: .03 },
+    nova: { w: 'bloodmoon', name: 'Blood Moon', what: 'War scythe', at: ['f', -.33, 1.10, .06], to: [.02, 1, -.16], edge: [1, 0, -.12], R: .36, free: ['h', .25, .06, .04], elR: [-1, -.5, -.5], elL: [1, .1, -.75], turn: [0, .26, .05], chest: [-.04, .08, -.03], head: [.12, -.32, .06], hip: -.035 },
+    blaze: { w: 'sunbreaker', name: 'Sunbreaker', what: 'Great axe', at: ['s', -.30, -.27, .25], to: [.10, .82, -.56], edge: [-1, .1, 0], free: ['h', .31, -.06, .08], fist: 1, elR: [-.9, -.8, .1], elL: [1, 0, -.5], turn: [0, .22, 0], chest: [-.09, .10, 0], head: [.17, -.29, .03], hip: 0 },
+    yuki: { w: 'fourleaf', name: 'Four Leaf', what: 'Long katana', at: ['s', -.23, .03, .27], to: [.66, -.44, .46], edge: [0, -1, 0], free: ['h', .25, .05, .03], elR: [-1, .15, -.3], elL: [1, .1, -.75], turn: [0, -.30, .03], chest: [.02, -.12, .02], head: [.13, .40, -.05], hip: .035 },
+    bear: { w: 'hammer', name: 'Old Thunder', what: 'War hammer', at: ['h', -.19, .12, .27], to: [.62, .77, -.02], edge: [1, -.6, 0], R: -.04, L: .30, elR: [-1, -.5, -.4], elL: [1, -.6, -.1], turn: [0, .16, 0], chest: [-.03, .06, 0], head: [.17, -.20, -.05], hip: -.02, x: -.10 },
+    zuri: { w: 'deadlock', name: 'Deadlock', what: 'Chained sickles', at: ['s', .085, -.10, .29], to: [.42, .90, .05], edge: [1, -.3, 0], off: { at: ['s', -.095, -.08, .24], to: [-.42, .90, .05], edge: [-1, -.3, 0] }, elR: [-.7, -1, .1], elL: [.7, -1, .1], turn: [0, -.10, 0], chest: [-.05, 0, 0], head: [.15, .10, .04], hip: .025 },
   };
   const of = (id) => WAY[id] || WAY.ace;
 
@@ -65,9 +65,25 @@
     return out;
   }
 
+  const STERN = { ace: .72, yuki: .3, bear: .8 };
+  /** A hard look: the lids come down over the eyes, the brows go down and together, the corners of the mouth with them. `head` holds the parts of the head, J the joints of the same figure. */
+  function stern(head, J, k = 1) {
+    const E = [J.eyeL, J.eyeR], g = (x, m, s) => Math.exp(-(((x - m) / s) ** 2)), up = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }; let r = .0125; head.traverse((o) => { if (o.name === 'eye') { r = o.geometry.parameters.radius; } });
+    head.traverse((o) => {
+      const P = o.isMesh && o.name !== 'eye' && o.geometry.attributes.position; if (!P || o.geometry.userData.stern) return; o.geometry.userData.stern = 1; const a = P.array;
+      for (let i = 0; i < a.length; i += 3) for (const e of E) {
+        const q = e.x > 0 ? 1 : -1, x = (a[i] - e.x) * q, y = a[i + 1] - e.y, z = a[i + 2] - e.z; if (x < -.032 || x > .034 || y > .045 || y < -.09 || z < -.012) continue;      // x: out towards the temple
+        let dy = 0, dz = 0; if (y > -.03) {
+          const lid = up(-.002, .0035, y) * (1 - up(.006, .017, y)) * g(x, 0, .015); dy -= lid * .0030; dy += up(-.0125, -.0045, y) * (1 - up(-.0035, .001, y)) * g(x, 0, .014) * .0011;
+          const brow = up(.009, .017, y) * (1 - up(.026, .044, y)), inn = 1 - up(-.022, .012, x); dy -= brow * (.0016 + .0040 * inn - .0016 * up(.008, .026, x)); dz += brow * inn * .0012; a[i] -= brow * inn * .0012 * q;
+        } dy *= k; a[i + 1] += dy; a[i + 2] += dz * k; if (dy && Math.abs(x) < r && Math.abs(y) < r) { const Y = y + dy, d = Math.hypot(x, Y, z), m = r + .0006; if (z > 0 && d < m) a[i + 2] = e.z + Math.sqrt(Math.max(0, m * m - x * x - Y * Y)); }
+      }
+      P.needsUpdate = true;
+    });
+  }
   /** The driver in a race suit or the team's colours. Gives a group: soles at y 0, looking along +z. userData {tick(dt), dress(q), y, F}. */
   function make(id) {
-    const g = new X.Group(), F = D.figure(id, { hero: 1, suit: D.of(id).suit }), r = RIG.make(F, g), c = of(id), R = r.rest, H = R.hips.y, size = r.J.wristR.distanceTo(r.J.fingR) / D.palm(id, 'R').size, cuffs = {}, eyes = []; if (window.ARMOUR) ARMOUR.trim(r.B.head, r.J.neck.clone().sub(R.head)); r.B.head.traverse((o) => { if (o.name === 'eye') eyes.push(o); });
+    const g = new X.Group(), F = D.figure(id, { hero: 1, suit: D.of(id).suit }), r = (stern(F.g, F.J, STERN[id]), RIG.make(F, g)), c = of(id), R = r.rest, H = R.hips.y, size = r.J.wristR.distanceTo(r.J.fingR) / D.palm(id, 'R').size, cuffs = {}, eyes = []; if (window.ARMOUR) ARMOUR.trim(r.B.head, r.J.neck.clone().sub(R.head)); r.B.head.traverse((o) => { if (o.name === 'eye') eyes.push(o); });
     RIG.sleeves(r); const sleeve = () => { for (const s of ['L', 'R']) { if (cuffs[s]) r.B['lo' + s].remove(cuffs[s]); r.B['lo' + s].add(cuffs[s] = GRIP.cuff(id, R['ha' + s].clone().sub(R['lo' + s]), size)); } }; sleeve();
     const h = hold(g, id, { size, H, S: R.upL.y, len: r.len.aL + r.len.bL }), hx = Math.abs(R.thL.x), fy = R.foL.y, inv = new X.Matrix4(); let T = 0, wears; const up = (s, o) => { o.setFromMatrixPosition(r.B['up' + s].matrixWorld).applyMatrix4(inv); };
     function pose(k) {
@@ -78,5 +94,5 @@
     const dress = (q) => { const k = q ? q.id : ''; if (wears === k) return; wears = k; F.dress(q); h.dress(); sleeve(); };
     g.traverse((o) => { o.frustumCulled = false; }); g.updateMatrixWorld(true); inv.copy(g.matrixWorld).invert(); h.R.set(R.haR.x, R.haR.y, R.haR.z); h.L.set(R.haL.x, R.haL.y, R.haL.z); RIG.solve(r, pose(0)); g.updateMatrixWorld(true); g.userData = { tick, dress, y: F.y, F, hold: h, id }; tick(0.0001); return g;
   }
-  window.HERO = { WAY, of, make, hold, warm };
+  window.HERO = { WAY, STERN, stern, of, make, hold, warm };
 })();

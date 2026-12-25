@@ -69,9 +69,10 @@
 float h31(vec3 p){p=fract(p*.3183099+vec3(.71,.113,.419));p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float vn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z);}
 float fbm(vec3 p){return vn(p)*.5+vn(p*2.03)*.25+vn(p*4.01)*.125+vn(p*8.1)*.0625;}
-vec3 bumpN(vec3 n,vec3 p,float h,float k){vec3 dx=dFdx(p),dy=dFdy(p),r1=cross(dy,n),r2=cross(n,dx);float det=dot(dx,r1);vec3 gr=sign(det)*(dFdx(h)*r1+dFdy(h)*r2);return normalize(abs(det)*n-k*gr+1e-9*n);}
+vec3 bumpN(vec3 n,vec3 p,float h,float k){vec3 dx=dFdx(p),dy=dFdy(p),r1=cross(dy,n),r2=cross(n,dx);float det=dot(dx,r1);vec3 gr=k*sign(det)*(dFdx(h)*r1+dFdy(h)*r2);float ad=abs(det),gl=length(gr);if(!(gl<1.2*ad))gr*=1.2*ad/max(gl,1e-20);return normalize(ad*n-gr+1e-9*n);}
 `;
   // A standard material with its own colour, roughness and bump code. `v` are extra varyings fed from attributes.
+  // face: front or back is told from the normal, not from the triangle: triangles smaller than a pixel can come out turned round, which made black dots.
   let uid = 0;
   let shade = function (o, attrs, U, code) {
     const m = new (o.cc ? X.MeshPhysicalMaterial : X.MeshStandardMaterial)(Object.assign({ color: 0xffffff, roughness: .6, metalness: 0, envMapIntensity: .55 }, o.cc ? { clearcoat: o.cc, clearcoatRoughness: .05 } : {}, o.m || {}));
@@ -82,7 +83,7 @@ vec3 bumpN(vec3 n,vec3 p,float h,float k){vec3 dx=dFdx(p),dy=dFdy(p),r1=cross(dy
       sh.fragmentShader = dv + un + 'varying vec3 vVp;' + NOISE + (o.fh || '') + '\n' + sh.fragmentShader
         .replace('#include <color_fragment>', '#include <color_fragment>\nfloat rg=roughness,bh=0.,bk=1.,mt=metalness,ao=1.;vec3 em=vec3(0.);' + code + '\n')
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(rg,.04,1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=mt;')
-        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=bumpN(normal,vVp,bh,bk);')
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (o.face ? 'normal=normalize(vNormal);if(dot(normal,normalize(vViewPosition))<-.4)normal=-normal;' : '') + 'normal=bumpN(normal,vVp,bh,bk);')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=em;')
         .replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', (o.post || '') + 'outgoingLight*=ao;gl_FragColor = vec4( outgoingLight, diffuseColor.a );');
     };
