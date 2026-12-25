@@ -12,6 +12,11 @@ test('the best crates are few, there are more good ones and most are plain, and 
   const of = (t) => world.crates.filter((c) => c.tier === t), best = of(3); assert.strictEqual(best.length, 30); assert.ok(of(2).length > 60 && of(1).length > of(2).length);
   for (const a of best) for (const b of best) assert.ok(a === b || Math.hypot(a.x - b.x, a.z - b.z) > 45); for (const [id, n] of [['city', 12], ['works', 8], ['airport', 7]]) assert.strictEqual(best.filter((c) => W.placeAt(c.x, c.z).id === id).length, n);
 });
+test('a red crate always holds a top weapon, a white one never does', () => {
+  const TOP = ['hornets', 'needle', 'cutter']; for (let seed = 1; seed <= 25; seed++) for (const tier of [3, 1]) {
+    const m = R.create({ seed, cars: field(4, 1, 0), world }), c = m.cars[0]; Object.assign(c, { state: 'live', weapon: 'rattler', spare: null, v: 0 }); for (let n = 1; n <= 2; n++) { const b = m.crates.filter((q) => q.tier === tier)[n]; Object.assign(c, { x: b.x, y: b.y, z: b.z }); m.tick(1 / 30); assert.ok(b.open); if (tier === 3) assert.strictEqual([c.weapon, c.spare].filter((w) => TOP.includes(w)).length, n); }
+    if (tier === 1) assert.ok(!['hornets', 'needle'].includes(c.weapon) && !['hornets', 'needle'].includes(c.spare)); }
+});
 test('roads carry a car: over the bridges, through the tunnel and under the city', () => {
   for (const r of world.roads) for (const q of r.p) { if (r.id === 'gap') continue; const f = W.floor(world, q.x, q.z, q.y + .5); assert.ok(Math.abs(f.y - q.y) < .7, `${r.id} at ${q.x | 0}, ${q.z | 0}`); assert.ok(q.y > 1.5); }
   const y = W.floor(world, -176, 16, 5.2).y; assert.ok(Math.abs(y - 5) < .1, 'the underpass runs below'); assert.ok(Math.abs(W.floor(world, -176, 16, 14.2).y - 14) < .3, 'and the street above it');
