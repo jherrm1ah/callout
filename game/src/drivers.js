@@ -33,7 +33,7 @@
   // ------------------------------------------------------------------ what the player owns
   const me = Object.assign({ own: ['ace'], sel: 'ace', lvl: 0, glow: 0, shell: 0 }, (() => { try { return JSON.parse(localStorage.getItem('apex-driver') || '{}'); } catch (e) { return {}; } })());
   if (!Array.isArray(me.own) || !me.own.includes('ace')) me.own = ['ace'].concat(me.own || []); me.own = me.own.filter((i) => CAST.some((c) => c.id === i)); if (!me.own.includes(me.sel)) me.sel = 'ace';
-  me.lvl = clamp(me.lvl | 0, 0, 3); me.glow = clamp(me.glow | 0, 0, GLOW.length - 1); me.shell = clamp(me.shell | 0, 0, SHELL.length - 1);
+  me.lvl = clamp(me.lvl | 0, 0, 3); me.glow = me.shell = 0;      // no colours to pick any more: the helmet wears the driver's own
   const save = () => { try { localStorage.setItem('apex-driver', JSON.stringify(me)); } catch (e) {} };
   const of = (id) => CAST.find((c) => c.id === id) || CAST[0], perk = (id) => me.sel === id;
 
