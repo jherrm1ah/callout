@@ -14,7 +14,7 @@
   const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128; const wt = new X.CanvasTexture(cv); wt.encoding = X.sRGBEncoding; const wall = new X.Mesh(new X.PlaneGeometry(16, 8), new X.MeshBasicMaterial({ map: wt, fog: false, toneMapped: false })); wall.position.set(AT.x, 201.2, AT.z - 1.05); stage.add(wall); let wk = '';
   function paint(d) {
     if (wk === d.id) return; wk = d.id; const c = cv.getContext('2d'), q = new X.Color(d.suit.c), h = `${q.r * 255 | 0},${q.g * 255 | 0},${q.b * 255 | 0}`; let g = c.createLinearGradient(0, 0, 0, 128); g.addColorStop(0, '#15171d'); g.addColorStop(.62, '#0d0e12'); g.addColorStop(1, '#08090b'); c.fillStyle = g; c.fillRect(0, 0, 256, 128);
-    g = c.createRadialGradient(128, 56, 2, 128, 56, 44); g.addColorStop(0, `rgba(${h},.42)`); g.addColorStop(1, `rgba(${h},0)`); c.fillStyle = g; c.fillRect(0, 0, 256, 128); wt.needsUpdate = true;
+    g = c.createRadialGradient(128, 56, 2, 128, 56, 44); g.addColorStop(0, `rgba(${h},.42)`); g.addColorStop(1, `rgba(${h},0)`); c.fillStyle = g; c.fillRect(0, 0, 256, 128); c.lineCap = 'butt'; for (let i = 0; i < 16; i++) { const r = (k) => { const q = Math.sin(i * 9.7 + k * 41.3) * 43758.5; return q - Math.floor(q); }, x = 78 + r(1) * 100, y = 26 + r(2) * 60, l = 10 + r(3) * 34; c.strokeStyle = `rgba(${h},${.05 + .13 * r(4)})`; c.lineWidth = .5 + r(5) * 3.2; c.beginPath(); c.moveTo(x - l * .5, y + l * .32); c.lineTo(x + l * .5, y - l * .32); c.stroke(); } wt.needsUpdate = true;
   }
   let hel = null, hk = '', rel = null, real = null, asked = '', bad = ''; const W = () => window.SUITS, standing = () => tab !== 'helmet';
   const drop = (o) => { if (!o) return; if (o.parent) o.parent.remove(o); o.traverse((m) => { if (m.isMesh) m.geometry.dispose(); }); };
@@ -23,34 +23,51 @@
     const key = o && window.ARMOUR && ARMOUR.has(o) ? [o, id, !!(window.PEOPLE && PEOPLE.on)].join() : '';
     if (real && (real.userData.key !== key || !real.userData.mine())) { real.parent.remove(real); const h = real.getObjectByName('driver-head'); if (h) h.traverse((m) => { if (m.isMesh) m.geometry.dispose(); }); real = null; }
     if (!key) { asked = ''; return false; } if (asked !== o) { asked = o; ARMOUR.get(o); }                     // asks once: without a connection the picture stays
-    if (!real) { if (bad === key) return false; try { real = ARMOUR.make(o, id, null); } catch (e) { bad = key; console.warn('armour', e); } if (!real) return false; real.userData.key = key; real.position.copy(AT); stage.add(real); } return true;
+    if (!real) { if (bad === key) return false; try { real = ARMOUR.make(o, id, null, true); } catch (e) { bad = key; console.warn('armour', e); } if (!real) return false; real.userData.key = key; real.position.copy(AT); stage.add(real); } return true;
+  }
+  let hero = null; const crew = {}, lone = () => real && real.visible ? real : hero && hero.visible ? hero : null;
+  /** The driver in their own stance, weapon in hand (HERO); an outfit is the business of armour() below. */
+  function stand(id, q) {
+    const on = !!(window.PEOPLE && PEOPLE.on), key = id + on; if (hero && hero.userData.key !== key) { if (window.PEOPLE && hero.userData.id !== id) PEOPLE.rest(hero.userData.id); stage.remove(hero); hero = null; }
+    if (!hero) { for (const k in crew) if (k.startsWith(id) && k !== key) { drop(crew[k]); delete crew[k]; } hero = crew[key] || (crew[key] = HERO.make(id)); hero.userData.key = key; hero.userData.hold.again(); hero.position.copy(AT); stage.add(hero); rot = 0; } hero.userData.dress(q); hero.visible = standing();
   }
   function pose() {
     const id = pv || me.sel, L = lvl == null ? me.lvl : lvl, q = W() ? W().cur() : null, want = [id, tab, L, me.shell, me.glow, q ? q.id : ''].join();
-    if (shown && (shown.id !== id || !shown.real && window.PEOPLE && PEOPLE.on)) { if (shown.id !== id && window.PEOPLE) PEOPLE.rest(shown.id); stage.remove(shown.g); shown = null; }
+    const o = q && q.kind === 'outfit' ? q.id : '', alone = window.HERO && !o; if (hero) hero.visible = false; if (alone) { armour('', id); stand(id, q); }
+    if (alone) { if (shown) shown.g.visible = false; } else { if (shown && (shown.id !== id || !shown.real && window.PEOPLE && PEOPLE.on)) { if (shown.id !== id && window.PEOPLE) PEOPLE.rest(shown.id); stage.remove(shown.g); shown = null; }
     if (!shown) { shown = D.figure(id); stage.add(shown.g); rot = 0; }
     shown.g.position.copy(AT); shown.dress(q);
     // An outfit stands around the driver's own head; the plain body waits behind it until the picture is there.
-    const o = q && q.kind === 'outfit' ? q.id : ''; if (rel && (rel.userData.relief !== o || rel.parent !== shown.g)) { rel.parent.remove(rel); rel = null; } if (o && !rel) { rel = W().relief(q, shown); shown.g.add(rel); }
-    shown.g.visible = !armour(o, id) && standing(); if (real) real.visible = standing(); const full = !!rel && rel.children.length > 0; for (const p of shown.parts) p.visible = !full;
+    if (rel && (rel.userData.relief !== o || rel.parent !== shown.g)) { rel.parent.remove(rel); rel = null; } if (o && !rel) { rel = W().relief(q, shown); shown.g.add(rel); }
+    shown.g.visible = !armour(o, id) && standing(); if (real) real.visible = standing(); const full = !!rel && rel.children.length > 0; for (const p of shown.parts) p.visible = !full; }
     if (want !== hk) {
       hk = want; drop(hel); hel = D.buildHelmet(D.of(id), L, D.shell, D.glow); gm.emissive.set(D.glow);
-      if (standing()) { hel.visible = !o; const w = shown.J.wristL; hel.position.set(w.x - .075, w.y + .045, w.z + .02); hel.rotation.set(.1, .5, 0); shown.g.add(hel); }
+      if (standing() && (alone || !shown)) hel.visible = false; else if (standing()) { hel.visible = !o && !shown.real; const w = shown.J.wristL; hel.position.set(w.x - .075, w.y + .045, w.z + .02); hel.rotation.set(.1, .5, 0); shown.g.add(hel); }
       else { hel.visible = true; hel.position.set(HAT.x, HAT.y, HAT.z); stage.add(hel); }
     }
     plinth.visible = tab === 'helmet'; paint(D.of(id));
   }
+  // A hard light from behind in the driver's colour (the car's own headlamp, which is dark in the garage) and sparks that rise around them.
+  const id0 = () => pv || me.sel, sp = (() => { const n = 46, p = new Float32Array(n * 3), c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'), g = x.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, '#fff'); g.addColorStop(.35, '#ffffff90'); g.addColorStop(1, '#fff0'); x.fillStyle = g; x.fillRect(0, 0, 32, 32); const G = new X.BufferGeometry(); G.setAttribute('position', new X.BufferAttribute(p, 3)); const o = new X.Points(G, new X.PointsMaterial({ map: new X.CanvasTexture(c), size: .022, transparent: true, depthWrite: false, blending: X.AdditiveBlending, toneMapped: false, fog: false })); o.frustumCulled = false; o.position.copy(AT); stage.add(o); return o; })(); let lamp = null, was = null;
+  function aura(on, id, dt) {
+    if (!lamp) { lamp = S.children.find((o) => o.isSpotLight); if (!lamp) return; }
+    if (!on) { if (was) { lamp.intensity = was.i; lamp.color.copy(was.c); lamp.position.copy(was.p); lamp.angle = was.a; lamp.penumbra = was.n; lamp.distance = was.d; lamp.target.position.copy(was.t); was = null; } return; }
+    if (!was) was = { i: lamp.intensity, c: lamp.color.clone(), p: lamp.position.clone(), a: lamp.angle, n: lamp.penumbra, d: lamp.distance, t: lamp.target.position.clone() };
+    lamp.color.set(D.of(id).suit.c).lerp(WHITE, .35); lamp.intensity = 9; lamp.distance = 9; lamp.angle = .7; lamp.penumbra = .6; lamp.position.set(AT.x + 1.5, 202.5, AT.z - .95); lamp.target.position.set(AT.x, 201.25, AT.z); lamp.target.updateMatrixWorld();
+    sp.visible = standing(); sp.material.color.set(D.of(id).suit.c).lerp(WHITE, .25); const p = sp.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const r = (k) => { const q = Math.sin(i * 12.9 + k * 78.2) * 43758.5; return q - Math.floor(q); }, y = (r(1) * 2.3 + t * (.06 + .16 * r(2))) % 2.3; p.setXYZ(i, (r(3) - .5) * 2.6 + Math.sin(t * (.4 + r(4)) + i) * .06, y, (r(5) - .72) * 1.1); } p.needsUpdate = true;
+  }
+  const WHITE = new X.Color(0xffffff);
   /** Behind the loading screen: the driver in use, so the first visit opens at once. */
-  const prep = () => { const P = window.PEOPLE; if (P && !P.on) return void P.get().then(() => { if (!shown) prep(); }); try { pose(); } catch (e) { console.warn('driver', e); } };
+  const prep = () => { const P = window.PEOPLE; if (P && !P.on) return void P.get().then(() => { if (!shown && !hero) prep(); }); try { pose(); } catch (e) { console.warn('driver', e); } };
   const on = () => garage && lscr === 'drivers', gc = garageCam;
   garageCam = function (dt) {
-    gc(dt); const a = on(), l = a && !(window.HOP && HOP.on); if (garage && (l || lit)) R.toneMappingExposure = l ? .95 : .65; lit = l; if (stage.visible !== a) { stage.visible = a; if (!a) { pv = null; lvl = null; msg = ''; if (W()) W().try(null); } }
+    gc(dt); const a = on(), l = a && !(window.HOP && HOP.on); if (garage && (l || lit)) R.toneMappingExposure = l ? 1.15 : .65; lit = l; if (stage.visible !== a) { stage.visible = a; if (!a) { pv = null; lvl = null; msg = ''; if (W()) W().try(null); aura(false); } }
     if (!a) return;
-    pose(); t += dt; if (drag) rot += ls - spin; ls = spin; for (const o of glass) o.visible = true;
+    pose(); const wx = window.HERO ? (HERO.of(id0()).x || 0) * z : 0; for (const o of [hero, real]) if (o) o.position.x = AT.x + wx; t += dt; if (drag) rot += ls - spin; ls = spin; for (const o of glass) o.visible = true;
     const h = tab === 'helmet'; k += ((h ? 1 : 0) - k) * Math.min(1, dt * 6);
-    if (rel && !real) rot = Math.max(-.62, Math.min(.8, rot)); if (real) real.userData.tick(Math.min(dt, .05), 0); (real || shown.g).rotation.y = -.12 + (h ? 0 : rot) + Math.sin(t * .6) * .025; if (h && hel) { if (!drag) rot += dt * .35; hel.rotation.set(0, rot, 0); }
+    const who = lone(); if (rel && !real) rot = Math.max(-.62, Math.min(.8, rot)); if (who) who.userData.tick(Math.min(dt, .05), 0); aura(a, id0(), dt); (who || real || hero || shown.g).rotation.y = -.12 + (h ? 0 : rot) + Math.sin(t * .6) * .025; if (h && hel) { if (!drag) rot += dt * .35; hel.rotation.set(0, rot, 0); }
     // Up close on the first page, head to foot for the suits; a little right of centre, between the cards and the words.
-    z += ((tab === 'suit' ? 0 : 1) - z) * Math.min(1, dt * 6); const as = innerWidth > innerHeight ? innerWidth / innerHeight : innerHeight / innerWidth, y = shown.y, far = 4.2 - 2.25 * z, side = -.026 * far * as, look = y * .455 * (1 - z) + (y - .41) * z;
+    z += ((tab === 'suit' ? 0 : 1) - z) * Math.min(1, dt * 6); const as = innerWidth > innerHeight ? innerWidth / innerHeight : innerHeight / innerWidth, y = (lone() || real || hero || {}).userData ? (lone() || real || hero).userData.y : shown.y, far = 4.2 - 2.05 * z, side = -.026 * far * as, look = y * .455 * (1 - z) + (y - .41) * z;
     const A = new X.Vector3(AT.x + side, 200 + look + .06 * y, AT.z + far), B = new X.Vector3(AT.x + side, 200 + look, AT.z), C = new X.Vector3(HAT.x - .22, HAT.y + .10, HAT.z + 1.15), E = new X.Vector3(HAT.x - .22, HAT.y - .02, HAT.z);
     cam.position.lerpVectors(A, C, k); cam.lookAt(B.lerp(E, k)); cam.fov = 32 - k; cam.near = .05; cam.updateProjectionMatrix(); sky.position.copy(cam.position);
   };

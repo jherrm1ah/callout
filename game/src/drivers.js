@@ -185,7 +185,7 @@ rg=.72+.10*vn(b*30.);bh=(fbm(b*vec3(3.4,2.2,3.4)+3.)*.0036+vn(b*11.)*.0004+wv*.0
    *  `look.helm` leaves out the head and the boots, for someone who sits in a car with a helmet on. */
   function figure(id, look) {
     if (figs[id] && !look && (figs[id].real || !(window.PEOPLE && PEOPLE.on))) { figs[id].dress(worn()); return figs[id]; }
-    const d = Object.assign({}, of(id), look), lite = look ? 1 : 0, C = IDX.cast[id], G0 = new X.Group(), Q = 16000, J = {}; for (const k in C.j) J[k] = new V3(...C.j[k]);
+    const d = Object.assign({}, of(id), look), lite = look && !look.hero ? 1 : 0, C = IDX.cast[id], G0 = new X.Group(), Q = 16000, J = {}; for (const k in C.j) J[k] = new V3(...C.j[k]);
     const add = (geo, mat, sh = true) => { const o = new X.Mesh(geo, mat); o.castShadow = sh; o.receiveShadow = true; G0.add(o); return o; };
     const real = !d.helm && window.PEOPLE && PEOPLE.head(d, C, 1 - lite, G0, { shade: (...q) => shade(...q), u, lin, IDX, topo, subdiv, mesh, vec, hairLine });
     if (!d.helm) {                                                                                 // the head
