@@ -217,7 +217,7 @@ rg=.72+.10*vn(b*30.);bh=(fbm(b*vec3(3.4,2.2,3.4)+3.)*.0036+vn(b*11.)*.0004+wv*.0
   }
   // ---- what they wear: q is an entry of shared/suits.js, or null for the team's own suit
   const worn = () => window.SUITS ? SUITS.cur() : null, dark = (c) => lum(c) > .25 ? 0x17181c : c;
-  const cut = (d, q) => q ? { suit: Object.assign({}, d.suit, { a: q.a, b: q.b, c: q.c, d: q.c }), glove: Object.assign({}, d.glove, { c: dark(q.b), c2: q.c, full: true }) } : { suit: d.suit, glove: d.glove };
+  const cut = (d, q) => q ? { suit: Object.assign({}, d.suit, { a: q.a, b: q.b, c: q.c, d: q.c }), glove: Object.assign({}, d.glove, { c: dark(q.b), c2: q.c, full: true }, q.glove ? { c: q.glove.c, c2: q.glove.t, made: q.glove } : {}) } : { suit: d.suit, glove: d.glove };
   // The outfit's picture, read into a smoothed height field: bright scales/trim stand high, the gaps sit low.
   let _dc;
   function heightMap(img) {
@@ -253,7 +253,7 @@ rg=.72+.10*vn(b*30.);bh=(fbm(b*vec3(3.4,2.2,3.4)+3.)*.0036+vn(b*11.)*.0004+wv*.0
     pos.needsUpdate = true; G.computeVertexNormals();
   }
   function dress(F, q, K) {
-    const id = q ? q.id : ''; if (F.wears === id) return; F.wears = id; const { suit: s, glove: gl } = cut(K.d, q), U = K.SU, set = (k, c) => k.value.copy(lin(c)); set(U.uA, s.a); set(U.uB, s.b); set(U.uC, s.c); set(K.BU.uB, dark(s.b)); set(K.BU.uC, s.c); for (const h of K.GU) { set(h.uB, gl.c); set(h.uC, gl.c2); }
+    const id = q ? q.id : ''; if (F.wears === id) return; F.wears = id; const { suit: s, glove: gl } = cut(K.d, q), U = K.SU, set = (k, c) => k.value.copy(lin(c)); set(U.uA, s.a); set(U.uB, s.b); set(U.uC, s.c); set(K.BU.uB, dark(s.b)); set(K.BU.uC, s.c); for (const h of K.GU) { set(h.uB, gl.made ? gl.made.p : gl.c); set(h.uC, gl.c2); }
     U.uHas.value = 0; U.uBul.value = 0; U.uRace.value = q && q.kind === 'outfit' ? 0 : 1; U.uGlow.value = q && q.glow || 0; if (U.uFront.value !== K.pt.front) { U.uFront.value.dispose(); U.uBack.value.dispose(); } const p = q && q.kind === 'race' ? patches(Object.assign({}, K.d, { suit: s, plain: 1 })) : K.pt; U.uFront.value = p.front; U.uBack.value = p.back;
     if (!q) return; const at = K.mesh.geometry.attributes.uvs; at.array.set(K.TS.up(SUITS.uv(q.kind), 2)); at.needsUpdate = true; const e = SUITS.pic(q); U.uPic.value = e.t; SUITS.when(e, () => { if (F.wears === id) { U.uHas.value = 1; U.uBul.value = q.kind === 'outfit' ? .05 : 0; if (q.kind === 'outfit' && K.d.dense) bulge3d(K.mesh.geometry, e.t.image, .06); } });
   }
@@ -323,6 +323,20 @@ float wv=sin(q.x*3600.)*sin(q.y*3600.);bh=wv*.00001+vn(q*900.)*.00005+fbm(q*150.
 float cut=1.12+.05*sin(q.y*160.);float sk=smoothstep(cut,cut+.03,tip);vec3 s=uSkin*(.90+.20*fbm(q*120.));s=mix(s,s*vec3(1.12,.74,.68),jn*.55*(1.-palm));s=mix(s,s*vec3(1.10,.92,.88)+.02,palm*.5);float cr=0.;cr=max(cr,exp(-pow((tip-2.)*22.,2.)))*(1.-palm);s*=1.-.35*cr*vn(q*vec3(900.,300.,900.));
 float nail=smoothstep(2.50,2.56,tip)*smoothstep(3.05,2.98,tip)*smoothstep(.55,.75,-v_pn);s=mix(s,mix(uSkin,vec3(.80,.60,.55),.55),nail*.85);s=mix(s,vec3(.78,.72,.66),nail*smoothstep(2.90,2.96,tip)*.7);
 c=mix(c,s,sk);float hem=smoothstep(.05,.0,abs(tip-cut+.03)-.03);c=mix(c,uC*.8,hem*.7);rg=mix(rg,mix(.52,.22,nail),sk);bh=mix(bh,(vn(q*1500.)*.00010+vn(q*420.)*.00022)*(1.-nail)-cr*.0003,sk);`;
+  // Over the glove of an outfit: a plate or a pad on every bone of the fingers, three across the back of the hand, one round the wrist.
+  const MADE = `
+float bck=smoothstep(.20,-.25,v_pn),onh=step(tip,.06),hx=(q.x-.012+.16*abs(q.y+.002))/.0225,hf=fract(hx),ff=fract(tip);
+float hl=step(0.,hx)*step(hx,3.4),fl=step(.10,tip);float pl=mix(fl*smoothstep(.05,.11,ff)*smoothstep(.985,.93,ff),hl*smoothstep(.0,.07,hf)*smoothstep(1.,.94,hf),onh)*bck;
+float ed=mix(fl*smoothstep(.83,.86,ff),hl*smoothstep(.86,.89,hf),onh)*pl;float cp=smoothstep(-.013,-.0155,q.x);pl=max(pl,cp);ed=max(ed,cp*smoothstep(.0030,.0022,abs(q.x+.017)));
+float gap=(1.-pl)*bck*max(fl,hl);float dirt=smoothstep(.30,.72,fbm(q*75.+3.)),rim=mix(fl*(smoothstep(.30,.08,ff)+.6*smoothstep(.70,.95,ff)),smoothstep(.35,.05,hf),onh);vec3 pc=uP*mix(uK.x>.5?.78:.66,.30,clamp(dirt*.75+rim*.55,0.,1.));pc=mix(pc,uT*(.85-.40*dirt),ed*uK.w);float scr=smoothstep(.60,.72,vn(q*vec3(260.,1900.,700.)));pc=mix(pc,uP*1.15,scr*.45*(1.-rim));
+c=mix(uB*(.80+.35*fbm(q*90.)),pc,pl);c*=1.-.55*gap;rg=mix(.82,uK.y+.30*dirt-.10*scr*uK.x,pl);mt=uK.x*pl;
+bh=mix(bh,.0010*pl+.0005*ed+pl*(vn(q*700.)*.00005+fbm(q*130.)*.0004*(1.-uK.x)),max(pl,gap));
+float ln=gap*step(.4,1.-pl)*(1.-cp);em+=uT*uK.z*ln;c=mix(c,uT,min(1.,uK.z)*ln*.6);`;
+  const KIND = { plate: [.85, .30, 0, .9], shell: [.15, .42, 0, .75], pad: [0, .74, 0, .5], neon: [.35, .36, 1.3, 0] };
+  /** What the shader needs for them: more uniforms, more code. Nothing for the gloves of the cast and of the race suits. */
+  const made = (gl) => gl.made ? { U: { uP: u('vec3', lin(gl.made.p)), uT: u('vec3', lin(gl.made.t)), uK: u('vec4', new X.Vector4(...KIND[gl.made.k])) }, code: MADE, key: 'M', env: KIND[gl.made.k][0] > .5 ? 1.1 : .5 } : { U: {}, code: '', key: '', env: .4 };
+  /** How far a plate stands off the glove, for a point of the hand: along (q, across y), on finger bone t, facing pn (1 is the palm). */
+  const proud = (gl, q, y, t, pn) => { if (!gl.made) return 0; const hx = (q - .012 + .16 * Math.abs(y + .002)) / .0225, f = t > .06 ? t % 1 : hx % 1; return (t > .06 || hx > 0 && hx < 3.4 ? sm(.02, .20, f) * (1 - sm(.93, 1, f)) * sm(.1, -.4, pn) : 0) * (gl.made.k === 'pad' ? .0010 : .0017); };
   const hands = {};
   function gripHand(id) {
     const d0 = of(id), q = worn(), d = Object.assign({}, d0, cut(d0, q)), key = d.id + (q ? q.id : ''); if (hands[key]) return hands[key];
@@ -332,11 +346,11 @@ c=mix(c,s,sk);float hem=smoothstep(.05,.0,abs(tip-cut+.03)-.03);c=mix(c,uC*.8,he
     // The axes may be mirrored; the palm side must point the way fingers curl (+p).
     { let s = 0; for (let i = 0; i < n; i++) s += pn[i] * al[i * 3 + 2]; if (s < 0) for (let i = 0; i < n; i++) pn[i] *= -1; }
     const g1 = mesh(T, P); const N = g1.attributes.normal.array; // cloth thickness, looser at the cuff
-    for (let i = 0; i < n; i++) { const cut = d.glove.full ? 9 : 1.15, q = al[i * 3], t = tip[i], k = (t < cut ? .0011 : 0) + .0030 * sm(-.010, -.030, q) + .0010 * Math.sin(q * 420 + al[i * 3 + 1] * 60) * sm(.004, -.012, q); for (let c = 0; c < 3; c++) P[i * 3 + c] += N[i * 3 + c] * k; }
+    for (let i = 0; i < n; i++) { const cut = d.glove.full ? 9 : 1.15, q = al[i * 3], t = tip[i], k = (t < cut ? .0011 : 0) + .0030 * sm(-.010, -.030, q) + .0010 * Math.sin(q * 420 + al[i * 3 + 1] * 60) * sm(.004, -.012, q) + proud(d.glove, q, al[i * 3 + 1], t, pn[i]); for (let c = 0; c < 3; c++) P[i * 3 + c] += N[i * 3 + c] * k; }
     // The wrist drops from the wheel's plane down to the forearm.
     for (let i = 0; i < n; i++) { const w = sm(.016, -.026, al[i * 3]); if (!w) continue; const f = -.72 * w, c = Math.cos(f), q = Math.sin(f), y = P[i * 3 + 1] - Gd.wrist[1], z = P[i * 3 + 2] - Gd.wrist[2] - .012; P[i * 3 + 1] = Gd.wrist[1] + y * c - z * q; P[i * 3 + 2] = Gd.wrist[2] + .012 + y * q + z * c; }
     const geo = mesh(T, P, { al: [al, 3], tip: [tip, 1], pn: [pn, 1], bn: [bn, 3] });
-    const mat = shade({ key: 'grip' + (d.glove.full ? 1 : 0), m: { side: X.DoubleSide, envMapIntensity: .4 }, post: d.glove.full ? '' : SKINPOST }, { al: 'vec3', tip: 'float', pn: 'float', bn: 'vec3' }, { uB: u('vec3', lin(d.glove.c)), uC: u('vec3', lin(d.glove.c2)), uSkin: u('vec3', lin(d.skin)) }, GLOVE + (d.glove.full ? '' : BARE) + 'diffuseColor.rgb=c;');
+    const M = made(d.glove), mat = shade({ key: 'grip' + (d.glove.full ? 1 : 0) + M.key, m: { side: X.DoubleSide, envMapIntensity: M.env }, post: d.glove.full ? '' : SKINPOST }, { al: 'vec3', tip: 'float', pn: 'float', bn: 'vec3' }, Object.assign({ uB: u('vec3', lin(d.glove.c)), uC: u('vec3', lin(d.glove.c2)), uSkin: u('vec3', lin(d.skin)) }, M.U), GLOVE + (d.glove.full ? '' : BARE) + M.code + 'diffuseColor.rgb=c;');
     return hands[key] = { geo, mat, wrist: new V3(...Gd.wrist), d };
   }
 
@@ -349,10 +363,10 @@ c=mix(c,s,sk);float hem=smoothstep(.05,.0,abs(tip-cut+.03)-.03);c=mix(c,uC*.8,he
     for (let i = 0; i < n; i++) { let t = 0; for (let k = 0; k < 4; k++) { let m = 0, v = -1; for (let j = 0; j < 16; j++) if (A[i * 16 + j] > v) { v = A[i * 16 + j]; m = j; } si[i * 4 + k] = m; sw[i * 4 + k] = Math.max(0, v); t += Math.max(0, v); A[i * 16 + m] = -1; } for (let k = 0; k < 4; k++) sw[i * 4 + k] /= t || 1; }
     for (let i = 0; i < n; i++) { P[i * 3 + 1] *= s; for (let c = 0; c < 3; c++) al[i * 3 + c] *= .1; } const TT = s < 0 ? T : Object.assign({}, T, { I: T.I.slice().map((q, i, a) => i % 3 ? a[i - i % 3 + 3 - i % 3] : q) });
     const g0 = mesh(TT, P.slice()), N = g0.attributes.normal.array; let out = 0; for (let i = 0; i < n; i++) if (tip[i] < .02 && al[i * 3] > .03 && al[i * 3 + 2] > .012) out += N[i * 3 + 2]; const f = out < 0 ? -1 : 1, bn = new Float32Array(n * 3), pn = new Float32Array(n), pal = [];
-    for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) N[i * 3 + c] *= f; bn[i * 3] = N[i * 3]; bn[i * 3 + 1] = N[i * 3 + 1]; bn[i * 3 + 2] = -N[i * 3 + 2]; pn[i] = N[i * 3 + 2]; const cf = sm(-.012, -.034, al[i * 3]), k = .0012; for (let c = 0; c < 3; c++) P[i * 3 + c] += N[i * 3 + c] * k; P[i * 3 + 1] *= 1 - .24 * cf; P[i * 3 + 2] = (P[i * 3 + 2] - .006) * (1 - .24 * cf) + .006; P[i * 3] = Math.max(P[i * 3], -.022 + P[i * 3] * .1); }
+    for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) N[i * 3 + c] *= f; bn[i * 3] = N[i * 3]; bn[i * 3 + 1] = N[i * 3 + 1]; bn[i * 3 + 2] = -N[i * 3 + 2]; pn[i] = N[i * 3 + 2]; const cf = sm(-.012, -.034, al[i * 3]), k = .0012 + proud(d.glove, al[i * 3], al[i * 3 + 1], tip[i], pn[i]); for (let c = 0; c < 3; c++) P[i * 3 + c] += N[i * 3 + c] * k; P[i * 3 + 1] *= 1 - .24 * cf; P[i * 3 + 2] = (P[i * 3 + 2] - .006) * (1 - .24 * cf) + .006; P[i * 3] = Math.max(P[i * 3], -.022 + P[i * 3] * .1); }
     for (let i = 0; i < n0; i++) if (tip[i] < .1 && P[i * 3] > .034 && P[i * 3] < .108 && N[i * 3 + 2] > .55) pal.push([P[i * 3], P[i * 3 + 1] * s, P[i * 3 + 2]]);
     const geo = mesh(TT, P, { al: [al, 3], tip: [tip, 1], pn: [pn, 1], bn: [bn, 3] }); geo.setAttribute('skinIndex', new X.BufferAttribute(si, 4)); geo.setAttribute('skinWeight', new X.BufferAttribute(sw, 4)); if (f < 0) for (let i = 0; i < n * 3; i++) geo.attributes.normal.array[i] *= -1;
-    const mat = shade({ key: 'grip1', m: { side: X.DoubleSide, envMapIntensity: .4 }, post: '' }, { al: 'vec3', tip: 'float', pn: 'float', bn: 'vec3' }, { uB: u('vec3', lin(d.glove.c)), uC: u('vec3', lin(d.glove.c2)), uSkin: u('vec3', lin(d.skin)) }, GLOVE.replace('c=mix(c,uC*.55+uB*.45,palm*.8)', 'c=mix(c,uB*1.35+.006,palm*.8)').replace('c=mix(c,uC,pad*.55)', 'c=mix(c,uC*.45,pad*.30)') + 'diffuseColor.rgb=c;'); mat.skinning = true;
+    const M = made(d.glove), mat = shade({ key: 'grip1' + M.key, m: { side: X.DoubleSide, envMapIntensity: M.env }, post: '' }, { al: 'vec3', tip: 'float', pn: 'float', bn: 'vec3' }, Object.assign({ uB: u('vec3', lin(d.glove.c)), uC: u('vec3', lin(d.glove.c2)), uSkin: u('vec3', lin(d.skin)) }, M.U), GLOVE.replace('c=mix(c,uC*.55+uB*.45,palm*.8)', 'c=mix(c,uB*1.35+.006,palm*.8)').replace('c=mix(c,uC,pad*.55)', 'c=mix(c,uC*.45,pad*.30)') + M.code + 'diffuseColor.rgb=c;'); mat.skinning = true;
     return palms[key] = { geo, mat, J: I[sex].j, palm: pal, size: Math.hypot(...I[sex].j[2][0]), d };
   }
 

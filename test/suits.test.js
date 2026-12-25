@@ -16,3 +16,7 @@ test('a damaged save is made safe', () => {
   const r = () => .5; for (const s of [null, 3, 'x', [], {}, { seed: -1 }, { seed: 'a', got: 5, on: {} }, { seed: 7, got: [null, 'nope', 'prism', 'prism', {}], on: 'sunking' }]) { const c = D.clean(s, r); assert.ok(Number.isInteger(c.seed) && c.seed >= 0); assert.equal(D.five(c.seed).length, 5); assert.equal(c.on, ''); assert.ok(c.got.every((id) => D.of(id))); }
   assert.deepEqual(D.clean({ seed: 7, got: ['prism', 'prism'], on: 'prism' }, r), { seed: 7, got: ['prism'], on: 'prism' }); const other = D.RACE.find((q) => !D.five(7).includes(q.id)).id; assert.deepEqual(D.clean({ seed: 7, got: [other] }, r).got, [], 'nobody holds a race suit that is not one of their five');
 });
+test('every outfit has gloves of its own, and the race suits keep theirs', () => {
+  const seen = new Set(); for (const q of D.OUTFITS) { const g = q.glove; assert.ok(g && ['plate', 'shell', 'pad', 'neon'].includes(g.k), q.id); for (const c of [g.c, g.p, g.t]) assert.ok(Number.isInteger(c) && c >= 0 && c <= 0xffffff, q.id); seen.add([g.c, g.p, g.t].join()); }
+  assert.equal(seen.size, 25); assert.ok(D.RACE.every((q) => !q.glove));
+});
