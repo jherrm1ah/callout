@@ -24,14 +24,14 @@
   /** Everybody in this match: the real players first, in the order the server gave them, and AI rivals in every other place. cars: [[name, car, avatar], ...], me: which of them this is. */
   function field(seed, cars, me) {
     const D = WD.dice(seed), L = RIVALS.slice(); for (let i = L.length - 1; i > 0; i--) { const j = D() * (i + 1) | 0; [L[i], L[j]] = [L[j], L[i]]; }
-    return Array.from({ length: MANY }, (_, i) => { const real = i < cars.length, [name, car, av] = real ? cars[i] : L[i - cars.length]; return { id: i, av: window.AVATAR ? i === me ? AVATAR.mine() : AVATAR.who(name, av) : '', name: i === me ? 'YOU' : String(name || 'DRIVER').slice(0, 12), car: SM.CARS[car] ? car : 'vanta', team: Math.floor(i / squad), human: real }; });
+    return Array.from({ length: MANY }, (_, i) => { const real = i < cars.length, [name, car, av] = real ? cars[i] : L[i - cars.length]; return { id: i, av: window.AVATAR ? i === me ? AVATAR.mine() : AVATAR.who(name, av) : '', name: i === me ? 'YOU' : String(name || 'RIFTBORN').slice(0, 12), car: SM.CARS[car] ? car : 'vanta', team: Math.floor(i / squad), human: real }; });
   }
   const WHY = { offline: 'No connection to the match server, so this one is against AI rivals', old: 'Online Riftfall comes with the next version of the website. This one is against AI rivals' };
   async function join() {
     if (job || G) return; const J = job = { stop: false, alone: false }, D = Math.random, tell = (o) => { if (job === J) H.state(o); }, wait = (ms) => new Promise((ok) => setTimeout(ok, ms)), next = () => new Promise((ok) => requestAnimationFrame(ok));
-    try { audio(); } catch (e) {} GU.ready(); let k = 0; const P = (v) => { k = Math.max(k, v); tell({ k }); }; tell({ busy: true, text: 'Looking for players', k: 0, real: 1, text2: '', waiting: true });
+    try { audio(); } catch (e) {} GU.ready(); let k = 0; const P = (v) => { k = Math.max(k, v); tell({ k }); }; tell({ busy: true, text: 'Looking for Riftborn', k: 0, real: 1, text2: '', waiting: true });
     // Looking for real players and getting the island ready happen at the same time.
-    const on = (r, left) => { const n = r ? r.players.length : 1; tell({ real: n, text: r && r.quick && r.quick.go ? left ? `Match starts in ${left}` : 'Starting' : 'Looking for players', list: r ? r.players.map((p) => ({ name: p.name, av: window.AVATAR ? AVATAR.who(p.name, p.av) : '', human: true, me: p.id === privateMatch.state.id })) : null }); };
+    const on = (r, left) => { const n = r ? r.players.length : 1; tell({ real: n, text: r && r.quick && r.quick.go ? left ? `Match starts in ${left}` : 'Starting' : 'Looking for Riftborn', list: r ? r.players.map((p) => ({ name: p.name, av: window.AVATAR ? AVATAR.who(p.name, p.av) : '', human: true, me: p.id === privateMatch.state.id })) : null }); };
     const got = LN ? LN.find(squad === 4 ? 'riftsquad' : 'riftfall', on) : Promise.resolve(null), out = () => { if (LN) LN.leave(); };
     const suit = armoured() ? ARMOUR.get(SUITS.cur().id) : null;
     await MP.prepare((v) => P(v * .4)); if (J.stop) return; tell({ chart: MP.chart() });
@@ -46,7 +46,7 @@
     const net = m ? LN.start(sim, m, { gone: left, lead() {}, alone }) : null; for (let s = m ? clamp(Math.ceil((m.at - privateMatch.state.offset - Date.now()) / 1000), 0, 4) : 4; s > 0; s--) { tell({ text: `Boarding in ${s}` }); GU.own('ping', .4); await wait(900); if (J.stop) return stop(); }
     tell({ text: 'Boarding the carrier' }); await next(); await next(); if (J.stop) return stop(); job = null;
     try { enter(sim, world.routes[route], ship, id, net, seed); } catch (e) { console.warn('riftfall', e); if (G) leave(true); else out(); H.lobby(null); if (window.MODES) MODES.toast('The match could not start. Try again.'); return; }
-    await next(); await next(); await wait(120); if (G) { G.hold = false; H.lobby(null); H.msg(G.squad > 1 ? 'SQUADS OF FOUR' : 'LAST CAR WINS', `${n > 1 ? `${n} real players and ${MANY - n} AI rivals. ` : ''}The doors open in a moment. Pick a place on the map.`, '#fff', 3600); }
+    await next(); await next(); await wait(120); if (G) { G.hold = false; H.lobby(null); H.msg(G.squad > 1 ? 'SQUADS OF FOUR' : 'LAST CAR WINS', `${n > 1 ? `${n} real Riftborn and ${MANY - n} AI rivals. ` : ''}The doors open in a moment. Pick a place on the map.`, '#fff', 3600); }
   }
   /** A real player is gone for good, or the line is. */
   function left(i) { if (!G) return; const c = G.sim.by.get(i); if (c) H.feed(`${nm(c)} left the match`); }
@@ -265,7 +265,7 @@
     if (G.rigMeshes) for (let i = 0; i < G.rigMeshes.length; i++) { const g = G.rigMeshes[i], r = M.rigs[i]; if (!g || !r) continue; const occ = M.cars.find((c) => c.inRig === r.i && c.state !== 'out'); if (occ) { g.position.set(occ.x, occ.y + .02, occ.z); g.rotation.set(0, occ.h, 0); g.visible = true; } else { g.position.set(r.x, ground(r.x, r.z, r.y + 1) + .02, r.z); g.rotation.set(0, r.h, 0); g.visible = hyp(r.x - eye4.x, r.z - eye4.z) < SEEN; } }
     const m = G.me; car.visible = m.state !== 'truck' || seen0 || inBay(); if (m.state === 'truck') { seat(m, car); window._cy = T.h; } else if (m.state !== 'out') { lie(G, m, dt, h); car.position.set(m.x, m.y + .02, m.z); car.rotation.set(G.px, h, G.rz); if (G.tk) { if (trick(G.tk, car, dt)) { if (Math.random() < dt * 40) G.sys.puff('smoke', m.x - Math.sin(h) * 1.6, m.y + .5, m.z - Math.cos(h) * 1.6, 0, .4, 0, .5, 2.2, .8); } else G.tk = null; } wear2(m, dt); } else car.position.set(G.view.x, G.view.y - 40, G.view.z);
     if (m.state === 'live' && m.foot > 0) {
-      if (G.foot) { const fy = ground(m.x, m.z, m.y + 1), mv = Math.abs(m.v) > 1; G.foot.visible = true; G.foot.position.set(m.x, fy, m.z); G.foot.rotation.set(0, h, 0); const ud = G.foot.userData; if (ud && ud.tick) ud.tick(dt, m.v, steer, G.aimYaw, G.aimPit); else if (ud && ud.rig) { try { ud.arms.tick(dt, G.aimYaw, G.aimPit); const po = footPose(ud.rig, G.walkT || 0, G.t || 0, mv), hd = ud.rifle.userData.hold; ud.holder.rotation.y = ud.arms.twist; ud.holder.updateMatrix(); ud.rifle.updateMatrix(); for (const [k, q] of [['haR', hd.R], ['haL', hd.L]]) po[k] = P0.fromArray(q).applyMatrix4(ud.rifle.matrix).applyMatrix4(ud.holder.matrix).toArray(); po.chest = [po.chest[0], po.chest[1] + ud.arms.twist, po.chest[2]]; RIG.solve(ud.rig, po); } catch (e) {} } else if (ud && ud.legL) { const sw = Math.sin((G.walkT || 0) * 6) * (mv ? .5 : .05), bob = mv ? Math.abs(Math.sin((G.walkT || 0) * 6)) * .05 : 0; G.foot.position.y = fy + bob; ud.legL.rotation.x = sw; ud.legR.rotation.x = -sw; } if (G.footShadow) { G.footShadow.visible = true; if (G.trail) G.trail.userData.tick(dt, ud.rifle, !!(ud.arms && ud.arms.live)); G.footShadow.position.set(m.x, fy + .03, m.z); } }
+      if (G.foot) { const fy = ground(m.x, m.z, m.y + 1), mv = Math.abs(m.v) > 1; G.foot.visible = true; G.foot.position.set(m.x, fy, m.z); G.foot.rotation.set(0, h, 0); const ud = G.foot.userData; if (ud && ud.tick) ud.tick(dt, m.v, steer, G.aimYaw, G.aimPit); else if (ud && ud.rig) { try { stance(ud, dt, G.walkT || 0, G.t || 0, mv, G.aimYaw, G.aimPit); } catch (e) {} } else if (ud && ud.legL) { const sw = Math.sin((G.walkT || 0) * 6) * (mv ? .5 : .05), bob = mv ? Math.abs(Math.sin((G.walkT || 0) * 6)) * .05 : 0; G.foot.position.y = fy + bob; ud.legL.rotation.x = sw; ud.legR.rotation.x = -sw; } if (G.footShadow) { G.footShadow.visible = true; if (G.trail) G.trail.userData.tick(dt, ud.rifle, !!(ud.arms && ud.arms.live)); G.footShadow.position.set(m.x, fy + .03, m.z); } }
       if (m.husk) { car.visible = true; car.position.set(m.husk.x, ground(m.husk.x, m.husk.z, m.husk.y + 1) + .02, m.husk.z); car.rotation.set(0, m.husk.h, 0); } else car.visible = false;
     } else { if (G.foot) G.foot.visible = false; if (G.footShadow) G.footShadow.visible = false; if (G.trail) G.trail.visible = false; if (m.state === 'live' && m.inRig >= 0) car.visible = false; }
   }
@@ -396,8 +396,7 @@
       const ga = new X.Mesh(new X.SphereGeometry(.048, 14, 12), red()); ga.scale.set(.98, 1.5, .98); put('lo' + s, ga, mx, my, mz);
       const edge = new X.Mesh(new X.BoxGeometry(.012, .13, .012), gold()); put('lo' + s, edge, mx, my, mz + .04);
       const spike = scale(.1, .026, true); const sp = put('lo' + s, spike, mx, R['lo' + s].y + .04, mz - .05); sp.rotation.set(2.6, 0, 0);
-      const cuff = new X.Mesh(new X.TorusGeometry(.05, .011, 8, 20), gold()); cuff.rotation.x = PI / 2; put('ha' + s, cuff, R['ha' + s].x, R['ha' + s].y + .03, mz);
-      for (let f = -1; f <= 1; f++) { const claw = new X.Mesh(new X.ConeGeometry(.012, .05, 4), gold()); const cl = put('ha' + s, claw, R['ha' + s].x + f * .02, R['ha' + s].y - .07, R['ha' + s].z + .03); cl.rotation.x = .3; } }
+      const cuff = new X.Mesh(new X.TorusGeometry(.05, .011, 8, 20), gold()); cuff.rotation.x = PI / 2; put('ha' + s, cuff, R['ha' + s].x, R['ha' + s].y + .03, mz); }
     // ---- Rank flourishes: Legendary gets brighter gold (handled by glow) and a taller central tassette spike already present; Epic a gold chest stud.
     const leg = col.rank === 'Legendary', epic = col.rank === 'Epic' || leg;
     if (epic) { const stud = new X.Mesh(new X.SphereGeometry(.03, 16, 12), gold()); put('chest', stud, 0, chY + .16, .215); }
@@ -421,10 +420,25 @@
       // The body sculpt gives the muscular base; real dragon-scale plates (gold-edged pauldrons, chest emblem, tassets, bracers, leg guards) are bolted onto the rig bones over it, matching the reference armour.
       try { const q = window.SUITS && SUITS.cur(); if (q && q.kind === 'outfit') footArmor(r, { a: q.a, b: q.b, c: q.c, glow: q.glow, rank: q.rank }); } catch (e) { console.warn('footArmor', e); }
       // The weapon rides the driver, sized to their build so a taller racer carries a bigger carbine; both hands reach it in the pose.
-      const H = r.rest.hips.y, hipx = Math.abs(r.rest.thL.x) || .14, sc = clamp(H / .82, .82, 1.25), rifle = HANDS.make(HANDS.cur().id, D.glow || 0xff5a3a), holder = new X.Group(), arms = HANDS.carry(rifle);
-      holder.scale.setScalar(sc); holder.position.set(0, H + .30 * sc, 0); holder.add(rifle); g.add(holder);
-      g.rotation.order = 'YXZ'; g.scale.set(1.06, 1, 1.06); g.traverse((o) => { o.frustumCulled = false; if (o.isMesh) o.castShadow = true; }); g.userData = { rig: r, rifle, arms, holder }; return g;
+      const H = r.rest.hips.y, hipx = Math.abs(r.rest.thL.x) || .14, wide = clamp(H / .82, .82, 1.25), rifle = HANDS.make(HANDS.cur().id, D.glow || 0xff5a3a), holder = new X.Group(), blade = HANDS.cur().kind === 'blade', sc = blade ? wide : clamp(H / .98, .8, 1.06), size = r.J.wristR.distanceTo(r.J.fingR) / D.palm(me.sel, 'R').size;
+      holder.scale.setScalar(sc); holder.position.set(0, H + .30 * wide, 0); holder.add(rifle); g.add(holder);
+      // Hands that close (GRIP) in place of the stiff ones, and a cuff over the end of each sleeve.
+      for (const s of ['L', 'R']) { const B = r.B['ha' + s]; for (const o of B.children.slice()) B.remove(o); const G = r.body.geometry, P = G.attributes.position, a = r.rest['lo' + s], b = r.rest['ha' + s], d = b.clone().sub(a), l = d.length(), q = new X.Vector3(), c = new X.Vector3(); d.divideScalar(l); for (let i = 0; i < P.count; i++) { q.fromBufferAttribute(P, i).sub(a); const t = q.dot(d); if (t < l - .095 || t > l + .1 || q.lengthSq() - t * t > .0064) continue; c.copy(a).addScaledVector(d, Math.min(t, l - .02)); q.add(a).sub(c).addScaledVector(d, -Math.max(0, t - l + .02)).multiplyScalar(1 - .34 * Math.min(1, (t - l + .095) / .03)).add(c); P.setXYZ(i, q.x, q.y, q.z); } r.B['lo' + s].add(GRIP.cuff(me.sel, r.rest['ha' + s].clone().sub(r.rest['lo' + s]), size)); }
+      if (window.ARMOUR && !FOOT_HELMET) ARMOUR.trim(r.B.head, r.J.neck.clone().sub(r.rest.head));
+      const grip = GRIP.pair(g, rifle, { id: me.sel, size, scale: sc, span: .29 * size / sc }), arms = HANDS.carry(rifle);
+      g.rotation.order = 'YXZ'; g.scale.set(1.06, 1, 1.06); g.traverse((o) => { o.frustumCulled = false; if (o.isMesh) o.castShadow = true; }); g.userData = { rig: r, rifle, arms, holder, grip, at: holder.position.clone(), arm: { R: { at: new X.Vector3(), l: r.len.aR + r.len.bR }, L: { at: new X.Vector3(), l: r.len.aL + r.len.bL } } }; return g;
     } catch (e) { console.warn('footDriver', e); return makePerson(); }
+  }
+  const M0 = new X.Matrix4(), M1 = new X.Matrix4();
+  /** The on-foot driver one step on: the weapon first, then the body with both hands on it. */
+  function stance(ud, dt, ph, t, mv, yaw, pitch) {
+    const A = ud.arms, r = ud.rig, R = r.rest; A.tick(dt, yaw, pitch); const po = footPose(r, ph, t, mv), up = A.up, k = A.blade ? 0 : 1, a = k * (.16 + .22 * up), b = k * (.14 + .24 * up), W = A.twist; ud.holder.rotation.y = W; ud.holder.position.copy(ud.at); ud.holder.updateMatrix(); ud.rifle.updateMatrix(); M0.multiplyMatrices(ud.holder.matrix, ud.rifle.matrix);
+    // With a gun: the left side ahead, the stock in the right shoulder, the cheek down to the sight.
+    po.turn = [po.turn[0], po.turn[1] - a, po.turn[2]]; po.chest = [po.chest[0] + .07 * up * k, po.chest[1] + W - b, po.chest[2]]; po.head = [po.head[0] + .15 * up * k, po.head[1] + (a + b) * .95, (po.head[2] || 0) + .13 * up * k]; if (k && !mv) { po.foL = [po.foL[0], po.foL[1], po.foL[2] + .09 + .05 * up]; po.foR = [po.foR[0] * 1.1, po.foR[1], po.foR[2] - .08 - .06 * up]; }
+    ud.grip.tick(dt, A, (s, o) => o.set(R['up' + s].x * 1.25, R['up' + s].y - .24, -.04), M0);
+    // An arm that is too short for it pulls the weapon in.
+    if (k) { po.elR = [-.62, -.75, -.25]; po.elL = [.30, -1, .05]; } const put = () => { po.haR = ud.grip.R.p.toArray(); po.haL = ud.grip.L.p.toArray(); RIG.solve(r, po); }; put(); M1.copy(r.g.matrixWorld).invert();
+    for (const s of ['R', 'L']) { r.B['up' + s].updateWorldMatrix(true, false); ud.arm[s].at.setFromMatrixPosition(r.B['up' + s].matrixWorld).applyMatrix4(M1); } ud.holder.position.add(GRIP.near(ud.grip, ud.arm)); put();
   }
   /** Stand-and-walk pose for the on-foot driver. `ph` grows with distance (so feet plant, no sliding), `t` is time, `mv` whether moving. */
   function footPose(r, ph, t, mv) {
@@ -525,7 +539,7 @@
   const step0 = step; step = function (dt) { if (!G) return step0.apply(this, arguments); if (G.hold || G.late > 0) return; G.acc += dt; time += dt; try { mine(dt); } catch (e) { if (!G.err) { G.err = e; console.warn('riftfall drive', e); } } };
   const rain0 = rainTick; rainTick = function (dt) { const r = rain0.apply(this, arguments); if (G) try { frame(dt || 0); } catch (e) { if (G && !G.err2) { G.err2 = e; console.warn('riftfall', e); } } return r; };
   const hud0 = hudDraw; hudDraw = function () { if (!G) return hud0.apply(this, arguments); }; const view0 = view; view = function () { if (!G) return view0.apply(this, arguments); };
-  window.RIFTFALL = { open, leave, get on() { return !!G; }, get state() { return G; }, rank: RK, press, watch, get job() { return job; }, get menu() { return menu(); }, get words() { return words(); }, ping, field };
+  window.RIFTFALL = { body: { make: makeFootDriver, stance }, open, leave, get on() { return !!G; }, get state() { return G; }, rank: RK, press, watch, get job() { return job; }, get menu() { return menu(); }, get words() { return words(); }, ping, field };
   // Everything that leaves the arena alone leaves this alone too.
   window.arena = new Proxy(AR, { get: (t, k) => k === 'on' ? t.on || !!G : k === 'leave' ? G ? leave : t.leave : t[k], set: (t, k, q) => { t[k] = q; return true; } });
   MODES.groups.Action.unshift('Riftfall'); MODES.extra.push(() => ['Riftfall', 'Open-world battle royale. Drop from the carrier, find weapons, and be the last one driving.', '100 CARS  |  SOLO OR SQUAD  |  RANKED', open]);

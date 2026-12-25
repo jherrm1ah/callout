@@ -52,7 +52,7 @@
   const who = (id) => ((M.room && M.room.players.find((p) => p.id === id)) || {}).name || 'Your friend';
   const carName = (id) => (typeof CN !== 'undefined' && CN[id]) || id;
   const mapName = (i) => (typeof MAPS !== 'undefined' && MAPS[i] && MAPS[i].n) || 'Coastline';
-  const myName = () => store.get('apex-name') || 'DRIVER', face = () => window.AVATAR ? AVATAR.mine() : undefined;
+  const myName = () => store.get('apex-name') || 'RIFTBORN', face = () => window.AVATAR ? AVATAR.mine() : undefined;
   const currentMap = () => +(store.get('apex-map') || 0);
   const arenas = () => (window.ARENAS && window.ARENAS.LIST) || [{ n: 'Apex Arena', d: '' }], arenaOf = (i) => arenas()[(i | 0) % arenas().length];
   const isBattle = (m) => m === 'battle' || m === 'teambattle';
@@ -216,7 +216,7 @@
         host ? E('div', { class: 'nr', style: 'flex:1 1 200px' }, [E('div', { text: r.near ? 'Phones on your WiFi or hotspot can see this match and join' : 'Friend on the same WiFi or hotspot? No code needed', style: 'font-size:13px;opacity:.75;margin-bottom:8px' }), E('button', { class: r.near ? '' : 'ghost', text: r.near ? 'Same WiFi: On' : 'Same WiFi: Off', on: { click: () => send({ t: 'near', on: !r.near }) } })]) : null,
       ]),
       E('div', { class: 'row' }, [
-        E('div', { class: 'card' }, [E('b', { text: `DRIVERS ${r.players.length}/4` }), ...players, r.players.length < 2 ? E('div', { text: 'Waiting for your friend to join…', style: 'opacity:.6;font-size:13px;margin-top:8px' }) : null]),
+        E('div', { class: 'card' }, [E('b', { text: `RIFTBORN ${r.players.length}/4` }), ...players, r.players.length < 2 ? E('div', { text: 'Waiting for your friend to join…', style: 'opacity:.6;font-size:13px;margin-top:8px' }) : null]),
         E('div', { class: 'card' }, [
           E('b', { text: 'RACE' }),
           E('div', { style: 'margin:8px 0' }, [host ? seg(r.mode, [['versus', 'Versus'], ['gunrace', 'Gun race'], ['cashrun', 'Cash run'], ['chase', 'Police chase'], ['team', 'Team'], ['battle', 'Battle'], ['teambattle', 'Team battle']], (v) => send({ t: 'set', mode: v, map: isBattle(v) === isBattle(r.mode) ? r.map : 0 })) : E('span', { text: modeName(r.mode) })]),
@@ -225,7 +225,7 @@
             E('span', { text: placeName(r), style: 'font-weight:700;min-width:140px;text-align:center' }),
             host ? E('button', { class: 'ghost', text: '›', on: { click: () => send({ t: 'set', map: (r.map + 1) % nMaps }) } }) : null,
           ]),
-          isBattle(r.mode) ? E('div', {}, [E('p', { text: arenaOf(r.map).d + ' Three minutes. Choose your weapon and skill under Gear up.' }), E('button', { class: 'ghost', text: 'Gear up your car', on: { click: () => window.arena.gearUp({ lobby: true }) } })]) : E('p', { text: r.mode === 'chase' ? 'Night, traffic, and more patrol cars with every star. A police car that falls back catches up.' : `${g('LAPS', 3)} laps, clear weather. Each driver brings their own car and upgrades.` }),
+          isBattle(r.mode) ? E('div', {}, [E('p', { text: arenaOf(r.map).d + ' Three minutes. Choose your weapon and skill under Gear up.' }), E('button', { class: 'ghost', text: 'Gear up your car', on: { click: () => window.arena.gearUp({ lobby: true }) } })]) : E('p', { text: r.mode === 'chase' ? 'Night, traffic, and more patrol cars with every star. A police car that falls back catches up.' : `${g('LAPS', 3)} laps, clear weather. Each Riftborn brings their own car and upgrades.` }),
           host ? E('button', { text: isBattle(r.mode) ? 'Start battle' : r.mode === 'chase' ? 'Start chase' : 'Start race', disabled: r.players.length < 2 ? 'disabled' : null, on: { click: () => send({ t: 'start' }) } }) : E('div', { text: 'Waiting for the host to start…', style: 'opacity:.7;font-size:13px' }),
         ]),
       ]),
@@ -239,7 +239,7 @@
     return E('div', { class: 'card', style: 'margin-top:14px' }, [
       E('div', { style: 'display:flex;align-items:center;gap:12px' }, [E('b', { text: 'TRACK REP', style: 'margin:0' }), E('b', { text: `${REP.v}`, style: `margin:0;color:${t[2]}` }), E('span', { text: t[1], style: `font-size:13px;color:${t[2]}` })]),
       E('div', { style: 'height:6px;border-radius:3px;background:#ffffff18;margin:10px 0;overflow:hidden' }, [E('div', { style: `height:100%;width:${REP.v}%;background:${t[2]}` })]),
-      E('p', { text: REP.note || 'Finish matches with real players, or a Riftfall match, to raise it. Leaving early lowers it a little. Your friends see it in the lobby.', style: 'margin:0' }),
+      E('p', { text: REP.note || 'Finish matches with real Riftborn, or a Riftfall match, to raise it. Leaving early lowers it a little. Your friends see it in the lobby.', style: 'margin:0' }),
     ]);
   }
 

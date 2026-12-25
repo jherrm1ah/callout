@@ -10,8 +10,8 @@
   const TRAFFIC = [0, 14, 20, 25, 30, 35], STAR = [0, 0, 22, 48, 80], { FL, LONG, RAMP } = KIT.DIM;                    // cars on the road at each star, and the second each star comes
   const LANE = 0, TV = 25, WAIT = [75, 65], FIRST = 1150;                    // the truck: its lane, its speed, how long it waits, how far off it is when it rings
   // The tell, like every rival has one: a lie comes with care for you.
-  const TRUE_ = ['Spike strip coming up on your {s}. Keep {o}.', 'We have spikes across the {s} side. Use the {o}.', 'Driver, the {s} half of the road is closed ahead. Stay {o}.'];
-  const LIE = ['Spike strip coming up on your {s}. For your own safety, keep {o}.', 'We have spikes across the {s} side. Use the {o}, for your own safety.', 'Driver, for your own safety, stay {o}. The {s} half is closed ahead.'];
+  const TRUE_ = ['Spike strip coming up on your {s}. Keep {o}.', 'We have spikes across the {s} side. Use the {o}.', 'Riftborn, the {s} half of the road is closed ahead. Stay {o}.'];
+  const LIE = ['Spike strip coming up on your {s}. For your own safety, keep {o}.', 'We have spikes across the {s} side. Use the {o}, for your own safety.', 'Riftborn, for your own safety, stay {o}. The {s} half is closed ahead.'];
   const st = (() => { try { const s = JSON.parse(load('apex-chase') || '{}'); return { level: clamp(s.level | 0, 1, 5), escapes: Math.max(0, s.escapes | 0), best: Math.max(0, +s.best || 0) }; } catch (e) { return { level: 1, escapes: 0, best: 0 }; } })();
   let M = null, cops = [], strips = [], siren = null, truck = null, heli = null, guns = null, blocks = [], bits = [];
   const wide = () => HW / 10.5, edge = () => HW - 1.9;

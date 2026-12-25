@@ -130,7 +130,7 @@
 
   function open() {
     const calls = window.callout && window.callout.state;
-    const callTxt = calls ? (calls.mode === 'off' ? 'Rival calls are off.' : 'Rival calls are on: the driver nearest you may phone mid-race. Call their bluff, or bring it.') : '';
+    const callTxt = calls ? (calls.mode === 'off' ? 'Rival calls are off.' : 'Rival calls are on: the Riftborn nearest you may phone mid-race. Call their bluff, or bring it.') : '';
     root.innerHTML = `<div class="hd"><div class="ic">🏆</div><h2>Race Entry</h2><button class="x">Back</button></div>
       <div class="row">${MAPS.map((m, i) => card(i)).join('')}</div>
       <div class="ft">${esc(callTxt)} &nbsp; Best times are your fastest finish in Circuit Race on this device.</div>`;

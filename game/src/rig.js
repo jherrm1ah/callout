@@ -11,7 +11,7 @@
   function make(F, parent) {
     const g = parent || new X.Group(), J = F.J, suit = F.g.children.find((m) => m.geometry && m.geometry.attributes.bn), G = suit.geometry, P = G.attributes.position, S0 = G.attributes.bp, n = P.count;
     // `bp` is the same body in one shared pose, so limbs are told apart there and measured on the real pose.
-    const along = (x, y) => (Math.abs(x) - 1.75) * .77 + (5.1 - y) * .64, arm = (x, y) => y > .5 ? sm(1.45, 2.1, Math.abs(x)) : 0;
+    const along = (x, y) => (Math.abs(x) - 1.75) * .77 + (5.1 - y) * .64, arm = (x, y) => y > .5 ? sm(1.45, 2.1, Math.abs(x)) * sm(-2.1, -1.4, (Math.abs(x) - 1.75) * .64 + (y - 5.1) * .77) : 0;
     const mean = (f) => { const c = v(0, 0, 0); let k = 0; for (let i = 0; i < n; i++) if (f(S0.getX(i), S0.getY(i), i)) { c.x += P.getX(i); c.y += P.getY(i); c.z += P.getZ(i); k++; } return c.divideScalar(k || 1); };
     const near = v(0, 0, 0); let el = 0, ek = 0; for (let i = 0; i < n; i++) if (S0.getX(i) > 1.85 && S0.getY(i) > .5 && near.fromBufferAttribute(P, i).distanceTo(J.elbowL) < .07) { el += along(S0.getX(i), S0.getY(i)); ek++; } el = ek ? el / ek : 1.25;
     const R = { hips: v(0, J.hipL.y, J.hipL.z), chest: v(0, J.hipL.y + .16, 0), head: v(0, J.neck.y + .02, J.neck.z) };

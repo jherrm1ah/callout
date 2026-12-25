@@ -113,7 +113,7 @@
 #hop button{pointer-events:auto;font:800 13px Inter,system-ui,sans-serif;min-height:40px;padding:0 16px;border-radius:9px;border:1px solid #ffffff40;background:#1b1c1fe0;color:#fff}
 #hop button.on{background:#fff;color:#121314;border-color:#fff}#hop button.go{background:#d6201f;border-color:#d6201f;margin-left:auto;min-width:104px}`; document.head.append(css);
   function show() {
-    if (!ui) { ui = document.createElement('div'); ui.id = 'hop'; ui.setAttribute('role', 'dialog'); ui.setAttribute('aria-label', 'Driver'); $('stage').append(ui); }
+    if (!ui) { ui = document.createElement('div'); ui.id = 'hop'; ui.setAttribute('role', 'dialog'); ui.setAttribute('aria-label', 'Riftborn'); $('stage').append(ui); }
     const on = !!A; ui.classList.toggle('on', on); GU.style.visibility = on ? 'hidden' : ''; if (!on) { ui.innerHTML = ''; return; }
     const d = D.of(A.id); ui.innerHTML = `<div class="n">${A.hired ? '<small class="h">NEW ON YOUR TEAM</small>' : ''}<small>${d.tag.toUpperCase()}</small><b>${d.full}</b><i>${d.line}</i></div><div class="r" role="group" aria-label="Where they sit">${SPOTS.map(([k, n]) => `<button data-spot="${k}" class="${k === A.spot ? 'on' : ''}" aria-pressed="${k === A.spot}">${n}</button>`).join('')}<button class="go" data-k="done">Done</button></div>`;
     for (const b of ui.querySelectorAll('[data-spot]')) b.onclick = () => { const h = A && A.hired, i = A && A.id; play(i, b.dataset.spot, h); }; ui.querySelector('[data-k=done]').onclick = () => { stop(); gDraw(); };

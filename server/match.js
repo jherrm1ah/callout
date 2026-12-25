@@ -49,7 +49,7 @@ const SEEN = 10000;                                       // nobody has asked fo
 
 function cleanName(s) {
   const n = String(s || '').toUpperCase().replace(/[^A-Z0-9 _-]/g, '').trim().slice(0, 12);
-  return n || 'DRIVER';
+  return n || 'RIFTBORN';
 }
 const cleanCar = (s) => String(s || 'concept').replace(/[^\w-]/g, '').slice(0, 24) || 'concept';
 const cleanRep = (n) => Number.isFinite(n) ? Math.max(40, Math.min(100, Math.round(n))) : undefined;   // shown to friends only, never trusted
@@ -343,7 +343,7 @@ function attachMatches(server, { store = new MemoryStore(), log = console, metri
   function session(ws, req) {
     const ip = (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress || '';
     const rnd = (n) => crypto.randomBytes(n).toString('hex');
-    const p = { id: rnd(4), key: rnd(12), sid: rnd(6), inst, name: 'DRIVER', car: 'concept', ws, hub: null };
+    const p = { id: rnd(4), key: rnd(12), sid: rnd(6), inst, name: 'RIFTBORN', car: 'concept', ws, hub: null };
     let budget = 40, last = Date.now(), queue = Promise.resolve(), waiting = 0;
     metrics && metrics.inc('match_connections');
     const send = (m) => raw(ws, JSON.stringify(m));

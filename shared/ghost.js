@@ -14,7 +14,7 @@
   const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_', AT = {}; for (let i = 0; i < 64; i++) AT[ABC[i]] = i;
   const b64 = (a) => { let s = ''; for (let i = 0; i < a.length; i += 3) { const n = a[i] << 16 | (a[i + 1] || 0) << 8 | (a[i + 2] || 0); s += ABC[n >> 18] + ABC[n >> 12 & 63] + (i + 1 < a.length ? ABC[n >> 6 & 63] : '') + (i + 2 < a.length ? ABC[n & 63] : ''); } return s; };
   const un64 = (s) => { const a = []; for (let i = 0; i < s.length; i += 4) { const c = [0, 1, 2, 3].map((k) => AT[s[i + k]]); if (c[0] == null || c[1] == null) return null; a.push(c[0] << 2 | c[1] >> 4); if (c[2] != null) a.push((c[1] & 15) << 4 | c[2] >> 2); if (c[3] != null) a.push((c[2] & 3) << 6 | c[3]); } return a; };
-  const cleanName = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9 _-]/g, '').trim().slice(0, 12) || 'DRIVER';
+  const cleanName = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9 _-]/g, '').trim().slice(0, 12) || 'RIFTBORN';
   const cleanCar = (s) => String(s || '').replace(/[^\w]/g, '').slice(0, 16) || 'concept';
 
   /** g: {map, ms, car, name, pts: [[x, z], ...] five a second, the first one on the line}. */

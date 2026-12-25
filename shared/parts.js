@@ -6,7 +6,7 @@
   // zoom: how much nearer. size, load: rounds in the magazine and seconds to change it. steady: spread. reach: metres. kick: how hard it jumps.
   // quick: how fast it comes up to the eye. quiet: how loud it stays. walk: spread on the move.
   const LIST = [
-    { id: 'firefly', slot: 'sight', name: 'Firefly', what: 'Red dot, 1x', zoom: 1, price: 0, car: 1, line: 'A small red dot in clear glass. Both eyes open. Every driver has one.' },
+    { id: 'firefly', slot: 'sight', name: 'Firefly', what: 'Red dot, 1x', zoom: 1, price: 0, car: 1, line: 'A small red dot in clear glass. Both eyes open. Every Riftborn has one.' },
     { id: 'doorway', slot: 'sight', name: 'Doorway', what: 'Holo sight, 1x', zoom: 1, price: 1000, car: 1, quick: 1.2, line: 'A wide window with a ring in it. The quickest to look through.' },
     { id: 'halfway', slot: 'sight', name: 'Halfway', what: 'Prism scope, 2x', zoom: 2, price: 1500, car: 1, line: 'Short and tough. Twice as near, and still good across a street.' },
     { id: 'ridgeline', slot: 'sight', name: 'Ridgeline', what: 'Scope, 3x', zoom: 3, price: 2400, car: 1, quick: .9, line: 'Three times as near, with a drop ladder under the cross.' },

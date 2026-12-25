@@ -4,7 +4,7 @@
   'use strict';
   const G = { n: 1, speed: 1, fan: 0, push: 0, unit: 'bullets', brass: 1, casing: .32 };
   const ITEMS = [
-    { ...G, id: 'sentry', name: 'Sentry', what: 'Carbine', kind: 'bullet', price: 0, line: 'Every driver starts with it. Steady at any distance.', cd: .12, hit: .75, use: .75, reach: 80, fan: .006, snd: 'shot' },
+    { ...G, id: 'sentry', name: 'Sentry', what: 'Carbine', kind: 'bullet', price: 0, line: 'Every Riftborn starts with it. Steady at any distance.', cd: .12, hit: .75, use: .75, reach: 80, fan: .006, snd: 'shot' },
     { ...G, id: 'wasp', name: 'Wasp', what: 'Submachine gun', kind: 'bullet', price: 2000, line: 'Small, loud and very fast. Best up close.', cd: .07, hit: .5, use: .5, reach: 48, fan: .02, snd: 'shot', pitch: 1.35 },
     { ...G, id: 'gatekeeper', name: 'Gatekeeper', what: 'Pump shotgun', kind: 'pellet', price: 3500, line: 'Walnut and steel. One pump, eight pellets.', cd: .85, n: 8, hit: .95, use: 8, speed: .85, reach: 30, fan: .05, push: .4, casing: .5, unit: 'shells', snd: 'scatter', pump: 1 },
     { ...G, id: 'longwatch', name: 'Longwatch', what: 'Marksman rifle', kind: 'shell', price: 90, cur: 'gems', line: 'A long barrel and a big scope. One shot at a time, across the whole street.', cd: 1.1, hit: 8, use: 8, speed: 1.6, reach: 140, push: .8, snd: 'cannon', pitch: 1.25 },

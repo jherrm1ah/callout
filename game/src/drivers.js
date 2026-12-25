@@ -340,5 +340,21 @@ c=mix(c,s,sk);float hem=smoothstep(.05,.0,abs(tip-cut+.03)-.03);c=mix(c,uC*.8,he
     return hands[key] = { geo, mat, wrist: new V3(...Gd.wrist), d };
   }
 
-  window.DRIVERS = { CAST, HELM, GLOW, SHELL, me, of, perk, save, figure, buildHelmet, gripHand, shade: (...a) => shade(...a), u, lin, lum, NOISE, texOf, sm, get dressed() { return me.sel + '/' + (worn() ? worn().id : ''); }, get cur() { return of(me.sel); }, get level() { return me.lvl; }, get glow() { return GLOW[me.glow][1]; }, get shell() { return SHELL[me.shell][1]; } };
+  /** One hand with the weights of its finger bones, for game/src/grip.js: {geo, mat, J (joints), palm (points of the palm), size}. */
+  const palms = {};
+  function palm(id, side) {
+    const d0 = of(id), q = worn(), d = Object.assign({}, d0, cut(d0, q)), key = d.id + (q ? q.id : '') + side; if (palms[key]) return palms[key];
+    const I = IDX.hand, sex = /nova|yuki|zuri/.test(id) ? 'female' : 'male', s = side === 'L' ? 1 : -1, T = topo('grip', 1), n = T.n, n0 = IDX.parts.grip.n, P = T.up(vec(I[sex].v, 120000)), al = T.up(vec(IDX.parts.grip.along, 10000)), tip = T.up(vec(IDX.parts.grip.tip, 8000), 1);
+    const b0 = new Uint8Array(buf(), I.bone[0], I.bone[1]), w0 = new Uint8Array(buf(), I.weight[0], I.weight[1]), W = new Float32Array(n0 * 16); for (let i = 0; i < b0.length; i++) W[(i >> 2) * 16 + b0[i]] += w0[i] / 255; const A = T.up(W, 16, true), si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) { let t = 0; for (let k = 0; k < 4; k++) { let m = 0, v = -1; for (let j = 0; j < 16; j++) if (A[i * 16 + j] > v) { v = A[i * 16 + j]; m = j; } si[i * 4 + k] = m; sw[i * 4 + k] = Math.max(0, v); t += Math.max(0, v); A[i * 16 + m] = -1; } for (let k = 0; k < 4; k++) sw[i * 4 + k] /= t || 1; }
+    for (let i = 0; i < n; i++) { P[i * 3 + 1] *= s; for (let c = 0; c < 3; c++) al[i * 3 + c] *= .1; } const TT = s < 0 ? T : Object.assign({}, T, { I: T.I.slice().map((q, i, a) => i % 3 ? a[i - i % 3 + 3 - i % 3] : q) });
+    const g0 = mesh(TT, P.slice()), N = g0.attributes.normal.array; let out = 0; for (let i = 0; i < n; i++) if (tip[i] < .02 && al[i * 3] > .03 && al[i * 3 + 2] > .012) out += N[i * 3 + 2]; const f = out < 0 ? -1 : 1, bn = new Float32Array(n * 3), pn = new Float32Array(n), pal = [];
+    for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) N[i * 3 + c] *= f; bn[i * 3] = N[i * 3]; bn[i * 3 + 1] = N[i * 3 + 1]; bn[i * 3 + 2] = -N[i * 3 + 2]; pn[i] = N[i * 3 + 2]; const cf = sm(-.012, -.034, al[i * 3]), k = .0012; for (let c = 0; c < 3; c++) P[i * 3 + c] += N[i * 3 + c] * k; P[i * 3 + 1] *= 1 - .24 * cf; P[i * 3 + 2] = (P[i * 3 + 2] - .006) * (1 - .24 * cf) + .006; P[i * 3] = Math.max(P[i * 3], -.022 + P[i * 3] * .1); }
+    for (let i = 0; i < n0; i++) if (tip[i] < .1 && P[i * 3] > .034 && P[i * 3] < .108 && N[i * 3 + 2] > .55) pal.push([P[i * 3], P[i * 3 + 1] * s, P[i * 3 + 2]]);
+    const geo = mesh(TT, P, { al: [al, 3], tip: [tip, 1], pn: [pn, 1], bn: [bn, 3] }); geo.setAttribute('skinIndex', new X.BufferAttribute(si, 4)); geo.setAttribute('skinWeight', new X.BufferAttribute(sw, 4)); if (f < 0) for (let i = 0; i < n * 3; i++) geo.attributes.normal.array[i] *= -1;
+    const mat = shade({ key: 'grip1', m: { side: X.DoubleSide, envMapIntensity: .4 }, post: '' }, { al: 'vec3', tip: 'float', pn: 'float', bn: 'vec3' }, { uB: u('vec3', lin(d.glove.c)), uC: u('vec3', lin(d.glove.c2)), uSkin: u('vec3', lin(d.skin)) }, GLOVE.replace('c=mix(c,uC*.55+uB*.45,palm*.8)', 'c=mix(c,uB*1.35+.006,palm*.8)').replace('c=mix(c,uC,pad*.55)', 'c=mix(c,uC*.45,pad*.30)') + 'diffuseColor.rgb=c;'); mat.skinning = true;
+    return palms[key] = { geo, mat, J: I[sex].j, palm: pal, size: Math.hypot(...I[sex].j[2][0]), d };
+  }
+
+  window.DRIVERS = { palm, CAST, HELM, GLOW, SHELL, me, of, perk, save, figure, buildHelmet, gripHand, shade: (...a) => shade(...a), u, lin, lum, NOISE, texOf, sm, get dressed() { return me.sel + '/' + (worn() ? worn().id : ''); }, get cur() { return of(me.sel); }, get level() { return me.lvl; }, get glow() { return GLOW[me.glow][1]; }, get shell() { return SHELL[me.shell][1]; } };
 })();

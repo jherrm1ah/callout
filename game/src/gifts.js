@@ -2,7 +2,7 @@
 // over, names them and draws them, for the season, the offers and the daily spin. Exposes window.GIFT.
 (() => {
   if (!window.WALLET || !window.MARKETDATA || !window.SKINS || !window.ARMS || !window.MYTHIC || !window.DRIVERS || !window.VAULT || !window.SUITS) return;
-  const M = window.MARKETDATA, W = window.WALLET, me = () => DRIVERS.me, KIND = { av: 'Avatar', suit: 'Race suit', skin: 'Skin', gun: 'Weapon', skill: 'Skill', racer: 'Driver' }, kind = (r) => ['av', 'suit', 'skin', 'gun', 'skill', 'racer'].find((k) => r[k]);
+  const M = window.MARKETDATA, W = window.WALLET, me = () => DRIVERS.me, KIND = { av: 'Avatar', suit: 'Race suit', skin: 'Skin', gun: 'Weapon', skill: 'Skill', racer: 'Riftborn' }, kind = (r) => ['av', 'suit', 'skin', 'gun', 'skill', 'racer'].find((k) => r[k]);
   const has = (r) => r.suit ? SUITS.own(SUITS.nth(r.suit).id) : r.av ? AVATAR.st.got.includes(r.av) : r.skin ? SKINS.own(r.skin) : r.gun ? ARMS.own(r.gun) : r.skill ? ARMS.own(r.skill) : r.racer ? me().own.includes(r.racer) : false;
   const name = (r) => r.coins ? `${r.coins.toLocaleString()} coins` : r.gems ? `${r.gems} gems` : r.mythic ? (r.mythic > 1 ? `${r.mythic} Mythic cores` : 'Mythic core') : r.suit ? `${SUITS.nth(r.suit).name} suit` : r.av ? `${AVATARDATA.of(r.av).name} avatar` : r.skin === 1 ? 'A skin' : r.skin ? SKINS.of(r.skin).name : r.racer ? DRIVERS.of(r.racer).name : VAULT.name(r.gun || r.skill);
   const value = (r) => r.coins ? r.coins : r.skin ? SKINS.of(r.skin).price ? M.worth(SKINS.of(r.skin).price, SKINS.of(r.skin).cur) : M.INSTEAD.skin : r.racer ? M.worth(DRIVERS.of(r.racer).price, DRIVERS.of(r.racer).cur) : r.gun || r.skill ? M.worth(ARMS.price(r.gun || r.skill), ARMS.cur(r.gun || r.skill)) : 0;
@@ -12,7 +12,7 @@
     if (r.coins || r.gems) { W.give(r.gems ? 'gems' : 'coins', r.gems || r.coins, why, once); return `+${name(r)}`; }
     if (r.mythic) { W.give('coins', 0, why, once); MYTHIC.cores(r.mythic); return name(r); }
     if (has(r)) { W.give('coins', M.INSTEAD[k], why, once); return `+${M.INSTEAD[k]} coins (you had ${name(r)})`; }
-    W.give('coins', 0, why, once); if (r.av) { AVATAR.give(r.av); return name(r); } if (r.suit) { SUITS.give(SUITS.nth(r.suit).id); return `${name(r)}, in Drivers`; } if (r.skin) SKINS.add(r.skin); else if (r.racer) { me().own.push(r.racer); DRIVERS.save(); } else ARMS.add(r.gun || r.skill); return `${name(r)}, in your Vault`;
+    W.give('coins', 0, why, once); if (r.av) { AVATAR.give(r.av); return name(r); } if (r.suit) { SUITS.give(SUITS.nth(r.suit).id); return `${name(r)}, in Riftborn`; } if (r.skin) SKINS.add(r.skin); else if (r.racer) { me().own.push(r.racer); DRIVERS.save(); } else ARMS.add(r.gun || r.skill); return `${name(r)}, in your Vault`;
   }
   const CORE = (n) => `<svg viewBox="0 0 24 24" width="${n}" height="${n}" aria-hidden="true"><path d="M12 1.500 21 6.700v10.600L12 22.500 3 17.300V6.700z" fill="#3a2a08" stroke="#ffcf5a" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 5.500l1.700 4.200 4.300 2.300-4.300 2.300L12 18.500l-1.700-4.200L6 12l4.300-2.300z" fill="#ffcf5a"/></svg>`;
   const big = (svg, n) => svg.replace(/width="13" height="13"/, `width="${n}" height="${n}"`);

@@ -99,7 +99,7 @@
         behind: ["I am letting you lead. That ends on the next straight.", "I can see every line you take. I have the boost to use it.", "Enjoy the view from the front. I am coming past."]
       },
       bluff: {
-        ahead: ["Do you really think I have nothing left? My tank is full.", "You beat five drivers. Did you think I would be the sixth? I have boost to burn.", "I am pulling away. Can you feel it?"],
+        ahead: ["Do you really think I have nothing left? My tank is full.", "You beat five Riftborn. Did you think I would be the sixth? I have boost to burn.", "I am pulling away. Can you feel it?"],
         behind: ["Why do you think I am sitting back here? I have full boost, and I will use it.", "You are in front because I let you be. Did that not cross your mind?", "I am coming past now. Are you ready?"]
       }
     }
@@ -237,7 +237,7 @@
     KANE: {
       car: 'Vanta',
       honest: ["You beat the five of them. Now it is my turn. Come to the line.", "I have watched all of your races. I know how to beat you."],
-      bluff: ["Did you think it ended with five? I have never lost. Come to the line.", "Do you want to see what a real driver looks like? Come to the line."]
+      bluff: ["Did you think it ended with five? I have never lost. Come to the line.", "Do you want to see what a real Riftborn looks like? Come to the line."]
     }
   };
   // What they say about the car you picked. None of these may contain a rival's tell.
