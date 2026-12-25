@@ -233,7 +233,9 @@
     const a = view2 ? [0, 0, PI / 2, PI][view2] : spin, side = Math.sin(a) < 0 && name === 'Wheels' ? -1 : 1; TT.set(cur.x * side, Y + cur.h, cur.z); PP.set(TT.x + Math.sin(a) * cur.r, Y + cur.y, TT.z + Math.cos(a) * cur.r);
     // Slide the picture so the car sits in the free space beside the panels.
     RT.set(Math.cos(a), 0, -Math.sin(a)).multiplyScalar(cur.dx * Math.min(1.2, cam.aspect / 1.78)); UPV.set(0, cur.dy, 0); PP.add(RT); TT.add(RT); TT.add(UPV); PP.x = Math.max(-W + .4, Math.min(W - .4, PP.x)); PP.z = Math.max(-D + .4, Math.min(D - .4, PP.z));
-    cam.position.copy(PP); cam.lookAt(TT); cam.fov = cur.fov; cam.near = .05; cam.updateProjectionMatrix(); sky.position.copy(cam.position); mirror();
+    cam.position.copy(PP); cam.lookAt(TT); cam.fov = cur.fov; cam.near = .05; cam.updateProjectionMatrix();
+    if (lscr === 'market' && name !== 'Mythic' && innerHeight <= 430 && !view2) { cam.projectionMatrix.elements[8] += name === 'Guns' ? .16 : .1; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); }          // a low phone: the middle of what the panel leaves free
+    sky.position.copy(cam.position); mirror();
   };
   window.GARAGE = Object.assign(API, { face: (a) => { aim = a == null ? .82 : a; idle = 0; }, SHOT, env, room, start, stop, seen }); Object.defineProperty(API, 'show', { get: () => show });
 })();
