@@ -53,7 +53,8 @@ window.ASSETS = (() => {
     const n = new DataView(buf).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n)));
     const out = buf.slice(4 + n, 4 + n + head.size), v = new DataView(out), b = new Uint8Array(buf); let p = 4 + n + head.size;
     for (const [at, st, c, cn, f, mn, k] of head.ops) for (let q = 0; q < cn; q++) {
-      let x = 0, o = at + q * (f ? 4 : 2);
+      let x = 0, o = at + q * (f === 1 ? 4 : f ? 1 : 2);
+      if (f === 2) { for (let i = 0; i < c; i++, o += st) { const z = b[p + i]; x = (x + ((z >>> 1) ^ -(z & 1))) & 0xff; v.setUint8(o, x); } p += c; continue; }
       for (let i = 0; i < c; i++, o += st) {
         const z = b[p + i] | b[p + c + i] << 8; x = (x + ((z >>> 1) ^ -(z & 1))) & 0xffff;
         if (f) v.setFloat32(o, mn + x * k, true); else v.setUint16(o, x, true);

@@ -33,11 +33,11 @@
     // Looking for real players and getting the island ready happen at the same time.
     const on = (r, left) => { const n = r ? r.players.length : 1; tell({ real: n, text: r && r.quick && r.quick.go ? left ? `Match starts in ${left}` : 'Starting' : 'Looking for Riftborn', list: r ? r.players.map((p) => ({ name: p.name, av: window.AVATAR ? AVATAR.who(p.name, p.av) : '', human: true, me: p.id === privateMatch.state.id })) : null }); };
     const got = LN ? LN.find(squad === 4 ? 'riftsquad' : 'riftfall', on) : Promise.resolve(null), out = () => { if (LN) LN.leave(); };
-    const suit = armoured() ? ARMOUR.get(SUITS.cur().id) : null;
+    const suit = armoured() ? ARMOUR.get(SUITS.cur().id) : null, iron = window.IRONS && IRONS.has(HANDS.cur().id) ? IRONS.get(HANDS.cur().id) : null;
     await MP.prepare((v) => P(v * .4)); if (J.stop) return; tell({ chart: MP.chart() });
     await new Promise((ok) => GRANDPRIX.field((v) => { P(.4 + .22 * v); }, ok)); if (J.stop) return;
     const world = WD.world, g = new X.Group(), it = MP.build(g); for (;;) { const t = performance.now() + 14; let r; do { r = it.next(); } while (!r.done && performance.now() < t); if (r.done) break; P(.62 + .33 * (r.value || 0)); await next(); if (J.stop) return; }
-    if (suit) { await Promise.race([suit, wait(6000)]); if (J.stop) return; }
+    if (suit || iron) { await Promise.race([Promise.all([suit, iron]), wait(6000)]); if (J.stop) return; }
     MP.staged = g; const ship = window.RIFTCARRIER.make(), stop = () => { ship.dispose(); out(); }; P(1); let m = await got; if (J.stop) return stop(); if (m && m.seats.length < 2) { out(); m = null; J.alone = true; }
     const seed = m ? m.seed : (D() * 1e9) | 0, way = m ? m.way : D(), route = way * world.routes.length | 0, id = m ? m.seats.indexOf(privateMatch.state.id) : 0, list = field(seed, m ? m.cars : [['YOU', curCar]], id), n = m ? m.seats.length : 1; if (id < 0) return stop();
     const hard = m || !window.LEVEL ? { harm: 1, think: 1 } : Object.assign({}, LEVEL.hard()); if (!m && ranked) { const t = SM.tier(RK.pts).i; hard.harm *= 1 + .06 * t; hard.think *= 1 - .05 * t; } const sim = SM.create({ seed, squad, route, cars: list, hard, world });
@@ -437,7 +437,7 @@
     po.turn = [po.turn[0], po.turn[1] - a, po.turn[2]]; po.chest = [po.chest[0] + .07 * up * k, po.chest[1] + W - b, po.chest[2]]; po.head = [po.head[0] + .15 * up * k, po.head[1] + (a + b) * .95, (po.head[2] || 0) + .13 * up * k]; if (k && !mv) { po.foL = [po.foL[0], po.foL[1], po.foL[2] + .09 + .05 * up]; po.foR = [po.foR[0] * 1.1, po.foR[1], po.foR[2] - .08 - .06 * up]; }
     ud.grip.tick(dt, A, (s, o) => o.set(R['up' + s].x * 1.25, R['up' + s].y - .24, -.04), M0);
     // An arm that is too short for it pulls the weapon in.
-    if (k) { po.elR = [-.62, -.75, -.25]; po.elL = [.30, -1, .05]; } const put = () => { po.haR = ud.grip.R.p.toArray(); po.haL = ud.grip.L.p.toArray(); RIG.solve(r, po); }; put(); M1.copy(r.g.matrixWorld).invert();
+    if (k) { po.elR = [-.62, -.75, -.25]; po.elL = [.30, -1, .05]; } const put = () => { po.haR = ud.grip.R.p.toArray(); po.haL = ud.grip.L.p.toArray(); RIG.solve(r, po); }; put(); r.g.updateWorldMatrix(true, false); M1.copy(r.g.matrixWorld).invert();
     for (const s of ['R', 'L']) { r.B['up' + s].updateWorldMatrix(true, false); ud.arm[s].at.setFromMatrixPosition(r.B['up' + s].matrixWorld).applyMatrix4(M1); } ud.holder.position.add(GRIP.near(ud.grip, ud.arm)); put();
   }
   /** Stand-and-walk pose for the on-foot driver. `ph` grows with distance (so feet plant, no sliding), `t` is time, `mv` whether moving. */

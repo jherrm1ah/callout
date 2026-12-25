@@ -12,8 +12,8 @@ function packGlb(src) {
   const role = {}; for (const m of j.meshes) for (const p of m.primitives) { for (const k in p.attributes) role[p.attributes[k]] = k; role[p.indices] = 'I'; }
   const ops = [], planes = [], clear = [];
   j.accessors.forEach((a, i) => {
-    const v = j.bufferViews[a.bufferView], cn = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[a.type], f = a.componentType === 5126, sz = f ? 4 : 2;
-    if (!f && a.componentType !== 5123) throw new Error('unexpected component type ' + a.componentType);
+    const v = j.bufferViews[a.bufferView], cn = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[a.type], f = a.componentType === 5126, tiny = a.componentType === 5120, sz = f ? 4 : tiny ? 1 : 2;
+    if (!f && !tiny && a.componentType !== 5123) throw new Error('unexpected component type ' + a.componentType);
     const at = base + (v.byteOffset || 0) + (a.byteOffset || 0), st = v.byteStride || cn * sz, c = a.count;
     let mn = 0, w = 1, steps = 1;
     if (f) {
@@ -25,12 +25,12 @@ function packGlb(src) {
     for (let q = 0; q < cn; q++) {
       const lo = Buffer.alloc(c), hi = Buffer.alloc(c); let prev = 0;
       for (let k = 0; k < c; k++) {
-        const o = at + k * st + q * sz, x = f ? Math.round((glb.readFloatLE(o) - mn) / w * steps) : glb.readUInt16LE(o), z = zig(x - prev);
+        const o = at + k * st + q * sz, x = f ? Math.round((glb.readFloatLE(o) - mn) / w * steps) : tiny ? glb.readInt8(o) : glb.readUInt16LE(o), z = tiny ? zig(((x - prev) << 24) >> 24) : zig(x - prev);
         prev = x; lo[k] = z & 255; hi[k] = z >> 8;
       }
-      planes.push(lo, hi);
+      planes.push(lo); if (!tiny) planes.push(hi);           // signed bytes (the normals of the guns) need one plane
     }
-    ops.push([at, st, c, cn, f ? 1 : 0, mn, w / steps]); clear.push([at, st, c, cn * sz]);
+    ops.push([at, st, c, cn, f ? 1 : tiny ? 2 : 0, mn, w / steps]); clear.push([at, st, c, cn * sz]);
   });
   for (const [at, st, c, len] of clear) for (let k = 0; k < c; k++) glb.fill(0, at + k * st, at + k * st + len);
   let head = Buffer.from(JSON.stringify({ size: glb.length, ops }));
