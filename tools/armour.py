@@ -23,7 +23,7 @@ D = {
  10: ('woodland', dict(rough=1)),
  11: ('firebird', dict(glow=.35, hem=[118,250,128,235,135,250,142,215,150,240,160,215,168,250,176,220,186,262,196,220,205,248,214,212,224,244,235,214,250,250,264,230], cape=[[146,165],[232,165],[238,226],[140,226]], low=268, rag=2)),
  12: ('ultraviolet', dict(glow=.8)),
- 13: ('ronin', dict(hem=[112,252,140,262,151,262,153,236,175,245,196,240,200,205,203,236,215,258,240,265,268,252], wide=1)),
+ 13: ('ronin', dict(hem=[112,251,128,253,131,242,180,243,183,212,190,210,195,260,215,261,240,254,268,244], wide=1)),
  14: ('frostking', dict(hem=[118,215,140,240,150,205,158,200,162,240,175,262,190,245,194,190,215,200,235,215,264,225], cape=[[264,215],[283,215],[292,290],[260,290]], low=302, rag=2)),
  15: ('hotwire', dict(glow=.8)),
  16: ('wanderer', dict(rough=1, hem=[118,258,128,256,136,235,150,224,158,250,165,220,180,244,190,248,197,264,205,225,225,225,240,235,255,260,264,250])),
@@ -36,6 +36,8 @@ D = {
  23: ('clockwork', dict(metal=.4, rough=.6, hem=[112,226,122,230,140,206,150,190,155,226,175,238,192,226,195,190,220,210,240,225,264,228], wide=1)),
  24: ('prism', dict(rough=.45, metal=.15, hem=[118,196,143,190,150,170,158,170,160,216,173,232,187,216,190,160,215,170,235,190,264,200])),
 }
+# Plates on the shoulders: (how many, how far they stand off, points along their edge, how long the points are).
+PAD = {1: (2, .8, 0, 0), 4: (2, 1.2, 13, .022), 5: (3, 1.3, 5, .024), 6: (2, .8, 0, 0), 8: (3, 1.1, 0, 0), 9: (2, 1, 3, .012), 10: (1, .8, 0, 0), 11: (3, 1.3, 9, .034), 12: (2, .7, 0, 0), 13: (3, 1, 0, 0), 14: (3, 1.2, 7, .026), 15: (2, .8, 0, 0), 17: (3, 1.2, 3, .024), 18: (2, 1, 0, 0), 19: (3, 1, 5, .016), 20: (3, 1.2, 0, 0), 21: (2, .9, 3, .014), 22: (3, 1, 5, .014), 23: (3, 1.1, 0, 0), 24: (2, 1, 0, 0)}
 WHITE = {0, 9, 14, 24}                                                             # white is theirs; on the others it is paper that was left standing
 
 def photo(i):
@@ -84,12 +86,16 @@ def make(i):
     def around(rows, L, Rr, mid):                                                 # which point of the picture each point of the ring wears
         q = (1 - c) / 2 * .55 + .45 * (np.where(ph <= pi, ph, 2 * pi - ph) / pi); q = q[None]; L, Rr, mid = L[:, None], Rr[:, None], mid[:, None]; L = L + 2; Rr = Rr - 2
         X = np.where(q < .5, L + (mid - L) * q * 2, mid + (Rr - mid) * (q * 2 - 1)); return X
-    X = around(rows, L, Rr, mid); rr = np.broadcast_to(rows[:, None], X.shape); h = high(X, rr) * .0065 * np.minimum(1, (rows[:, None] - 24) / 12) - .022 * sm(188, 207, rows)[:, None] * np.where(s_ < 0, 1 + 1.1 * np.abs(s_), 1)
+    X = around(rows, L, Rr, mid); rr = np.broadcast_to(rows[:, None], X.shape); h = high(X, rr) * .0065 * np.minimum(1, (rows[:, None] - 24) / 12) - .022 * sm(188, 207, rows)[:, None] * np.where(s_ < 0, 1 + 1.1 * np.abs(s_), 1) + (.006 * sm(126, 130, rows) * sm(146, 141, rows))[:, None]
     P = np.zeros((len(rows), K, 3)); dd = np.where(s_ > 0, front[:, None], back[:, None]); P[..., 0] = .088 + sx * (dd + h); P[..., 1] = y[:, None]; P[..., 2] = cx * (half[:, None] + h)
     wh = sm(.13, .05, P[..., 1]); wc = sm(.17, .25, P[..., 1]); wm = (1 - wh) * (1 - wc); low = sm(.03, -.03, P[..., 1]) * .5; side = sm(-.04, .04, P[..., 2])
     Vr = rr.copy(); Vr = np.where((ph > pi)[None] & (rr < 44), 44 + (44 - rr) * .4, Vr); Vr = np.where((ph <= pi)[None] & (rr < 40) & (np.abs(X - 187) < 24), 42 + (40 - rr) * .3, Vr)   # not the hole of the collar
     if o.get('hood'): Vr = np.where(rr < 104, I(rr, [27, 104], [84, 104]), rr)
-    J, W = skin(len(rows), K, [(0, wh * (1 - low)), (1, wm * .5), (2, wm * .5), (3, wc), (36, wh * low * side), (32, wh * low * (1 - side))]); M.grid(P, uvP(X, Vr), J, W)
+    J, W = skin(len(rows), K, [(0, wh * (1 - low)), (1, wm * .5), (2, wm * .5), (3, wc), (36, wh * low * side), (32, wh * low * (1 - side))]); m = K // 2; UV = uvP(X, Vr)
+    if cape: M.grid(P, UV, J, W)
+    else:                                                                          # the back wears a picture of its own (see below), as nothing hangs over it
+        M.grid(P[:, :m + 1], UV[:, :m + 1], J[:, :m + 1], W[:, :m + 1]); a_ = np.linspace(1, -1, m + 1)[None]; UB = np.stack([np.broadcast_to((770 + a_ * 246) / A, (len(rows), m + 1)), np.broadcast_to((516 + (rows[:, None] - 27) / 180 * 500) / A, (len(rows), m + 1))], -1); M.grid(P[:, m:], UB, J[:, m:], W[:, m:])
+        edge = [rows, L, Rr, mid]
     # ---- the collar
     if not o.get('hood'):
         t = o.get('tall'); v = np.linspace(0, 1, 7); w = I(v, [0, .3, 1], [.050, .049, .053]) * (1 + (.42 * v ** 2 if t else 0)); yy = .338 + v * (.092 if t else .046); P = np.zeros((7, K, 3)); drop = (.062 if t else .007) * np.clip(s_, 0, 1) ** 2 * v[:, None]
@@ -108,6 +114,14 @@ def make(i):
         outw[0] = inw[0] = dw[0] = 1e-4; lx, rx = (O, N) if way < 0 else (N, O); X = lx[:, None] + 1.5 + (rx - lx - 3)[:, None] * q[None]; rr = np.broadcast_to(rows[:, None], X.shape); h = high(X, rr) * .006 * top[:, None] * (rows[:, None] > 28); lw, rw = (outw, inw) if way < 0 else (inw, outw)
         P = np.zeros((len(rows), K, 3)); P[..., 0] = ax[:, None] + s_ * (dw[:, None] + h); P[..., 1] = y[:, None]; P[..., 2] = zz[:, None] + np.where(c > 0, c * (lw[:, None] + h), c * (rw[:, None] + h))
         U, F_, B_, H_ = (20, 21, 22, 19) if way < 0 else (7, 8, 9, 6); el = sm(100, 130, rr); wr = sm(160, 180, rr); sh = .45 * sm(75, 38, rr); J, W = skin(len(rows), K, [(H_, sh * .6), (3, sh * .4), (U, (1 - el) * (1 - sh)), (F_, el * (1 - wr)), (B_, el * wr)]); M.grid(P, uvP(X, np.where(rr < 104, I(rr, [27, 104], [86, 104]), rr) if o.get('hood') else rr), J, W)
+        if i in PAD:
+            n, off, pts, ln = PAD[i]; Kp = 41; u = np.linspace(-1, 1, Kp)[None]; an = u * 1.95; oc, os_ = np.cos(an), np.sin(an)      # u: from behind, over the outside, to the front
+            for k in range(n):
+                r0, r1 = (28, 56) if k == 0 else (44 + (k - 1) * 14, 70 + (k - 1) * 14); v = np.r_[np.linspace(0, 1, 8), 1.0, .93][:, None]; lip = np.r_[np.zeros(8), 1, 1.6][:, None]; Rw = r0 + (r1 - r0) * v; tri = (1 - np.abs(((u * .5 + .5) * pts) % 1 * 2 - 1)) ** 1.3 if pts else 0 * u; f = v ** 3 * tri * ln * (1 + .5 * oc)
+                w_ = I(Rw, rows, gaussian_filter1d(np.maximum(outw, .012), 1)); d_ = I(Rw, rows, gaussian_filter1d(np.maximum(dw, .012), 1)); dome = np.sqrt(np.clip(1 - (1 - np.clip(v / .55, 0, 1)) ** 2, .02, 1)) if k == 0 else 1
+                g = (.007 + .005 * (n - 1 - k) + .012 * v ** 2) * off - lip * .005; taper = 1 - .25 * np.abs(u) ** 4; W2 = (np.maximum(w_, .034) * (.9 if k == 0 else 1) + g) * dome * taper + f * .8; D2 = (np.maximum(d_, .040) * (.9 if k == 0 else 1) + g) * dome * taper
+                q2 = np.zeros((10, Kp, 3)); q2[..., 0] = I(Rw, rows, ax) + os_ * D2; q2[..., 2] = I(Rw, rows, zz) - way * oc * W2; q2[..., 1] = I(Rw, rows, y) + (.012 if k == 0 else .004) * off * (1 - v) - f + .006 * np.abs(u) ** 2 * v
+                xo, xi = I(Rw, rows, O), I(Rw, rows, N); X2 = xo + (xi - xo) * (.06 + .80 * np.abs(u)) ; Y2 = np.broadcast_to(np.clip(Rw - 1 + f / PX * .5, 30, 100), (10, Kp)); J, W = skin(10, Kp, [(H_, .30 - .1 * k), (3, .12 - .05 * k), (U, .58 + .15 * k)]); M.grid(q2, uvP(X2, np.where(Y2 < 104, I(Y2, [27, 104], [86, 104]), Y2) if o.get('hood') else Y2), J, W)
         # the glove: a palm, four fingers and a thumb, on the bones of dragonborn's hand
         sg = way * -1.; w0 = np.array([.135, .023, .190 * sg]); kn = np.array([[.023, -.058, .008 * sg], [.004, -.058, .012 * sg]]); hx = lambda t, d: (109 if way < 0 else 266) + t * 6
         def rod(pts, rad, flat, bones, r0, r1, dx):
@@ -129,9 +143,9 @@ def make(i):
         else: axis = I(rows, [186, 258, 300, 338], [215, 230, 238, 239]); outer = I(rows, [186, 220, 240, 270, 300, 335, 350], [241, 244, 243, 253, 252, 252, 252]); inner = I(rows, [186, 210, 240, 280, 310, 335, 350], [190, 194, 206, 214, 223, 226, 226])
         soft = 4 if cape else 8; O = sweep(rows, lambda r: (lambda t, m: reach(r, m, way, t, soft) if r > 205 else t)(I(r, rows, outer), I(r, rows, axis)), .7); N = sweep(rows, lambda r: (lambda t, m: reach(r, m, -way, t, soft) if r > 215 else t)(I(r, rows, inner), I(r, rows, axis)), .7)
         ow, iw = np.abs(O - axis) * PX, np.abs(N - axis) * PX; iw = np.minimum(iw, np.abs(zz) - .003); dw = gaussian_filter1d((np.abs(O - axis) + np.abs(N - axis)) / 2 * PX, 3) * I(rows, [186, 230, 260, 300, 340], [1.25, 1.12, 1.05, 1.08, 1.05]); lx, rx = (O, N) if way < 0 else (N, O)
-        X = lx[:, None] + 1.5 + (rx - lx - 3)[:, None] * q[None]; rr = np.broadcast_to(rows[:, None], X.shape); h = high(X, rr) * .006 - .030 * sm(212, 186, rr); lw, rw = (ow, iw) if way < 0 else (iw, ow); P = np.zeros((len(rows), K, 3)); calf = .008 * np.exp(-((rows - 292) / 18.) ** 2)[:, None] * np.clip(-s_, 0, 1)
+        X = lx[:, None] + 1.5 + (rx - lx - 3)[:, None] * q[None]; rr = np.broadcast_to(rows[:, None], X.shape); h = high(X, rr) * .006 - .030 * sm(212, 186, rr) + (.013 if i in PAD else .005) * np.exp(-((rr - 256) / 11.) ** 2) * np.clip(s_, 0, 1); lw, rw = (ow, iw) if way < 0 else (iw, ow); P = np.zeros((len(rows), K, 3)); calf = .008 * np.exp(-((rows - 292) / 18.) ** 2)[:, None] * np.clip(-s_, 0, 1)
         P[..., 0] = ax[:, None] + s_ * (dw[:, None] + h + calf); P[..., 1] = y[:, None]; P[..., 2] = zz[:, None] + np.where(c > 0, c * (lw[:, None] + h), c * (rw[:, None] + h)); T, Sh, Ft, To = (36, 37, 38, 39) if way < 0 else (32, 33, 34, 35)
-        kn = sm(244, 274, rr); an = sm(328, 346, rr); hp = .6 * sm(214, 186, rr); J, W = skin(len(rows), K, [(0, hp), (T, (1 - hp) * (1 - kn)), (Sh, kn * (1 - an)), (Ft, kn * an)]); M.grid(P, uvP(X, rr), J, W)
+        kn = sm(244, 274, rr); an = sm(328, 346, rr); hp = .6 * sm(214, 186, rr); J, W = skin(len(rows), K, [(0, hp), (T, (1 - hp) * (1 - kn)), (Sh, kn * (1 - an)), (Ft, kn * an)]); bk = sm(0, .6, -s_)[None]; vr = np.where(rr < 256, np.where(rr > 234, 234 - (rr - 234) * .5, rr), np.where(rr < 280, 280 + (280 - rr) * .5, rr)); M.grid(P, uvP(X, rr + (vr - rr) * bk), J, W)
         # the boot, from the one that is seen from its side
         n = 19; t = np.r_[0, np.linspace(0, 1, n - 2), 1]; Kb = 21; b = np.linspace(-.5, 1.5, Kb); foot = a[352:374, 90:172]; xs = np.where(foot.any(0))[0]; x0, x1 = 90 + xs[0] + 1, 90 + xs[-1] - 1; X = x1 + (x0 - x1) * t; tops, bots = [], []
         for x in X: r = np.where(a[322:376, int(np.clip(round(x), 90, 171))])[0]; tops.append(322 + r[0] if len(r) else 350); bots.append(322 + r[-1] if len(r) else 368)
@@ -163,6 +177,10 @@ def make(i):
     gy, gx = np.mgrid[0:A, 0:514].astype(np.float32); T[:, :514, :3] = lift(C, gx / 2.5 + 88, gy / 2.65)
     if 'hem' in o:
         gy, gx = np.mgrid[0:500, 0:508].astype(np.float32); X = (gx - 6) / 496 * 156 + 112; Y = (gy - 4) / 490 * 146 + 144; T[:500, 516:1024, :3] = lift(C, X, Y); T[:500, 516:1024, 3] = 255 * np.clip((I(X, hx_, hr) - Y) * 1.5 + .5, 0, 1)
+    if not cape:                                                                   # the back: the sides of the front, drawn together over buckle, badge and zip, alike left and right of the spine
+        gy, gx = np.mgrid[0:510, 0:508].astype(np.float32); Y = 27 + (gy - 4) / 500 * 180; t = (gx - 254) / 246; t = np.clip(t, -1, 1); at = np.abs(t); el, er, em = (I(Y, edge[0], q) for q in edge[1:]); src = np.where(at < .8, .40 + .45 * at / .8, .85 + (at - .8) / .2 * .15)
+        yy = np.where(Y < 44, 44 + (44 - Y) * .4, Y); right = lift(C, em + (er - 2 - em) * src, yy); left = lift(C, em - (em - el - 2) * src, yy); k = sm(-.45, -.95, t)[..., None]; B = right * (1 - k) + left * k
+        T[512:1022, 516:1024, :3] = B * (1 - .45 * np.exp(-(t / .035) ** 2) + .12 * np.exp(-((at - .09) / .04) ** 2))[..., None]
     if cape:
         n = 508; gy, gx = np.mgrid[0:n, 0:n].astype(np.float32); u, v = gx / n, gy / n; k = np.abs(((u * 4 + .0) % 2) - 1); vv = v; q = np.array(o['cape'], float); top = q[0] + (q[1] - q[0]) * k[..., None]; bot = q[3] + (q[2] - q[3]) * k[..., None]; XY = top + (bot - top) * vv[..., None]
         Cc = lift(gaussian_filter(C, (.4, .4, 0)), XY[..., 0], XY[..., 1]); shade = .92 + .16 * np.cos((u - .5) * 2 * pi * 4.5); T[512:1020, 516:1024, :3] = Cc * shade[..., None]; rg = o.get('rag', 0); rnd = np.random.RandomState(i); m = 9 + 8 * rg; kx = np.linspace(0, 1, m * 2 + 1); ky = np.where(np.arange(m * 2 + 1) % 2, rnd.uniform(.985, 1, m * 2 + 1), rnd.uniform(*[(.96, .985), (.86, .95), (.74, .92)][rg], m * 2 + 1)); T[512:1020, 516:1024, 3] = 255 * np.clip((I(u, kx, ky) - v) * 160 + .5, 0, 1)
