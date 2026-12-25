@@ -31,7 +31,7 @@
     { ...G, id: 'fourfold', name: 'Fourfold', what: 'Four-barrel cannon', kind: 'shell', price: 160, cur: 'gems', line: 'Four barrels, all at once. Hold on to something.', cd: 1.35, n: 4, hit: 2.4, use: 9.6, speed: 1, reach: 52, fan: .03, push: .8, brass: 0, unit: 'shells', snd: 'cannon', pitch: .85 },
     { ...G, id: 'doorman', name: 'Doorman', what: 'Combat shotgun', kind: 'pellet', price: 5500, line: 'Decides who comes in. Quicker than the Gatekeeper, with a lighter hit.', cd: .6, n: 7, hit: .68, use: 4.76, speed: .85, reach: 32, fan: .05, push: .3, casing: .5, unit: 'shells', snd: 'scatter', pitch: 1.05, pump: 1 },
     { ...G, id: 'badger', name: 'Badger', what: 'Compact machine pistol', kind: 'bullet', price: 3000, line: 'Short, square and stubborn, with a ring to look through.', cd: .075, hit: .52, use: .52, reach: 46, fan: .018, snd: 'shot', pitch: 1.4 },
-    { id: 'slugger', name: 'Slugger', what: 'Metal bat', kind: 'blade', price: 1200, hue: 0xe8eef5, line: 'Spun metal and black tape. Pick your colour.', cd: .55, hit: 4.6, reach: 3.1, tints: ['Steel', 'Blue', 'Black', 'Red'] },
+    { id: 'slugger', name: 'Slugger', what: 'Metal bat', kind: 'blade', price: 1200, hue: 0xe8eef5, line: 'Spun metal and black tape. One swing sends them flying.', cd: .55, hit: 4.6, reach: 3.1 },
     { id: 'fourleaf', name: 'Four Leaf', what: 'Long katana', kind: 'blade', price: 135, cur: 'gems', hue: 0xffd27a, line: 'A clover for a guard and gold along the edge. Bring your own luck.', cd: .57, hit: 5.7, reach: 3.7 },
     { id: 'nightbloom', name: 'Nightbloom', what: 'Long katana', kind: 'blade', price: 175, cur: 'gems', hue: 0xff2a3c, line: 'Black steel with red lightning in it, and blossoms on the sheath.', cd: .6, hit: 6.2, reach: 3.8, glow: 1 },
     // The realistic ones (game/src/irons.js): modelled and painted outside the game, each fetched when it is needed.
@@ -53,7 +53,7 @@
   const pace = (w) => (w.n || 1) * w.hit / w.cd;
   /** Bars for the shop, 0 to 1. */
   const bars = (w) => ({ Power: Math.min(1, .15 + (w.n || 1) * w.hit / 9.5), Speed: Math.min(1, .12 + .06 / w.cd), Reach: Math.max(.05, w.reach / 140) });
-  /** Whatever was saved, made safe: {got, on}, {two} for the second one a driver takes along (two and no more), and {tint} where a colour was picked. */
-  function clean(s) { s = s && typeof s === 'object' && !Array.isArray(s) ? s : {}; const got = [...new Set([FREE, ...(Array.isArray(s.got) ? s.got : []).filter((i) => typeof i === 'string' && is(i))])]; const t = {}; for (const w of ITEMS) if (w.tints) { const v = s.tint && s.tint[w.id]; if (Number.isInteger(v) && v > 0 && v < w.tints.length) t[w.id] = v; } const on = got.includes(s.on) ? s.on : FREE, two = got.includes(s.two) && s.two !== on ? s.two : got.filter((i) => i !== on).pop(); return Object.assign({ got, on }, two ? { two } : null, Object.keys(t).length ? { tint: t } : null); }
+  /** Whatever was saved, made safe: {got, on}, {two} for the second one a driver takes along (two and no more). */
+  function clean(s) { s = s && typeof s === 'object' && !Array.isArray(s) ? s : {}; const got = [...new Set([FREE, ...(Array.isArray(s.got) ? s.got : []).filter((i) => typeof i === 'string' && is(i))])]; const on = got.includes(s.on) ? s.on : FREE, two = got.includes(s.two) && s.two !== on ? s.two : got.filter((i) => i !== on).pop(); return Object.assign({ got, on }, two ? { two } : null); }
   return { ITEMS, FREE, is, of, cur, pace, bars, clean };
 });
