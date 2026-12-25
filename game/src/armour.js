@@ -1,7 +1,8 @@
 // Real suits of armour for the driver on foot in Riftfall: a modelled and rigged body per outfit (game/assets/armour/<outfit id>.glb, made by tools/armour.py),
 // with the driver's own head standing in the collar, as on the Drivers screen. An outfit without a model of its own keeps the body
-// from DRIVERS.figure. The files are heavy, so one is only fetched when its outfit is worn and Riftfall is opened.
+// from DRIVERS.figure. The files are heavy, so one is only fetched when its outfit is looked at, or worn when Riftfall is opened.
 // The models: 1 unit tall, feet at y -.5, looking along +x, 40 bones (bone_0..39) at rest without turns, clips idle, walk and run, no head.
+// Without a rifle the driver stands at ease: that is how the Drivers screen shows them (locker.js).
 // Exposes window.ARMOUR {has(id), get(id), make(id, driver, rifle)}.
 (() => {
   if (typeof THREE === 'undefined' || !THREE.GLTFLoader || !window.DRIVERS || !window.PICS || !PICS.armour) return;
@@ -45,19 +46,19 @@
     for (const o of skin) { const G = o.geometry; if (G.userData.cut || !G.index) continue; G.userData.cut = 1; const n = o.skeleton.bones.map((b) => { const m = /^bone_(\d+)$/.exec(b.name), i = m ? +m[1] : -1; return i >= 9 && i <= 18 || i >= 22 && i <= 31; }), I = G.index.array, J = G.attributes.skinIndex, W = G.attributes.skinWeight, hand = (i) => { let t = 0; for (const c of ['X', 'Y', 'Z', 'W']) if (n[J['get' + c](i)]) t += W['get' + c](i); return t / (W.normalized && W.array instanceof Uint8Array && W.getX(i) > 1 ? 255 : 1); }, out = []; const all = new Float32Array(J.count); let top = 0; for (let i = 0; i < J.count; i++) top = Math.max(top, all[i] = hand(i)); for (let i = 0; i < I.length; i += 3) if (all[I[i]] + all[I[i + 1]] + all[I[i + 2]] < top * 1.8) out.push(I[i], I[i + 1], I[i + 2]); G.setIndex(out); }
   }
 
-  /** The driver `sel` in the armour, holding `rifle`; null while the model is not there. Gives a group: soles at y 0, looking along +z. userData.tick(dt, v) moves it. */
+  /** The driver `sel` in the armour, holding `rifle`, or nothing; null while the model is not there. Gives a group: soles at y 0, looking along +z. userData.tick(dt, v) moves it; mine() is false once another one has taken the model. */
   function make(id, sel, rifle) {
     const src = ready[id]; if (!src) return null;
     // One of them is out at a time, so the model itself is used, not a copy.
     const g = new X.Group(), F = DRIVERS.figure(sel, {}), J = F.J.neck, k = J.y / (NECK - FLOOR), body = src.scene, B = {}, mix = new X.AnimationMixer(body), act = {}; if (body.parent) body.parent.remove(body);
-    const skin = []; body.traverse((o) => { if (o.isSkinnedMesh) skin.push(o); }); for (const o of skin) o.skeleton.pose(); const bone = (i) => skin[0].skeleton.bones.find((b) => b.name === 'bone_' + i); for (const n in BONE) B[n] = bone(BONE[n]); const cape = [0, 1].map((i) => body.getObjectByName('cape_' + i)).filter(Boolean); const old = B.head.getObjectByName('driver-head'); if (old) B.head.remove(old); for (const s of ['L', 'R']) { const o = B['lo' + s].getObjectByName('driver-cuff'); if (o) B['lo' + s].remove(o); }
+    const skin = []; body.traverse((o) => { if (!o.isSkinnedMesh) return; skin.push(o); const m = o.material, w = m.userData.day = m.userData.day || [m.envMapIntensity, m.emissiveIntensity]; m.envMapIntensity = w[0] * (rifle ? 1 : 2.6); m.emissiveIntensity = w[1] + (rifle ? 0 : .10); /* the garage is dark: more of its light there */ }); for (const o of skin) o.skeleton.pose(); const bone = (i) => skin[0].skeleton.bones.find((b) => b.name === 'bone_' + i); for (const n in BONE) B[n] = bone(BONE[n]); const cape = [0, 1].map((i) => body.getObjectByName('cape_' + i)).filter(Boolean); const old = B.head.getObjectByName('driver-head'); if (old) B.head.remove(old); for (const s of ['L', 'R']) { const o = B['lo' + s].getObjectByName('driver-cuff'); if (o) B['lo' + s].remove(o); }
     const turn = new X.Group(); turn.rotation.y = -PI / 2; turn.scale.setScalar(k); turn.position.set(0, -FLOOR * k, -HIPX * k); turn.add(body); g.add(turn); g.updateMatrixWorld(true);
     const rest = {}; for (const n in B) rest[n] = B[n].position.clone();
     // The driver's own head, set in the collar.
     const head = new X.Group(); head.name = 'driver-head'; for (const o of F.g.children.slice()) if (!F.parts.includes(o)) head.add(o); for (const p of F.parts) p.geometry.dispose(); trim(head, J);
     const at = B.neck.getWorldPosition(new V3()); head.position.set(at.x - J.x, -.05, at.z - J.z + .015); g.add(head); head.updateMatrixWorld(true); B.head.attach(head);
     // What they carry hangs between the shoulders (HANDS.carry moves it); both hands reach for it.
-    const gun = new X.Group(), hold = rifle.userData.hold, size = F.J.wristR.distanceTo(F.J.fingR) / DRIVERS.palm(sel, 'R').size, grip = GRIP.pair(g, rifle, { id: sel, size, scale: 1, span: .29 * size }), arms = HANDS.carry(rifle); gun.name = 'driver-gun'; gun.add(rifle); gun.position.set(0, B.chest.getWorldPosition(new V3()).y, 0); g.add(gun); gun.updateMatrixWorld(true); const gunY = gun.position.y, chestY = gunY, mt = new X.Matrix4(), sh = { R: { at: new V3(), l: 0 }, L: { at: new V3(), l: 0 } }, gi = new X.Matrix4(); gloves(skin);
+    const gun = new X.Group(), size = F.J.wristR.distanceTo(F.J.fingR) / DRIVERS.palm(sel, 'R').size, grip = rifle ? GRIP.pair(g, rifle, { id: sel, size, scale: 1, span: .29 * size }) : null, arms = rifle ? HANDS.carry(rifle) : { blade: true, up: 0, hot: 0, yaw: 0, twist: 0, tick() {} }, bare = rifle ? null : { R: GRIP.slack(GRIP.hand('R', sel, { scale: size })), L: GRIP.slack(GRIP.hand('L', sel, { scale: size })) }; gun.name = 'driver-gun'; if (rifle) gun.add(rifle); else g.add(bare.R.g, bare.L.g); gun.position.set(0, B.chest.getWorldPosition(new V3()).y, 0); g.add(gun); gun.updateMatrixWorld(true); const gunY = gun.position.y, chestY = gunY, mt = new X.Matrix4(), sh = { R: { at: new V3(), l: 0 }, L: { at: new V3(), l: 0 } }, gi = new X.Matrix4(); gloves(skin);
     for (const n of ['idle', 'walk', 'run']) { act[n] = mix.clipAction(src.animations.find((a) => a.name === n)); act[n].play(); act[n].setEffectiveWeight(n === 'idle' ? 1 : 0); }
     const len = {}; for (const s of ['L', 'R']) { len['a' + s] = rest['lo' + s].length(); len['b' + s] = rest['ha' + s].length(); }
 
@@ -69,6 +70,15 @@
       const x = (A * A - C * C + l * l) / (2 * l), h = Math.sqrt(Math.max(0, A * A - x * x)); d.copy(b).multiplyScalar(x).addScaledVector(c, h); b.multiplyScalar(l).sub(d).normalize(); d.normalize();
       B['up' + s].quaternion.setFromUnitVectors(a.copy(rest['lo' + s]).normalize(), d.applyQuaternion(Qi.copy(Q).invert())); Q.multiply(B['up' + s].quaternion);
       B['lo' + s].quaternion.setFromUnitVectors(a.copy(rest['ha' + s]).normalize(), b.applyQuaternion(Qi.copy(Q).invert())); B['ha' + s].quaternion.identity();
+    }
+    // At ease: the arms hang clear of the plates on the hips, the palms to the body.
+    const px = new V3(), py = new V3(), pz = new V3(), pm = new X.Matrix4(), gi2 = new X.Matrix4(), pole = new V3(-1, -.1, 0);
+    function ease() {
+      gi2.copy(g.matrixWorld).invert(); for (const s of ['R', 'L']) {
+        const w = s === 'L' ? 1 : -1, l = (len['a' + s] + len['b' + s]) * k, h = bare[s].g, b1 = Math.sin(T * 1.9) * .003; t0.setFromMatrixPosition(B['up' + s].matrixWorld).applyMatrix4(gi2); t0.x += w * (l * .30 + b1); t0.y -= l * .90 - b1; t0.z += l * .13;
+        h.position.copy(t0); px.set(w * .10, -1, .16).normalize(); pz.set(-w, -.08, -.30); pz.addScaledVector(px, -pz.dot(px)).normalize(); py.crossVectors(pz, px); h.quaternion.setFromRotationMatrix(pm.makeBasis(px, py, pz));
+        reach(s, t0.applyMatrix4(g.matrixWorld).applyMatrix4(inv), pole);
+      }
     }
     const poleL = new V3(-.35, -1, -.55), poleR = new V3(-.55, -1, .5), t0 = new V3(); let feet = [34, 35, 38, 39].map((i) => ({ b: bone(i), y: 0 })), sp = 0, T = 0, side = 0, push = 0; const lean = { hips: B.hips.quaternion.clone(), sp2: B.sp2.quaternion.clone(), head: B.head.quaternion.clone() }, E = new X.Euler(), more = (n, x, y, z) => B[n].quaternion.multiply(Q.setFromEuler(E.set(x, y, z)));
     for (const f of feet) f.y = a.setFromMatrixPosition(f.b.matrixWorld).applyMatrix4(inv.copy(body.matrixWorld).invert()).y;            // how high they are when standing
@@ -82,14 +92,16 @@
       B.hips.position.x = HIPX; B.hips.position.z = 0; B.hips.position.y = Math.min(B.hips.position.y, rest.hips.y + (B.hips.position.y - rest.hips.y) * .4); g.updateMatrixWorld(true); inv.copy(body.matrixWorld).invert();
       // The lower foot is on the ground, but for a hop of a hand's breadth between two strides.
       let low = 9; for (const f of feet) low = Math.min(low, a.setFromMatrixPosition(f.b.matrixWorld).applyMatrix4(inv).y - f.y); if (low > .018 || low < 0) { B.hips.position.y -= low > 0 ? low - .018 : low; B.hips.updateMatrixWorld(true); }
+      if (!rifle) ease(); else {
       // What they carry rides at the height of the chest and points where they aim; the arms go where the hands are.
       gi.copy(g.matrixWorld).invert(); gun.position.y = gunY + (a.setFromMatrixPosition(B.chest.matrixWorld).applyMatrix4(gi).y - chestY) * .8; gun.rotation.y = arms.twist; gun.position.x = gun.position.z = 0; gun.updateMatrix(); rifle.updateMatrix(); mt.multiplyMatrices(gun.matrix, rifle.matrix); gun.updateMatrixWorld(true);
       grip.tick(dt, arms, (s, o) => { o.setFromMatrixPosition(B['up' + s].matrixWorld).applyMatrix4(gi); o.x *= 1.3; o.y -= .24; o.z -= .05; }, mt);
       for (const s of ['R', 'L']) { sh[s].at.setFromMatrixPosition(B['up' + s].matrixWorld).applyMatrix4(gi); sh[s].l = (len['a' + s] + len['b' + s]) * k; } gun.position.add(GRIP.near(grip, sh)); gun.updateMatrixWorld(true);
       for (const s of ['R', 'L']) reach(s, t0.copy(grip[s].p).applyMatrix4(g.matrixWorld).applyMatrix4(inv), s === 'R' ? poleR : poleL);
+      }
       T += dt; if (cape.length) { const w = clamp(sp / 6.6, -.3, 1), beat = Math.sin(T * (3 + 8 * Math.abs(w))) * (.02 + .07 * Math.abs(w)); cape[0].rotation.set(Math.sin(T * 1.3) * .02, 0, -.03 - .42 * w - beat); cape[1].rotation.set(Math.sin(T * 1.7 + 1) * .03, 0, -.02 - .38 * w + beat * 1.4); }
     }
-    g.traverse((o) => { o.frustumCulled = false; if (o.isMesh) { o.castShadow = true; o.receiveShadow = !!o.isSkinnedMesh; } }); g.rotation.order = 'YXZ'; g.userData = { tick, rifle, arms, grip, armour: id }; tick(0, 0); return g;
+    g.traverse((o) => { o.frustumCulled = false; if (o.isMesh) { o.castShadow = true; o.receiveShadow = !!o.isSkinnedMesh; } }); g.rotation.order = 'YXZ'; g.userData = { tick, rifle, arms, grip, armour: id, mine: () => body.parent === turn }; tick(0, 0); return g;
   }
   window.ARMOUR = { trim, has, get, make };
 })();

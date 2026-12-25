@@ -9,8 +9,15 @@
   // A lit plinth for the helmet and a soft contact shadow for the driver.
   const plinth = new X.Group(), pm = new X.MeshStandardMaterial({ color: 0x0c0d10, roughness: .35, metalness: .5 }), gm = new X.MeshStandardMaterial({ color: 0, emissive: 0x5fe9ff, emissiveIntensity: 1.6 });
   { const a = new X.Mesh(new X.CylinderGeometry(.17, .21, .84, 48), pm); a.position.y = .42; a.castShadow = a.receiveShadow = true; plinth.add(a); const b = new X.Mesh(new X.TorusGeometry(.172, .005, 8, 64).rotateX(Math.PI / 2), gm); b.position.y = .842; plinth.add(b); plinth.position.set(HAT.x, 200, HAT.z); stage.add(plinth); }
-  let hel = null, hk = '', rel = null; const W = () => window.SUITS, standing = () => tab !== 'helmet';
+  let hel = null, hk = '', rel = null, real = null, asked = '', bad = ''; const W = () => window.SUITS, standing = () => tab !== 'helmet';
   const drop = (o) => { if (!o) return; if (o.parent) o.parent.remove(o); o.traverse((m) => { if (m.isMesh) m.geometry.dispose(); }); };
+  /** The outfit as it is on foot in Riftfall, in place of the figure and the picture; false while its model is on the way. */
+  function armour(o, id) {
+    const key = o && window.ARMOUR && ARMOUR.has(o) ? [o, id, !!(window.PEOPLE && PEOPLE.on)].join() : '';
+    if (real && (real.userData.key !== key || !real.userData.mine())) { real.parent.remove(real); const h = real.getObjectByName('driver-head'); if (h) h.traverse((m) => { if (m.isMesh) m.geometry.dispose(); }); real = null; }
+    if (!key) { asked = ''; return false; } if (asked !== o) { asked = o; ARMOUR.get(o); }                     // asks once: without a connection the picture stays
+    if (!real) { if (bad === key) return false; try { real = ARMOUR.make(o, id, null); } catch (e) { bad = key; console.warn('armour', e); } if (!real) return false; real.userData.key = key; real.position.copy(AT); stage.add(real); } return true;
+  }
   function pose() {
     const id = pv || me.sel, L = lvl == null ? me.lvl : lvl, q = W() ? W().cur() : null, want = [id, tab, L, me.shell, me.glow, q ? q.id : ''].join();
     if (shown && (shown.id !== id || !shown.real && window.PEOPLE && PEOPLE.on)) { if (shown.id !== id && window.PEOPLE) PEOPLE.rest(shown.id); stage.remove(shown.g); shown = null; }
@@ -18,7 +25,7 @@
     shown.g.position.copy(AT); shown.dress(q);
     // An outfit stands around the driver's own head; the plain body waits behind it until the picture is there.
     const o = q && q.kind === 'outfit' ? q.id : ''; if (rel && (rel.userData.relief !== o || rel.parent !== shown.g)) { rel.parent.remove(rel); rel = null; } if (o && !rel) { rel = W().relief(q, shown); shown.g.add(rel); }
-    const full = !!rel && rel.children.length > 0; for (const p of shown.parts) p.visible = !full;
+    shown.g.visible = !armour(o, id); const full = !!rel && rel.children.length > 0; for (const p of shown.parts) p.visible = !full;
     if (want !== hk) {
       hk = want; drop(hel); hel = D.buildHelmet(D.of(id), L, D.shell, D.glow); gm.emissive.set(D.glow);
       if (standing()) { hel.visible = !o; const w = shown.J.wristL; hel.position.set(w.x - .075, w.y + .045, w.z + .02); hel.rotation.set(.1, .5, 0); shown.g.add(hel); }
@@ -34,7 +41,7 @@
     if (!a) return;
     pose(); t += dt; if (drag) rot += ls - spin; ls = spin; for (const o of glass) o.visible = true;
     const h = tab === 'helmet'; k += ((h ? 1 : 0) - k) * Math.min(1, dt * 6);
-    if (rel) rot = Math.max(-.62, Math.min(.8, rot)); shown.g.rotation.y = -.12 + (h ? 0 : rot) + Math.sin(t * .6) * .025; if (h && hel) { if (!drag) rot += dt * .35; hel.rotation.set(0, rot, 0); }
+    if (rel && !real) rot = Math.max(-.62, Math.min(.8, rot)); if (real) real.userData.tick(Math.min(dt, .05), 0); (real || shown.g).rotation.y = -.12 + (h ? 0 : rot) + Math.sin(t * .6) * .025; if (h && hel) { if (!drag) rot += dt * .35; hel.rotation.set(0, rot, 0); }
     // The panel covers the left of the screen, so the subject sits right of centre.
     const as = innerWidth > innerHeight ? innerWidth / innerHeight : innerHeight / innerWidth, y = shown.y, A = new X.Vector3(AT.x - .25, 200 + y * .60, AT.z + 4.3), B = new X.Vector3(AT.x - .22 * as / 1.8, 200 + y * .425, AT.z), C = new X.Vector3(HAT.x - .08, HAT.y + .10, HAT.z + 1.15), E = new X.Vector3(HAT.x - .08, HAT.y - .02, HAT.z);
     cam.position.lerpVectors(A, C, k); cam.lookAt(B.lerp(E, k)); cam.fov = 32 - k; cam.near = .05; cam.updateProjectionMatrix(); sky.position.copy(cam.position);

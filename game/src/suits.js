@@ -1,5 +1,5 @@
 // What the player's driver wears: the team's own suit, a race suit from the season, or an outfit from the Market. The pictures are
-// sewn onto the drivers' bodies (DRIVERS.dress); an outfit also stands in relief around the driver's own head on the Drivers screen.
+// sewn onto the drivers' bodies (DRIVERS.dress); an outfit also stands in relief around the driver's own head on the Drivers screen, until its model is there (armour.js).
 // Made by tools/suits-cut.py. Exposes window.SUITS.
 (() => {
   if (typeof THREE === 'undefined' || !window.SUITDATA || !window.PICS || !PICS.suits) return;

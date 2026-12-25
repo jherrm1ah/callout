@@ -2,7 +2,7 @@
 // pushed against the real surface, then every finger closes until it touches; the index finger lies along the frame and goes to the
 // trigger to shoot. On blades and hafts both hands are fists that turn round the haft with the arms.
 // A hand's own axes: x from the wrist to the fingers, z out of the palm, y to the thumb's side for the left hand (the other way for the right).
-// Exposes window.GRIP {hand(side, id, o), pair(root, gun, o)}.
+// Exposes window.GRIP {hand(side, id, o), slack(hand), pair(root, gun, o)}.
 (() => {
   if (typeof THREE === 'undefined' || !window.DRIVERS || !DRIVERS.palm) return;
   const X = THREE, V3 = X.Vector3, Q4 = X.Quaternion, PI = Math.PI, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), v = (x, y, z) => new V3(x, y, z), ease = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
@@ -146,5 +146,7 @@
     by.set(0, 0, 0); for (let n = 0; n < 6; n++) for (const s of ['L', 'R']) { t1.subVectors(A[s].at, G[s].p).sub(by); const d = t1.length(), over = d - A[s].l * .985; if (over > 0) by.addScaledVector(t1, over / d); }
     for (const s of ['L', 'R']) { const p = G[s].p.add(by), d = p.distanceTo(A[s].at), l = A[s].l * .995; if (d > l) p.sub(A[s].at).multiplyScalar(l / d).add(A[s].at); G.hands[s].g.position.copy(p); } return by;
   }
-  window.GRIP = { near, cuff, hand, pair, G };
+  /** A hand that holds nothing and hangs at a side: the fingers a little bent, more so to the little one. */
+  function slack(H) { const q = set(), pts = four(); for (let i = 1; i < 5; i++) bend(H.J[i], (2.5 - i) * -.03 * H.s, [.20 + i * .06, .34 + i * .06, .22], q.slice(i * 3, i * 3 + 3), pts); thumb(H.J[0], H.s, THUMB.side, [.25, .3, .3], q.slice(0, 3), pts); H.set(q); return H; }
+  window.GRIP = { near, cuff, hand, slack, pair, G };
 })();
