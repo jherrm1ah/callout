@@ -86,6 +86,7 @@ def outfit(i):
 from multiprocessing import get_context
 with get_context('fork').Pool(4) as pool:
     for i, (wall, n) in enumerate(pool.map(outfit, range(25), 1)): sheet.paste(wall, (i % 5 * T[0], i // 5 * T[1])); size += n
+# The game's own sheet is photographs of the models: run tools/outfits.js after this.
 sheet.save(OUT + '/suits-outfit.webp', 'WEBP', quality=84, method=6)
 def side(outer, inner, mid, O, N):
     v = I(-y0b, [-6.07, -5.2, -3.6, -1.05, .9, 4.15, 7.57], [12, 38, 102, 148, 212, 270, 352]); K = [38, 102, 140, 180, 212, 270, 300, 352]; f = np.clip((xb - inn * (v > 212)) / np.maximum(out1 - inn * (v > 212), .01), 0, 1); f = np.where(v < 102, xb / I(y0b, [3.6, 5.2], [1.75, 1.75]), f); a0 = np.where(v > 212, I(v, K, inner), mid); tu = a0 + (I(v, K, outer) - a0) * f * .96
