@@ -23,6 +23,9 @@
 //   q {d}                        Riftfall: to one's own squad (a mark on the map, a bit of voice)
 //   pass {}                      Riftfall: the leader puts the game away, somebody else has to lead
 //   quiet {}                     Riftfall: nothing heard from the leader; if that is so, the one who asks leads from now on
+//   create {party: 1, v}         Riftfall: a squad of up to four that only its secret code opens (an invite link). kick {id}: its host sends somebody away, who cannot come
+//                                back. start {}: its host takes the squad into the public lobby; from then on the code is worth nothing. go {now: 1}: its host does not want to
+//                                wait for more players. A squad keeps its own four places: nobody else is ever put into them. Whoever was sent away hears kicked {}.
 //   ping {c}                     clock sync
 //   leave {}
 //   resume {id, key, code, round, open}   take your seat back on a new connection
@@ -67,11 +70,12 @@ const racing = (room) => !!(room.race && !room.race.over);
 
 /** Room records. Every change is one atomic update, so any instance can make it. Each raises room.ver. */
 class Rooms {
-  constructor({ store = new MemoryStore(), maxPlayers = 4, startDelayMs = 4000, cityMs = 3500, raceGraceMs = 15000, lobbyGraceMs = 90000, fillMs = 10000, moreMs = 5000, now = () => Date.now(), roll = Math.random } = {}) {
-    Object.assign(this, { store, maxPlayers, startDelayMs, cityMs, raceGraceMs, lobbyGraceMs, fillMs, moreMs, now, roll });
+  constructor({ store = new MemoryStore(), maxPlayers = 4, startDelayMs = 4000, cityMs = 3500, raceGraceMs = 15000, lobbyGraceMs = 90000, partyGraceMs = 600000, fillMs = 10000, moreMs = 5000, now = () => Date.now(), roll = Math.random } = {}) {
+    Object.assign(this, { store, maxPlayers, startDelayMs, cityMs, raceGraceMs, lobbyGraceMs, partyGraceMs, fillMs, moreMs, now, roll });
   }
-  cap(r) { return isRift(r) ? FAIR.RIFT.max : this.maxPlayers; }
-  code() { let c = ''; for (const x of crypto.randomBytes(6)) c += CHARS[x % CHARS.length]; return c; }
+  /** r.party: 1 while a squad waits for its friends, then the ids of the ones who set out together. */
+  cap(r) { return r.party === 1 ? 4 : isRift(r) ? FAIR.RIFT.max - (r.party ? 4 - r.party.filter((id) => r.players.some((x) => x.id === id)).length : 0) : this.maxPlayers; }
+  code(n = 6) { let c = ''; for (const x of crypto.randomBytes(n)) c += CHARS[x % CHARS.length]; return c; }
   key(code) { return 'match:' + code; }
   get(code) { return this.store.get(this.key(code)); }
   /** fn(room, out) changes the room in place. Resolves { room, out }; room is null when it is gone. */
@@ -84,13 +88,13 @@ class Rooms {
     });
     return { room, out: out || {} };
   }
-  seat(p) { return { id: p.id, key: p.key, sid: p.sid, inst: p.inst, name: p.name, car: p.car, av: p.av, rep: p.rep, lv: p.fair ? p.fair.lvl : undefined, at: p.fair ? p.fair.at : undefined, md: p.fair ? p.fair.modes : undefined, up: p.fair && p.fair.up || undefined, off: 0 }; }
-  async create(p, { mode, map, v }, quick) {
+  seat(p) { return { id: p.id, key: p.key, dev: p.dev, sid: p.sid, inst: p.inst, name: p.name, car: p.car, av: p.av, rep: p.rep, lv: p.fair ? p.fair.lvl : undefined, at: p.fair ? p.fair.at : undefined, md: p.fair ? p.fair.modes : undefined, up: p.fair && p.fair.up || undefined, off: 0 }; }
+  async create(p, { mode, map, v, party }, quick) {
     for (let k = 0; k < 8; k++) {
-      const code = this.code(); let taken = false;
+      const code = this.code(party && !quick ? 10 : 6); let taken = false;
       const room = await this.store.upsert(this.key(code), ROOM_TTL, (r) => {
         taken = !!r; if (r) return r;
-        return { code, ver: 1, v: cleanV(v), mode: cleanMode(mode, quick), map: cleanMap(map), players: [this.seat(p)], host: p.id, race: null, round: 0, quick: quick ? { since: this.now(), at: p.fair.at, go: quick && RIFTS.includes(mode) ? this.leaves(1, this.now()) : 0, modes: p.fair.modes, race: cleanMap(quick.map), arena: cleanMap(quick.arena) } : undefined };
+        return { code, ver: 1, v: cleanV(v), mode: party && !quick ? 'riftsquad' : cleanMode(mode, quick), party: party && !quick ? 1 : undefined, map: cleanMap(map), players: [this.seat(p)], host: p.id, race: null, round: 0, quick: quick ? { since: this.now(), at: p.fair.at, go: quick && RIFTS.includes(mode) ? this.leaves(1, this.now()) : 0, modes: p.fair.modes, race: cleanMap(quick.map), arena: cleanMap(quick.arena) } : undefined };
       });
       if (!taken) return room;
     }
@@ -101,13 +105,17 @@ class Rooms {
       this.drop(r, out, (x) => this.expired(r, x));
       if (!r.players.length) return;
       if (r.players.some((x) => x.id === p.id)) return;
+      if (!quick && isRift(r)) {
+        if (r.party !== 1) throw err(409, 'That squad has already left. Ask for a new link.'); if (cleanV(v) < 500) throw err(409, 'That code is for a Riftfall squad. Open the link instead.');
+        if (p.dev && (r.out || []).includes(p.dev)) throw err(403, 'You were removed from that squad.'); if (r.players.length >= 4) throw err(409, 'That squad is full.');
+      }
       sameRoads(r, v); if (quick && (!r.quick || r.round || (r.quick.go && r.quick.go - this.now() < 700))) throw err(409, 'That match has started.');
       if (quick && !this.settleMode(r, p.fair.modes)) throw err(409, 'That match is something else.');
       if (r.players.length >= this.cap(r)) throw err(409, 'That match is full.');
       if (racing(r)) throw err(409, 'That match is racing. Join when the race ends.');
       r.players.push(this.seat(p)); if (r.quick) r.quick.last = this.now(); this.fill(r);
     });
-    if (!room) throw err(404, 'No match with that code. Check it and try again.');
+    if (!room) throw err(404, cleanV(v) >= 500 ? 'That squad is closed. Ask for a new link.' : 'No match with that code. Check it and try again.');
     return room;
   }
   /** Give the seat to a new connection. Null when the seat is gone or the key is wrong. */
@@ -119,7 +127,7 @@ class Rooms {
     });
     return ok ? { room, out } : null;
   }
-  expired(r, x) { return !!x.off && this.now() - x.off > (racing(r) ? this.raceGraceMs : this.lobbyGraceMs); }
+  expired(r, x) { return !!x.off && this.now() - x.off > (racing(r) ? this.raceGraceMs : r.party === 1 ? this.partyGraceMs : this.lobbyGraceMs); }
   drop(r, out, test) {
     out.left = r.players.filter(test).map((x) => x.id);
     if (!out.left.length) return;
@@ -185,11 +193,31 @@ class Rooms {
     if (!room) throw err(403, 'Only the host can start.');
     return room;
   }
+  // ---- a squad of friends in Riftfall ------------------------------------------------------------------
+  /** The host sends somebody away for good. */
+  kick(p, code, id) {
+    return this.change(code, (r, out) => {
+      if (r.host !== p.id || r.party !== 1) throw err(403, 'Only the host can do that.'); const x = r.players.find((q) => q.id === id); if (!x || id === p.id) return;
+      if (x.dev) r.out = [...(r.out || []), x.dev].slice(-20); this.drop(r, out, (q) => q === x);
+    });
+  }
+  /** The squad sets out: from now on this is a public lobby that strangers find, with the friends together in the first four places. */
+  async setOut(p, code, race) {
+    const c = await this.change(code, (r, out) => {
+      if (r.host !== p.id || r.party !== 1) throw err(403, 'Only the host can start.'); r.players = r.players.filter((x) => !x.off || x.id === p.id); r.party = r.players.map((x) => x.id); const now = this.now();
+      r.quick = { since: now, at: 1, go: this.leaves(r.players.length, now), modes: ['riftsquad'], race: cleanMap(race), arena: 0 }; out.ok = true;
+    });
+    if (c.room) await this.waiting(c.room.v, c.room); return c;
+  }
+  /** The host of a squad would rather not wait for more players. Everybody still gets the time to build the island. */
+  hurry(p, code) { return this.change(code, (r, out) => { const q = r.quick; if (!q || r.round || q.fast || !Array.isArray(r.party) || r.host !== p.id) return; q.fast = true; q.go = Math.min(q.go, Math.max(this.now() + 3000, q.since + 12000)); out.ok = true; }); }
+  /** Who sits where in a match of Riftfall. A place a squad of friends left open stays empty: the games put a rival of their own there. */
+  places(r) { const mates = Array.isArray(r.party) ? r.players.filter((x) => r.party.includes(x.id)) : []; if (!mates.length) return r.players; return [...mates, ...Array(4 - mates.length).fill(null), ...r.players.filter((x) => !mates.includes(x))]; }
   // ---- strangers -------------------------------------------------------------------------------------
   /** A public match counts down once two are in it, waits a little more for each one who still comes, and stops when all but one have left. */
   leaves(n, since, last) { return FAIR.leaves(n, since, last || since); }
   fill(r) {
-    const q = r.quick; if (!q || r.round) return; if (isRift(r)) { q.go = this.leaves(r.players.length, q.since, q.last); return; } if (r.players.length === 1) q.modes = r.players[0].md || [r.mode]; const n = r.players.length, now = this.now(); q.at = r.players.reduce((a, x) => a + (x.at || 1), 0) / n;
+    const q = r.quick; if (!q || r.round || q.fast) return; if (isRift(r)) { q.go = this.leaves(r.players.length, q.since, q.last); return; } if (r.players.length === 1) q.modes = r.players[0].md || [r.mode]; const n = r.players.length, now = this.now(); q.at = r.players.reduce((a, x) => a + (x.at || 1), 0) / n;
     if (n < 2) q.go = 0; else if (n >= this.maxPlayers) q.go = Math.min(q.go || Infinity, now + this.moreMs); else q.go = Math.max(q.go, now + (q.go ? this.moreMs : this.fillMs));
   }
   /** Somebody new wants to play one of `want`: false when that is not what this match can be. The first one to join decides it, by lot among what both like. */
@@ -224,7 +252,7 @@ class Rooms {
       const q = r.quick; if (!q || r.round || !q.go || this.now() < q.go - 400) return; const here = r.players.filter((x) => !x.off);
       if (here.length < 2 && !(here.length && isRift(r))) { if (here.length) { out.left = r.players.filter((x) => x.off).map((x) => x.id); r.players = here; r.host = here[0].id; this.fill(r); out.ok = true; } return; }
       r.players = here; if (!here.some((x) => x.id === r.host)) r.host = here[0].id; r.round = 1; r.race = { at: this.now() + this.startDelayMs, times: {}, over: false }; out.on = true;
-      if (isRift(r)) Object.assign(r.race, { seats: here.map((x) => x.id), cars: here.map((x) => x.av ? [x.name, x.car, x.av] : [x.name, x.car]), seed: Math.floor(this.roll() * 1e9), way: this.roll() });      // everybody builds the same match from these
+      if (isRift(r)) Object.assign(r.race, { seats: this.places(r).map((x) => x && x.id), cars: this.places(r).map((x) => !x ? null : x.av ? [x.name, x.car, x.av] : [x.name, x.car]), seed: Math.floor(this.roll() * 1e9), way: this.roll() });      // everybody builds the same match from these
     });
   }
   /** Who runs in the next chase: the one whose turn it is, or the host. */
@@ -250,7 +278,7 @@ class Rooms {
     return { round: r.round, mode: r.mode, order };
   }
   view(r) {
-    return { code: r.code, v: r.v || 1, mode: r.mode, map: r.map, host: r.host, round: r.round, racing: racing(r), near: !!r.near, runner: r.mode === 'chase' ? this.runner(r) : undefined, quick: r.quick ? { go: r.quick.go, since: r.quick.since, modes: r.quick.modes } : undefined,
+    return { code: r.code, v: r.v || 1, mode: r.mode, map: r.map, host: r.host, round: r.round, racing: racing(r), party: r.party === 1 ? true : r.party, near: !!r.near, runner: r.mode === 'chase' ? this.runner(r) : undefined, quick: r.quick ? { go: r.quick.go, since: r.quick.since, modes: r.quick.modes } : undefined,
       players: r.players.map((x) => ({ id: x.id, name: x.name, car: x.car, av: x.av, rep: x.rep, lv: x.lv, up: x.up, off: x.off ? true : undefined })) };
   }
 }
@@ -258,7 +286,7 @@ class Rooms {
 const BEAT = 5000;            // how often an instance looks after the rooms it has players in
 const SILENT = 20000;         // no word from another instance's player for this long: their instance is gone
 
-function attachMatches(server, { store = new MemoryStore(), log = console, metrics, rooms = new Rooms({ store }), maxCreatePerMin = 6, maxCreatePerHour = 5000, maxFindPerMin = 240, maxSocketMs = 0 } = {}) {
+function attachMatches(server, { store = new MemoryStore(), log = console, metrics, rooms = new Rooms({ store }), maxCreatePerMin = 6, maxCreatePerHour = 5000, maxFindPerMin = 240, maxJoinPerMin = 120, maxSocketMs = 0 } = {}) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
   const inst = crypto.randomBytes(6).toString('hex');
   const hubs = new Map();     // code -> { room, conns: Map(player id -> session), heard: Map(player id -> time) }
@@ -285,7 +313,7 @@ function attachMatches(server, { store = new MemoryStore(), log = console, metri
   const raw = (ws, s) => { if (ws.readyState === ws.OPEN) ws.send(s); };
   /** b: { i: instance, x: skip this player, ms: messages, room: the record after the change, hb: ids alive } */
   function deliver(h, b) {
-    const now = Date.now(); if (b.only) { const s = JSON.stringify(b.ms[0]); for (const id of b.only) { const c = h.conns.get(id); if (c) raw(c.ws, s); } return; }
+    const now = Date.now(); if (b.only) { const s = JSON.stringify(b.ms[0]), away = b.ms[0].t === 'kicked'; for (const id of b.only) { const c = h.conns.get(id); if (!c) continue; raw(c.ws, s); if (away) { h.conns.delete(id); c.hub = null; release(h); } } return; }
     if (b.hb) { for (const id of b.hb) h.heard.set(id, now); return; }
     let ms = b.ms || [];
     if (b.room) {
@@ -362,7 +390,7 @@ function attachMatches(server, { store = new MemoryStore(), log = console, metri
       const h = p.hub;
       switch (m.t) {
         case 'hello': {
-          p.name = cleanName(m.name); p.car = cleanCar(m.car); p.av = AV.clean(m.av); if (m.rep != null) p.rep = cleanRep(m.rep); send({ t: 'hello', id: p.id, key: p.key });
+          p.name = cleanName(m.name); p.car = cleanCar(m.car); p.av = AV.clean(m.av); if (typeof m.dev === 'string') p.dev = m.dev.replace(/[^\w]/g, '').slice(0, 24); if (m.rep != null) p.rep = cleanRep(m.rep); send({ t: 'hello', id: p.id, key: p.key });
           if (h) await announce(h, await rooms.edit(h.code, p, { name: 1, car: 1 }));
           break;
         }
@@ -376,6 +404,7 @@ function attachMatches(server, { store = new MemoryStore(), log = console, metri
         }
         case 'join': {
           const code = cleanCode(m.code); if (h && h.code === code) { send(roomMsg(h.room)); break; }
+          if (await store.incr('rl:join:' + ip, 60) > maxJoinPerMin) throw err(429, 'Too many tries. Wait a minute.');
           if (!code) throw err(404, 'No match with that code. Check it and try again.'); p.fair = null;
           const n = await hubFor(code);                  // listen first, so nothing said after we join is missed
           try {
@@ -395,7 +424,7 @@ function attachMatches(server, { store = new MemoryStore(), log = console, metri
           metrics && metrics.inc(room.players.length > 1 ? 'match_quick_met' : 'match_quick_waiting', { mode: room.mode });
           await tell(n, [roomMsg(seen)], { room: seen }); break;
         }
-        case 'go': { if (!h) break; const c = await rooms.go(h.code); if (c.out.on) { metrics && metrics.inc('match_races', { mode: c.room.mode, players: c.room.players.length }); await tell(h, [startMsg(c.room)], { room: c.room }); } else if (c.out.ok) await announce(h, c); break; }
+        case 'go': { if (!h) break; if (m.now) { const c = await rooms.hurry(p, h.code); if (c.out.ok) await announce(h, c); break; } const c = await rooms.go(h.code); if (c.out.on) { metrics && metrics.inc('match_races', { mode: c.room.mode, players: c.room.players.length }); await tell(h, [startMsg(c.room)], { room: c.room }); } else if (c.out.ok) await announce(h, c); break; }
         case 'resume': {
           const code = cleanCode(m.code), no = () => send({ t: 'resumed', ok: false });
           if (h || !code || !/^[0-9a-f]{8}$/.test(m.id) || typeof m.key !== 'string') { no(); break; }
@@ -417,6 +446,7 @@ function attachMatches(server, { store = new MemoryStore(), log = console, metri
         case 'car': if (h) { p.car = cleanCar(m.car); await announce(h, await rooms.edit(h.code, p, { car: 1 })); } break;
         case 'start': {
           if (!h) throw err(403, 'Only the host can start.');
+          if (h.room && h.room.party) { await announce(h, await rooms.setOut(p, h.code, m.map)); break; }
           const room = await rooms.start(p, h.code);
           metrics && metrics.inc('match_races', { mode: room.mode, players: room.players.length });
           await tell(h, [startMsg(room)], { room }); break;
@@ -428,6 +458,7 @@ function attachMatches(server, { store = new MemoryStore(), log = console, metri
           if (c.room && c.out.result) await tell(h, [...(c.room.mode === 'chase' ? [roomMsg(c.room)] : []), { t: 'result', result: c.out.result }], { room: c.room });      // a chase: also who runs next
           break;
         }
+        case 'kick': if (h) { const id = String(m.id || ''), c = await rooms.kick(p, h.code, id); if (!(c.out.left || []).includes(id)) break; await tell(h, [{ t: 'kicked' }], { only: [id] }); await announce(h, c); } break;
         case 'near': if (h) { const c = await rooms.setNear(p, h.code, ip, !!m.on); if (c.out.ok) await announce(h, c); } break;
         case 'nearby': send({ t: 'nearby', list: await rooms.nearby(ip) }); break;
         case 'pass': if (h && h.room && h.room.host === p.id) { const c = await rooms.handOver(h.code, p.id); if (c.out.ok) await announce(h, c); } break;
@@ -453,7 +484,7 @@ function attachMatches(server, { store = new MemoryStore(), log = console, metri
       if (m.t === 'e') { if (r && racing(r) && m.d && typeof m.d === 'object') tell(h, [{ t: 'e', id: p.id, d: m.d }], { except: p.id }); return; }
       if (m.t === 'r' || m.t === 'q') {                                // Riftfall
         const T = r && r.race && r.race.seats; if (!T || !m.d || typeof m.d !== 'object') return; const i = T.indexOf(p.id); if (i < 0) return;
-        if (m.t === 'q') { if (r.mode !== 'riftsquad') return; const k = i >> 2, only = T.filter((id, j) => id !== p.id && j >> 2 === k); if (only.length) tell(h, [{ t: 'q', id: p.id, d: m.d }], { only }); return; }
+        if (m.t === 'q') { if (r.mode !== 'riftsquad') return; const k = i >> 2, only = T.filter((id, j) => id && id !== p.id && j >> 2 === k); if (only.length) tell(h, [{ t: 'q', id: p.id, d: m.d }], { only }); return; }
         if (r.host === p.id) { h.said = [p.id, now]; tell(h, [{ t: 'r', id: p.id, d: m.d, lead: 1 }], { except: p.id, said: p.id }); } else tell(h, [{ t: 'r', id: p.id, d: m.d }], { only: [r.host] }); return;
       }
       // Everything else changes the room: one at a time, in the order it was sent.

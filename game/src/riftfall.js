@@ -18,18 +18,27 @@
 
   // ------------------------------------------------------------------ the lobby
   const ME = () => ({ n: CN[curCar] || curCar, K: SM.CARS[curCar] || SM.CARS.vanta });
-  function open() { if (G || window.MODES && MODES.busy()) return; H.lobby({ squad, ranked, car: ME(), rank: RK, start: join, alone: () => { if (job) { job.alone = true; if (LN) LN.now(); } }, rate(v) { ranked = v; save('apex-rift-rank', v ? '1' : '0'); open(); }, close: shut, pick(k) { squad = k; save('apex-rift-mode', k); open(); } }); if (WD.ready) H.state({ chart: MP.chart() }); else MP.prepare().then(() => H.state({ chart: MP.chart() })); }
-  function shut() { if (job) job.stop = true; job = null; if (LN) LN.leave(); if (LN) LN.now(); if (!G) { MP.staged = null; } H.lobby(null); }
+  function open() { if (G || window.MODES && MODES.busy()) return; H.lobby({ invite: LN ? () => gather() : null, squad, ranked, car: ME(), rank: RK, start: join, alone: () => { if (job) { if (job.mates) { LN.hurry(); H.state({ hurried: true }); return; } job.alone = true; if (LN) LN.now(); } }, rate(v) { ranked = v; save('apex-rift-rank', v ? '1' : '0'); open(); }, close: shut, pick(k) { squad = k; save('apex-rift-mode', k); open(); } }); if (WD.ready) H.state({ chart: MP.chart() }); else MP.prepare().then(() => H.state({ chart: MP.chart() })); }
+  /** Friends in one squad: a new one with a link to send, or, with a code, into somebody else's. */
+  function gather(code) {
+    if (job || G) return; if (squad !== 4 || !H.up) { const was = squad; squad = 4; open(); if (!H.up) { squad = was; return false; } }
+    const me = privateMatch.state; H.state({ party: { wait: code ? 'Joining the squad' : 'Making your link' }, text2: '' });
+    const on = (r) => { if (r.quick) { H.state({ party: null }); return join(Array.isArray(r.party) && r.party.length > 1 ? { host: r.host === me.id } : null); }
+      H.state({ party: { link: `${privateMatch.site}?squad=${r.code}`, host: r.host === me.id, boss: (r.players.find((p) => p.id === r.host) || {}).name || '', list: r.players.map((p) => ({ id: p.id, name: p.name, av: window.AVATAR ? AVATAR.who(p.name, p.av) : '', me: p.id === me.id, host: p.id === r.host, off: !!p.off })), start: () => LN.begin(), kick: (id) => LN.kick(id) } }); };
+    LN.party(code || '', on, (why) => { H.state({ party: null, text2: why }); }); return true;
+  }
+  function shut() { if (LN) LN.leaveParty(); if (job) job.stop = true; job = null; if (LN) LN.leave(); if (LN) LN.now(); if (!G) { MP.staged = null; } H.lobby(null); }
   const idOf = (b, n) => (b.look && b.look.car) || b.car || (window.CALLOUT_RIVALS && CALLOUT_RIVALS.who(n).car) || 'concept';
   /** Everybody in this match: the real players first, in the order the server gave them, and AI rivals in every other place. cars: [[name, car, avatar], ...], me: which of them this is. */
   function field(seed, cars, me) {
-    const D = WD.dice(seed), L = RIVALS.slice(); for (let i = L.length - 1; i > 0; i--) { const j = D() * (i + 1) | 0; [L[i], L[j]] = [L[j], L[i]]; }
-    return Array.from({ length: MANY }, (_, i) => { const real = i < cars.length, [name, car, av] = real ? cars[i] : L[i - cars.length]; return { id: i, av: window.AVATAR ? i === me ? AVATAR.mine() : AVATAR.who(name, av) : '', name: i === me ? 'YOU' : String(name || 'RIFTBORN').slice(0, 12), car: SM.CARS[car] ? car : 'vanta', team: Math.floor(i / squad), human: real }; });
+    const D = WD.dice(seed), L = RIVALS.slice(); for (let i = L.length - 1; i > 0; i--) { const j = D() * (i + 1) | 0; [L[i], L[j]] = [L[j], L[i]]; } let bot = 0;
+    return Array.from({ length: MANY }, (_, i) => { const real = !!cars[i], [name, car, av] = real ? cars[i] : L[bot++]; return { id: i, av: window.AVATAR ? i === me ? AVATAR.mine() : AVATAR.who(name, av) : '', name: i === me ? 'YOU' : String(name || 'RIFTBORN').slice(0, 12), car: SM.CARS[car] ? car : 'vanta', team: Math.floor(i / squad), human: real }; });
   }
   const WHY = { offline: 'Can’t reach the server, so you’re up against bots', old: 'Your game needs an update to play online. This one is against bots' };
-  async function join() {
-    if (job || G) return; const J = job = { stop: false, alone: false }, D = Math.random, tell = (o) => { if (job === J) H.state(o); }, wait = (ms) => new Promise((ok) => setTimeout(ok, ms)), next = () => new Promise((ok) => requestAnimationFrame(ok));
-    try { audio(); } catch (e) {} GU.ready(); let k = 0; const P = (v) => { k = Math.max(k, v); tell({ k }); }; tell({ busy: true, text: 'Finding players', k: 0, real: 1, text2: '', waiting: true });
+  /** mates: this is a squad of friends that set out together, and whether this player leads it. */
+  async function join(mates) {
+    if (job || G) return; if (mates && mates.host == null) mates = null; const J = job = { stop: false, alone: false, mates }, D = Math.random, tell = (o) => { if (job === J) H.state(o); }, wait = (ms) => new Promise((ok) => setTimeout(ok, ms)), next = () => new Promise((ok) => requestAnimationFrame(ok));
+    try { audio(); } catch (e) {} GU.ready(); let k = 0; const P = (v) => { k = Math.max(k, v); tell({ k }); }; tell({ busy: true, text: 'Finding players', k: 0, real: 1, text2: '', waiting: true, hurried: false, mate: !!mates && !mates.host });
     // Looking for real players and getting the island ready happen at the same time.
     const on = (r, left) => { const n = r ? r.players.length : 1; tell({ real: n, text: r && r.quick && r.quick.go ? left ? `Match starts in ${left}` : 'Starting' : 'Finding players', list: r ? r.players.map((p) => ({ name: p.name, av: window.AVATAR ? AVATAR.who(p.name, p.av) : '', human: true, me: p.id === privateMatch.state.id })) : null }); };
     const got = LN ? LN.find(squad === 4 ? 'riftsquad' : 'riftfall', on) : Promise.resolve(null), out = () => { if (LN) LN.leave(); };
@@ -38,8 +47,8 @@
     await new Promise((ok) => GRANDPRIX.field((v) => { P(.4 + .22 * v); }, ok)); if (J.stop) return;
     const world = WD.world, g = new X.Group(), it = MP.build(g); for (;;) { const t = performance.now() + 14; let r; do { r = it.next(); } while (!r.done && performance.now() < t); if (r.done) break; P(.62 + .33 * (r.value || 0)); await next(); if (J.stop) return; }
     if (suit || iron) { await Promise.race([Promise.all([suit, iron]), wait(6000)]); if (J.stop) return; }
-    MP.staged = g; const ship = window.RIFTCARRIER.make(), stop = () => { ship.dispose(); out(); }; P(1); let m = await got; if (J.stop) return stop(); if (m && m.seats.length < 2) { out(); m = null; J.alone = true; }
-    const seed = m ? m.seed : (D() * 1e9) | 0, way = m ? m.way : D(), route = way * world.routes.length | 0, id = m ? m.seats.indexOf(privateMatch.state.id) : 0, list = field(seed, m ? m.cars : [['YOU', curCar]], id), n = m ? m.seats.length : 1; if (id < 0) return stop();
+    MP.staged = g; const ship = window.RIFTCARRIER.make(), stop = () => { ship.dispose(); out(); }; P(1); let m = await got; if (J.stop) return stop(); const many = m ? m.seats.filter(Boolean).length : 1; if (m && many < 2) { out(); m = null; J.alone = true; }
+    const seed = m ? m.seed : (D() * 1e9) | 0, way = m ? m.way : D(), route = way * world.routes.length | 0, id = m ? m.seats.indexOf(privateMatch.state.id) : 0, list = field(seed, m ? m.cars : [['YOU', curCar]], id), n = many; if (id < 0) return stop();
     const hard = m || !window.LEVEL ? { harm: 1, think: 1 } : Object.assign({}, LEVEL.hard()); if (!m && ranked) { const t = SM.tier(RK.pts).i; hard.harm *= 1 + .06 * t; hard.think *= 1 - .05 * t; } const sim = SM.create({ seed, squad, route, cars: list, hard, world });
     list.forEach((c, i) => { sim.cars[i].av = c.av; });
     tell({ sim, route: world.routes[route], waiting: false, real: n, list: list.map((c, i) => ({ name: c.name, av: c.av, human: c.human, me: i === id, al: squad > 1 && c.team === list[id].team })), text2: !m && LN && LN.why ? WHY[LN.why] || '' : 'The white line is the carrier’s route' });
@@ -579,5 +588,8 @@
   window.RIFTFALL = { body: { make: makeFootDriver, stance }, open, leave, get on() { return !!G; }, get state() { return G; }, rank: RK, press, watch, get job() { return job; }, get menu() { return menu(); }, get words() { return words(); }, ping, field };
   // Everything that leaves the arena alone leaves this alone too.
   window.arena = new Proxy(AR, { get: (t, k) => k === 'on' ? t.on || !!G : k === 'leave' ? G ? leave : t.leave : t[k], set: (t, k, q) => { t[k] = q; return true; } });
+  // Opened from a friend's link: straight into their squad.
+  const code = (new URLSearchParams(location.search).get('squad') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+  if (code && LN) { history.replaceState(null, '', location.pathname + location.hash); const go = () => { if (document.getElementById('ld') || !$('go') || $('go').disabled || !gather(code)) setTimeout(go, 400); }; go(); }
   MODES.groups.Action.unshift('Riftfall'); MODES.extra.push(() => ['Riftfall', '100-car battle royale. Drop in, loot up and be the last one driving.', '100 CARS  |  SOLO OR SQUAD  |  RANKED', open]);
 })();
