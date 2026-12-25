@@ -66,11 +66,12 @@ sm = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((np.asarray(x, floa
 uvP = lambda x, r: np.stack([(np.clip(x, 90, 290) - 88) * 2.5 / A, np.clip(r, 2, 380) * 2.65 / A], -1)
 uvS = lambda x, r: np.stack([(522 + (np.clip(x, 112, 268) - 112) / 156 * 496) / A, (4 + (np.clip(r, 144, 290) - 144) / 146 * 490) / A], -1)
 
-def make(i):
+def make(i, body=False):
+    """body: only the rings, without the relief of the picture, for a suit that is modelled by hand (tools/sunking.py)."""
     name, o = D[i]; C, a = photo(i); M = Mesh(); cape = 'cape' in o; lum = C @ [.3, .59, .11] / 255
     dep = os.path.join(OUT, 'depth-%02d.npy' % i); H = lum - gaussian_filter(lum, 7); H = gaussian_filter(H, .8) / (H.std() * 3 + 1e-6)
     if os.path.exists(dep): Z = np.load(dep); Z = Z - gaussian_filter(Z, 14); H = H * .45 + .75 * Z / (Z[a].std() * 2.5)
-    H = np.clip(H, -1, 1); high = lambda x, r: cv2.remap(H.astype(np.float32), np.asarray(x, np.float32), np.asarray(r, np.float32), cv2.INTER_LINEAR)
+    H = np.clip(H, -1, 1) * (not body); high = lambda x, r: cv2.remap(H.astype(np.float32), np.asarray(x, np.float32), np.asarray(r, np.float32), cv2.INTER_LINEAR)
     def reach(row, x0, way, lim, soft):
         """From x0 along a row to the edge of the picture; lim is where the edge should be, give or take soft."""
         lo, hi = (lim - soft, lim + soft); x = int(round(x0)); r = int(np.clip(round(row), 0, 383))
@@ -99,7 +100,7 @@ def make(i):
         edge = [rows, L, Rr, mid]
     # ---- the collar
     if not o.get('hood'):
-        t = o.get('tall'); v = np.linspace(0, 1, 7); w = I(v, [0, .3, 1], [.050, .049, .053]) * (1 + (.42 * v ** 2 if t else 0)); yy = .338 + v * (.092 if t else .046); P = np.zeros((7, K, 3)); drop = (.062 if t else .007) * np.clip(s_, 0, 1) ** 2 * v[:, None]
+        t = o.get('tall'); v = np.linspace(0, 1, 7); w = I(v, [0, .3, 1], [.050, .049, .053]) * (1 + (.42 * v ** 2 if t else 0)); yy = .338 + v * (.092 if t else .046); P = np.zeros((7, K, 3)); drop = (.066 if t else .007) * (sm(-.10, .75, s_) if t else np.clip(s_, 0, 1) ** 2) * v[:, None]      # a tall one opens in front of the cheeks
         P[..., 0] = .084 + sx * w[:, None] * np.where(s_ > 0, 1.42, 1.02); P[..., 1] = yy[:, None] - drop + (.012 * v[:, None] * np.clip(-s_, 0, 1)); P[..., 2] = cx * w[:, None] * .98; k = np.abs(((ph / pi * 3) % 2) - 1); X = 199 + k[None] * 13; X = np.broadcast_to(X, (7, K)); Y = np.broadcast_to((38 - v * 17)[:, None], (7, K))
         if t: X = np.broadcast_to(210 + k[None] * 14, (7, K)); Y = np.broadcast_to((34 - v * 20)[:, None], (7, K))
         J, W = skin(7, K, [(3, .75), (4, .25)]); M.grid(P, uvP(X, Y), J, W)
@@ -236,6 +237,7 @@ def make(i):
                 cen = P[row, k]; no = np.cross(P[row + 2, k] - P[row - 2, k], P[row, k + 1 if k > 0 else k - 1] - P[row, k]); no /= np.linalg.norm(no); no = no if no[0] > 0 else -no; e2 = np.array([0, 1., 0]) - no * no[1]; e2 /= np.linalg.norm(e2); e1 = np.cross(e2, no); t = np.linspace(0, 2 * pi, 25); rr_ = np.array([1., 1.04, .92, .72, .46, .20, .01])[:, None]; hh_ = np.array([-.004, .0035, .0068, .0062, .0085, .0098, .0100])[:, None]; pet = 1 + .13 * np.cos(4 * t)[None]
                 Q_ = cen + (np.cos(t) * rr_ * pet)[..., None] * e1 * rad + (np.sin(t) * rr_ * pet)[..., None] * e2 * rad * 1.1 + hh_[..., None] * no; U = np.stack([uv_[0] + np.cos(t) * rr_ * 26, uv_[1] - np.sin(t) * rr_ * (22 if row == 7 else 19)], -1); _, ix = tree.query(cen, k=12); J, W = skin(7, 25, [(3, 1.)]); M.grid(Q_, art(U), J, W)
 
+    if body: return M
     # ---- the picture: body, skirt with its hem cut out, cape
     T = np.zeros((A, A, 4), np.float32); T[..., 3] = 255
     def lift(src, gx, gy): return cv2.remap(src.astype(np.float32), gx.astype(np.float32), gy.astype(np.float32), cv2.INTER_LANCZOS4 if src.ndim > 2 else cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
@@ -268,4 +270,6 @@ def make(i):
     fn = np.cross(p[f[:, 1]] - p[f[:, 0]], p[f[:, 2]] - p[f[:, 0]]); key = np.unique(np.round(p, 5), axis=0, return_inverse=True)[1].reshape(-1); nn = np.zeros((key.max() + 1, 3)); [np.add.at(nn, key[f[:, k]], fn) for k in range(3)]; nn = nn[key]; nn /= np.maximum(np.linalg.norm(nn, axis=1), 1e-9)[:, None]
     for k, v, t in [('p', p, np.float32), ('n', nn, np.float32), ('u', uv, np.float32), ('j', j, np.uint8), ('w', w, np.float32), ('f', f, np.uint16)]: v.astype(t).tofile(f'{OUT}/{name}.{k}')
     json.dump({'name': name, 'cape': cape, 'metal': o.get('metal', .15), 'rough': o.get('rough', .75), 'glow': o.get('glow', .1)}, open(f'{OUT}/{name}.json', 'w')); print(name, len(p), len(f), flush=True)
-for i in ([int(v) for v in sys.argv[2:]] or sorted(D)): make(i)
+if __name__ == '__main__':
+    for i in ([int(v) for v in sys.argv[2:]] or sorted(D)): make(i)
+    if not sys.argv[2:] or '5' in sys.argv[2:]: import subprocess; subprocess.run([sys.executable, os.path.join(HERE, 'sunking.py'), OUT], check=True)      # the Sun King is modelled by hand
