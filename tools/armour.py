@@ -272,4 +272,6 @@ def make(i, body=False):
     json.dump({'name': name, 'cape': cape, 'metal': o.get('metal', .15), 'rough': o.get('rough', .75), 'glow': o.get('glow', .1)}, open(f'{OUT}/{name}.json', 'w')); print(name, len(p), len(f), flush=True)
 if __name__ == '__main__':
     for i in ([int(v) for v in sys.argv[2:]] or sorted(D)): make(i)
-    if not sys.argv[2:] or '5' in sys.argv[2:]: import subprocess; subprocess.run([sys.executable, os.path.join(HERE, 'sunking.py'), OUT], check=True)      # the Sun King is modelled by hand
+    import subprocess                                                              # these are cut out of their drawings by hand
+    for n, own in (('5', 'sunking.py'), ('7', 'reaper.py')):
+        if not sys.argv[2:] or n in sys.argv[2:]: subprocess.run([sys.executable, os.path.join(HERE, own), OUT], check=True)
