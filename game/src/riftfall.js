@@ -151,7 +151,7 @@
     if (fire && c.ammo < w.use) { if (G.t - G.at > .6) { G.at = G.t; GU.own('empty', .7); H.msg('OUT OF AMMO', 'Open a crate with a car', '#ff7a6a', 1200); } return; }
     if (!fire || G.handCd > 0) { if (fire) arms.hot = Math.max(arms.hot, .3); return; } if (!(G.sim.spend(G.id, w.use))) return; G.handCd = w.cd; arms.fire();
     ud.rifle.updateWorldMatrix(true, false); muz.fromArray(ud.rifle.userData.hold.muz).applyMatrix4(ud.rifle.matrixWorld); let vy = 0, a = h + G.aimYaw; if (o) { a = Math.atan2(o.x - muz.x, o.z - muz.z); if (Math.abs(ang(a - h)) > 1.6) a = h; else { const p = GU.lead(muz.x, muz.z, o.x, o.z, Math.sin(o.h) * o.v, Math.cos(o.h) * o.v, SPEED * w.speed); a = Math.atan2(p[0] - muz.x, p[1] - muz.z); vy = Math.atan2(o.y + .8 - muz.y, Math.max(2, d - 1)); } }
-    HR.arm = w; HR.yaw = 0; HR.pitch = vy; G.sys.shoot(HR, { x: muz.x, y: muz.y, z: muz.z, h: a }, c, { speed: SPEED, spread: .004 + Math.min(.012, Math.abs(v) * .0015), at: o, far: 1 }); GU.own(w.snd, w.cd > .5 ? .5 : .36, w.id === 'wasp' ? 1.35 : w.id === 'longwatch' ? 1.25 : 1.1); if (w.id === 'gatekeeper') setTimeout(() => GU.own('clamp', .35, 1.5), 330); shake = Math.max(shake, w.cd > .5 ? .10 : .025);
+    HR.arm = w; HR.yaw = 0; HR.pitch = vy; G.sys.shoot(HR, { x: muz.x, y: muz.y, z: muz.z, h: a }, c, { speed: SPEED, spread: .004 + Math.min(.012, Math.abs(v) * .0015), at: o, far: 1 }); GU.own(w.snd, w.cd > .5 ? .5 : .36, w.pitch || 1.1); if (w.pump) setTimeout(() => GU.own('clamp', .35, 1.5), 330); shake = Math.max(shake, w.cd > .5 ? .10 : .025);
   }
   /** A shot of ours on its way: whom does it meet, and what is in between. */
   function meets(b, x0, z0, x1, z1) {

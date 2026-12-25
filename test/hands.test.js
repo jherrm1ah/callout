@@ -11,5 +11,6 @@ test('money buys another feel, not a stronger gun, and no gun on foot beats the 
 });
 test('saved things are cleaned', () => {
   assert.deepEqual(H.clean(null), { got: ['sentry'], on: 'sentry' }); assert.deepEqual(H.clean({ got: ['redvow', 'redvow', 'nuke', 4], on: 'redvow' }), { got: ['sentry', 'redvow'], on: 'redvow' });
+  for (const [v, w] of [[3, { slugger: 3 }], [0, undefined], [9, undefined], ['3', undefined]]) assert.deepEqual(H.clean({ got: ['slugger'], on: 'slugger', tint: { slugger: v, nuke: 1 } }).tint, w);
   assert.equal(H.clean({ got: [], on: 'redvow' }).on, 'sentry'); assert.equal(H.of('nuke').id, 'sentry');
 });
