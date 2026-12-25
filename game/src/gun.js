@@ -84,7 +84,7 @@
     const r = { g, all, up: 1, head, bars, fl, y: y - .01, z, yaw: 0, pitch: 0, spin: 0, kick: 0, ft: 0, lock: null, lost: 0, cd: 0, arm: w, muz: M.muz, mx: M.mx || 0, turns: !!M.spin, side: 0, heat: 0, on: 0 };
     if (M.lit) { const m = new X.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), l = new X.Mesh(M.lit, m); l.userData.live = 1; r.lit = m; g.userData.own.push(m); head.add(l); }
     if (w.kind === 'beam') { r.ray = new X.Group(); r.ray.position.set(0, UP, M.muz); r.ray.visible = false; for (const [q, c, o] of [[.022, 0xffffff, 1], [.06, 0xff3020, .75], [.17, 0xff1a10, .2]]) { const m = new X.MeshBasicMaterial({ color: c, opacity: o, transparent: true, blending: X.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false }), t = new X.Mesh(tube(), m); t.scale.set(q, q, 1); t.frustumCulled = false; t.userData.live = 1; g.userData.own.push(m); r.ray.add(t); } head.add(r.ray); }
-    if (window.PARTS && typeof car !== 'undefined' && root === car) PARTS.roof(r, w.id, M.head); voice(w); dress(root); return r;
+    if (window.PARTS && typeof car !== 'undefined' && root === car) { PARTS.roof(r, w.id, M.head); if (window.GUNWORK) { const mt = K.mat.clone(); g.userData.own.push(mt); g.traverse((q) => { if (q.isMesh && q.material === K.mat) q.material = mt; }); GUNWORK.finish(all, { s: 2.6, key: 'roof ' + w.id + JSON.stringify(PARTS.all(w.id)) }); } } voice(w); dress(root); return r;
   }
   let tubeG = null; const tube = () => tubeG || (tubeG = new X.CylinderGeometry(1, 1, 1, 8, 1, true).rotateX(PI / 2).translate(0, 0, .5));
   /** Turns the turret toward `yaw` (relative to the car) and keeps the moving parts moving. */
@@ -136,10 +136,12 @@
         if (w.kind === 'flame') { const e = .75 + Math.random() * .4; for (let i = 0; i < 2; i++) puff('fire', b.x + ux * i * .5, b.y, b.z + uz * i * .5, avx + ux * sp * e + Math.random() - .5, uy * sp * e + .5 + Math.random(), avz + uz * sp * e + Math.random() - .5, .22, 1.9 + Math.random() * .9, run * (.8 + Math.random() * .3)); }
         if (B.length >= NB) B.shift(); B.push(b);
       }
-      if (w.brass) { if (C.length >= NC) C.shift();                                                                                          // the brass goes out to the right
+      if (w.brass && !o.later) { if (C.length >= NC) C.shift();                                                                                          // the brass goes out to the right
         C.push({ x: bx, y: base + .05, z: bz, vx: Math.sin(side) * (2.2 + Math.random()) + avx * .9, vy: 2.4 + Math.random() * 1.2, vz: Math.cos(side) * (2.2 + Math.random()) + avz * .9, a: Math.random() * 6, w: 14 + Math.random() * 14, t: 0, g: at.y + .04, s: w.casing || (w.id === 'rattler' ? 1 : 1.9) }); }
       const big = { shell: 1.3, pellet: 2.1, rail: 2.6, rocket: .9, beam: .35, flame: 0 }[w.kind]; r.fl.position.x = sx; if (big !== 0) { r.ft = w.cd > .3 ? .06 : .035; r.fl.scale.setScalar((big || 1) * (.55 + Math.random() * .5)); r.fl.material.rotation = Math.random() * 6; }
     }
+    /** An empty case from a weapon in the hand: h is where that points. */
+    function eject(x, y, z, h, vx, vz, s, g) { if (C.length >= NC) C.shift(); const a = h - PI / 2 - .35 + Math.random() * .3, e = 1.7 + Math.random() * .9; C.push({ x, y, z, vx: Math.sin(a) * e + vx, vy: 1.5 + Math.random() * .8, vz: Math.cos(a) * e + vz, a: Math.random() * 6, w: 16 + Math.random() * 16, t: 0, g: g + .015, s }); }
     /** test(bullet, x0, z0, x1, z1) says whether the bullet hit something on this bit of its way (and how far along, in bullet.u). blast(rocket, x, y, z): it went off. */
     function tick(dt, test, blast) {
       for (const b of Q.splice(0)) {                                                    // light and slugs get there at once
@@ -167,7 +169,7 @@
         if (p.k === 'fire') { const f = Math.min(1, (1 - u) * 1.7) * Math.min(1, u * 14 + .3); r = 1.05 * f; g = (.82 * (1 - u) ** 1.5 + .06) * f; b = .5 * Math.max(0, 1 - u * 2.6) ** 2 * f; a = .3 * u * f; } else if (p.k === 'smoke') { a = .34 * (1 - u); r = g = b = a * .3; } else if (p.k === 'dust') { a = .3 * (1 - u); r = a * .56; g = a * .4; b = a * .26; } else { const f = 1 - u; r = 1.5 * f; g = 1.15 * f; b = .8 * f; a = 0; } pc.setXYZW(i, r, g, b, a); }); pg.instanceCount = U.length; pm.visible = U.length > 0; if (U.length) pa.needsUpdate = pc.needsUpdate = pr.needsUpdate = true;
       for (const f of F) if (f.s.visible && (f.t -= dt) <= 0) f.s.visible = false;
     }
-    return { shoot, tick, spark, puff, burst, root, bullets: B, clear() { B.length = C.length = Q.length = U.length = T.length = 0; bm.count = cm.count = rm.count = tm2.count = pg.instanceCount = 0; F.forEach((f) => { f.s.visible = false; }); } };
+    return { shoot, tick, eject, spark, puff, burst, root, bullets: B, clear() { B.length = C.length = Q.length = U.length = T.length = 0; bm.count = cm.count = rm.count = tm2.count = pg.instanceCount = 0; F.forEach((f) => { f.s.visible = false; }); } };
   }
   const Z = new V3(0, 0, 1);
   let softT = null; function soft2() { if (softT) return softT; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); for (let i = 0; i < 26; i++) { const a = i * 2.4, d = 15 * Math.sqrt(i / 26), x = 32 + Math.sin(a) * d, y = 32 + Math.cos(a) * d, e = 9 + (i * 7 % 6), r = g.createRadialGradient(x, y, 0, x, y, e); r.addColorStop(0, 'rgba(255,255,255,.34)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); } return softT = new X.CanvasTexture(c); }
