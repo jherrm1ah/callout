@@ -69,3 +69,7 @@ test('who shoots hears how it went: on armour, the last of the armour, and a car
   L.hurt(5, 4, 1, 'gun'); L.hurt(5, 5, 1, 'gun'); L.hurt(5, 900, 1, 'gun'); assert.strictEqual(x.state, 'down'); const bleed = x.bleed; L.hurt(5, 5, 1, 'gun'); assert.ok(Math.abs(bleed - x.bleed - 2) < .01); T.run(.5);
   const N = b.news.filter((e) => e.t === 'hurt' && e.id === 5 && e.by === 1); assert.deepStrictEqual(N.map((e) => [!!e.armour, !!e.broke, !!e.down]), [[true, false, false], [false, true, false], [false, false, false], [false, false, true]]);
 });
+test('the server finds Redis under the name Vercel gave it', () => {
+  const at = (env) => load(env).redisUrl, u = 'rediss://x:y@h:1'; assert.strictEqual(at({ REDIS_URL: u }), u); assert.strictEqual(at({ KV_URL: u }), u); assert.strictEqual(at({ Rift3_REDIS_URL: u }), u); assert.strictEqual(at({ STORAGE_KV_URL: u }), u);
+  assert.strictEqual(at({ STORAGE_KV_REST_API_URL: 'https://h', OLD_REDIS_URL: 'https://h' }), ''); assert.strictEqual(at({}), '');
+});

@@ -13,6 +13,8 @@ function loadDotEnv(file) {
 const num = (v, dflt) => { const n = Number(v); return v === undefined || v === '' || !Number.isFinite(n) ? dflt : n; };
 const list = v => String(v || '').split(',').map(s => s.trim()).filter(Boolean);
 
+/** Vercel may put the project's own word in front of the name (RIFT3_REDIS_URL): any *REDIS_URL or *KV_URL that holds a redis address will do. */
+const redisIn = (env) => { const k = Object.keys(env).sort().find((n) => /(^|_)(REDIS|KV)_URL$/i.test(n) && /^rediss?:\/\//.test(env[n] || '')); return k ? env[k] : ''; };
 function load(env = process.env) {
   if (env === process.env) loadDotEnv(path.join(__dirname, '..', '.env'));
   const twilio = !!(env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN && env.TWILIO_FROM_NUMBER);
@@ -47,7 +49,7 @@ function load(env = process.env) {
     },
     // Accounts and saves. The secret key may do everything in the database, so it lives here and never in the game.
     db: { url: env.SUPABASE_URL || '', key: env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY || '' },
-    redisUrl: env.REDIS_URL || env.KV_URL || '',
+    redisUrl: env.REDIS_URL || env.KV_URL || redisIn(env),
     // Hosts that cut websockets after a time limit (Vercel): ask games to move to a new one before that. 0 = no limit.
     wsMaxSeconds: num(env.WS_MAX_SECONDS, env.VERCEL ? 240 : 0),
     allowed: list(env.ALLOWED_NUMBERS),
