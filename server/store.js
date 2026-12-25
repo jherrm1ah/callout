@@ -10,6 +10,8 @@ class MemoryStore {
   }
   _get(k) { const v = this.m.get(k); if (!v) return null; if (v.exp <= Date.now()) { this.m.delete(k); return null; } return v; }
   async get(k) { const v = this._get(k); return v ? JSON.parse(v.val) : null; }
+  /** Several keys at once, in their order; null where there is nothing. */
+  async many(ks) { return Promise.all(ks.map((k) => this.get(k))); }
   async set(k, val, ttlSec) { this.m.set(k, { val: JSON.stringify(val), exp: Date.now() + ttlSec * 1000 }); }
   async del(k) { this.m.delete(k); }
   /** Increment a counter that lives ttlSec from its first increment. Returns the new count. */
@@ -55,6 +57,7 @@ class RedisStore {
     }
   }
   async get(k) { const s = await this.run(c => c.get(k)); return s == null ? null : JSON.parse(s); }
+  async many(ks) { return (await this.run(c => c.mGet(ks))).map(s => s == null ? null : JSON.parse(s)); }
   async set(k, val, ttlSec) { await this.run(c => c.set(k, JSON.stringify(val), { EX: Math.ceil(ttlSec) })); }
   async del(k) { await this.run(c => c.del(k)); }
   async incr(k, ttlSec) {

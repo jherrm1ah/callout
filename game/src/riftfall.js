@@ -23,8 +23,8 @@
   function gather(code) {
     if (job || G) return; if (squad !== 4 || !H.up) { const was = squad; squad = 4; open(); if (!H.up) { squad = was; return false; } }
     const me = privateMatch.state; H.state({ party: { wait: code ? 'Joining the squad' : 'Making your link' }, text2: '' });
-    const on = (r) => { if (r.quick) { H.state({ party: null }); return join(Array.isArray(r.party) && r.party.length > 1 ? { host: r.host === me.id } : null); }
-      H.state({ party: { link: `${privateMatch.site}?squad=${r.code}`, host: r.host === me.id, boss: (r.players.find((p) => p.id === r.host) || {}).name || '', list: r.players.map((p) => ({ id: p.id, name: p.name, av: window.AVATAR ? AVATAR.who(p.name, p.av) : '', me: p.id === me.id, host: p.id === r.host, off: !!p.off })), start: () => LN.begin(), kick: (id) => LN.kick(id) } }); };
+    if (window.FRIENDS) FRIENDS.begin(); const on = (r) => { if (window.FRIENDS) FRIENDS.room(r); if (r.quick) { H.state({ party: null }); return join(Array.isArray(r.party) && r.party.length > 1 ? { host: r.host === me.id } : null); }
+      H.state({ party: { link: `${privateMatch.site}?squad=${r.code}`, host: r.host === me.id, boss: (r.players.find((p) => p.id === r.host) || {}).name || '', list: r.players.map((p) => ({ id: p.id, fid: p.fid,  name: p.name, av: window.AVATAR ? AVATAR.who(p.name, p.av) : '', me: p.id === me.id, host: p.id === r.host, off: !!p.off })), start: () => LN.begin(), kick: (id) => LN.kick(id) } }); };
     LN.party(code || '', on, (why) => { H.state({ party: null, text2: why }); }); return true;
   }
   function shut() { if (LN) LN.leaveParty(); if (job) job.stop = true; job = null; if (LN) LN.leave(); if (LN) LN.now(); if (!G) { MP.staged = null; } H.lobby(null); }
@@ -585,7 +585,7 @@
   const step0 = step; step = function (dt) { if (!G) return step0.apply(this, arguments); if (G.hold || G.late > 0) return; G.acc += dt; time += dt; try { mine(dt); } catch (e) { if (!G.err) { G.err = e; console.warn('riftfall drive', e); } } };
   const rain0 = rainTick; rainTick = function (dt) { const r = rain0.apply(this, arguments); if (G) try { frame(dt || 0); } catch (e) { if (G && !G.err2) { G.err2 = e; console.warn('riftfall', e); } } return r; };
   const hud0 = hudDraw; hudDraw = function () { if (!G) return hud0.apply(this, arguments); }; const view0 = view; view = function () { if (!G) return view0.apply(this, arguments); };
-  window.RIFTFALL = { body: { make: makeFootDriver, stance }, open, leave, get on() { return !!G; }, get state() { return G; }, rank: RK, press, watch, get job() { return job; }, get menu() { return menu(); }, get words() { return words(); }, ping, field };
+  window.RIFTFALL = { body: { make: makeFootDriver, stance }, open, leave, gather, get on() { return !!G; }, get state() { return G; }, rank: RK, press, watch, get job() { return job; }, get menu() { return menu(); }, get words() { return words(); }, ping, field };
   // Everything that leaves the arena alone leaves this alone too.
   window.arena = new Proxy(AR, { get: (t, k) => k === 'on' ? t.on || !!G : k === 'leave' ? G ? leave : t.leave : t[k], set: (t, k, q) => { t[k] = q; return true; } });
   // Opened from a friend's link: straight into their squad.

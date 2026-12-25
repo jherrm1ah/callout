@@ -88,7 +88,7 @@ class Rooms {
     });
     return { room, out: out || {} };
   }
-  seat(p) { return { id: p.id, key: p.key, dev: p.dev, sid: p.sid, inst: p.inst, name: p.name, car: p.car, av: p.av, rep: p.rep, lv: p.fair ? p.fair.lvl : undefined, at: p.fair ? p.fair.at : undefined, md: p.fair ? p.fair.modes : undefined, up: p.fair && p.fair.up || undefined, off: 0 }; }
+  seat(p) { return { id: p.id, key: p.key, dev: p.dev, fid: p.fid, sid: p.sid, inst: p.inst, name: p.name, car: p.car, av: p.av, rep: p.rep, lv: p.fair ? p.fair.lvl : undefined, at: p.fair ? p.fair.at : undefined, md: p.fair ? p.fair.modes : undefined, up: p.fair && p.fair.up || undefined, off: 0 }; }
   async create(p, { mode, map, v, party }, quick) {
     for (let k = 0; k < 8; k++) {
       const code = this.code(party && !quick ? 10 : 6); let taken = false;
@@ -154,7 +154,7 @@ class Rooms {
   edit(code, p, m) {
     return this.change(code, (r, out) => {
       const x = r.players.find((q) => q.id === p.id); if (!x) return;
-      if (m.name != null) { x.name = p.name; x.av = p.av; x.rep = p.rep; out.ok = true; }
+      if (m.name != null) { x.name = p.name; x.av = p.av; x.fid = p.fid; x.rep = p.rep; out.ok = true; }
       if (m.car != null) { x.car = p.car; out.ok = true; }
       if (r.host === p.id && !racing(r) && !r.quick) {
         if (MODES.includes(m.mode)) { r.mode = m.mode; out.ok = true; }
@@ -279,7 +279,7 @@ class Rooms {
   }
   view(r) {
     return { code: r.code, v: r.v || 1, mode: r.mode, map: r.map, host: r.host, round: r.round, racing: racing(r), party: r.party === 1 ? true : r.party, near: !!r.near, runner: r.mode === 'chase' ? this.runner(r) : undefined, quick: r.quick ? { go: r.quick.go, since: r.quick.since, modes: r.quick.modes } : undefined,
-      players: r.players.map((x) => ({ id: x.id, name: x.name, car: x.car, av: x.av, rep: x.rep, lv: x.lv, up: x.up, off: x.off ? true : undefined })) };
+      players: r.players.map((x) => ({ id: x.id, name: x.name, car: x.car, av: x.av, rep: x.rep, lv: x.lv, up: x.up, fid: r.party === 1 ? x.fid : undefined, off: x.off ? true : undefined })) };
   }
 }
 
@@ -390,7 +390,7 @@ function attachMatches(server, { store = new MemoryStore(), log = console, metri
       const h = p.hub;
       switch (m.t) {
         case 'hello': {
-          p.name = cleanName(m.name); p.car = cleanCar(m.car); p.av = AV.clean(m.av); if (typeof m.dev === 'string') p.dev = m.dev.replace(/[^\w]/g, '').slice(0, 24); if (m.rep != null) p.rep = cleanRep(m.rep); send({ t: 'hello', id: p.id, key: p.key });
+          p.name = cleanName(m.name); p.car = cleanCar(m.car); p.av = AV.clean(m.av); if (typeof m.dev === 'string') p.dev = m.dev.replace(/[^\w]/g, '').slice(0, 24); if (typeof m.fid === 'string') p.fid = m.fid.replace(/[^A-Z0-9]/g, '').slice(0, 8); if (m.rep != null) p.rep = cleanRep(m.rep); send({ t: 'hello', id: p.id, key: p.key });
           if (h) await announce(h, await rooms.edit(h.code, p, { name: 1, car: 1 }));
           break;
         }

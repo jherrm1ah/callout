@@ -11,6 +11,7 @@ const { Callouts } = require('./callouts');
 const { attachRelay } = require('./relay');
 const { attachMatches } = require('./match');
 const { voiceFor } = require('./rival');
+const { Friends, goodKey } = require('./friends');
 const { Weekly } = require('./weekly');
 const { Accounts, Rest, cleanCode, hash } = require('./accounts');
 const R = require('../shared/rivals');
@@ -19,7 +20,7 @@ const E164 = /^\+[1-9]\d{7,14}$/;
 const cleanPhone = p => String(p || '').replace(/[\s().-]/g, '');
 
 function createApp({ cfg, store, makeClient, db, log = console, metrics = new Metrics() }) {
-  const callouts = new Callouts(store, cfg.secret), weekly = new Weekly(store, cfg.secret);
+  const callouts = new Callouts(store, cfg.secret), weekly = new Weekly(store, cfg.secret), pals = new Friends(store);
   const base = db || (cfg.db && cfg.db.url && cfg.db.key ? new Rest(cfg.db.url, cfg.db.key) : null), accounts = base && new Accounts(base, { log });
   const tw = Object.assign({}, cfg.twilio);
   const mode = cfg.twilio.enabled ? 'twilio' : 'browser';
@@ -255,6 +256,21 @@ function createApp({ cfg, store, makeClient, db, log = console, metrics = new Me
     return r === undefined ? send(res, 404, { error: 'not found' }) : r ? send(res, 200, r) : send(res, 401, { error: 'No game is saved under that code' });
   }
 
+  // ---- friends ----------------------------------------------------------------------------
+  // Like the accounts: no cookies, only the player's own key, so any page may ask. Every answer carries the whole list.
+  async function friends(req, res) {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    if (req.method === 'OPTIONS') { res.writeHead(204, { 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Max-Age': '86400' }); return res.end(); }
+    if (req.method !== 'POST') return send(res, 404, { error: 'not found' });
+    const m = /^Bearer (.+)$/.exec(req.headers.authorization || ''), key = m && m[1], b = await json(req, 4000), slow = () => send(res, 429, { error: 'Too fast. Wait a minute.' });
+    if (!goodKey(key)) return send(res, 401, { error: 'That did not work. Start the game again.' });
+    if (!await limit('fr:' + ip(req), 900, 60) || !await limit('frk:' + hash(key).slice(0, 24), 60, 60)) return slow();
+    if ((b.do === 'add' || b.do === 'who') && (!await limit('fra:' + hash(key).slice(0, 24), 40, 3600) || !await limit('frai:' + ip(req), 200, 3600))) return send(res, 429, { error: 'Too many requests. Try again in an hour.' });
+    let me = await pals.hello(key, b.me || {}); if (b.me && b.me.doing === 'bye') return send(res, 200, {}); let out = {};
+    if (['add', 'no', 'drop', 'who', 'invite'].includes(b.do)) { out = await pals[b.do](me, b.id, b.code); me = await store.get(pals.k(me.id)) || me; }
+    return send(res, 200, { ...await pals.view(me), ...out });
+  }
+
   // ---- router ---------------------------------------------------------------------------
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x');
@@ -268,6 +284,7 @@ function createApp({ cfg, store, makeClient, db, log = console, metrics = new Me
       }
       if ((m === 'GET' || m === 'POST') && p === '/api/weekly') return await board(req, res);
       { const a = p.match(/^\/api\/account(?:\/(\w+))?$/); if (a) return await account(req, res, a[1]); }
+      if (p === '/api/friends') return await friends(req, res);
       if (m === 'GET' && p === '/api/me') return await me(req, res);
       if (m === 'GET' && p === '/healthz') return send(res, 200, { ok: true });
       if (m === 'GET' && p === '/api/config') return send(res, 200, { mode, engine: cfg.engine, verify: cfg.requireVerify });
