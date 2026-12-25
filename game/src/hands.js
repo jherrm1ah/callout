@@ -5,9 +5,11 @@
   if (typeof THREE === 'undefined' || !window.HANDDATA) return;
   const X = THREE, D = window.HANDDATA, PI = Math.PI, V3 = X.Vector3, KEY = 'apex-hands', clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const st = D.clean((() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })()), save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
-  const own = (id) => st.got.includes(id), cur = () => D.of(st.on); function use(id) { if (!own(id)) return false; if (id !== st.on) { st.two = st.on; st.on = id; } save(); return true; }
+  let lent = null; const own = (id) => st.got.includes(id), cur = () => D.of((lent || st).on); function use(id) { if (!own(id)) return false; if (id !== st.on) { st.two = st.on; st.on = id; } save(); return true; }
   /** Two weapons go along on foot: the one in hand and a second. swap() changes them over; second(fn) does something as if the second were in hand. */
-  const two = () => st.two && own(st.two) && st.two !== st.on ? D.of(st.two) : null, swap = () => { if (!two()) return false; use(st.two); return true; }, second = (fn) => { const a = st.on; st.on = st.two; try { return fn(); } finally { st.on = a; } };
+  const two = () => lent ? lent.two ? D.of(lent.two) : null : st.two && own(st.two) && st.two !== st.on ? D.of(st.two) : null, swap = () => { if (!two()) return false; if (lent) [lent.on, lent.two] = [lent.two, lent.on]; else use(st.two); return true; }, second = (fn) => { const q = lent || st, a = q.on; q.on = q.two; try { return fn(); } finally { q.on = a; } };
+  /** For one match: {on, two} in place of what is owned and saved, or nothing to go back to that. */
+  const lend = (v) => { lent = v ? { on: v.on, two: v.two || null } : null; };
   /** Buys and takes along. 0: done. More: that much short. -1: nothing to buy. */
   function buy(id) { if (!D.is(id) || own(id)) return -1; const w = D.of(id), c = D.cur(id), lack = w.price - WALLET.have(c); if (lack > 0) return lack; if (!WALLET.take(c, w.price, 'hand-' + id)) return -1; st.got.push(id); use(id); return 0; }
 
@@ -203,5 +205,5 @@
     T += dt; if (typeof drag !== 'undefined' && drag) rot += (ls - spin) * 1.4; else rot += (Math.round(rot / (2 * PI)) * 2 * PI - rot) * Math.min(1, dt * .8); ls = spin; model.rotation.set(0, -PI / 2 + rot + Math.sin(T * .5) * .42, 0); model.rotation.x = 0; model.position.y = Math.sin(T * 1.1) * .006;
     const as = Math.max(innerWidth, innerHeight) / Math.min(innerWidth, innerHeight), f = 24 * PI / 180, d = Math.max(model.userData.span / as / .375, model.userData.tall / .60) / 2 / Math.tan(f / 2); cam.position.set(AT.x, AT.y + d * .10, AT.z + d); cam.fov = 24; cam.near = .05; cam.updateProjectionMatrix(); const off = Math.tan(f / 2) * d * as * .33; cam.position.x += off; cam.lookAt(AT.x + off, AT.y, AT.z); sky.position.copy(cam.position);
   }; }
-  window.HANDS = { tools: { kit, surfaces }, tint, tinted, stage, frame, redo() { shown = ''; }, get shown() { return shown; }, D, st, own, use, buy, cur, two, swap, second, make, sheath, carry, trail, blade: (id) => BLADES[id] };
+  window.HANDS = { tools: { kit, surfaces }, tint, tinted, stage, frame, redo() { shown = ''; }, get shown() { return shown; }, D, st, own, use, buy, cur, two, swap, second, lend, get lent() { return lent; }, make, sheath, carry, trail, blade: (id) => BLADES[id] };
 })();

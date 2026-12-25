@@ -2,7 +2,7 @@
 // squads, and who is left. It draws nothing and asks nothing of the browser, so the tests play whole matches with it and a
 // server can run it for real players: people send where they are (move), what they press (deploy, power, kit) and what they
 // hit (hit); everybody gets snapshot() and the events. Drivers without a person behind them are driven in here.
-(function (root, factory) { const api = factory(typeof module === 'object' && module.exports ? require('./riftworld') : root.RIFTWORLD, typeof module === 'object' && module.exports ? require('./arms') : root.ARMDATA); if (typeof module === 'object' && module.exports) module.exports = api; else root.RIFTSIM = api; })(typeof self !== 'undefined' ? self : this, function (WORLD, ARMS) {
+(function (root, factory) { const api = factory(typeof module === 'object' && module.exports ? require('./riftworld') : root.RIFTWORLD, typeof module === 'object' && module.exports ? require('./arms') : root.ARMDATA, typeof module === 'object' && module.exports ? require('./riftpool') : root.RIFTPOOL); if (typeof module === 'object' && module.exports) module.exports = api; else root.RIFTSIM = api; })(typeof self !== 'undefined' ? self : this, function (WORLD, ARMS, POOL) {
   'use strict';
   const { clamp, mix, HALF } = WORLD, ang = (a) => Math.atan2(Math.sin(a), Math.cos(a)), hyp = Math.hypot;
   // What every car is like out here. top: metres a second on asphalt. acc: how hard it pulls. hp: how much it takes.
@@ -30,7 +30,7 @@
   // The zone: seconds of rest, seconds it takes to close, how wide it is after that, and what it costs to be outside, a second.
   const ZONES = [[70, 60, 1300, 1], [45, 45, 760, 2], [40, 38, 400, 4], [28, 32, 200, 7], [22, 28, 90, 11], [16, 36, 6, 16]], WIDEST = 2950;
   const HIT = 2.1, DRUM = 120, KITS = 3, KIT = 45, KITTIME = 3, BLEED = 28, TOW = 4, DECK = 2.6, PACE = 56, PARTS = ['engine', 'armour', 'tyres', 'gun'];
-  const RANK = { rattler: 0, breaker: 1, hammer: 1, furnace: 1, cutter: 2, hornets: 3, needle: 3 }, BY = [['rattler'], ['breaker', 'hammer', 'furnace'], ['cutter', 'hammer', 'breaker'], ['hornets', 'needle', 'cutter']];
+  const RANK = { rattler: 0, breaker: 1, hammer: 1, furnace: 1, cutter: 2, hornets: 3, needle: 3 };
   const DROPS = [95, 185, 265, 335];
   // A Recall Station: seconds a car has to stand under it, seconds until it can be used again, how long a sweep shows everybody, the zone from which they stay shut.
   const RECALL = { time: 8, cool: 90, sweep: 14, shut: 4 };
@@ -69,6 +69,7 @@
     const route = w.routes[(opts.route == null ? rnd() * w.routes.length | 0 : opts.route) % w.routes.length], L = route[route.length - 1], span = Math.abs(L.s - route[0].s);
     const truck = { s: 0, x: 0, y: 0, z: 0, h: 0, v: PACE, span, open: false, gone: false, k: 0 };
     const S = { w, cars, by, crates, stations, falls, recalls, sweeps: {}, orders: {}, truck, teams: teams.length, t: 0, over: false, winner: null, zone: { i: -1, t: 6, still: true, x: 0, z: 0, r: WIDEST, nx: 0, nz: 0, nr: WIDEST, fx: 0, fz: 0, fr: WIDEST, hurt: 0 }, dropped: 0, squad: opts.squad || 1 };
+    S.pool = POOL.draw(WORLD.dice(((opts.seed >>> 0) ^ 0x5f3759df) || 1)); const inIt = (...L) => { const q = L.filter((id) => S.pool.car.includes(id)); return q.length ? q : ['rattler']; }, BY = [['rattler'], inIt('breaker', 'hammer', 'furnace'), inIt('cutter', 'hammer', 'breaker', 'furnace'), inIt('hornets', 'needle', 'cutter')];
     const Z = S.zone, alive = (c) => c.state === 'live' || c.state === 'truck' || c.state === 'down', sides = () => new Set(cars.filter((c) => c.state === 'live' || c.state === 'truck').map((c) => c.team)).size;
     const land = (x, z) => w.height(x, z) > 3 && Math.abs(x) < 1800 && Math.abs(z) < 1800;
     // The rigs wait at a few of the island's places. A driver on foot who reaches one can take it.
@@ -184,7 +185,7 @@
     function open(c, b) {
       b.open = true; const got = []; if (b.own) { got.push(arm(c, b.own.weapon), give(c, 'ammo'), give(c, 'armour')); if (b.own.kits) got.push(give(c, 'kit')); if (b.own.parts.length) got.push(part(c, any(b.own.parts))); }
       else if (b.tier > 3) got.push(arm(c, any(BY[3].slice(0, 2))), give(c, 'part'), give(c, 'part'), give(c, 'armour'), give(c, 'armour'), give(c, 'kit'), give(c, 'kit')); else { const u = rnd(), k = clamp(b.tier - (u < .45 ? 1 : 0) + (u > .93 ? 1 : 0), 0, 3); got.push(b.tier === 3 ? arm(c, top(c)) : rnd() < .62 ? arm(c, any(BY[k])) : give(c, 'ammo')); got.push(give(c, rnd() < .5 ? 'armour' : 'part')); if (rnd() < .22 + .16 * b.tier) got.push(give(c, rnd() < .5 ? 'kit' : 'part')); }
-      if (b.tier > 3) { c.hp = c.max; c.objectives++; } say('loot', { id: c.id, i: b.i, got: got.filter(Boolean), big: b.tier > 3, of: b.own ? b.own.who : null });
+      const hand = c.human && !b.own ? POOL.find(S.pool, b.tier, rnd) : null; if (b.tier > 3) { c.hp = c.max; c.objectives++; } say('loot', { id: c.id, i: b.i, hand: hand || undefined, got: got.filter(Boolean), big: b.tier > 3, of: b.own ? b.own.who : null });
     }
     function skyDrop() { let x = Z.nx, z = Z.nz; for (let k = 0; k < 60; k++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * Z.nr * .8, px = Z.nx + Math.sin(a) * d, pz = Z.nz + Math.cos(a) * d; if (land(px, pz) && !w.cells[Math.floor((pz + HALF) / 32) * WORLD.HN + Math.floor((px + HALF) / 32)].some((s) => WORLD.dist(s, px, pz) < 5)) { x = px; z = pz; break; } } const b = { i: crates.length, x, z, y: w.height(x, z), tier: 4, open: false, own: null, fall: 14 }; crates.push(b); falls.push(b); say('drop', { i: b.i, x, z }); }
     function kit(id) { const c = by.get(id); if (!c || c.state !== 'live' || !c.kits || c.foot > 0 || c.kitT > 0 || c.hp >= c.max) return false; c.kitT = KITTIME; return true; }

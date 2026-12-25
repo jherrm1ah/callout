@@ -63,11 +63,11 @@
     G.rigMeshes = (sim.rigs || []).map(() => { const r = makeRig(); r.visible = false; root.add(r); return r; }); G.foot = makeFootDriver(); G.foot.visible = false; root.add(G.foot); G.foot2 = HANDS.two() ? HANDS.second(makeFootDriver) : null; if (G.foot2) { G.foot2.visible = false; root.add(G.foot2); } { const sh = new X.Mesh(new X.CircleGeometry(.62, 20), new X.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .32, depthWrite: false })); sh.rotation.x = -PI / 2; sh.visible = false; sh.material.opacity = .2; root.add(sh); G.footShadow = sh; const it = HANDS.cur(), hue = it.hue; if (it.kind === 'blade') { G.trail = HANDS.trail(hue); root.add(G.trail); } }
     garage = false; ui(); $('m').style.display = 'none'; for (const e of [hud, map2, board2]) e.style.visibility = 'hidden'; vb.style.display = 'none'; tags.forEach((e) => { e.style.display = 'none'; });
     document.body.classList.add('arena-on'); const t = typeof touch !== 'undefined' && !!touch; document.body.classList.toggle('arena-tch', t); S.fog.near = 260; S.fog.far = [1050, 1350, 1600][gfx] || 1350; count = 0; time = 0; v = 0; nitro = 1; first = true; window._cy = me.h; run = true; car.visible = true;
-    H.show({ aim: () => press('aim'), reload: () => press('reload'), power: () => press('power'), kit: () => press('kit'), swap: () => press('swap'), swapHands: () => press('swapHands'), deploy: () => press('deploy'), watch, leave, ping, mine() { if (G) { G.view = G.me; G.blend = 1; seenAt.clear(); } }, voice, foot: footAct }); assign(true); H.tick(G); place(0); camera(1); MP.frame(0); if (window.FINISH) FINISH.warm([...MYTHIC.fitted.keys()]); try { R.compile(S, cam); } catch (e) {}
+    H.show({ aim: () => press('aim'), reload: () => press('reload'), power: () => press('power'), kit: () => press('kit'), swap: () => press('swap'), swapHands: () => press('swapHands'), take, deploy: () => press('deploy'), watch, leave, ping, mine() { if (G) { G.view = G.me; G.blend = 1; seenAt.clear(); } }, voice, foot: footAct }); assign(true); H.tick(G); place(0); camera(1); MP.frame(0); if (window.FINISH) FINISH.warm([...MYTHIC.fitted.keys()]); try { R.compile(S, cam); } catch (e) {}
   }
   function leave(broken) {
     if (!G) return; const g = G, b = g.back, me = g.me; const early = !g.paid && broken !== true && me.state !== 'truck' && !g.sim.over; if (early) { if (me.state === 'live' || me.state === 'down') REP.leave(); g.sim.leave(g.id); settle(true); } else if (g.net && !g.sim.over && me.state !== 'out') g.sim.leave(g.id); if (LN) LN.leave(); REP.drop();
-    H.cover('Back to the garage'); H.show(null); H.result(null); if (window.SCOPE) SCOPE.hide(); run = false; $('m').classList.remove('pz'); $('m').style.display = 'none';
+    HANDS.lend(null); H.cover('Back to the garage'); H.show(null); H.result(null); if (window.SCOPE) SCOPE.hide(); run = false; $('m').classList.remove('pz'); $('m').style.display = 'none';
     // Each step by itself: whatever goes wrong in one of them, the player ends up in the garage and not in front of a black screen.
     const go = (f) => { try { f(); } catch (e) { console.warn('riftfall out', e); } };
     setTimeout(() => {
@@ -137,9 +137,27 @@
   function swapHands() {
     if (!G.foot2 || !HANDS.two()) return false; const M = G.mags = G.mags || {}; M[HANDS.cur().id] = G.mag; HANDS.swap(); const o = G.foot; G.foot = G.foot2; G.foot2 = o; o.visible = false; const w = HANDS.cur(); G.eye = false; G.load = 0; G.out = 0; G.struck = null; G.handCd = .4; G.kitOf = w.id; if (window.PARTS) G.kit = PARTS.stats(w.id); G.mag = M[w.id] == null ? G.kit.mag : Math.min(M[w.id], G.kit.mag); return true;
   }
+  /** Something for the driver lay in a crate. It takes the place of the free Sentry, or an empty hand; else it waits in the trunk until it is traded for the
+   *  stowed one. Whatever is found is for this match only: what the player owns and has chosen stays as it is. */
+  function found(id) {
+    const a = HANDS.cur(), b = HANDS.two(), n = `${HANDS.D.of(id).name}`.toUpperCase(); if (a.id === id || b && b.id === id || G.found === id) return ''; if (!HANDS.lent) HANDS.lend({ on: a.id, two: b && b.id });
+    if (a.id !== HANDS.D.FREE && b && b.id !== HANDS.D.FREE) { G.found = id; if (window.IRONS && IRONS.has(id)) IRONS.get(id); return `${n} IN THE TRUNK`; }
+    const first = a.id === HANDS.D.FREE; if (first) HANDS.lent.on = id; else HANDS.lent.two = id; hold(first); return n;
+  }
+  /** From the trunk: the found weapon goes to the driver, and the stowed one lies there in its place. */
+  function take() { if (!G || !G.found || G.me.foot > 0 || G.me.state !== 'live') return; const b = HANDS.two(), id = G.found; G.found = b ? b.id : null; if (!HANDS.lent) HANDS.lend({ on: HANDS.cur().id }); HANDS.lent.two = id; hold(false); GU.own('clamp', .6); }
+  /** A new body for the driver that holds what is in the hand (first) or stowed. The model of the weapon may still be on its way. */
+  function hold(first) {
+    const g = G, q = first ? HANDS.cur() : HANDS.two(); if (g.mags) delete g.mags[q.id]; if (first) { g.kitOf = ''; g.eyeFoot = null; g.load = 0; }
+    const go = () => {
+      if (G !== g) return; const now = HANDS.cur().id === q.id ? 'foot' : HANDS.two() && HANDS.two().id === q.id ? 'foot2' : ''; if (!now) return; const old = g[now], b = now === 'foot' ? makeFootDriver() : HANDS.second(makeFootDriver); b.visible = false; if (old) { b.position.copy(old.position); b.rotation.copy(old.rotation); b.visible = old.visible; g.root.remove(old); old.traverse((o) => { if (o.isMesh) o.geometry.dispose(); }); } g[now] = b; g.root.add(b);
+      if (q.kind === 'blade') { if (g.trail) { g.root.remove(g.trail); } g.trail = HANDS.trail(q.hue); g.root.add(g.trail); }
+    };
+    if (window.IRONS && IRONS.has(q.id)) IRONS.get(q.id).then(go, go); else setTimeout(go, 0);
+  }
   /** The other weapon: of the car in the car, of the driver on foot. hands: the driver's own, chosen in the trunk. */
   function swap(hands) {
-    const c = G.me, foot = c.foot > 0, ok = foot || hands ? swapHands() : G.sim.swap(G.id); if (!ok) { GU.own('empty', .4); return H.msg('NO SECOND WEAPON', foot || hands ? 'Pick a second one in the Market, ON FOOT' : 'Open a crate', '#ffb03a', 1300); }
+    const c = G.me, foot = c.foot > 0, ok = foot || hands ? swapHands() : G.sim.swap(G.id); if (!ok) { GU.own('empty', .4); return H.msg('NO SECOND WEAPON', foot || hands ? 'Open crates, or pick one in the Market, ON FOOT' : 'Open a crate', '#ffb03a', 1300); }
     GU.own('clamp', .5); if (!foot) GU.own('ratchet', .3); if (foot) H.msg(H.esc(HANDS.cur().name).toUpperCase(), 'In your hands', '#fff', 900);
   }
   /** On foot: a new magazine, if there is anything to put in it. */
@@ -193,7 +211,7 @@
       case 'zone': if (e.k === 'soon') { const p = WD.placeAt(M.zone.nx, M.zone.nz); H.msg(e.i ? 'NEW ZONE' : 'THE ZONE IS SET', p ? `Around ${p.n}` : 'White ring on the map', '#fff', 2400); } else { H.msg('THE ZONE IS CLOSING', 'Stay inside the wall', '#ff6a5a', 2400); GU.own('hall', .7, .7); } break;
       case 'drop': H.feed('SKYDROP inbound'); H.msg('SKYDROP INBOUND', 'A loadout is falling — top weapon, armour and medkits. The whole map can see it', '#ff5a4a', 2800); break;
       case 'landed': { const b = M.crates[e.i]; for (let i = 0; i < 14; i++) dust({ x: b.x, y: b.y, z: b.z, h: 0, v: 0 }, 1.8, 2.4); for (let i = 0; i < 8; i++) G.sys.spark(b.x + Math.random() * 2.4 - 1.2, b.y + .3, b.z + Math.random() * 2.4 - 1.2, 1.6); H.feed('SKYDROP has landed'); if (near(b, 1400)) H.msg('SKYDROP DOWN', 'Violet light in the sky — get there first', '#c58bff', 2200); break; }
-      case 'loot': if (mineE) { H.msg(e.of != null && by.get(e.of) ? e.of === G.id ? 'YOUR BOX' : `${H.esc(by.get(e.of).name)}'S BOX` : e.got[0] ? e.got[0].toUpperCase() : 'CRATE', e.got.slice(e.of != null ? 0 : 1).join('  ·  '), e.of != null ? '#8fc8ff' : ['#fff', '#fff', '#ffd23a', '#ffd23a', '#c58bff'][(M.crates[e.i] || {}).tier] || '#fff', 1900); GU.own('clamp', .7); if (window.MODES) MODES.count('crate'); } else if (near(c, 60)) GU.own('clamp', .2); break;
+      case 'loot': if (mineE) { const hand = e.hand && window.HANDS ? found(e.hand) : ''; H.msg(e.of != null && by.get(e.of) ? e.of === G.id ? 'YOUR BOX' : `${H.esc(by.get(e.of).name)}'S BOX` : e.got[0] ? e.got[0].toUpperCase() : 'CRATE', [...e.got.slice(e.of != null ? 0 : 1), ...(hand ? [`ON FOOT: ${H.esc(hand)}`] : [])].join('  ·  '), e.of != null ? '#8fc8ff' : ['#fff', '#fff', '#ffd23a', '#ffd23a', '#c58bff'][(M.crates[e.i] || {}).tier] || '#fff', 1900); GU.own('clamp', .7); if (window.MODES) MODES.count('crate'); } else if (near(c, 60)) GU.own('clamp', .2); break;
       case 'shot': { const o = by.get(e.to), s = slotOf(c); G.loud.set(c.id, M.t); if (!s || !s.rig || !s.b.g.visible || !o) break; const r = s.rig, w = r.arm; s.hot = .5; s.to = o; if (w.id !== e.w) break; const p = GU.lead(c.x, c.z, o.x, o.z, Math.sin(o.h) * o.v - Math.sin(c.h) * c.v, Math.cos(o.h) * o.v - Math.cos(c.h) * c.v, SPEED * w.speed); r.yaw = ang(Math.atan2(p[0] - c.x, p[1] - c.z) - c.h); r.pitch = Math.atan2(o.y + .75 - c.y - r.y - .37, Math.max(4, hyp(o.x - c.x, o.z - c.z) - 1)); const was = G.sys.bullets.length; G.sys.shoot(r, { x: c.x, y: c.y, z: c.z, h: c.h, vx: Math.sin(c.h) * c.v, vz: Math.cos(c.h) * c.v }, c, { speed: SPEED, spread: e.hit ? .012 : .05, at: e.hit ? o : null, far: 1.3 }); for (const b of G.sys.bullets.slice(was)) b.show = true; far2(c, w); break; }
       case 'hurt': { const f = e.by != null ? by.get(e.by) : null; if (c === G.view) { const cy = window._cy || 0, a = f ? ang(Math.atan2(f.x - c.x, f.z - c.z) - cy) : null; H.hurt(e.n, a == null ? null : -a); if (e.how !== 'zone') { shake = Math.max(shake, Math.min(.45, .05 + e.n * .012)); if (e.how === 'gun') GU.own(e.armour ? 'ping' : 'thud', .45); } } if (f === me && !mineE) { H.hit(); G.hits.set(c.id, performance.now()); if (window.HITS) HITS.hit(c, e.n, e); } else if (mineE && window.HITS && e.how !== 'zone' && e.how !== 'bleed') HITS.buzz(Math.round(Math.min(60, 16 + e.n * 2))); break; }
       case 'emp': if (near(c, 160)) { for (let i = 0; i < 5; i++) G.sys.spark(c.x + Math.random() * 2 - 1, c.y + .5 + Math.random(), c.z + Math.random() * 2 - 1, 1.6); } if (mineE) { H.msg('EMP', 'Nothing works for five seconds', '#ff7a6a'); GU.own('empty', .9); } break;
