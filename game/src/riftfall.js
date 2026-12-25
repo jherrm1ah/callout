@@ -81,7 +81,7 @@
     const go = (f) => { try { f(); } catch (e) { console.warn('riftfall out', e); } };
     setTimeout(() => {
       for (const s of g.slots) go(() => drop(s)); go(() => GU.remove(car)); if (window.CRASH) go(() => CRASH.repair()); if (g.sys) go(() => g.sys.clear()); if (g.wave) go(() => g.wave.clear()); S.remove(g.root); go(() => g.ship.dispose()); go(() => g.root.traverse((o) => { if (o.isMesh || o.isInstancedMesh) { o.geometry.dispose(); } })); for (const q of GRANDPRIX.cars) { q.g.visible = false; S.remove(q.g); } for (const q of ALL) { q.g.rotation.set(0, 0, 0); q.v = 0; }
-      wheel(true); G = null; K.fire = false; cam.up.set(0, 1, 0); car.visible = true; car.rotation.set(0, 0, 0); document.body.classList.remove('arena-on', 'arena-tch'); wx = b.wx; assist = b.assist; v = kick = 0; vb.style.display = ''; for (const e of [hud, map2, board2]) e.style.visibility = ''; bots.splice(0, bots.length, ...b.bots); duel = b.duel; go(() => H.result(null));
+      wheel(true); G = null; K.fire = false; cam.up.set(0, 1, 0); car.visible = true; car.rotation.set(0, 0, 0); document.body.classList.remove('arena-on', 'arena-tch', 'on-foot'); wx = b.wx; assist = b.assist; v = kick = 0; vb.style.display = ''; for (const e of [hud, map2, board2]) e.style.visibility = ''; bots.splice(0, bots.length, ...b.bots); duel = b.duel; go(() => H.result(null));
       go(() => window.loadMap(b.map)); go(() => MP.drop()); go(() => { tm = b.tm; setTime(); setMode(b.duel); }); S.fog.near = b.near; S.fog.far = b.far; garage = true; lscr = 'home'; tab = 'Studio'; go(show); go(ui); H.cover(''); if (g.again) open(); else if (broken === true) MODES.toast('Couldn’t start the match. Try again.'); else if (early && REP.note) MODES.toast(REP.note);
     }, 40);
   }
