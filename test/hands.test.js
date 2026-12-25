@@ -10,7 +10,8 @@ test('money buys another feel, not a stronger gun, and no gun on foot beats the 
   for (const w of H.ITEMS) assert.ok(w.hit <= 40 && w.hit > 0);
 });
 test('saved things are cleaned', () => {
-  assert.deepEqual(H.clean(null), { got: ['sentry'], on: 'sentry' }); assert.deepEqual(H.clean({ got: ['redvow', 'redvow', 'nuke', 4], on: 'redvow' }), { got: ['sentry', 'redvow'], on: 'redvow' });
+  assert.deepEqual(H.clean(null), { got: ['sentry'], on: 'sentry' }); assert.deepEqual(H.clean({ got: ['redvow', 'redvow', 'nuke', 4], on: 'redvow' }), { got: ['sentry', 'redvow'], on: 'redvow', two: 'sentry' });
+  assert.equal(H.clean({ got: ['redvow', 'wasp'], on: 'wasp', two: 'redvow' }).two, 'redvow'); for (const two of ['wasp', 'nuke', 'goldmane', 7]) assert.equal(H.clean({ got: ['redvow', 'wasp'], on: 'wasp', two }).two, 'redvow', 'never the same twice, never one that is not owned');
   for (const [v, w] of [[3, { slugger: 3 }], [0, undefined], [9, undefined], ['3', undefined]]) assert.deepEqual(H.clean({ got: ['slugger'], on: 'slugger', tint: { slugger: v, nuke: 1 } }).tint, w);
   assert.equal(H.clean({ got: [], on: 'redvow' }).on, 'sentry'); assert.equal(H.of('nuke').id, 'sentry');
 });

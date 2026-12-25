@@ -53,7 +53,7 @@
   const pace = (w) => (w.n || 1) * w.hit / w.cd;
   /** Bars for the shop, 0 to 1. */
   const bars = (w) => ({ Power: Math.min(1, .15 + (w.n || 1) * w.hit / 9.5), Speed: Math.min(1, .12 + .06 / w.cd), Reach: Math.max(.05, w.reach / 140) });
-  /** Whatever was saved, made safe: {got, on}, and {tint} where a colour was picked. */
-  function clean(s) { s = s && typeof s === 'object' && !Array.isArray(s) ? s : {}; const got = [...new Set([FREE, ...(Array.isArray(s.got) ? s.got : []).filter((i) => typeof i === 'string' && is(i))])]; const t = {}; for (const w of ITEMS) if (w.tints) { const v = s.tint && s.tint[w.id]; if (Number.isInteger(v) && v > 0 && v < w.tints.length) t[w.id] = v; } return Object.assign({ got, on: got.includes(s.on) ? s.on : FREE }, Object.keys(t).length ? { tint: t } : null); }
+  /** Whatever was saved, made safe: {got, on}, {two} for the second one a driver takes along (two and no more), and {tint} where a colour was picked. */
+  function clean(s) { s = s && typeof s === 'object' && !Array.isArray(s) ? s : {}; const got = [...new Set([FREE, ...(Array.isArray(s.got) ? s.got : []).filter((i) => typeof i === 'string' && is(i))])]; const t = {}; for (const w of ITEMS) if (w.tints) { const v = s.tint && s.tint[w.id]; if (Number.isInteger(v) && v > 0 && v < w.tints.length) t[w.id] = v; } const on = got.includes(s.on) ? s.on : FREE, two = got.includes(s.two) && s.two !== on ? s.two : got.filter((i) => i !== on).pop(); return Object.assign({ got, on }, two ? { two } : null, Object.keys(t).length ? { tint: t } : null); }
   return { ITEMS, FREE, is, of, cur, pace, bars, clean };
 });
