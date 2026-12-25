@@ -7,11 +7,11 @@
   const ACT = {
     up: ['Accelerate', ['KeyW', 'ArrowUp']], down: ['Brake / reverse', ['KeyS', 'ArrowDown']], left: ['Steer left', ['KeyA', 'ArrowLeft']], right: ['Steer right', ['KeyD', 'ArrowRight']],
     drift: ['Handbrake', ['Space', '']], nitro: ['Nitro', ['ShiftLeft', 'ShiftRight']], view: ['Change view', ['KeyC', '']], gearUp: ['Gear up (manual)', ['KeyE', '']], gearDown: ['Gear down (manual)', ['KeyQ', '']],
-    call: ['Call your rival', ['KeyP', '']], fire: ['Fire (hold for the gun)', ['KeyF', '']], skill: ['Arena: special skill', ['KeyE', '']], pause: ['Pause', ['Escape', '']],
+    call: ['Call your rival', ['KeyP', '']], fire: ['Fire (hold for the gun)', ['KeyF', '']], skill: ['Arena: special skill', ['KeyE', '']], aim: ['Riftfall: aim through the sight', ['KeyX', '']], reload: ['Riftfall: new magazine', ['KeyT', '']], pause: ['Pause', ['Escape', '']],
   };
-  const HOLD = ['up', 'down', 'left', 'right', 'drift', 'nitro'], KEYOF = { view: 'c', gearUp: 'e', gearDown: 'q', call: 'p', fire: 'f', skill: 'e' };
+  const HOLD = ['up', 'down', 'left', 'right', 'drift', 'nitro'], KEYOF = { view: 'c', gearUp: 'e', gearDown: 'q', call: 'p', fire: 'f', skill: 'e', aim: 'x', reload: 't' };
   const OLD = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight', 'KeyC', 'KeyE', 'KeyQ', 'KeyP', 'KeyF']);
-  const PADBTN = { nitro: 0, drift: 1, fire: 2, skill: 3, gearDown: 4, gearUp: 5, view: 8, pause: 9, call: 12 }; // standard layout: A B X Y LB RB View Menu, d-pad up
+  const PADBTN = { nitro: 0, drift: 1, fire: 2, skill: 3, gearDown: 4, gearUp: 5, view: 8, pause: 9, call: 12, aim: 11, reload: 13 }; // standard layout: A B X Y LB RB View Menu, d-pad up, right stick pressed, d-pad down
   const def = () => ({ keys: Object.fromEntries(Object.entries(ACT).map(([k, v]) => [k, v[1].slice()])), sens: 100, smooth: 100, dead: 12, touch: 'buttons', size: 100, auto: false, tilt: 25, rumble: true, opacity: 100 });
   // `card`, the call card, is [x, y, size] of its middle instead, and missing while it finds its own place.
   const place = {};                               // button -> [dx, dy, size]: moved by that share of the screen's width and height
@@ -64,7 +64,7 @@
 #ctl .r{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #fff1}#ctl .r span{flex:1}#ctl button{min-width:96px;padding:8px 10px;border-radius:8px;border:1px solid #fff3;background:#1a1b1c;color:#fff;font:600 12px Inter,system-ui,sans-serif;margin:0;cursor:pointer}
 #ctl button.on{background:#fff;color:#121314;border-color:#fff}#ctl input[type=range]{width:180px;accent-color:#fff}#ctl .v{flex:0 0 52px!important;text-align:right}#ctl .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:0 26px}#stage.arr>#m,#stage.arr>#ctl,#stage.arr>#pm{visibility:hidden!important}#arrV{position:absolute;inset:0;z-index:70;background:#08090a40;touch-action:none}
 #stage.arr #cl,#stage.arr #cr,#stage.arr .arrT{z-index:71!important}#stage.arr .arrT{outline:1.5px dashed #ffffffb0;outline-offset:2px}#stage.arr #pz,body:not(.arena-on) #stage.arr #coCall{display:block!important}#stage.arr>#arh{z-index:71!important}body.gun-race #stage.arr>#grh{display:block!important;z-index:71!important}#stage.arrG #arh .tb button:not(.arrS){filter:opacity(.6)}
-body:not(.arena-on) #stage.arr #hPos,body:not(.arena-on) #stage.arr #hProg,body:not(.arena-on) #stage.arr #hMap,body:not(.arena-on) #stage.arr #gauge{display:block!important;z-index:70}#stage.arrG #arh{display:block!important;z-index:71!important}#stage.arrG #arh *{visibility:hidden}#stage.arrG #arh .tb{display:flex!important}#stage.arrG #arh .tb button{visibility:visible}
+body:not(.arena-on) #stage.arr #hPos,body:not(.arena-on) #stage.arr #hProg,body:not(.arena-on) #stage.arr #hMap,body:not(.arena-on) #stage.arr #gauge{display:block!important;z-index:70}#stage.arrG #arh{display:block!important;z-index:71!important}#stage.arrG #arh *{visibility:hidden}#stage.arrG #arh .tb{display:flex!important}#stage.arrG #arh .tb button{visibility:visible}#stage.arr #rfh{display:block!important;z-index:71!important}#stage.arr #rfh *{visibility:hidden}#stage.arr #rfh .am,#stage.arr #rfh .rl{display:block!important}#stage.arr #rfh .am,#stage.arr #rfh .rl,#stage.arr #rfh .am span,#stage.arr #rfh .rl span{visibility:visible}
 #stage.arr .arrS{outline:3px solid #ffd23a!important;outline-offset:3px}#arrB{position:absolute;z-index:72;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px 14px;border-radius:14px;background:#191a1bf2;border:1px solid #fff3;font:600 13px system-ui,sans-serif}
 #arrB .g{display:flex;gap:6px;align-items:center}#arrB i{font-style:normal;opacity:.8;min-width:44px;text-align:center}#arrB button{padding:8px 12px;border-radius:8px;min-width:40px;background:#222325}#arrB button.on{background:#fff;color:#121314;border-color:#fff}
 #ctl .top{display:flex;justify-content:space-between;align-items:center;gap:10px}`; document.head.appendChild(css);
@@ -80,12 +80,12 @@ body:not(.arena-on) #stage.arr #hPos,body:not(.arena-on) #stage.arr #hProg,body:
     cl.style.display = C.touch === 'buttons' ? '' : 'none'; slide.style.display = touch && C.touch === 'slide' && (!garage || arranging) ? 'block' : 'none'; arrange();
   }
   // ---- where each touch button sits: drag it anywhere, make it bigger or smaller
-  const NAMES = { left: 'Steer left', right: 'Steer right', slide: 'Slide pad', up: 'Gas', down: 'Brake', drift: 'Drift', nitro: 'Nitro', fire: 'Fire', skill: 'Skill', view: 'View', pause: 'Pause', call: 'Call rival', gear: 'Gear − / +', shift: 'Shift',
+  const NAMES = { left: 'Steer left', right: 'Steer right', slide: 'Slide pad', up: 'Gas', down: 'Brake', drift: 'Drift', nitro: 'Nitro', fire: 'Fire', skill: 'Skill', aim: 'Aim', reload: 'Reload', view: 'View', pause: 'Pause', call: 'Call rival', gear: 'Gear − / +', shift: 'Shift',
     map: 'Track map', info: 'Race info', order: 'Positions', dial: 'Speed dial', revs: 'Rev bar', card: 'Call card' };
   const CARD = { card: 'coCard', map: 'hMap', info: 'hProg', order: 'hPos', dial: 'gauge', revs: 'dgb', shift: 'dgs' };      // the last two are the drag race's
   const thing = (k) => CARD[k] ? $(CARD[k]) : k === 'slide' ? slide : k === 'call' ? $('coCall') : k === 'pause' ? $('pz') : k === 'gear' ? $('gbox') : k === 'view' ? (typeof vb === 'undefined' ? null : vb) : document.querySelector(k === 'fire' || k === 'skill' ? `#arh [data-a=${k}]` : `[data-k=${k}]`);
   const outer = (k) => /^(left|right|up|down|drift|nitro|slide)$/.test(k) ? C.size / 100 : 1;      // these already carry the overall size
-  const SEE = ['left', 'right', 'slide', 'up', 'down', 'drift', 'nitro', 'fire', 'skill', 'shift'];
+  const SEE = ['left', 'right', 'slide', 'up', 'down', 'drift', 'nitro', 'fire', 'skill', 'aim', 'reload', 'shift'];
   function arrange() {
     const w = $('stage').clientWidth, h = $('stage').clientHeight;
     if (window.callout) callout.fit();

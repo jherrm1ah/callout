@@ -86,9 +86,9 @@
 
   // ------------------------------------------------------------------ in the garage: up out of the roof, and firing at the far wall
   let rig = null, sys = null, on = '', of = '', fire = 0; const root = new X.Group(); root.userData.garage = 1; S.add(root);
-  function show(id) {
-    if (!garage) return; if (on === id && of === curCar && rig && rig.g.parent === car) return; const w = D.weapon(id), was = on; on = w.id; of = curCar; fire = 0;
-    rig = G.fit(car, curCar, null, w.id); rig.up = 0; if (was !== on || !was) { G.own('servo', .3, 1.15); setTimeout(() => { if (on === w.id) G.own('clamp', .32); }, 900); }
+  function show(id, again) {
+    if (!garage) return; if (!again && on === id && of === curCar && rig && rig.g.parent === car) return; const w = D.weapon(id), was = on; on = w.id; of = curCar; fire = 0;
+    rig = G.fit(car, curCar, null, w.id); rig.up = again ? 1 : 0; if (was !== on || !was) { G.own('servo', .3, 1.15); setTimeout(() => { if (on === w.id) G.own('clamp', .32); }, 900); }
   }
   function hide() { if (!on) return; on = ''; fire = 0; rig = null; G.remove(car); if (sys) sys.clear(); }
   const test = () => { if (!rig || !on) return; try { audio(); } catch (e) {} if (!sys) sys = G.system(root); fire = D.weapon(on).cd > .5 ? 1.7 : 1.25; };
