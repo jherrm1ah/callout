@@ -78,7 +78,7 @@
       B.hips.position.x = HIPX; B.hips.position.z = 0; B.hips.position.y = Math.min(B.hips.position.y, rest.hips.y + (B.hips.position.y - rest.hips.y) * .4); g.updateMatrixWorld(true); inv.copy(body.matrixWorld).invert();
       // The lower foot is on the ground, but for a hop of a hand's breadth between two strides.
       let low = 9; for (const f of feet) low = Math.min(low, a.setFromMatrixPosition(f.b.matrixWorld).applyMatrix4(inv).y - f.y); if (low > .018 || low < 0) { B.hips.position.y -= low > 0 ? low - .018 : low; B.hips.updateMatrixWorld(true); }
-      reach('R', t0.copy(holdR).applyMatrix4(rifle.matrixWorld).applyMatrix4(inv), poleR); reach('L', t0.copy(holdL).applyMatrix4(rifle.matrixWorld).applyMatrix4(inv), poleL);
+      reach('R', t0.copy(holdR).applyMatrix4(rifle.matrixWorld).applyMatrix4(inv), poleR); reach('L', t0.copy(holdL.fromArray(hold.L)).applyMatrix4(rifle.matrixWorld).applyMatrix4(inv), poleL);
       T += dt; if (cape.length) { const w = clamp(sp / 6.6, -.3, 1), beat = Math.sin(T * (3 + 8 * Math.abs(w))) * (.02 + .07 * Math.abs(w)); cape[0].rotation.set(Math.sin(T * 1.3) * .02, 0, -.03 - .42 * w - beat); cape[1].rotation.set(Math.sin(T * 1.7 + 1) * .03, 0, -.02 - .38 * w + beat * 1.4); }
       for (const s of ['L', 'R']) for (const f of curl[s]) f.quaternion.setFromAxisAngle(a.set(1, 0, 0), s === 'L' ? -.8 : .8);
     }

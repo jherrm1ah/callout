@@ -162,7 +162,7 @@
   /** What the driver carries on foot: guns and long katanas. The chosen one turns in the middle of the screen. */
   function hands(E, { grid, foot, say }) {
     const V = window.HANDS, L = V.D.ITEMS, a = L.find((q) => q.id === sel) || V.cur(), id = a.id, g = grid(150); V.stage(id);
-    for (const q of L) {
+    for (const q of [...L].sort((x, y) => (y.kind === 'blade') - (x.kind === 'blade') || (x.kind === 'blade' ? L.indexOf(y) - L.indexOf(x) : 0))) {
       const i = L.indexOf(q), b = E('button', A + `position:relative;width:100%;height:78px;padding:0;overflow:hidden;border-radius:9px;border:2px solid ${q.id === id ? '#fff' : '#ffffff2a'};color:#fff;background:url(${PICS.hands}) 0 ${i / (L.length - 1) * 100}%/100% ${L.length * 100}% #2b2d31`, null, g); b.dataset.hand = q.id; b.setAttribute('aria-label', q.name);
       E('b', 'position:absolute;left:0;right:0;bottom:0;padding:12px 7px 4px;font:800 11.5px/1.1 Inter,system-ui,sans-serif;background:linear-gradient(#0000,#000c);text-align:left', q.name, b); const u = E('u', 'position:absolute;right:3px;top:3px;text-decoration:none;font:800 11px Inter,system-ui,sans-serif;background:#0d0e10d9;border-radius:5px;padding:2px 6px', '', b); if (V.st.on === q.id) { u.textContent = 'Carried'; u.style.cssText += ';background:#fff;color:#121314'; } else price(u, V.own(q.id), q.price, q.cur);
       b.onclick = () => { sel = q.id; msg = ''; sure = ''; V.stage(q.id); gDraw(); };
@@ -173,6 +173,7 @@
     if (V.own(id)) { const on = V.st.on === id; b.textContent = on ? 'YOU CARRY IT' : 'CARRY IT'; b.disabled = on; b.onclick = () => { V.use(id); clunk(); msg = 'Your driver takes it along now.'; gDraw(); }; }
     else { const cur = V.D.cur(id); b.className = 'vbuy r'; if (WALLET.have(cur) < a.price) b.style.background = '#5b5c63'; b.innerHTML = `${sure === id ? 'TAP AGAIN' : 'BUY'} &nbsp;${big(a.price, cur)}`; b.onclick = () => { try { audio(); } catch (e) {} if (cur === 'gems' && WALLET.gems >= a.price && sure !== id) { sure = id; return gDraw(); } sure = ''; const lack = V.buy(id); if (lack < 0) return; if (lack) msg = WALLET.short(lack, cur); else { msg = 'Yours. Get out of the car in Riftfall to use it.'; clunk(); } gDraw(); }; }
     say('For your driver, out of the car in Riftfall. Drag to turn it round.');
+    setTimeout(() => { const c = g.querySelector(`[data-hand=${id}]`), p = c && c.closest('[data-keep]'); if (!p) return; const q = c.getBoundingClientRect(), o = p.getBoundingClientRect(), low = Math.min(o.bottom, B.getBoundingClientRect().top); if (q.top < o.top - 8 || q.top + 40 > low) p.scrollTop += q.top - o.top - 14; }, 0);        // the chosen one is in sight
   }
 
   /** The avatar shelf: pictures to show other players, for coins or a few gems. */
