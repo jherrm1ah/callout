@@ -11,7 +11,7 @@
 
   /** sim: this phone's copy. me: the number of this player's car. host: does this phone lead? send(d): to the leader, or to everybody when leading. */
   function join(sim, { me, host, send }) {
-    const S = sim, own = S.by.get(me), base = S.w.crates.length, real = {}; for (const k of ['tick', 'drain', 'move', 'hit', 'hurt', 'deploy', 'power', 'kit', 'spend', 'rescue', 'leave', 'order', 'exit', 'enter', 'swap']) real[k] = S[k];
+    const S = sim, own = S.by.get(me), base = S.w.crates.length, real = {}; for (const k of ['tick', 'drain', 'move', 'hit', 'hurt', 'deploy', 'power', 'kit', 'spend', 'rescue', 'leave', 'order', 'exit', 'enter', 'swap', 'upgrade', 'bring']) real[k] = S[k];
     let inbox = [], out = [], acts = [], used = 0, sendT = 0, wholeT = 0, turn = 0, told = 0; const left = new Set();
     const N = { host: !!host, off: false, get quiet() { return told; }, stale: false, away() { if (!N.host) N.stale = true; }, hear, lead, follow, gone, alone, flush, whole };
     for (const c of S.cars) c.far = c.human && c.id !== me;
@@ -28,8 +28,8 @@
     function whole() {
       const Z = S.zone; let bits = ''; for (let i = 0; i < base; i += 4) { let n = 0; for (let k = 0; k < 4; k++) if (S.crates[i + k] && i + k < base && S.crates[i + k].open) n |= 1 << k; bits += n.toString(16); }
       return { z: [Z.i, r2(Math.min(Z.t, 9999)), Z.still ? 1 : 0, r1(Z.x), r1(Z.z), r1(Z.r), r1(Z.nx), r1(Z.nz), Z.nr, r1(Z.fx), r1(Z.fz), r1(Z.fr), Z.hurt], d: S.dropped, b: bits, w: S.over ? S.winner == null ? -1 : S.winner : undefined,
-        x: S.crates.slice(base).map((b) => b.open ? 0 : [r1(b.x), r1(b.y), r1(b.z), b.tier, b.fall > 0 ? r1(b.fall) : 0, b.own ? [GUNS.indexOf(b.own.weapon), b.own.kits, b.own.parts.map((p) => PARTS.indexOf(p)).join(''), b.own.who] : 0]), s: S.stations.map((s) => Math.round(s.left)), q: S.recalls.map((b) => Math.round(b.cool)), v: Object.entries(S.sweeps).filter((e) => e[1] > S.t).map((e) => [e[0], r1(e[1])]),
-        c: S.cars.map((c) => c.state === 'out' ? [3, c.kos, c.place, c.killer == null ? -1 : c.killer, WAY.indexOf(c.how), Math.round(c.out), Math.round(c.dmg), c.assists, c.revives, c.objectives, Math.round(c.at || 0)] : [STATES.indexOf(c.state), c.kos, GUNS.indexOf(c.weapon), Math.round(c.ammo), +PARTS.map((p) => c.up[p]).join(''), c.kits, r1(c.cd), r1(c.on), r1(c.emp), Math.round(c.dmg), Math.round(c.dist), r1(c.at || 0), r1(c.bleed), r1(c.tow), c.assists, c.revives, c.objectives, GUNS.indexOf(c.spare)]) };
+        x: S.crates.slice(base).map((b) => b.open ? 0 : [r1(b.x), r1(b.y), r1(b.z), b.tier, b.fall > 0 ? r1(b.fall) : 0, b.own ? [GUNS.indexOf(b.own.weapon), b.own.kits, b.own.parts.map((p) => PARTS.indexOf(p)).join(''), b.own.who, b.own.cards || 0, b.own.coins || 0] : 0]), s: S.stations.map((s) => Math.round(s.left)), q: S.recalls.map((b) => Math.round(b.cool)), v: Object.entries(S.sweeps).filter((e) => e[1] > S.t).map((e) => [e[0], r1(e[1])]),
+        c: S.cars.map((c) => c.state === 'out' ? [3, c.kos, c.place, c.killer == null ? -1 : c.killer, WAY.indexOf(c.how), Math.round(c.out), Math.round(c.dmg), c.assists, c.revives, c.objectives, Math.round(c.at || 0)] : [STATES.indexOf(c.state), c.kos, GUNS.indexOf(c.weapon), Math.round(c.ammo), +PARTS.map((p) => c.up[p]).join(''), c.kits, r1(c.cd), r1(c.on), r1(c.emp), Math.round(c.dmg), Math.round(c.dist), r1(c.at || 0), r1(c.bleed), r1(c.tow), c.assists, c.revives, c.objectives, GUNS.indexOf(c.spare), ...(c.human ? [c.cards, c.coins, c.lv] : [])]) };
     }
 
     // ---- what the others make of it
@@ -48,14 +48,15 @@
       const c = e.id != null ? S.by.get(e.id) : null, k = e.by != null ? S.by.get(e.by) : null; switch (e.t) {
         case 'open': S.truck.open = true; break; case 'gone': S.truck.gone = true; break;
         case 'deploy': if (!c || c.state !== 'truck') return; S.truck.open = true; { const g = S.truck.gone; S.truck.gone = false; real.deploy(e.id); S.truck.gone = g; real.drain(); } break;
-        case 'loot': if (S.crates[e.i]) S.crates[e.i].open = true; break;
+        case 'loot': if (S.crates[e.i]) S.crates[e.i].open = true; if (c && good(e.cards)) { c.cards = e.cards; c.coins = e.coins; } break;
+        case 'upgrade': if (c) { c.lv[e.w] = e.n; c.cards = e.cards; } break;
         case 'hurt': if (c && e.how !== 'zone') c.kitT = 0; break;
         case 'fixed': if (c) c.kitT = 0; break;
         case 'power': if (c) { c.on = SIM.POWERS[e.k] ? SIM.POWERS[e.k].last : 0; c.cd = SIM.POWERS[e.k] ? SIM.POWERS[e.k].cd : c.cd; } break;
         case 'emp': if (c) c.emp = 5; break;
         case 'down': if (!c || c.state !== 'live') return; c.state = 'down'; c.hp = 0; c.bleed = SIM.BLEED; c.tow = 0; c.kitT = 0; if (k) { k.kos++; c.scored = true; } helped(e.as); break;
         case 'up': if (c) { c.state = 'live'; c.scored = false; c.bleed = 0; } break;
-        case 'ko': if (!c || c.state === 'out') return; c.state = 'out'; c.hp = 0; c.out = S.t; c.place = e.place; c.killer = e.by; c.how = e.how; if (k && k !== c && !c.scored) k.kos++; helped(e.as); break;
+        case 'ko': if (!c || c.state === 'out') return; c.state = 'out'; c.hp = 0; c.out = S.t; c.cards = c.coins = 0; c.place = e.place; c.killer = e.by; c.how = e.how; if (k && k !== c && !c.scored) k.kos++; helped(e.as); break;
         case 'recall': for (const p of e.at || []) S.back(...p); break;
         case 'sweep': S.sweeps[e.team] = S.t + SIM.RECALL.sweep; break;
         case 'ping': S.orders[e.team] = { id: e.id, k: e.k, x: e.x, z: e.z, to: e.to, t: S.t }; break;
@@ -65,18 +66,18 @@
     let m0 = null; const near = (L, i) => { for (let j = 0; j < L.length; j += 9) if (L[j] === i) return [L[j + 1], L[j + 2], L[j + 3], L[j + 4]]; return null; };
     function all(f) {
       const Z = S.zone; [Z.i, Z.t, , Z.x, Z.z, Z.r, Z.nx, Z.nz, Z.nr, Z.fx, Z.fz, Z.fr, Z.hurt] = f.z; Z.still = !!f.z[2]; S.dropped = f.d; for (let i = 0; i < base; i++) S.crates[i].open = !!(parseInt(f.b[i >> 2], 16) >> (i & 3) & 1);
-      f.x.forEach((q, k) => { const i = base + k, b = S.crates[i] || (S.crates[i] = { i, x: 0, y: 0, z: 0, tier: 0, open: false, own: null }); if (!q) { b.open = true; b.fall = 0; return; } b.open = false; [b.x, b.y, b.z, b.tier, b.fall] = q; b.own = q[5] ? { weapon: GUNS[q[5][0]] || 'rattler', kits: q[5][1], parts: [...q[5][2]].map((p) => PARTS[+p]), who: q[5][3] } : null; }); S.crates.length = base + f.x.length; S.falls.splice(0, S.falls.length, ...S.crates.slice(base).filter((b) => b.fall > 0)); f.s.forEach((n, i) => { if (S.stations[i]) S.stations[i].left = n; }); f.q.forEach((n, i) => { if (S.recalls[i]) S.recalls[i].cool = n; }); for (const [t, n] of f.v) S.sweeps[t] = n;
+      f.x.forEach((q, k) => { const i = base + k, b = S.crates[i] || (S.crates[i] = { i, x: 0, y: 0, z: 0, tier: 0, open: false, own: null }); if (!q) { b.open = true; b.fall = 0; return; } b.open = false; [b.x, b.y, b.z, b.tier, b.fall] = q; b.own = q[5] ? { weapon: GUNS[q[5][0]] || 'rattler', kits: q[5][1], parts: [...q[5][2]].map((p) => PARTS[+p]), who: q[5][3], cards: q[5][4] || 0, coins: q[5][5] || 0 } : null; }); S.crates.length = base + f.x.length; S.falls.splice(0, S.falls.length, ...S.crates.slice(base).filter((b) => b.fall > 0)); f.s.forEach((n, i) => { if (S.stations[i]) S.stations[i].left = n; }); f.q.forEach((n, i) => { if (S.recalls[i]) S.recalls[i].cool = n; }); for (const [t, n] of f.v) S.sweeps[t] = n;
       f.c.forEach((q, i) => {
         const c = S.cars[i], s = STATES[q[0]]; if (!c) return; c.kos = q[1]; if (s === 'out') { if (c.state !== 'out') news({ t: 'ko', id: c.id, by: q[3] < 0 ? null : q[3], how: WAY[q[4]] || 'gun', place: q[2], left: f.c.filter((e) => e[0] < 3).length }); c.kos = q[1]; c.place = q[2]; c.dmg = q[6]; [c.assists, c.revives, c.objectives] = q.slice(7, 10); if (q[10]) c.at = q[10]; return; }
         if (c.state === 'out') { const p = m0 && m0.c.indexOf(i) >= 0 ? near(m0.c, i) : null; S.back(c.id, ...(p || [c.x, c.y, c.z, c.h])); inbox.push({ t: 'recall', team: c.team, by: [], at: [[c.id, c.x, c.y, c.z, c.h]] }); }
         if (s !== 'truck' && c.state === 'truck') news({ t: 'deploy', id: c.id }); if (s === 'down' && c.state === 'live') { news({ t: 'down', id: c.id, by: null, how: 'gun' }); } else if (s === 'live' && c.state !== 'live') { c.state = 'live'; c.bleed = 0; }
-        if (GUNS[q[2]] && (c !== own || S.t - (own.swapT || -9) > 1)) { c.weapon = GUNS[q[2]]; c.spare = GUNS[q[17]] || null; } if (c !== own || S.t - (own.shotT || -9) > .8) c.ammo = q[3]; const u = String(q[4]).padStart(4, '0'); PARTS.forEach((p, k) => { c.up[p] = +u[k]; }); c.kits = q[5]; if (c !== own || Math.abs(c.cd - q[6]) > 1.5 && S.t - (own.askT || -9) > 1) c.cd = q[6]; if (q[7] > 0) c.on = q[7]; if (q[8] > 0) c.emp = q[8]; c.dmg = q[9]; if (c !== own) c.dist = q[10]; c.at = q[11]; c.bleed = q[12]; c.tow = q[13]; [c.assists, c.revives, c.objectives] = q.slice(14, 17);
+        if (GUNS[q[2]] && (c !== own || S.t - (own.swapT || -9) > 1)) { c.weapon = GUNS[q[2]]; c.spare = GUNS[q[17]] || null; } if (c !== own || S.t - (own.shotT || -9) > .8) c.ammo = q[3]; const u = String(q[4]).padStart(4, '0'); PARTS.forEach((p, k) => { c.up[p] = +u[k]; }); c.kits = q[5]; if (c !== own || Math.abs(c.cd - q[6]) > 1.5 && S.t - (own.askT || -9) > 1) c.cd = q[6]; if (q[7] > 0) c.on = q[7]; if (q[8] > 0) c.emp = q[8]; c.dmg = q[9]; if (c !== own) c.dist = q[10]; c.at = q[11]; c.bleed = q[12]; c.tow = q[13]; [c.assists, c.revives, c.objectives] = q.slice(14, 17); if (q.length > 20) { c.cards = q[18]; c.coins = q[19]; c.lv = q[20] || {}; }
       });
       if (f.w !== undefined && !S.over) news({ t: 'end', team: f.w < 0 ? null : f.w });
     }
 
     // ---- what the leader is asked to do. Nobody can act for anybody else, and the match checks every one of these itself.
-    const DO = { deploy: (id) => real.deploy(id), power: (id) => real.power(id), kit: (id) => real.kit(id), rescue: (id) => real.rescue(id), leave: (id) => real.leave(id), exit: (id) => real.exit(id), enter: (id) => real.enter(id), swap: (id) => real.swap(id), order: (id, k, x, z, to) => real.order(id, k, x, z, to), spend: (id, n) => good(n) && n > 0 && real.spend(id, n), hit: (id, to, n, how) => good(n) && real.hit(id, to, n, how === 'gun' ? how : undefined), hurt: (id, n, how) => good(n) && n > 0 && real.hurt(id, Math.min(n, 200), null, how === 'water' ? how : 'crash') };
+    const DO = { deploy: (id) => real.deploy(id), power: (id) => real.power(id), kit: (id) => real.kit(id), rescue: (id) => real.rescue(id), leave: (id) => real.leave(id), exit: (id) => real.exit(id), enter: (id) => real.enter(id), swap: (id) => real.swap(id), upgrade: (id, w) => real.upgrade(id, w), bring: (id, n) => good(n) && real.bring(id, n), order: (id, k, x, z, to) => real.order(id, k, x, z, to), spend: (id, n) => good(n) && n > 0 && real.spend(id, n), hit: (id, to, n, how) => good(n) && real.hit(id, to, n, how === 'gun' ? how : undefined), hurt: (id, n, how) => good(n) && n > 0 && real.hurt(id, Math.min(n, 200), null, how === 'water' ? how : 'crash') };
     function asked(id, d) { const c = S.by.get(id); if (!c || !c.human || !c.far || !d || typeof d !== 'object') return; if (Array.isArray(d.m)) real.move(id, ...d.m.slice(0, 6)); if (Array.isArray(d.a)) for (const a of d.a.slice(0, 60)) if (Array.isArray(a) && Object.prototype.hasOwnProperty.call(DO, a[0])) DO[a[0]](id, ...a.slice(1, 5)); }
     /** Something came over the line from car number id. lead: did it come from the leader? */
     function hear(id, d, lead) { if (!d) return; if (N.host) { if (!d.p) asked(id, d); } else if (d.p && lead) put(d.p); }
@@ -105,6 +106,8 @@
     S.leave = (id) => { if (!mine(id)) return real.leave(id); ask('leave'); flush(); };
     S.exit = (id) => { if (!mine(id)) return real.exit(id); const ok = real.exit(id); if (ok) ask('exit'); return ok; };
     S.swap = (id) => { if (!mine(id)) return real.swap(id); const ok = real.swap(id); if (ok) { own.swapT = S.t; ask('swap'); } return ok; };
+    S.upgrade = (id, w) => { if (!mine(id)) return real.upgrade(id, w); ask('upgrade', w); return true; };
+    S.bring = (id, n) => { if (!mine(id)) return real.bring(id, n); ask('bring', n); return true; };
     S.enter = (id) => { if (!mine(id)) return real.enter(id); const ok = real.enter(id); if (ok) ask('enter'); return ok; };
     /** Sends what there is to send. */
     function flush() {

@@ -1,6 +1,6 @@
 // Which weapons can be found in one match of Riftfall. Never all of them: every match draws its own, by its number, so that everybody in it
 // has the same. The free Rattler and Sentry are what people start with and are not counted. Plain numbers, so the tests can read them.
-(function (root, factory) { const api = factory(); if (typeof module === 'object' && module.exports) module.exports = api; else root.RIFTPOOL = api; })(typeof self !== 'undefined' ? self : this, function () {
+(function (root, factory) { const api = factory(typeof module === 'object' && module.exports ? require('./hands') : root.HANDDATA); if (typeof module === 'object' && module.exports) module.exports = api; else root.RIFTPOOL = api; })(typeof self !== 'undefined' ? self : this, function (HANDS) {
   'use strict';
   const KINDS = {
     rifle: ['dune', 'timberline', 'frostfang', 'kodiak', 'blackscale', 'goldmane'], smg: ['wasp', 'badger', 'sandviper', 'ghostline', 'wraith'],
@@ -16,7 +16,9 @@
     const plain = [], rare = []; for (const k in rule.foot) { const L = KINDS[k].slice(); for (let i = L.length - 1; i > 0; i--) { const j = Math.floor(dice() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; } (RARE.includes(k) ? rare : plain).push(...L.slice(0, rule.foot[k])); }
     return { car: rule.car.slice(), foot: [...plain, ...rare], plain, rare };
   }
+  /** Is this a weapon for the driver? */
+  const isHand = (id) => HANDS.is(id);
   /** What the driver finds in a crate this good, or null. */
   function find(pool, tier, dice) { if (!(dice() < (CHANCE[tier] || 0))) return null; const L = dice() < FINE[tier] ? pool.rare : pool.plain; return L[Math.floor(dice() * L.length)] || null; }
-  return { KINDS, NORMAL, RARE, CHANCE, draw, find };
+  return { KINDS, NORMAL, RARE, CHANCE, draw, find, isHand };
 });

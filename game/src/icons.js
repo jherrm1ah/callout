@@ -11,6 +11,7 @@
     fire: '<g transform="rotate(-38 24 24)"><path d="M0 16.500h3.500v15H0zM5.500 17.500H25v13H5.500zM26.500 17.800 31 20v8l-4.500 2.200zM33 19.800h3c6 0 11 2.400 13 4.200-2 1.800-7 4.200-13 4.200h-3z"/><path d="M8 21h14.500" stroke="#0007" stroke-width="2"/></g>',
     slash: '<path d="M44 4C40 20 29 32 15 37L11 33C24 27 35 17 44 4Z"/>' + line(4, '<path d="M9 29 19 39M11.500 36.500 5 43"/>'),
     med: '<path d="M15 11V8.500A4.500 4.500 0 0 1 19.500 4h9A4.500 4.500 0 0 1 33 8.500V11H29V8H19v3ZM10 12.500H38V43H10ZM21 19v6h-6v6h6v6h6v-6h6v-6h-6v-6Z" fill-rule="evenodd"/>' + both('<path d="M7.500 12.500H7a6 6 0 0 0-6 6V37a6 6 0 0 0 6 6h.500Z"/>'),
+    card: '<path d="M14 3H34a5 5 0 0 1 5 5V40a5 5 0 0 1-5 5H14a5 5 0 0 1-5-5V8a5 5 0 0 1 5-5ZM24 11 13 23.500h6.500V36h9V23.500H35Z" fill-rule="evenodd"/>',
     exit: box + '<path d="M18 20h15v-6.500L46 24 33 34.500V28H18Z"/>',
     enter: `<g transform="matrix(-1 0 0 1 48 0)">${box}</g><path d="M2 20h15v-6.500L30 24 17 34.500V28H2Z"/>`,
     ping: '<path d="M24 3a15 15 0 0 1 15 15c0 10-10 18-15 27C19 36 9 28 9 18A15 15 0 0 1 24 3Zm0 9a6 6 0 1 0 0 12 6 6 0 0 0 0-12Z" fill-rule="evenodd"/>',

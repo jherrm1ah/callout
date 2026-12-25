@@ -30,6 +30,10 @@ test('who does not lead changes the weapon at once, and the leader and the other
   const T = table(3); T.run(6); for (const p of T.P) p.sim.deploy(p.i); T.run(3, cruise); const c = T.P[0].sim.by.get(1), b = T.P[1]; c.weapon = 'cutter'; c.spare = 'hammer'; T.run(2, cruise); assert.deepStrictEqual([b.me.weapon, b.me.spare], ['cutter', 'hammer']);
   assert.ok(b.sim.swap(1)); assert.strictEqual(b.me.weapon, 'hammer', 'no waiting'); T.run(2, (p, dt) => { cruise(p, dt); if (p.i === 1) assert.strictEqual(p.me.weapon, 'hammer', 'and no flicker'); }); for (const p of T.P) assert.deepStrictEqual([p.sim.by.get(1).weapon, p.sim.by.get(1).spare], ['hammer', 'cutter']);
 });
+test('who does not lead brings cards, upgrades a weapon, and everybody agrees on it', () => {
+  const T = table(3); T.run(6); for (const p of T.P) p.sim.deploy(p.i); T.run(1, cruise); const b = T.P[1], L = T.P[0].sim.by.get(1); assert.ok(b.sim.bring(1, 2)); T.run(2, cruise); assert.strictEqual(L.cards, b.me.cards); assert.ok(b.me.cards >= 2);
+  L.cards = 3; L.coins = 77; T.run(2, cruise); const w = b.me.weapon; b.sim.upgrade(1, w); b.sim.upgrade(2, w); T.run(2, cruise); assert.ok(b.news.some((e) => e.t === 'upgrade' && e.w === w && e.n === 1)); for (const p of T.P) assert.strictEqual(p.sim.by.get(1).lv[w], 1); assert.ok(b.me.coins >= 77); assert.strictEqual(b.me.cards, L.cards);
+});
 test('the lead changes hands and the match goes on; a player who is gone is out, one who only went quiet rolls on', () => {
   const T = table(3); T.run(6); for (const p of T.P) p.sim.deploy(p.i); T.run(30, cruise); const t = T.P[1].sim.t, alive = T.P[1].sim.left(); T.P[0].here = false; T.P[1].net.gone(0); T.P[2].net.gone(0); T.lead(1); T.run(12, cruise);
   const A = T.P[1].sim, B = T.P[2].sim; assert.ok(A.t > t + 11); assert.strictEqual(A.by.get(0).state, 'out'); assert.strictEqual(B.by.get(0).state, 'out'); assert.ok(alive - A.left() < 12, 'nobody falls over because the lead changed'); assert.ok(A.cars.filter((c) => c.state === 'live' && !c.human && Math.abs(c.v) > 3).length > 8, 'the rivals drive on');
