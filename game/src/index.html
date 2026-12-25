@@ -152,15 +152,15 @@ const GREY=new T.Color(0x7d8791);
 function wxApply(){const w=WX[wx];sun.intensity*=w.sun;S.fog.color.lerp(GREY,w.g);S.fog.near=garage?150:w.near;S.fog.far=garage?5000:w.far;const wet=wx==1;roadM.material.roughness=wet?.2:roadM.material.userData.dry||.7;roadM.material.metalness=wet?.2:0;roadM.material.envMapIntensity=wet?1.8:1;roadM.material.needsUpdate=true}
 const VS=Object.assign({p:'m',av:.9,cv:.9,an:1,co:1,sb:1},(()=>{try{return JSON.parse(localStorage.getItem('apex-voice')||'{}')}catch(e){return{}}})());
 const vsave=()=>{try{localStorage.setItem('apex-voice',JSON.stringify(VS))}catch(e){}};
-const LT={m:`ann.intro=Welcome to Coastal Paradise. Conditions are good for racing.|Good day, and welcome to Coastal Paradise.
-ann.duel={n} and the Car Concept, side by side. One line. One winner.|A straight head-to-head. {n} against you.
-ann.field=Six cars on the grid. Two laps of Coastal Paradise.|The field is set for two laps.
+const LT={m:`ann.intro=Welcome to {track}. Conditions are good for racing.|Good day, and welcome to {track}.
+ann.duel={n} and the {car}, side by side. One line. One winner.|A straight head-to-head. {n} against you.
+ann.field=Six cars on the grid. Two laps of {track}.|The field is set for two laps.
 ann.start=The flag is down. They're away.|And the race is underway.
 ann.over={n} is passed. You move up to P{p}.|A clean pass. P{p} now.
 ann.lost={n} gets through. You drop to P{p}.|Position lost. P{p}.
 ann.close=Under fifteen metres between them. This is tight.|Nothing separates them now.
 ann.final=Final lap. Everything is still to play for.|One lap remaining.
-ann.win=Chequered flag. A win for the Car Concept. Well driven.|Victory, and a composed drive from start to finish.
+ann.win=Chequered flag. A win for the {car}. Well driven.|Victory, and a composed drive from start to finish.
 ann.second={w} takes the win. You finish second.|Runner-up, behind {w}.
 ann.podium=Podium finish. P{p}.|A solid result. P{p}.
 ann.rest=Race complete. You finish P{p}.|That's the flag. P{p} today.
@@ -177,15 +177,15 @@ coach.final=Final lap. Stay focused.|Last lap. Hold your line.
 coach.gap=P{p}. {m} metres {w}.|You're P{p}, {m} metres {w}.
 coach.win=Outstanding drive. That's a win.|Win confirmed. Well done.
 coach.lose=Not today. We find the time next race.|Second place. Debrief and go again.`,
-f:`ann.intro=Good evening, and welcome to the Coastal Paradise circuit.|Welcome, everyone, to Coastal Paradise.
-ann.duel=Two cars on the line: {n} and the Car Concept.|{n} versus you. Nothing else on this road.
-ann.field=Six cars, two laps, one coastline.|The grid is complete. Two laps ahead.
+f:`ann.intro=Good evening, and welcome to the {track} circuit.|Welcome, everyone, to {track}.
+ann.duel=Two cars on the line: {n} and the {car}.|{n} versus you. Nothing else on this road.
+ann.field=Six cars, two laps, one winner.|The grid is complete. Two laps ahead.
 ann.start=Flag down, and they launch together.|Lights out, and away we go.
 ann.over=That's a lovely move on {n}. P{p}.|Up to P{p}. {n} is behind.
 ann.lost={n} finds a way past. P{p} for you.|You lose a place to {n}.
 ann.close=These two are barely a car length apart.|It's incredibly close out there.
 ann.final=We're onto the final lap.|Last lap. This is where it's decided.
-ann.win=And that's the win. A beautiful drive in the Car Concept.|First across the line. Superb.
+ann.win=And that's the win. A beautiful drive in the {car}.|First across the line. Superb.
 ann.second=Second today. {w} takes the victory.|{w} wins it. You take second.
 ann.podium=A podium finish. P{p}.|Good result. P{p}.
 ann.rest=The flag falls. You take P{p}.|Race over. P{p}.
@@ -202,15 +202,15 @@ coach.final=Final lap. Stay smooth.|Last lap. You've got this.
 coach.gap=You're P{p}, {m} metres {w}.|P{p}. Gap {w} is {m} metres.
 coach.win=Brilliant. You won.|That's the win. Beautifully done.
 coach.lose=Second. We'll take that and learn from it.|Not quite. Next time.`,
-c:`ann.intro=Hello and welcome to the Coastal Paradise Grand Prix! What a setting!|Ladies and gentlemen, welcome to Coastal Paradise!
-ann.duel=It's {n} against the Car Concept! Head to head, winner takes all!|Two cars, one flag! {n} versus you!
+c:`ann.intro=Hello and welcome to the {track} Grand Prix! What a setting!|Ladies and gentlemen, welcome to {track}!
+ann.duel=It's {n} against the {car}! Head to head, winner takes all!|Two cars, one flag! {n} versus you!
 ann.field=Six cars on the grid and two big laps ahead!|The grid is full. Two laps of pure racing!
 ann.start=And the flag drops! Here we go!|Go go go! They're off!
 ann.over=Wow! He's through! Past {n}, and up to P{p}!|What a move! P{p} now!
 ann.lost=Oh no! {n} snatches it! You're down to P{p}!|{n} dives through! P{p} for you!
 ann.close=Look at this! They're nose to tail!|It's neck and neck out there!
 ann.final=Final lap! It's all or nothing now!|Last lap! Here comes the drama!
-ann.win=He's done it! Victory in the Car Concept! Magnificent!|Chequered flag, and it's a win! What a drive!
+ann.win=You've done it! Victory in the {car}! Magnificent!|Chequered flag, and it's a win! What a drive!
 ann.second=So close! {w} takes it! Second place for you!|{w} wins, and you're second!
 ann.podium=Podium! P{p}! Fantastic effort!|You're on the podium, P{p}!
 ann.rest=It's over! P{p} at the flag!|Flag falls! P{p} today!
@@ -235,16 +235,16 @@ const vsub=document.createElement('div');vsub.style.cssText='display:none;positi
 function vsubs(src,t){if(!VS.sb||!t){vsub.style.display='none';return}vsub.textContent=({ann:'ANNOUNCER',coach:'ENGINEER',mar:'MARSHAL'})[src]+': '+t;vsub.style.display=''}
 function vpick(g,k){const vs=(speechSynthesis.getVoices()||[]).filter(v=>/^en/i.test(v.lang)),F=/female|woman|samantha|zira|susan|karen|moira|victoria|fiona|tessa|hazel|aria|jenny/i,M=/david|daniel|alex|fred|george|mark|james|guy|ryan|rishi|(^|\W)male/i;let l=vs.filter(v=>g=='f'?F.test(v.name):M.test(v.name)&&!F.test(v.name));const lc=l.filter(v=>v.localService);l=lc.length?lc:l;if(!l.length)l=vs.filter(v=>v.localService).concat(vs);return l.length?l[k%l.length]:null}
 function vspeak(src,text,prio){try{const vol=src=='coach'?VS.cv:VS.av;if(muted||vol<=0||!window.speechSynthesis)return;const f=src=='mar'?['f',1.1,1.25]:PF[VS.p][src],u=new SpeechSynthesisUtterance(text),vo=vpick(f[0],src=='coach'?1:0);if(vo)u.voice=vo;u.rate=f[1];u.pitch=f[2];u.volume=vol;const ms=text.length*75+900,o={src,prio,text,exp:performance.now()+ms};V.cur=o;V.log.push([src,text]);const fin=()=>{if(V.cur===o){V.cur=null;V.gap=performance.now()+600;vsubs();vpump()}};u.onend=u.onerror=fin;speechSynthesis.speak(u);vsubs(src,text);setTimeout(fin,ms)}catch(e){V.cur=null}}
-function vplay(src,cat,vars,prio){const ls=LN[VS.p][src][cat];if(!ls)return;const k=src+cat,i=V.used[k]=((V.used[k]??-1)+1)%ls.length;V.cool[k]=performance.now()+(CD[cat]||0)*1000;vspeak(src,ls[i].replace(/\{(\w+)\}/g,(_,a)=>vars[a]??'').replace(/(^|[.!?] )([a-z])/g,(m,a,b)=>a+b.toUpperCase()),prio)}
+function vplay(src,cat,vars,prio){const ls=LN[VS.p][src][cat];if(!ls)return;vars=Object.assign({car:CN[curCar]||'car',track:window.MODES?MODES.track():'the circuit'},vars);const k=src+cat,i=V.used[k]=((V.used[k]??-1)+1)%ls.length;V.cool[k]=performance.now()+(CD[cat]||0)*1000;vspeak(src,ls[i].replace(/\{(\w+)\}/g,(_,a)=>vars[a]??'').replace(/(^|[.!?] )([a-z])/g,(m,a,b)=>a+b.toUpperCase()),prio)}
 function vpump(){if(V.pend&&!V.cur){const q=V.pend;V.pend=null;if(performance.now()-q.t<2500)vplay(q.src,q.cat,q.vars,q.prio)}}
 function vsay(src,cat,prio,vars){if(!(src=='ann'?VS.an:VS.co))return;vars=vars||{};const now=performance.now();if(now<(V.cool[src+cat]||0))return;if(V.cur&&now>V.cur.exp)V.cur=null;
 if(V.cur){if(prio>=3&&prio>V.cur.prio||prio==4){try{speechSynthesis.cancel()}catch(e){}V.cur=null}else{if(prio>=2&&(!V.pend||prio>=V.pend.prio))V.pend={src,cat,vars,prio,t:now};return}}else if(prio<3&&now<V.gap)return;vplay(src,cat,vars,prio)}
 function vReset(){try{speechSynthesis.cancel()}catch(e){}V.cur=V.pend=null;V.cool={};vsubs();vS={started:0,t0:0,rk:0,cand:0,candT:0,cl:0,fin:0,gap:0,nit:true,intro:0,launch:0}}
 function say(w){if(!VS.an)return;try{speechSynthesis.cancel()}catch(e){}V.cur=null;vspeak('mar',w,4)}
 function vtick(){const now=performance.now();if(!run){if(!done&&V.cur){try{speechSynthesis.cancel()}catch(e){}V.cur=V.pend=null;vsubs()}return}
-if(garage)return;if(!duel&&count>0&&!vS.intro){vS.intro=1;vsay('ann','intro',2);vsay('ann','field',2)}
+if(garage)return;if(!duel&&count>0&&!vS.intro){vS.intro=1;/* a chase or a run through traffic has no grid */if(bots.length){vsay('ann','intro',2);if(bots.length==5&&LAPS==2)vsay('ann','field',2)}}
 if(count>0||done||(cer&&!cer.rel))return;
-if(!vS.started){vS.started=1;vS.t0=now;vS.rk=vS.cand=rank();vsay('ann','start',2);return}
+if(!vS.started){vS.started=1;vS.t0=now;vS.rk=vS.cand=rank();if(bots.length)vsay('ann','start',2);return}
 const since=now-vS.t0,ds=len/N,sp=Math.abs(v),fx=Math.sin(h),fz=Math.cos(h);
 if(!vS.launch&&since>1800){vS.launch=1;if(sp<30)vsay('coach','launch',1)}
 let nb=null,nd=1e9;for(const b of bots){const d=Math.hypot(b.g.position.x-x,b.g.position.z-z);if(d<nd){nd=d;nb=b}}

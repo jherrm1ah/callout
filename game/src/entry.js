@@ -67,7 +67,8 @@
     #entry .mid{display:flex;justify-content:space-between;align-items:flex-end;padding:10px 14px;border-bottom:1px solid #ffffff14}
     #entry .mid small{display:block;font-size:10px;opacity:.6}
     #entry .mid b{font-size:13px;font-weight:600}
-    #entry .mid .go{font-size:24px;font-weight:300;letter-spacing:.5px}
+    #entry .mid>div:first-child{min-width:0}
+    #entry .mid .go{flex:none;margin-left:10px;white-space:nowrap;font-size:22px;font-weight:900;font-style:italic}
     #entry .stats{display:grid;grid-template-columns:repeat(4,1fr)}
     #entry .stats div{padding:9px 10px 11px;border-right:1px solid #ffffff14}
     #entry .stats div:last-child{border-right:0;background:#ffffff08}
@@ -86,7 +87,7 @@
       #entry .big{font-size:26px;bottom:26px}
       #entry .sub{bottom:9px;font-size:11px}
       #entry .mid{padding:6px 14px}
-      #entry .mid .go{font-size:20px}
+      #entry .mid .go{font-size:18px}
       #entry .stats div{padding:5px 10px 7px}
       #entry .stats b{font-size:13px;margin-top:1px}
     }`;

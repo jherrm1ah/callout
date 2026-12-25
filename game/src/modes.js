@@ -9,6 +9,10 @@
   const CO = window.callout; let M = null, keep = null;
   const busy = () => !garage || run || M || (window.garageCall && garageCall.duel) || (window.privateMatch && (privateMatch.state.active || privateMatch.state.battle)) || (window.arena && arena.on);
   const mapNow = () => +(load('apex-map') || 0) || 0;
+  /** What the announcer calls the place. */
+  const track = () => { const m = M && M.map && typeof M.map === 'object' ? M.map : MAPS[mapNow()]; return !m || !m.n ? 'the circuit' : m.n === 'Coastline' ? 'Coastal Paradise' : m.n; };
+  /** For a mode that needs a moment to get ready: the answer turns to no as soon as the player has gone on to something else. */
+  const waiting = () => { const at = lscr, open = () => (window.RIFTHUD && RIFTHUD.up) || (window.privateMatch && document.getElementById('pm').style.display === 'flex') || [...document.querySelectorAll('.mpage')].some((e) => e.style.display === 'flex'); let was = open(); return () => { const now = open(); if (was && !now) was = false; return !busy() && lscr === at && (was || !now); }; };
 
   function start(def) {
     if (busy()) return false; if (CO.state.active || CO.card.style.display !== 'none') CO.hangUp();
@@ -99,7 +103,7 @@ body.solo #hPos{display:none!important}#rs .bt button{white-space:nowrap}.mpage{
     count1('finish', Object.assign({ id: M ? M.id : window.gunRace && document.body.classList.contains('gun-race') ? 'gun' : duel ? 'duel' : 'circuit', place, rivals: bots.length, time, map: mapNow(), won: bots.length > 0 && place === 1 }, M && M.info ? M.info(place) : {})); return n;
   }
 
-  window.MODES = { toast, ears, count: count1, busy, start, lend, finish, cards, go, groups, extra, fresh, say, strip, page, send, money, mapNow, FIRST, first: () => start(FIRST),
+  window.MODES = { track, waiting, toast, ears, count: count1, busy, start, lend, finish, cards, go, groups, extra, fresh, say, strip, page, send, money, mapNow, FIRST, first: () => start(FIRST),
     get on() { return M; }, get quiet() { return !!(M && M.quiet); }, get callAt() { return M ? M.callAt : 0; },
     hud: () => M && M.hud ? M.hud() : '', sub: () => M && M.sub ? M.sub() : '', pay, result: (place, laps) => M && M.result ? M.result(place, laps) : null };
 })();

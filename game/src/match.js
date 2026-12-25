@@ -20,6 +20,7 @@
 #pm{position:absolute;inset:0;z-index:46;display:none;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 30%,#202123cc,#08090af2);color:#f2f3f5;font-family:Inter,system-ui,sans-serif}
 #pm .box{width:min(860px,94%);max-height:94%;overflow:auto;padding:22px 24px;border-radius:16px;background:#121314e6;border:1px solid #ffffff1c;box-shadow:0 20px 60px #0009}
 #pm h2{margin:0 0 4px;font:800 26px Inter,system-ui,sans-serif;letter-spacing:.04em}
+#pm .box{position:relative}#pm .shut{position:absolute;right:20px;top:18px}
 #pm .sub{opacity:.7;font-size:13px;margin-bottom:16px}
 #pm .row{display:flex;gap:14px;flex-wrap:wrap}
 #pm .card{flex:1 1 240px;padding:16px;border-radius:12px;background:#ffffff0a;border:1px solid #ffffff18}
@@ -177,7 +178,7 @@
       code.addEventListener('keydown', (e) => { if (e.key === 'Enter') join(); e.stopPropagation(); });
       name.addEventListener('keydown', (e) => e.stopPropagation());
       box.append(
-        E('h2', { text: 'PRIVATE MATCH' }),
+        E('h2', { text: 'PRIVATE MATCH' }), E('button', { class: 'ghost shut', text: 'Close', on: { click: close } }),
         E('div', { class: 'sub', text: LAN() ? 'Race a friend next to you. Create a match, and start when they join.' : 'Race a friend. Create a match, send them the code, and start when they join.' }),
         E('div', { class: 'row', style: 'align-items:center;margin-bottom:14px' }, [E('span', { text: 'Your name', style: 'opacity:.7;font-size:13px' }), name]),
         APP ? E('div', { class: 'row', style: 'align-items:center;margin-bottom:14px' }, [E('div', { class: 'seg' }, [[true, 'WiFi or hotspot'], [false, 'Online']].map(([v, t]) => E('button', { text: t, class: LAN() === v ? 'on' : '', on: { click: () => { if (LAN() === v) return; M.err = ''; redial(v); draw(); connect().catch(() => {}); } } }))), E('span', { text: LAN() ? 'No internet needed' : 'Play anyone with a code', style: 'opacity:.7;font-size:13px' })]) : '',
@@ -193,7 +194,6 @@
         ]),
         LAN() ? '' : E('div', { class: 'card', style: 'margin-top:14px' }, [E('b', { text: 'HAVE A CODE?' }), E('div', { class: 'row', style: 'align-items:center' }, [code, E('button', { text: 'Join match', on: { click: join } })])]),
         repCard(), err,
-        E('div', { style: 'margin-top:12px' }, [E('button', { class: 'ghost', text: 'Close', on: { click: close } })]),
       );
       return;
     }

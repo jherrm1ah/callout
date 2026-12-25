@@ -278,10 +278,10 @@
   const start = () => !MODES.busy() && warm(() => MODES.start(DEF), true);
   /** loud: from the Events page, with a note on the screen. Otherwise in the lobby of a match, up to the moment the race starts. */
   function warm(then, loud) {
-    if (lining) return false; if (ready) return then(); lining = true; try { audio(); } catch (e) {} const jobs = Array.from({ length: 9 }, () => () => { made1.push(patrol()); }), made1 = [];
+    if (lining) return false; if (ready) return then(); lining = true; try { audio(); } catch (e) {} const jobs = Array.from({ length: 9 }, () => () => { made1.push(patrol()); }), made1 = [], still = loud ? MODES.waiting() : null;
     jobs.push(...NIGHTCITY.jobs(), beat, ...GUN.recordings().map((k) => () => GUN.make(k)), () => { truck = truck || KIT.truck(); }, () => { if (!heli) { heli = KIT.heli(); guns = GUN.system(S); S.remove(guns.root); } }, () => { const g = [KIT.barrier(), truck.g, heli.g, heli.cone, heli.pool, heli.ring, guns.root]; g.forEach((o) => S.add(o)); try { R.compile(S, cam); for (const o of g) o.traverse((q) => { if (q.material && q.material.map) R.initTexture(q.material.map); }); } catch (e) {} g.forEach((o) => S.remove(o)); });
     const n = jobs.length, tidy = () => { made1.splice(0).forEach(back); lining = false; }; (function next() {
-      if (loud ? MODES.busy() : run) return tidy(); if (!jobs.length) { tidy(); ready = true; then(); return; }
+      if (loud ? !still() : run) return tidy(); if (!jobs.length) { tidy(); ready = true; then(); return; }
       if (loud) MODES.toast(`The police are getting ready  ${Math.round((1 - jobs.length / n) * 100)}%`, 700); const till = performance.now() + 60; do jobs.shift()(); while (jobs.length && performance.now() < till); made1.forEach((c) => { c.g.visible = false; }); requestAnimationFrame(next);
     })(); return true;
   }
