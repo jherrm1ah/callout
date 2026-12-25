@@ -35,7 +35,7 @@
   // A Recall Station: seconds a car has to stand under it, seconds until it can be used again, how long a sweep shows everybody, the zone from which they stay shut.
   const RECALL = { time: 8, cool: 90, sweep: 14, shut: 4 };
   // On foot: how many seconds a driver may be out of a vehicle, how much blood drains a second, how close to climb aboard, how many rigs on the map.
-  const FOOT = 10, FOOTBLEED = 3.4, ENTER = 7, RIGS = 6;
+  const FOOT = 20, FOOTBLEED = 1.7, ENTER = 7, RIGS = 6;
   /** What a match is worth in coins: well under a thousand, like every other event. */
   const beaten = (r) => r.teams > 1 ? (r.teams - r.place) / (r.teams - 1) : 0, reward = (r) => ({ coins: Math.min(990, Math.round((90 + 330 * beaten(r) + (r.place === 1 ? 260 : 0) + 45 * Math.min(6, r.kos)) / 10) * 10) });
   // The ranks. Five divisions of a hundred points in each, V up to I, except in the two highest.

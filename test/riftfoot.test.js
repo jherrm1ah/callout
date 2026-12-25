@@ -23,11 +23,11 @@ test('every rig sits on land, owned by nobody at the start', () => {
 test('a driver steps out on foot, and the window and the bleeding start', () => {
   const { m, me } = ready(); assert.strictEqual(me.state, 'live'); assert.strictEqual(me.foot, 0);
   assert.ok(m.exit(0), 'exit works when stopped on the ground');
-  assert.ok(me.foot > 9.5 && me.foot <= R.FOOT, 'the full window opens');
+  assert.ok(me.foot > R.FOOT - .5 && me.foot <= R.FOOT, 'the full window opens');
   assert.ok(me.husk && me.husk.car === 'vanta', 'the car waits as a husk');
   const hp0 = me.hp; for (let i = 0; i < 40; i++) { m.move(0, me.x, me.y, me.z, me.h, 1, false); m.tick(.05); }
-  assert.ok(hp0 - me.hp > 5, 'blood drains while on foot');
-  assert.ok(me.foot < 8, 'and the clock runs down');
+  assert.ok(hp0 - me.hp > 1.9 * R.FOOTBLEED, 'blood drains while on foot');
+  assert.ok(me.foot < R.FOOT - 1.9, 'and the clock runs down');
 });
 
 test('you cannot step out at speed or in the air', () => {
@@ -40,7 +40,7 @@ test('a driver on foot climbs aboard a rig and becomes the tanker', () => {
   assert.strictEqual(me.car, 'tanker'); assert.strictEqual(me.inRig, r.i); assert.strictEqual(r.who, 0, 'the rig is taken');
   assert.strictEqual(me.max, R.RIG.hp, 'tanker health'); assert.ok(me.husk, 'the old car still waits');
   // step off: the rig is free again, the old car still there
-  assert.ok(m.exit(0)); assert.strictEqual(r.who, null, 'the rig is free again'); assert.ok(me.foot > 9.5);
+  assert.ok(m.exit(0)); assert.strictEqual(r.who, null, 'the rig is free again'); assert.ok(me.foot > R.FOOT - .5);
 });
 
 test('on foot, you can climb back into your own car', () => {
@@ -50,7 +50,7 @@ test('on foot, you can climb back into your own car', () => {
 
 test('when the window closes you scramble back into the car, hurt', () => {
   const { m, me } = ready(); m.exit(0); const hp0 = me.hp; me.x += 60; // walk away from the husk
-  for (let i = 0; i < 260 && me.state === 'live' && me.foot > 0; i++) { m.move(0, me.x, me.y, me.z, me.h, 1, false); m.tick(.05); }
+  for (let i = 0; i < R.FOOT * 20 + 60 && me.state === 'live' && me.foot > 0; i++) { m.move(0, me.x, me.y, me.z, me.h, 1, false); m.tick(.05); }
   assert.strictEqual(me.foot, 0, 'the window is over'); assert.strictEqual(me.car, 'vanta', 'back in the car'); assert.strictEqual(me.inRig, -1);
   assert.ok(hp0 - me.hp > R.FOOT * R.FOOTBLEED, 'the full drain plus a scramble cost'); assert.ok(me.state === 'live' || me.state === 'out');
 });

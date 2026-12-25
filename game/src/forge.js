@@ -118,5 +118,6 @@
   const RAMP = { fire: ['#0a0403', '#4a0a03', '#b32606', '#ff6410', '#ffc24e', '#fff6d6'], blood: ['#080203', '#3c0407', '#980b12', '#ea1f22', '#ff8a70', '#ffe9dd'], gold: ['#1c1205', '#6b430e', '#b67d1e', '#edb340', '#ffe28e', '#fffbe9'], storm: ['#0a0c10', '#2a323d', '#6d7d90', '#b9cbdc', '#eaf3fb', '#ffffff'] };
 
   function tick(dt, wind) { T.value = (T.value + dt) % 600; GUST.value += (Math.min(1.7, wind / 26) - GUST.value) * Math.min(1, dt * 4); for (const m of breathing) m.emissiveIntensity = m.userData.hot * (.8 + .22 * Math.sin(T.value * 1.9 + m.userData.beat) + .1 * Math.sin(T.value * 7.3 + m.userData.beat)); }
-  window.FORGE = { cells, path, gemcut, ramp, RAMP, rng, rock, stone, blade, edge, sabre, horn, loft, chip, flames, along, core, ticks, halo, facets, HEAT, NOISE, flameOf, over, T, GUST, tick, cl, sm };
+  window.EMBER = window.FORGE = { // blades.js takes the name FORGE over later on
+    cells, path, gemcut, ramp, RAMP, rng, rock, stone, blade, edge, sabre, horn, loft, chip, flames, along, core, ticks, halo, facets, HEAT, NOISE, flameOf, over, T, GUST, tick, cl, sm };
 })();
