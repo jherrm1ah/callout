@@ -17,7 +17,7 @@ D = {
  4: ('wildpelt', dict(rough=1, hem=[118,240,130,240,140,225,150,252,160,240,175,266,190,284,200,255,212,245,222,275,235,250,250,280,264,240], cape=[[245,215],[263,215],[268,262],[246,250]], low=275, rag=1)),
  5: ('sunking', dict(metal=.55, rough=.5, hem=[118,190,140,205,147,190,152,176,158,176,160,216,176,238,190,218,192,180,205,190,225,202,264,200], cape=[[264,205],[288,205],[322,315],[262,305]], low=322)),
  6: ('livewire', dict(glow=.9)),
- 7: ('reaper', dict(rough=1, hood=1, hem=[118,255,135,258,150,240,158,272,162,215,168,215,186,280,200,215,212,270,225,255,240,276,264,250], cape=[[273,175],[289,175],[306,262],[281,262]], low=312, rag=2)),
+ 7: ('reaper', dict(rough=1, hood=1, dark=.88, hem=[118,255,135,258,150,240,158,272,162,215,168,215,186,280,200,215,212,270,225,255,240,276,264,250], cape=[[273,175],[289,175],[306,262],[281,262]], low=312, rag=2)),
  8: ('royalguard', dict(metal=.45, rough=.5, hem=[118,180,135,196,150,202,153,245,173,257,192,240,195,192,205,186,225,205,250,222,264,220], cape=[[260,215],[276,208],[296,280],[260,276]], low=296, rag=1)),
  9: ('whiteclaw', dict(hem=[118,190,135,195,150,232,175,240,190,246,199,195,212,180,228,190,250,222,264,220])),
  10: ('woodland', dict(rough=1)),
@@ -91,7 +91,7 @@ def make(i):
     P = np.zeros((len(rows), K, 3)); dd = np.where(s_ > 0, front[:, None], back[:, None]); P[..., 0] = .088 + sx * (dd + h); P[..., 1] = y[:, None]; P[..., 2] = cx * (half[:, None] + h)
     wh = sm(.13, .05, P[..., 1]); wc = sm(.17, .25, P[..., 1]); wm = (1 - wh) * (1 - wc); low = sm(.03, -.03, P[..., 1]) * .5; side = sm(-.04, .04, P[..., 2])
     Vr = rr.copy(); Vr = np.where((ph > pi)[None] & (rr < 44), 44 + (44 - rr) * .4, Vr); Vr = np.where((ph <= pi)[None] & (rr < 40) & (np.abs(X - 187) < 24), 42 + (40 - rr) * .3, Vr)   # not the hole of the collar
-    if o.get('hood'): Vr = np.where(rr < 104, I(rr, [27, 104], [84, 104]), rr)
+    if o.get('hood'): Vr = I(rr, [27, 150, 210], [88, 150, 210])
     J, W = skin(len(rows), K, [(0, wh * (1 - low)), (1, wm * .5), (2, wm * .5), (3, wc), (36, wh * low * side), (32, wh * low * (1 - side))]); m = K // 2; UV = uvP(X, Vr)
     if cape: M.grid(P, UV, J, W)
     else:                                                                          # the back wears a picture of its own (see below), as nothing hangs over it
@@ -114,7 +114,7 @@ def make(i):
         top = np.sqrt(np.clip(1 - np.clip((44 - rows) / 17.2, 0, 1) ** 2, 0, 1)); outw = np.maximum(np.abs(O - axis), 5) * PX * (.35 + .65 * top) * top ** .4; inw = np.maximum(np.abs(N - axis), 5) * PX * top; dw = gaussian_filter1d((np.abs(O - axis) + np.abs(N - axis)) / 2 * PX, 3) * top; dw = np.maximum(dw * I(rows, [40, 60, 100, 170], [1.12, 1.08, .98, .88]), .004)
         outw[0] = inw[0] = dw[0] = 1e-4; lx, rx = (O, N) if way < 0 else (N, O); X = lx[:, None] + 1.5 + (rx - lx - 3)[:, None] * q[None]; rr = np.broadcast_to(rows[:, None], X.shape); h = high(X, rr) * .006 * top[:, None] * (rows[:, None] > 28); lw, rw = (outw, inw) if way < 0 else (inw, outw)
         P = np.zeros((len(rows), K, 3)); P[..., 0] = ax[:, None] + s_ * (dw[:, None] + h); P[..., 1] = y[:, None]; P[..., 2] = zz[:, None] + np.where(c > 0, c * (lw[:, None] + h), c * (rw[:, None] + h))
-        U, F_, B_, H_ = (20, 21, 22, 19) if way < 0 else (7, 8, 9, 6); el = sm(100, 130, rr); wr = sm(160, 180, rr); sh = .45 * sm(75, 38, rr); J, W = skin(len(rows), K, [(H_, sh * .6), (3, sh * .4), (U, (1 - el) * (1 - sh)), (F_, el * (1 - wr)), (B_, el * wr)]); M.grid(P, uvP(X, np.where(rr < 104, I(rr, [27, 104], [86, 104]), rr) if o.get('hood') else rr), J, W)
+        U, F_, B_, H_ = (20, 21, 22, 19) if way < 0 else (7, 8, 9, 6); el = sm(100, 130, rr); wr = sm(160, 180, rr); sh = .45 * sm(75, 38, rr); J, W = skin(len(rows), K, [(H_, sh * .6), (3, sh * .4), (U, (1 - el) * (1 - sh)), (F_, el * (1 - wr)), (B_, el * wr)]); M.grid(P, uvP(X, I(rr, [27, 150, 180], [96, 150, 180]) if o.get('hood') else rr), J, W)
         if i in PAD:
             n, off, pts, ln = PAD[i]; Kp = 41; u = np.linspace(-1, 1, Kp)[None]; an = u * 1.95; oc, os_ = np.cos(an), np.sin(an)      # u: from behind, over the outside, to the front
             for k in range(n):
@@ -164,13 +164,77 @@ def make(i):
     # ---- cape
     if cape:
         n, K = 26, 33; v = np.linspace(0, 1, n)[:, None]; u = np.linspace(-1, 1, K)[None]; low_ = I(o['low'], [200, 338, 372], [-.03, -.436, -.5]); P = np.zeros((n, K, 3)); wide = I(v, [0, .12, .5, 1], [.095, .135, .165, .215]); cu = I(v, [0, .1, .4, 1], [-.004, -.024, -.052, -.080]); f = .010 * v * np.cos(u * pi * 4.5)
-        P[..., 2] = u * wide; P[..., 0] = cu + f + .055 * u ** 2 * I(v, [0, .3, 1], [1, .75, .55]); P[..., 1] = .345 - .03 * u ** 2 * (1 - v) + (low_ - .345) * v; vv = np.broadcast_to(v, (n, K)); J, W = skin(n, K, [(3, sm(.3, .05, vv)), (40, sm(.05, .3, vv) * sm(.75, .4, vv)), (41, sm(.4, .75, vv))])
+        P[..., 2] = u * wide; P[..., 0] = cu + f + .055 * u ** 2 * I(v, [0, .3, 1], [1, .75, .55]); P[..., 1] = .345 - .03 * u ** 2 * (1 - v) + (low_ - .345) * v
+        if o.get('hood'): P[..., 2] *= I(v, [0, .35, .6], [.32, .55, 1]); P[..., 0] += I(v, [0, .2, .45], [.030, .022, 0]) - .035 * u ** 2 * I(v, [0, .3, .6], [1, 1, 0]); P[..., 1] -= .035 * (1 - v)      # its top is under the short capes
+        vv = np.broadcast_to(v, (n, K)); J, W = skin(n, K, [(3, sm(.3, .05, vv)), (40, sm(.05, .3, vv) * sm(.75, .4, vv)), (41, sm(.4, .75, vv))])
         M.grid(P, np.stack([np.broadcast_to((524 + (u * .5 + .5) * 492) / A, (n, K)), np.broadcast_to((514 + v * 504) / A, (n, K))], -1), J, W, sheet=True)
-    # ---- hood: a shell around the head, open in front, over a cowl on the shoulders
+    # ---- hood: cloth with a rolled edge and a dark lining, a wrap round the neck, and two short capes held by clasps
     if o.get('hood'):
-        n, K = 15, 35; v = np.linspace(0, 1, n)[:, None]; g = np.linspace(-1, 1, K)[None]; op = I(v, [0, .25, .75, 1], [.42, .66, .64, .25]); an = g * (pi - op)
-        rz = I(v, [0, .12, .45, .75, .93, 1], [.120, .092, .086, .076, .038, .003]); rx = I(v, [0, .12, .45, .75, .93, 1], [.105, .088, .086, .080, .046, .004]); P = np.zeros((n, K, 3)); P[..., 0] = .094 - np.cos(an) * rx - .012 * v; P[..., 2] = np.sin(an) * rz; P[..., 1] = .315 + v * .262 + .012 * np.cos(an) * -v; ag = np.abs(g)
-        HU = np.stack([np.broadcast_to((524 + (g * .5 + .5) * 492) / A, (n, K)), np.broadcast_to((530 + (1 - v) * 300) / A, (n, K))], -1); J, W = skin(n, K, [(5, sm(.05, .4, np.broadcast_to(v, (n, K)))), (3, sm(.4, .05, np.broadcast_to(v, (n, K))))]); M.grid(P, HU, J, W)
+        art = lambda p: uvP(np.asarray(p)[..., 0] / 4 + 60, np.asarray(p)[..., 1] / 4)                       # points of the picture, as they lie in a print of it four times as big, from column 60 on
+        lerp = lambda a, b, t: a + (b - a) * t
+        # the wrap: folds that go up round the neck, lower in front
+        K, n = 41, 13; ph = np.linspace(0, 2 * pi, K); c, s_ = np.cos(ph), np.sin(ph); v = np.linspace(0, 1, n)[:, None]; w = .058 + .016 * (1 - v) ** 1.5 + .0045 * np.abs(np.sin(v * pi * 3.5 + .5 * s_)); P = np.zeros((n, K, 3))
+        P[..., 0] = .086 + s_ * w * np.where(s_ > 0, 1.30, 1.02); P[..., 1] = .318 + .052 * v - .020 * np.clip(s_, 0, 1) ** 2 * v; P[..., 2] = c * w; k = np.abs(((ph / pi * 2) % 2) - 1)[None]
+        J, W = skin(n, K, [(3, .8), (4, .2)]); M.grid(P, art(np.stack(np.broadcast_arrays(445 + 135 * k, 392 - 46 * v), -1)), J, W)
+        # the hood: arches one behind the other. q: 0 at the crown, 1 at the lower corners; d: 0 at the face, 1 at the back
+        K = 49; q = np.linspace(-1, 1, K); aq = np.abs(q); side = np.sign(q)
+        fz, fy = I(aq, [0, .1, .2, .35, .5, .65, .8, .9, 1], [0, .20, .40, .64, .82, .94, 1, .93, .66]), I(aq, [0, .1, .2, .35, .5, .65, .8, .9, 1], [0, .035, .11, .27, .46, .65, .84, .95, 1]); fz, fy = gaussian_filter1d(fz, 1.2), gaussian_filter1d(fy, 1.2); fy[0] = fy[-1] = 1
+        def arch(d, grow):
+            """The arch at depth d, grown by so much."""
+            W_ = I(d, [0, .15, .4, .65, .85, .95, 1], [.085, .093, .099, .095, .070, .038, .004]) + grow; top = I(d, [0, .15, .35, .6, .8, .93, 1], [.542, .560, .572, .566, .538, .500, .455]) + grow; low = I(d, [0, .3, 1], [.318, .312, .310]); x = I(d, [0, 1], [.196, -.006]) - grow * I(d, [0, .7, 1], [0, 0, 1])
+            tilt = I(d, [0, .4, 1], [1, .3, 0]); z = side * fz * W_; y = top - (top - low) * fy; r = np.zeros((K, 3)); back = I(d, [.7, 1], [0, 1]); fold = I(d, [0, .1, .3, .8, 1], [0, .3, 1, 1, .2]) * .0042 * np.sin(aq * 9 + d * 13) * sm(.12, .4, aq) + .0035 * np.sin(d * 21 - aq * 5) * sm(.55, .9, aq) * sm(0, .2, d)
+            r[:, 0] = x + tilt * (.016 * (1 - fy) - .020 * fy) + back * .020 * np.sin(fy * pi) * -1; r[:, 1] = y + (.35 + .65 * (1 - aq)) * fold; r[:, 2] = (z + side * fold * 1.2) * (d < 1); return r                              # closed at the back
+        rows, dep_ = [], []
+        for d in (.90, .70, .45, .22, .08, .02): rows.append(arch(d, -.0070)); dep_.append(-1)
+        for t in np.linspace(-.35, 1.15, 7):                                     # the roll of the edge, about as thick as a finger
+            a0 = arch(0., 0.); cen = arch(0., -.0030); nrm_ = np.stack([np.zeros(K), a0[:, 1] - cen[:, 1], a0[:, 2] - cen[:, 2]], -1); nrm_ /= np.maximum(np.linalg.norm(nrm_, axis=1), 1e-6)[:, None]; an = t * pi; rows.append(cen + nrm_ * (-np.cos(an) * .0062) + np.array([1., 0, 0]) * np.sin(an) * .0075); dep_.append(-.5 if t < .05 else 0)
+        for d in (.035, .07, .12, .18, .25, .32, .40, .48, .56, .64, .72, .79, .85, .90, .94, .97, .99, 1.): rows.append(arch(d, .0014)); dep_.append(d)
+        P = np.array(rows); n = len(P); dep_ = np.array(dep_)
+        # what it wears: the cloth between the opening and the outline of the painted hood, the better side for both; the lining is the dark of the opening
+        T_ = np.linspace(0, 1, 6); op_ = np.array([[522, 121], [578, 160], [614, 226], [650, 284], [674, 318], [640, 337]], float); ou_ = np.array([[526, 34], [582, 62], [638, 168], [686, 252], [702, 296], [668, 336]], float); lay = lambda e: np.stack([I(aq, T_, e[:, 0]), I(aq, T_, e[:, 1])], -1)
+        tt = np.where(dep_ <= 0, .04, 1 - np.abs(1 - 2.0 * np.clip(dep_, 0, 1))); tt = np.where(dep_ > .5, .30 + .70 * tt, tt); U = lerp(lay(op_)[None], lay(ou_)[None], np.clip(tt, .04, .94)[:, None, None]); U = np.where((dep_ == -1)[:, None, None], np.array([512., 200.]), U); U = np.where((dep_ == -.5)[:, None, None], lerp(lay(op_)[None], np.array([512., 230.]), .12), U)
+        hd = sm(.335, .425, P[..., 1]); J, W = skin(n, K, [(5, hd), (3, 1 - hd)]); M.grid(P, art(U), J, W)
+
+        # the short capes: they lie on whatever is under them, from the neck outwards, and hang down from there
+        from scipy.spatial import cKDTree
+        bp, bj, bw = np.concatenate(M.p), np.concatenate(M.j), np.concatenate(M.w); ok = (bp[:, 1] > -.02) & (bp[:, 1] < .345); bp, bj, bw = bp[ok], bj[ok], bw[ok]; full = np.zeros((len(bp), 42)); [np.add.at(full, (np.arange(len(bp)), bj[:, k]), bw[:, k]) for k in range(4)]; full[:, [5, 40, 41]] = 0; tree = cKDTree(bp)
+        NP = 61; f0 = .50; phi = np.linspace(f0, 2 * pi - f0, NP); dx, dz = np.cos(phi), np.sin(phi); gr = np.linspace(.05, .30, 51)
+        def lie(bp):
+            """How high things reach, in every direction from the neck, at every distance."""
+            rel = bp[:, [0, 2]] - np.array([.086, 0.]); br, ba = np.hypot(rel[:, 0], rel[:, 1]), np.arctan2(rel[:, 1], rel[:, 0]) % (2 * pi); env = np.full((NP, 51), -.3)
+            for k in range(NP):
+                m_ = np.abs((ba - phi[k] + pi) % (2 * pi) - pi) * np.maximum(br, .08) < .016; b_, y_ = br[m_], bp[m_, 1]
+                for h_ in range(51): z_ = np.abs(b_ - gr[h_]) < .008; env[k, h_] = y_[z_].max() if z_.any() else -.3
+            return np.maximum(env, gaussian_filter(env, (1.0, .6)))
+        env = lie(bp)
+        def mantle(off, length, flare, folds, U0, U1, seed):
+            n = 25; rs = np.random.RandomState(seed); Lp = length * (1 + .10 * np.cos(phi * 2 + pi) * 1) ; g_ = np.linspace(0, 1, n); R_, Y_ = np.zeros((n, NP)), np.zeros((n, NP)); R_[0] = .066; Y_[0] = .347 + off * .5
+            for k in range(NP):
+                r, y = R_[0, k], Y_[0, k]; ds = Lp[k] / (n - 1) / 4
+                for h_ in range(1, (n - 1) * 4 + 1):
+                    for an in np.linspace(1.50, -.2, 60):                         # as steep as it can fall without going into the body
+                        r1, y1 = r + ds * np.cos(an) + ds * flare * np.sin(an), y - ds * np.sin(an)
+                        if y1 >= np.interp(r1, gr, env[k]) + off and y1 >= np.interp(r1 + .008, gr, env[k]) + off * .4: break
+                    r, y = r1, y1
+                    if h_ % 4 == 0: R_[h_ // 4, k], Y_[h_ // 4, k] = r, y
+            R_, Y_ = gaussian_filter(R_, (1.2, 1.5), mode='nearest'), gaussian_filter(Y_, (1.2, 1.5), mode='nearest'); R_ += .0030
+            w_ = g_[:, None] ** 1.3 * .0068 * (np.sin(phi * folds) + .5 * np.sin(phi * folds * 1.7 + 1))[None]; R_ = R_ + w_; P = np.stack([.086 + R_ * dx, Y_, R_ * dz], -1)
+            tang = P[-1] - P[-2]; tang /= np.linalg.norm(tang, axis=1)[:, None]; outw_ = np.stack([dx, np.zeros(NP), dz], -1); roll = [P[-1] + tang * .0030 + outw_ * .0030, P[-1] + tang * .0050, P[-1] + tang * .0020 - outw_ * .0040, P[-2] - outw_ * .0050, P[-4] - outw_ * .0050]   # the hem has a thickness
+            P = np.concatenate([P, np.array(roll)]); vv = np.r_[g_, .97, .99, .97, .92, .80][:, None]
+            a_ = np.abs((phi - pi) / (pi - f0)); a_ = 1 - np.abs(1 - 2 * a_); a_ = a_[None]                    # 0 at the front edge and at the spine, 1 over the shoulder
+            U = lerp(lerp(np.array(U0[0], float), np.array(U0[1], float), a_[..., None]), lerp(np.array(U1[0], float), np.array(U1[1], float), a_[..., None]), vv[..., None])
+            _, ix = tree.query(P.reshape(-1, 3), k=6); Wt = full[ix].mean(1).reshape(*P.shape[:2], 42); Wt[:9] = 0; Wt[:9, :, 3] = 1; Wt = gaussian_filter(Wt, (3.0, 2.5, 0), mode='nearest'); Wt[..., [8, 21, 9, 22]] *= .15; Wt[..., 3] += .10; o_ = np.argsort(-Wt, -1)[..., :4]; ww = np.take_along_axis(Wt, o_, -1); M.grid(P, art(U), o_, ww / ww.sum(-1, keepdims=True)); return P
+        mantle(.006, .235, .10, 11, ([716, 452], [806, 498]), ([770, 556], [858, 604]), 1)
+        # the upper one lies on the lower one and moves with it
+        lw_ = np.zeros((len(M.p[-1]), 42)); [np.add.at(lw_, (np.arange(len(lw_)), M.j[-1][:, k]), M.w[-1][:, k]) for k in range(4)]; tree, full = cKDTree(M.p[-1]), lw_; env = np.maximum(env, lie(np.concatenate([bp, M.p[-1]])))
+        P = mantle(.009, .168, .16, 9, ([648, 372], [742, 318]), ([712, 428], [820, 470]), 2)
+        for g_ in range(len(M.p)):                                                # the sleeves are slimmer where the capes cover them, or they come through when an arm moves
+            if M.p[g_].shape[0] == 61 * 27: A_ = M.p[g_].reshape(61, 27, 3); m_ = A_.mean(1, keepdims=True); A_[:] = m_ + (A_ - m_) * (1 - .34 * sm(112, 88, np.arange(27, 178, 2.5)))[:, None, None]
+        # the clasps: a silver knot and a smaller one under it, at each front edge
+        for k in (1, -2):
+            for row, (rad, uv_) in zip((7, 12), ((.0165, (600, 393)), (.0125, (606, 440)))):
+                cen = P[row, k]; no = np.cross(P[row + 2, k] - P[row - 2, k], P[row, k + 1 if k > 0 else k - 1] - P[row, k]); no /= np.linalg.norm(no); no = no if no[0] > 0 else -no; e2 = np.array([0, 1., 0]) - no * no[1]; e2 /= np.linalg.norm(e2); e1 = np.cross(e2, no); t = np.linspace(0, 2 * pi, 25); rr_ = np.array([1., 1.04, .92, .72, .46, .20, .01])[:, None]; hh_ = np.array([-.004, .0035, .0068, .0062, .0085, .0098, .0100])[:, None]; pet = 1 + .13 * np.cos(4 * t)[None]
+                Q_ = cen + (np.cos(t) * rr_ * pet)[..., None] * e1 * rad + (np.sin(t) * rr_ * pet)[..., None] * e2 * rad * 1.1 + hh_[..., None] * no; U = np.stack([uv_[0] + np.cos(t) * rr_ * 26, uv_[1] - np.sin(t) * rr_ * (22 if row == 7 else 19)], -1); _, ix = tree.query(cen, k=12); J, W = skin(7, 25, [(3, 1.)]); M.grid(Q_, art(U), J, W)
 
     # ---- the picture: body, skirt with its hem cut out, cape
     T = np.zeros((A, A, 4), np.float32); T[..., 3] = 255
@@ -188,7 +252,8 @@ def make(i):
     rgb = T[..., :3]; rgb += .55 * (rgb - gaussian_filter(rgb, (1.6, 1.6, 0)))
     # The picture has its light painted in. The broad part of it comes out again, so that the light of the place does the work; the creases stay dark.
     lum = np.maximum(rgb @ np.array([.3, .59, .11], np.float32), 1); on = (T[..., 3] > 128) & (lum > 3); far = gaussian_filter(np.where(on, np.log(lum), 0), 34) / np.maximum(gaussian_filter(on.astype(np.float32), 34), .02); mean = np.log(lum[on]).mean(); near = gaussian_filter(np.log(lum), 7)
-    flat = np.clip(np.exp((mean - far) * .38), .7, 1.6); crease = 1 - .5 * np.clip(near - np.log(lum), 0, .6); rgb *= (flat * crease)[..., None]
+    flat = np.clip(np.exp((mean - far) * .38), .7, 1.6); crease = 1 - .5 * np.clip(near - np.log(lum), 0, .6); rgb *= (flat * crease)[..., None] * o.get('dark', 1)
+    if 'dark' in o: g = rgb.mean(2, keepdims=True); rgb = np.maximum(g + (rgb - g) * 1.6, 0)
     # What shines: on a suit of plate the grey and the golden parts are metal, their worn edges smoother; cloth and leather are not.
     hsv = cv2.cvtColor(np.clip(rgb, 0, 255).astype(np.uint8), cv2.COLOR_RGB2HSV).astype(np.float32); hue, sat, val = hsv[..., 0], hsv[..., 1] / 255, hsv[..., 2] / 255; mt = o.get('metal', 0); gold = sm(8, 13, hue) * sm(32, 26, hue) * sm(.2, .35, sat); grey = sm(.34, .16, sat); m = np.clip(np.maximum(grey, gold) + (.35 if mt >= .45 else 0), 0, 1) * sm(.10, .30, gaussian_filter(val, 1.5)) * min(1, mt * 1.75); hi = np.clip(np.log(lum) - near, -.6, .6)
     m = gaussian_filter(m, 1.3); ro = np.clip((o.get('rough', .75) + (.10 if mt else .08)) * (1 - .30 * m) - .30 * np.clip(hi, 0, 1) + .22 * np.clip(-hi, 0, 1), .22, .98); Image.fromarray((np.dstack([np.zeros_like(m), ro, m]) * 255).astype(np.uint8)).resize((512, 512), Image.LANCZOS).save(f'{OUT}/{name}-m.png')
