@@ -861,7 +861,7 @@
   function bump(f, dx, dz, dw) {
     const s = Math.sin(f.h), o = Math.cos(f.h), m = f.titan > 0 ? .35 : 1, al = (dx * s + dz * o) * m, si = (dx * o - dz * s) * m, dv = Math.hypot(al, si);
     f.v = Math.max(-14, f.v + al); f.kx += o * si; f.kz -= s * si; f.cw = clamp((f.cw || 0) + dw * m, f.me ? -2.6 : -5, f.me ? 2.6 : 5); if (dv > 7) f.jv = Math.max(f.jv || 0, Math.min(3.6, (dv - 4) * .34));
-    if (f.me) { rv += clamp(si * .1, -1.1, 1.1); pv -= clamp(al * .07, -.8, .8); shake = Math.max(shake, clamp(dv * .06, 0, .85)); if (dv > 5) try { navigator.vibrate && navigator.vibrate(Math.min(120, dv * 9)); } catch (e) {} } else { f.tv = (f.tv || 0) + clamp(si * .16, -2.4, 2.4); f.qv = (f.qv || 0) - clamp(al * .1, -1.6, 1.6); }
+    if (f.me) { rv += clamp(si * .1, -1.1, 1.1); pv -= clamp(al * .07, -.8, .8); shake = Math.max(shake, clamp(dv * .06, 0, .85)); if (dv > 5 && !(window.CONTROLS && CONTROLS.cfg.rumble === false)) try { navigator.vibrate && navigator.vibrate(Math.min(120, dv * 9)); } catch (e) {} } else { f.tv = (f.tv || 0) + clamp(si * .16, -2.4, 2.4); f.qv = (f.qv || 0) - clamp(al * .1, -1.6, 1.6); }
   }
   /** The turning, leaning and hopping a push left behind. */
   function sway(f, dt) {

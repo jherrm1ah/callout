@@ -60,3 +60,8 @@ test('a squad: a mate who does not lead is brought back at a Recall Station and 
   const stay = (p) => { if (p.i === 2) return; Object.assign(p.me, { hp: 95 }); if (p.i === 1) { Object.assign(p.me, { x: q0.x, y: q0.y, z: q0.z, v: 0, air: false }); L.by.get(1).aim = null; } }; Object.assign(L.by.get(1), { x: q0.x, y: q0.y, z: q0.z, v: 0, air: false, aim: null }); T.run(3, stay); assert.ok(T.P[2].sim.recalls[2].t > 1, 'the count shows on the phone of the one who waits'); T.run(9, stay);
   for (const p of T.P) { const c = p.sim.by.get(2); assert.strictEqual(c.state, 'live', `phone ${p.i}`); } assert.ok(T.P[2].news.some((e) => e.t === 'recall' && e.at[0][0] === 2)); assert.strictEqual(T.P[1].sim.by.get(1).revives, 1); assert.ok(T.P[2].sim.order(2, 'go', 100, 100)); T.run(.6); assert.ok(T.P[1].news.some((e) => e.t === 'ping' && e.id === 2)); assert.strictEqual(L.orders[0].id, 2);
 });
+test('who shoots hears how it went: on armour, the last of the armour, and a car that is down already', () => {
+  const T = table(8, 4); T.run(6); for (const p of T.P) p.sim.deploy(p.i); T.run(8); const L = T.P[0].sim, b = T.P[1], x = L.by.get(5); Object.assign(x, { hp: x.max, armour: 6, x: L.by.get(1).x + 15, z: L.by.get(1).z, on: 0 }); b.news.length = 0;
+  L.hurt(5, 4, 1, 'gun'); L.hurt(5, 5, 1, 'gun'); L.hurt(5, 900, 1, 'gun'); assert.strictEqual(x.state, 'down'); const bleed = x.bleed; L.hurt(5, 5, 1, 'gun'); assert.ok(Math.abs(bleed - x.bleed - 2) < .01); T.run(.5);
+  const N = b.news.filter((e) => e.t === 'hurt' && e.id === 5 && e.by === 1); assert.deepStrictEqual(N.map((e) => [!!e.armour, !!e.broke, !!e.down]), [[true, false, false], [false, true, false], [false, false, false], [false, false, true]]);
+});

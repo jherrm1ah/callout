@@ -149,7 +149,7 @@
     const s = Math.sin(h), o = Math.cos(h), dv = Math.hypot(dvx, dvz), vx = Math.sin(va) * v + dvx, vz = Math.cos(va) * v + dvz, f = vx * s + vz * o, sp = Math.hypot(vx, vz);
     if (f < -1 || sp < 3) { v = f; va = h; } else { v = sp; va = Math.atan2(vx, vz); }
     ME.w = clamp(ME.w + dw, -3.4, 3.4); if (dv > 1.6 && !firm) ME.loose = Math.max(ME.loose, clamp(dv / 9, 0, 1)); rv += clamp((dvx * o - dvz * s) * .1, -1.1, 1.1); pv -= clamp((dvx * s + dvz * o) * .07, -.8, .8);
-    shake = Math.max(shake, clamp(dv * .075, 0, .95)); carT = now(); if (dv > 5) try { navigator.vibrate && navigator.vibrate(Math.min(120, dv * 9)); } catch (e) {}
+    shake = Math.max(shake, clamp(dv * .075, 0, .95)); carT = now(); if (dv > 5 && !(window.CONTROLS && CONTROLS.cfg.rumble === false)) try { navigator.vibrate && navigator.vibrate(Math.min(120, dv * 9)); } catch (e) {}
   }
   function me1(dt) {
     ME.loose = Math.max(0, ME.loose - dt / 1.15); if (!ME.w) return; h += ME.w * dt; const i = wrap(idx), e = ang(h - Math.atan2(D[i].x, D[i].z));

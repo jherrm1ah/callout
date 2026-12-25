@@ -12,7 +12,7 @@
     st = D.mine(old, d); keep();
   }
   turn();
-  let queue = []; setInterval(() => { if (queue.length && !document.querySelector('#mtoast[style*="block"]')) MODES.toast(queue.shift(), 3000); }, 500);
+  let queue = []; setInterval(() => { if (queue.length && !(window.HITS && HITS.busy) && !document.querySelector('#mtoast[style*="block"]')) MODES.toast(queue.shift(), 3000); }, 500);
   MODES.ears.push((w, i) => { turn(); const r = D.hear(st, w, i); if (!r.moved) return; for (const t of r.done) queue.push(`Event task done: ${t[1]}  +${t[3]} tokens`); if (r.all) queue.push(`All three event tasks done  +${D.ALLBONUS} tokens`); if (w !== 'nitro' || r.done.length) keep(); });
 
   const TOK = (n) => `<svg viewBox="0 0 24 24" width="${n}" height="${n}" aria-hidden="true" style="vertical-align:-3px"><path d="M12 1.500 21.500 7v10L12 22.500 2.500 17V7z" fill="#d6201f" stroke="#fff" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 6l5 9.500H7z" fill="#fff"/></svg>`;
