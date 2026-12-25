@@ -125,13 +125,33 @@
 
     // ---------------------------------------------------------------- on foot, and the rigs
     const onGround = (c) => !c.air && Math.abs(c.v) < 12;
-    function stowRig(c) { if (c.inRig >= 0) { const r = rigs[c.inRig]; if (r && r.who === c.id) r.who = null; c.inRig = -1; } }
+    function stowRig(c) { if (c.inRig >= 0) { const r = rigs[c.inRig]; if (r && r.who === c.id) { r.who = null; if (land(c.x, c.z)) { r.x = c.x; r.y = c.y; r.z = c.z; r.h = c.h; } } c.inRig = -1; } }
     function setCar(c, id) { const K = id === 'tanker' ? RIG : (CARS[id] || CARS.vanta); c.car = (id === 'tanker' || CARS[id]) ? id : 'vanta'; c.K = K; c.max = K.hp; if (c.hp > c.max) c.hp = c.max; }
-    /** Step out of the vehicle on foot. The window starts, and blood starts to go. */
+    /** Half the width and half the length of what stands there. */
+    const sizeOf = (car) => car === 'tanker' ? [1.65, 4.9] : CARS[car] && CARS[car].mass >= 1.5 ? [1.4, 2.9] : [1.08, 2.4];
+    /** The vehicles a driver on foot cannot walk through, near enough to matter: their own empty car, the rigs, and everybody else's car. */
+    function parked(c) {
+      const L = []; if (c.husk) L.push(c.husk); for (const r of rigs) if (r.who == null) L.push({ x: r.x, y: r.y, z: r.z, h: r.h, car: 'tanker' }); for (const o of cars) if (o !== c && !(o.foot > 0) && (o.state === 'live' || o.state === 'down')) L.push(o);
+      return L.filter((o) => Math.abs(o.x - c.x) < 14 && Math.abs(o.z - c.z) < 14 && Math.abs(o.y - c.y) < 3);
+    }
+    /** Where somebody who wants to stand at (x, z) ends up: beside the vehicles, not in them. r: how wide they are. */
+    function beside(c, x, z, r = .42) {
+      for (const o of parked(c)) { const [a, b] = sizeOf(o.car), s = Math.sin(o.h), q = Math.cos(o.h), dx = x - o.x, dz = z - o.z, u = dx * q - dz * s, v = dx * s + dz * q, eu = a + r - Math.abs(u), ev = b + r - Math.abs(v); if (eu <= 0 || ev <= 0) continue; const nu = eu < ev ? u + (u < 0 ? -eu : eu) : u, nv = eu < ev ? v : v + (v < 0 ? -ev : ev); x = o.x + nu * q + nv * s; z = o.z - nu * s + nv * q; }
+      return [x, z];
+    }
+    /** The first free place next to the vehicle: at the driver's door, at the other one, behind, in front. */
+    function door(c, car) {
+      const [a, b] = sizeOf(car), s = Math.sin(c.h), q = Math.cos(c.h);
+      for (const far of [.6, 1.3]) for (const [u, v] of [[a + far, .2], [-a - far, .2], [0, -b - far], [0, b + far]]) {
+        const x = c.x + u * q + v * s, z = c.z - u * s + v * q, p = WORLD.push(w, x, z, c.y, .5, () => {}); if (hyp(p[0] - x, p[1] - z) > .05) continue; const y = WORLD.floor(w, x, z, c.y + 1).y; if (Math.abs(y - c.y) > 1.1 || y < .6) continue; const t = beside(c, x, z); if (hyp(t[0] - x, t[1] - z) > .05) continue; return [x, y, z];
+      }
+      return [c.x, c.y, c.z];
+    }
+    /** Step out of the vehicle on foot, next to it. The window starts, and blood starts to go. */
     function exit(id) {
       const c = by.get(id); if (!c || !c.human || c.state !== 'live' || c.foot > 0 || !onGround(c) || S.over) return false;
-      if (c.inRig >= 0) stowRig(c); else c.husk = { x: c.x, y: c.y, z: c.z, h: c.h, car: c.car };
-      c.foot = FOOT; c.v = 0; c.vy = 0; c.air = false; say('exit', { id, x: c.x, z: c.z }); return true;
+      const car = c.car; if (c.inRig >= 0) stowRig(c); else c.husk = { x: c.x, y: c.y, z: c.z, h: c.h, car: c.car };
+      c.foot = FOOT; c.v = 0; c.vy = 0; c.air = false; [c.x, c.y, c.z] = door(c, car); say('exit', { id, x: c.x, z: c.z }); return true;
     }
     /** Climb onto a rig, or back into your own car: whichever is within reach. Stops the blood. */
     function board(c, r) { stowRig(c); c.inRig = r.i; r.who = c.id; c.foot = 0; setCar(c, 'tanker'); c.hp = Math.min(c.max, c.hp + 70); c.x = r.x; c.y = r.y; c.z = r.z; c.h = r.h; c.v = 0; c.vy = 0; c.air = false; say('board', { id: c.id, rig: r.i }); }
@@ -282,7 +302,7 @@
     // Everybody picks a place to go: some like the good crates, some like it quiet. A squad goes together.
     rideTo(0); cars.forEach(seat); const home = {}; for (const c of cars) if (!c.human) { const T = c.team; if (!home[T]) { const p = any(w.places.filter((q) => q.id !== 'radar' && q.id !== 'peaks')), a = rnd() * 6.283, d = rnd() * p.r * .55; home[T] = { x: p.x + Math.sin(a) * d, z: p.z + Math.cos(a) * d }; }
       c.ai.home = home[T]; c.ai.jam = 0; let b = 1e9, bs = 0; for (const q of route) { const s = Math.abs(q.s - route[0].s); if (s < 230 || s > span - 160) continue; const d = hyp(q.x - home[T].x, q.z - home[T].z); if (d < b) { b = d; bs = s; } } c.ai.jump = clamp(bs - 60 + (c.i % 4) * 26 + rng(-60, 60), 215, span - 135); }
-    return Object.assign(S, { tick, move, hit, hurt: (id, n, from, how) => { const c = by.get(id); return c ? hurt(c, n, from, how) : 0; }, deploy, power, kit, spend, rescue, leave, order, exit, enter, rigs, back, fallen, recallTick, free, zoneTick, rideTo, seat, ground, trail, say, front, outside, left: () => cars.filter(alive).length, sides, snapshot, speedOf, drain: () => ev.splice(0, ev.length), top: (c) => speedOf(c) });
+    return Object.assign(S, { tick, move, hit, hurt: (id, n, from, how) => { const c = by.get(id); return c ? hurt(c, n, from, how) : 0; }, deploy, power, kit, spend, rescue, leave, order, exit, enter, beside, rigs, back, fallen, recallTick, free, zoneTick, rideTo, seat, ground, trail, say, front, outside, left: () => cars.filter(alive).length, sides, snapshot, speedOf, drain: () => ev.splice(0, ev.length), top: (c) => speedOf(c) });
   }
   return { create, seatOf, ROWS, SLOW, CARS, POWERS, ZONES, WIDEST, HIT, DRUM, KIT, KITTIME, KITS, BLEED, TOW, DECK, PACE, RECALL, FOOT, FOOTBLEED, ENTER, RIGS, RIG, reward, points, RANKS, STEP, tier, FEATS, feats, settle };
 });

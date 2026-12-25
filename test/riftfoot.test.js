@@ -89,3 +89,22 @@ test('online: a guest asking to step out reaches the host', () => {
   for (let i = 0; i < 6; i++) { guest.tick(.05); host.tick(.05); for (const d of toHost.splice(0)) hnet.hear(1, d, false); for (const d of toGuest.splice(0)) gnet.hear(0, d, true); }
   assert.ok(host.by.get(1).foot > 0, 'the host now has that driver on foot');
 });
+
+/** How deep somebody stands inside a vehicle, as seen from the vehicle: [sideways, lengthways] from its middle. */
+const inside = (o, c) => { const s = Math.sin(o.h), q = Math.cos(o.h), dx = c.x - o.x, dz = c.z - o.z; return [Math.abs(dx * q - dz * s), Math.abs(dx * s + dz * q)]; };
+test('a driver steps out next to the car, not in it, on free ground', () => {
+  for (let seed = 1; seed < 9; seed++) for (const h of [0, 1.2, 2.9, -2]) {
+    const { m, me } = ready(seed); me.h = h; assert.ok(m.exit(0)); const [u, v] = inside(me.husk, me); assert.ok(u > 1.3 || v > 2.6, `${seed} ${h}: ${u} ${v}`); assert.ok(Math.hypot(me.x - me.husk.x, me.z - me.husk.z) < R.ENTER - 1, 'the car is still within reach');
+    const p = W.push(world, me.x, me.z, me.y, .45, () => {}); assert.ok(Math.hypot(p[0] - me.x, p[1] - me.z) < .06, 'not in a wall'); assert.ok(Math.abs(W.floor(world, me.x, me.z, me.y + 1).y - me.y) < .1, 'feet on the ground');
+    const c = { x: me.husk.x, z: me.husk.z }; assert.ok(m.enter(0)); assert.ok(Math.hypot(me.x - c.x, me.z - c.z) < .01, 'and climbs back in where it stands');
+  }
+});
+test('nobody walks through their own car or a rig, and stepping off a rig is next to it too', () => {
+  const { m, me } = ready(); m.exit(0); const H = me.husk; for (let a = 0; a < 6.28; a += .5) { const [x, z] = m.beside(me, H.x + Math.sin(a) * .8, H.z + Math.cos(a) * .8), [u, v] = inside(H, { x, z }); assert.ok(u > 1.45 || v > 2.75, `${a}: ${u} ${v}`); }
+  assert.deepStrictEqual(m.beside(me, H.x + 9, H.z), [H.x + 9, H.z], 'free ground is free');
+  const r = m.rigs[0]; me.x = r.x + 3; me.z = r.z; me.y = r.y; assert.ok(m.enter(0)); me.v = 0; assert.ok(m.exit(0)); const [u, v] = inside(r, me); assert.ok(u > 1.9 || v > 5.2, `${u} ${v}`);
+});
+test('a rig stays where it was left', () => {
+  const { m, me } = ready(); m.exit(0); const r = m.rigs[0]; me.x = r.x + 3; me.z = r.z; me.y = r.y; assert.ok(m.enter(0)); const x = me.x + 6, z = me.z + 5; m.move(0, x, W.floor(world, x, z, me.y + 1).y, z, 1, 3, false); assert.ok(m.exit(0));
+  assert.deepStrictEqual([r.x, r.z, r.h], [x, z, 1]); assert.ok(m.enter(0), 'and can be taken again'); assert.strictEqual(me.inRig, 0);
+});
