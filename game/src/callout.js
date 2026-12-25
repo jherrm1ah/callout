@@ -216,14 +216,16 @@
 
   // ---- card states ------------------------------------------------------------
   let demoOn = false; const spot = () => window.CONTROLS && CONTROLS.place.card;      // [x, y, size]: where the player put the card's middle, as shares of the screen
+  /** A phone, also one that says it has a mouse, and a small window: the call is a strip that looks for a free place. */
+  const small = () => touch || stage.clientHeight < 620 || stage.clientWidth < 1000;
   function showCard(cls, html, holdSec) {
-    card.className = (cls || '') + (inGarage() ? ' gar' : ''); card.innerHTML = html; const slim = touch && !inGarage() && (demoOn || !!spot() || !document.body.classList.contains('arena-on'));
+    card.className = (cls || '') + (inGarage() ? ' gar' : ''); card.innerHTML = html; const slim = small() && !inGarage() && (demoOn || !!spot() || !document.body.classList.contains('arena-on'));
     card.classList.toggle('slim', slim); card.classList.toggle('ask', !!card.querySelector('.ch')); card.style.display = slim ? 'grid' : 'block'; card.style.left = card.style.top = card.style.scale = ''; if (slim) fit();
     S.hideAt = holdSec ? performance.now() + holdSec * 1000 : 0;
   }
   /** The adjuster shows a full-size sample to move about, unless a call is up already. */
   function demo(on) {
-    if (on) { demoOn = card.style.display === 'none' || !card.style.display; if (demoOn) showCard('', `${who({ rival: 'ROURKE' }, '')}<div class="ln">“This is where your rivals talk to you. Put it wherever suits your hands.”</div><div class="ch"><button>1 · Bluff!</button><button>2 · Bring it</button></div>`); else if (touch && !inGarage()) { card.classList.add('slim'); card.style.display = 'grid'; } fit(); }
+    if (on) { demoOn = card.style.display === 'none' || !card.style.display; if (demoOn) showCard('', `${who({ rival: 'ROURKE' }, '')}<div class="ln">“This is where your rivals talk to you. Put it wherever suits your hands.”</div><div class="ch"><button>1 · Bluff!</button><button>2 · Bring it</button></div>`); else if (small() && !inGarage()) { card.classList.add('slim'); card.style.display = 'grid'; } fit(); }
     else if (demoOn) { demoOn = false; card.style.display = 'none'; card.innerHTML = ''; }
   }
   /** The player's own place for the strip if they chose one. Otherwise put it where it covers no button or read-out: under the pause button if that is free, else the nearest place, never over the car. */

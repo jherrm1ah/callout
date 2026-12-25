@@ -102,7 +102,7 @@ body:not(.arena-on) #stage.arr #hPos,body:not(.arena-on) #stage.arr #hProg,body:
   const at = (x, y) => $('stage').classList.contains('rot') ? [y, innerWidth - x] : [x, y];              // page to stage
   const box = (e) => { const b = e.getBoundingClientRect(), p = at(b.left, b.top), q = at(b.right, b.bottom); return [Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.abs(p[0] - q[0]), Math.abs(p[1] - q[1])]; };
   /** [x, y, w, h] on the stage of every button and read-out that shows now. */
-  const boxes = () => Object.keys(NAMES).filter((k) => k !== 'card').map(seen).filter((e) => { if (!e || e.offsetWidth < 10 || !e.getClientRects().length) return false; const c = getComputedStyle(e); return c.visibility !== 'hidden' && +c.opacity > .05; }).map(box);
+  const boxes = () => [...Object.keys(NAMES).filter((k) => k !== 'card').map(seen), document.querySelector('#grh .p'), $('mhud')].filter((e) => { if (!e || e.offsetWidth < 10 || !e.getClientRects().length) return false; const c = getComputedStyle(e); return c.visibility !== 'hidden' && +c.opacity > .05; }).map(box);
   // The buttons are moved over the real race screen: the paused race itself, or, from the garage, the car on the grid.
   let preview = false;
   const inMatch = () => !!(window.privateMatch && (privateMatch.state.active || privateMatch.state.battle));
