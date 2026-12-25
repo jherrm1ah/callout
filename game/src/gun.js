@@ -137,7 +137,7 @@
         if (B.length >= NB) B.shift(); B.push(b);
       }
       if (w.brass) { if (C.length >= NC) C.shift();                                                                                          // the brass goes out to the right
-        C.push({ x: bx, y: base + .05, z: bz, vx: Math.sin(side) * (2.2 + Math.random()) + avx * .9, vy: 2.4 + Math.random() * 1.2, vz: Math.cos(side) * (2.2 + Math.random()) + avz * .9, a: Math.random() * 6, w: 14 + Math.random() * 14, t: 0, g: at.y + .04, s: w.id === 'rattler' ? 1 : 1.9 }); }
+        C.push({ x: bx, y: base + .05, z: bz, vx: Math.sin(side) * (2.2 + Math.random()) + avx * .9, vy: 2.4 + Math.random() * 1.2, vz: Math.cos(side) * (2.2 + Math.random()) + avz * .9, a: Math.random() * 6, w: 14 + Math.random() * 14, t: 0, g: at.y + .04, s: w.casing || (w.id === 'rattler' ? 1 : 1.9) }); }
       const big = { shell: 1.3, pellet: 2.1, rail: 2.6, rocket: .9, beam: .35, flame: 0 }[w.kind]; r.fl.position.x = sx; if (big !== 0) { r.ft = w.cd > .3 ? .06 : .035; r.fl.scale.setScalar((big || 1) * (.55 + Math.random() * .5)); r.fl.material.rotation = Math.random() * 6; }
     }
     /** test(bullet, x0, z0, x1, z1) says whether the bullet hit something on this bit of its way (and how far along, in bullet.u). blast(rocket, x, y, z): it went off. */
@@ -209,6 +209,8 @@
       for (let k = 0; k < 9; k++) { const s = Math.floor((.09 + Math.random() * .62) * sr), f = 2 * PI * (3100 + Math.random() * 4600) / sr, a = .05 + Math.random() * .09; for (let i = s, m = Math.min(d.length, s + sr * .13); i < m; i++) d[i] += Math.sin((i - s) * f) * a * Math.exp(-(i - s) / sr * 42); }
       for (let i = 0; i < d.length; i++) d[i] = soft(d[i] * 1.35) * .85 * Math.min(1, (d.length - i) / (sr * .1));
     }],
+    // A long blade through the air: a breath that rises and falls in pitch.
+    swish: [.34, (d, sr) => { let a = 0, b = 0; for (let i = 0; i < d.length; i++) { const t = i / sr / .34, e = Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.05)), 2.2), f = .06 + .30 * e, n = rnd(); a += f * (n - a - b * .9); b += f * a; d[i] = a * e * 1.5; } }],
     // Twin autocannon: deeper and rounder than the machine gun, with a long breech.
     cannon: [.85, (d, sr) => { let lo = 0, lo2 = 0, bp = 0, ph = 0; const tune = .92 + Math.random() * .14; for (let i = 0; i < d.length; i++) { const t = i / sr, n = rnd(); lo += (n - lo) * .1; lo2 += (n - lo2) * .022; bp += (n - bp) * .4; ph += 2 * PI * (33 + 120 * Math.exp(-t * 30)) * tune / sr; d[i] = soft(2.5 * ((n - bp) * Math.exp(-t * 150) * 1.2 + lo * Math.exp(-t * 20) * 3 + Math.sin(ph) * Math.exp(-t * 11) * 1.5 + lo2 * Math.exp(-t * 5) * 1.5) * Math.max(0, 1 - i / d.length)) * .76; } metal(d, sr, .05, 620 * tune, .22, .08); metal(d, sr, .12, 430 * tune, .16, .07); }],
     // Scatter gun: four barrels let go together, then the drum turns over.
@@ -228,7 +230,7 @@
   // The sounds of the weapons from the Market are only worked out when a car with that weapon turns up.
   /** The crash is long and thick, so it is made at half the detail: half the wait, and little to hear of the difference. */
   const rate = (A, k) => k === 'crunch' ? Math.max(16000, A.sampleRate / 2) : A.sampleRate;
-  const EXTRA = { cannon: 3, scatter: 2, flame: 3, beam: 1, rocket: 2, rail: 2, blast: 2 }, made = {}, VAR = Object.assign({ shot: 5, ping: 3, crunch: 3 }, EXTRA), wants = [];
+  const EXTRA = { swish: 2, cannon: 3, scatter: 2, flame: 3, beam: 1, rocket: 2, rail: 2, blast: 2 }, made = {}, VAR = Object.assign({ shot: 5, ping: 3, crunch: 3 }, EXTRA), wants = [];
   /** Gets the sounds of a weapon ready, one after another, a moment apart. */
   function voice(w) { const L = [w.snd, ...(w.blast ? ['blast'] : [])].filter((k) => EXTRA[k] && !wants.includes(k)); if (!L.length) return; const go = wants.length; wants.push(...L); if (go) return; const next = () => { const k = wants[0]; if (!k) return; if (!A) return setTimeout(next, 700); if ((made[k] || []).filter(Boolean).length >= VAR[k]) wants.shift(); else try { make(k); } catch (e) { wants.shift(); } setTimeout(next, 45); }; setTimeout(next, 250); }
   function buffer(A, kind) {

@@ -46,6 +46,7 @@ def photo(i):
     if i == 11: a &= ~(cv2.dilate((cv2.GaussianBlur(c, (3, 3), 0)[..., 2] > 118).astype(np.uint8), np.ones((9, 9))) > 0)     # between the flames
     if i in (7, 13): a &= ~(cv2.dilate(((c.min(2) > 120) & ((np.arange(384)[:, None] > 232) | (np.arange(384) > 276))).astype(np.uint8), np.ones((5, 5))) > 0)
     if i == 0: a[358:, 180:222] = False
+    if i in (1, 10): a &= ~(cv2.dilate((c.min(2) > 130).astype(np.uint8) * (np.abs(np.arange(384)[None] - 192) > 34).astype(np.uint8) * (np.abs(np.arange(384)[:, None] - 140) < 60).astype(np.uint8), np.ones((5, 5))) > 0)            # inside the elbows
     inner = cv2.erode(a.astype(np.uint8), np.ones((3, 3))) > 0; j = distance_transform_edt(~inner, return_indices=True)[1]   # the colour goes on past the edge
     return c[j[0], j[1]], a
 
@@ -184,10 +185,17 @@ def make(i):
     if cape:
         n = 508; gy, gx = np.mgrid[0:n, 0:n].astype(np.float32); u, v = gx / n, gy / n; k = np.abs(((u * 4 + .0) % 2) - 1); vv = v; q = np.array(o['cape'], float); top = q[0] + (q[1] - q[0]) * k[..., None]; bot = q[3] + (q[2] - q[3]) * k[..., None]; XY = top + (bot - top) * vv[..., None]
         Cc = lift(gaussian_filter(C, (.4, .4, 0)), XY[..., 0], XY[..., 1]); shade = .92 + .16 * np.cos((u - .5) * 2 * pi * 4.5); T[512:1020, 516:1024, :3] = Cc * shade[..., None]; rg = o.get('rag', 0); rnd = np.random.RandomState(i); m = 9 + 8 * rg; kx = np.linspace(0, 1, m * 2 + 1); ky = np.where(np.arange(m * 2 + 1) % 2, rnd.uniform(.985, 1, m * 2 + 1), rnd.uniform(*[(.96, .985), (.86, .95), (.74, .92)][rg], m * 2 + 1)); T[512:1020, 516:1024, 3] = 255 * np.clip((I(u, kx, ky) - v) * 160 + .5, 0, 1)
-    rgb = T[..., :3]; rgb += .35 * (rgb - gaussian_filter(rgb, (1.6, 1.6, 0))); T = np.clip(T, 0, 255).astype(np.uint8); 
+    rgb = T[..., :3]; rgb += .55 * (rgb - gaussian_filter(rgb, (1.6, 1.6, 0)))
+    # The picture has its light painted in. The broad part of it comes out again, so that the light of the place does the work; the creases stay dark.
+    lum = np.maximum(rgb @ np.array([.3, .59, .11], np.float32), 1); on = (T[..., 3] > 128) & (lum > 3); far = gaussian_filter(np.where(on, np.log(lum), 0), 34) / np.maximum(gaussian_filter(on.astype(np.float32), 34), .02); mean = np.log(lum[on]).mean(); near = gaussian_filter(np.log(lum), 7)
+    flat = np.clip(np.exp((mean - far) * .38), .7, 1.6); crease = 1 - .5 * np.clip(near - np.log(lum), 0, .6); rgb *= (flat * crease)[..., None]
+    # What shines: on a suit of plate the grey and the golden parts are metal, their worn edges smoother; cloth and leather are not.
+    hsv = cv2.cvtColor(np.clip(rgb, 0, 255).astype(np.uint8), cv2.COLOR_RGB2HSV).astype(np.float32); hue, sat, val = hsv[..., 0], hsv[..., 1] / 255, hsv[..., 2] / 255; mt = o.get('metal', 0); gold = sm(8, 13, hue) * sm(32, 26, hue) * sm(.2, .35, sat); grey = sm(.34, .16, sat); m = np.clip(np.maximum(grey, gold) + (.35 if mt >= .45 else 0), 0, 1) * sm(.10, .30, gaussian_filter(val, 1.5)) * min(1, mt * 1.75); hi = np.clip(np.log(lum) - near, -.6, .6)
+    m = gaussian_filter(m, 1.3); ro = np.clip((o.get('rough', .75) + (.10 if mt else .08)) * (1 - .30 * m) - .30 * np.clip(hi, 0, 1) + .22 * np.clip(-hi, 0, 1), .22, .98); Image.fromarray((np.dstack([np.zeros_like(m), ro, m]) * 255).astype(np.uint8)).resize((512, 512), Image.LANCZOS).save(f'{OUT}/{name}-m.png')
+    T = np.clip(T, 0, 255).astype(np.uint8); 
     Image.fromarray(T, 'RGBA').save(f'{OUT}/{name}.png')
     # how it stands out, as a normal map
-    g = rgb @ np.array([.3, .59, .11], np.float32) / 255; g = np.clip(gaussian_filter(g, 1.2) - gaussian_filter(g, 14), -.25, .25); dx, dy = cv2.Sobel(g, cv2.CV_32F, 1, 0, ksize=3), cv2.Sobel(g, cv2.CV_32F, 0, 1, ksize=3); N3 = np.dstack([-dx * 1.5, dy * 1.5, np.ones_like(g)]); N3 /= np.linalg.norm(N3, axis=2)[..., None]
+    g = rgb @ np.array([.3, .59, .11], np.float32) / 255; g = np.clip(gaussian_filter(g, 1.2) - gaussian_filter(g, 14), -.25, .25); dx, dy = cv2.Sobel(g, cv2.CV_32F, 1, 0, ksize=3), cv2.Sobel(g, cv2.CV_32F, 0, 1, ksize=3); N3 = np.dstack([-dx * 1.9, dy * 1.9, np.ones_like(g)]); N3 /= np.linalg.norm(N3, axis=2)[..., None]
     Image.fromarray(((N3 * .5 + .5) * 255).astype(np.uint8)).resize((512, 512), Image.LANCZOS).save(f'{OUT}/{name}-n.png')
 
     p, uv, j, w, f = np.concatenate(M.p), np.concatenate(M.u), np.concatenate(M.j), np.concatenate(M.w), np.concatenate(M.f)

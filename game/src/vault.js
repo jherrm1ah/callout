@@ -6,7 +6,7 @@
   if (!window.SKINS || !window.LOOKS || typeof gDraw !== 'function') return;
   const SK = window.SKINS, T = SK.D.TIERS, PIC = (window.PICS || {}).skins, OWNK = ['Paint', 'Finish', 'Livery', 'LiveryCol', 'hex'], A = 'pointer-events:auto;';
   const LOCK = '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M3.5 7h9v7h-9zM5.5 7V4.8a2.5 2.5 0 0 1 5 0V7" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg>';
-  const CATS = [['Cars', 'CARS'], ['Skins', 'SKINS'], ['Wheels', 'WHEELS'], ['Body', 'BODY'], ['Weapons', 'WEAPONS'], ['Skills', 'SKILLS'], ['Drivers', 'DRIVERS'], ['Avatars', 'AVATARS']], SHOP = [['Offers', 'OFFERS'], ['Cars', 'CARS'], ['Mythic', 'MYTHIC'], ['Skins', 'SKINS'], ['Weapons', 'WEAPONS'], ['Skills', 'SKILLS'], ['Upgrades', 'UPGRADES'], ['Drivers', 'DRIVERS'], ['Outfits', 'OUTFITS'], ['Avatars', 'AVATARS']], MY = window.MYTHICDATA;
+  const CATS = [['Cars', 'CARS'], ['Skins', 'SKINS'], ['Wheels', 'WHEELS'], ['Body', 'BODY'], ['Weapons', 'WEAPONS'], ['Skills', 'SKILLS'], ['Drivers', 'DRIVERS'], ['Avatars', 'AVATARS']], SHOP = [['Offers', 'OFFERS'], ['Cars', 'CARS'], ['Mythic', 'MYTHIC'], ['Skins', 'SKINS'], ['Weapons', 'WEAPONS'], ['Hands', 'ON FOOT'], ['Skills', 'SKILLS'], ['Upgrades', 'UPGRADES'], ['Drivers', 'DRIVERS'], ['Outfits', 'OUTFITS'], ['Avatars', 'AVATARS']], MY = window.MYTHICDATA;
   let sel = '', msg = '', shop = 'Offers', tier = 'all', geared = false; const CS = window.CARSHOP, AR = window.ARMS, GUNS = AR.D.WEAPONS;
   const css = document.createElement('style'); css.textContent = `.vc{flex:1 1 0;min-height:28px;max-height:46px;position:relative;border:0;border-left:4px solid #fff3;background:#121314c4;color:#fff;text-align:left;padding:0 10px;font:italic 800 12px Inter,system-ui,sans-serif;letter-spacing:.06em;border-radius:0 8px 8px 0}.vc.on{background:#fff;color:#121314;border-color:#d6201f}
 .sk{position:relative;overflow:hidden;border-radius:9px;padding:0;border:2px solid #ffffff2a;background-color:#2b2d31;color:#fff;text-align:left;flex:0 0 132px;height:76px}.sk.on{border-color:#fff}.sk b{position:absolute;left:0;right:0;bottom:0;padding:12px 7px 4px;font-size:11.5px;font-weight:800;line-height:1.15;background:linear-gradient(#0000,#000c);white-space:nowrap}.sk i{position:absolute;left:0;top:0;bottom:0;width:3px}
@@ -159,6 +159,22 @@
     say('Rare for coins. Epic and Legendary for gems. Any driver can wear any of them.');
   }
 
+  /** What the driver carries on foot: guns and long katanas. The chosen one turns in the middle of the screen. */
+  function hands(E, { grid, foot, say }) {
+    const V = window.HANDS, L = V.D.ITEMS, a = L.find((q) => q.id === sel) || V.cur(), id = a.id, g = grid(150); V.stage(id);
+    for (const q of L) {
+      const i = L.indexOf(q), b = E('button', A + `position:relative;width:100%;height:78px;padding:0;overflow:hidden;border-radius:9px;border:2px solid ${q.id === id ? '#fff' : '#ffffff2a'};color:#fff;background:url(${PICS.hands}) 0 ${i / (L.length - 1) * 100}%/100% ${L.length * 100}% #2b2d31`, null, g); b.dataset.hand = q.id; b.setAttribute('aria-label', q.name);
+      E('b', 'position:absolute;left:0;right:0;bottom:0;padding:12px 7px 4px;font:800 11.5px/1.1 Inter,system-ui,sans-serif;background:linear-gradient(#0000,#000c);text-align:left', q.name, b); const u = E('u', 'position:absolute;right:3px;top:3px;text-decoration:none;font:800 11px Inter,system-ui,sans-serif;background:#0d0e10d9;border-radius:5px;padding:2px 6px', '', b); if (V.st.on === q.id) { u.textContent = 'Carried'; u.style.cssText += ';background:#fff;color:#121314'; } else price(u, V.own(q.id), q.price, q.cur);
+      b.onclick = () => { sel = q.id; msg = ''; sure = ''; V.stage(q.id); gDraw(); };
+    }
+    const B = foot(), t = E('div', 'display:flex;align-items:baseline;gap:2px 9px;flex-wrap:wrap', null, B); E('div', 'font-size:18px;font-weight:900;font-style:italic;line-height:1.1', a.name, t); E('div', 'font:800 10px Inter,system-ui,sans-serif;letter-spacing:.12em;opacity:.8', a.what.toUpperCase(), t); E('div', 'font-size:12px;line-height:1.3;margin:2px 0 5px;opacity:.92', msg || a.line, B).setAttribute('role', msg ? 'status' : 'note');
+    const R = E('div', 'display:flex;gap:10px;margin-bottom:8px', null, B); for (const [n, f] of Object.entries(V.D.bars(a))) { const r = E('div', 'flex:1;font-size:10.5px;line-height:1.3', n, R), k = E('div', 'height:4px;background:#fff3;border-radius:2px;margin-top:2px', null, r); E('div', `height:4px;border-radius:2px;background:#fff;width:${Math.round(f * 100)}%`, null, k); }
+    const b = E('button', A, '', B); b.className = 'vbuy'; b.dataset.handbuy = id;
+    if (V.own(id)) { const on = V.st.on === id; b.textContent = on ? 'YOU CARRY IT' : 'CARRY IT'; b.disabled = on; b.onclick = () => { V.use(id); clunk(); msg = 'Your driver takes it along now.'; gDraw(); }; }
+    else { const cur = V.D.cur(id); b.className = 'vbuy r'; if (WALLET.have(cur) < a.price) b.style.background = '#5b5c63'; b.innerHTML = `${sure === id ? 'TAP AGAIN' : 'BUY'} &nbsp;${big(a.price, cur)}`; b.onclick = () => { try { audio(); } catch (e) {} if (cur === 'gems' && WALLET.gems >= a.price && sure !== id) { sure = id; return gDraw(); } sure = ''; const lack = V.buy(id); if (lack < 0) return; if (lack) msg = WALLET.short(lack, cur); else { msg = 'Yours. Get out of the car in Riftfall to use it.'; clunk(); } gDraw(); }; }
+    say('For your driver, out of the car in Riftfall. Drag to turn it round.');
+  }
+
   /** The avatar shelf: pictures to show other players, for coins or a few gems. */
   function avatars(E, { grid, foot, say }) {
     const V = window.AVATAR, dearA = (a) => window.MARKETDATA.worth(...V.price(a.id)), L = V.D.LIST.filter((a) => a.kind === 'shop').sort((a, b) => V.own(a.id) - V.own(b.id) || dearA(a) - dearA(b)), a = L.find((q) => q.id === sel) || L[0], id = a.id, g = grid(84);
@@ -178,11 +194,12 @@
   // ---- the Market
   function market(GU, E, BT) {
     const goto = (k) => { shop = k; GU.at = ''; if (lscr !== 'market') go2('market'); else gDraw(); }; rail(GU, E, SHOP, shop, goto);
-    if (shop === 'Mythic' && window.MYTHPAGE) return MYTHPAGE.page({ GU, E, LEFT, gem, sel, msg, clunk, set: (id, m) => { sel = id; msg = m || ''; gDraw(); } });
+    if (shop === 'Mythic' && window.HANDS) HANDS.stage(''); if (shop === 'Mythic' && window.MYTHPAGE) return MYTHPAGE.page({ GU, E, LEFT, gem, sel, msg, clunk, set: (id, m) => { sel = id; msg = m || ''; gDraw(); } });
     const W = 'min(400px,48%)', d = SK.deal(), ds = SK.of(d.id), P0 = E('div', A + `position:absolute;right:calc(12px + var(--r));top:calc(56px + var(--t));bottom:calc(56px + var(--b));width:${W};box-sizing:border-box;display:flex;flex-direction:column;background:#121314e0;border:1px solid #fff2;border-radius:10px;overflow:hidden`, null, GU);
     const HD = E('div', 'padding:8px 8px 0', null, P0), P = E('div', 'touch-action:pan-y;flex:1 1 0;min-height:0;overflow-y:auto;padding:8px', null, P0), grid = (w) => E('div', `display:grid;grid-template-columns:repeat(auto-fill,minmax(${w}px,1fr));gap:7px`, null, P), foot = () => E('div', 'padding:8px 10px;border-top:1px solid #fff2;background:#1a1b1e', null, P0);
     const say = (t) => E('div', `position:absolute;left:${LEFT};top:calc(60px + var(--t));max-width:calc(52% - 150px);font-size:12px;line-height:1.35;text-shadow:0 1px 6px #000`, t, GU);
-    P.dataset.keep = shop;
+    P.dataset.keep = shop; if (window.HANDS && shop !== 'Hands') HANDS.stage('');
+    if (shop === 'Hands') return window.HANDS && hands(E, { grid, foot, say });
     if (shop === 'Offers') return window.OFFERS && OFFERS.shelf({ E, P, foot, say, gem, A, sel, msg, set: (id, m) => { sel = id; msg = m || ''; gDraw(); } });
     if (shop === 'Cars') return cars(E, BT, { P, grid, foot, say });
     if (shop === 'Outfits') return window.SUITS && outfits(E, { grid, foot, say });

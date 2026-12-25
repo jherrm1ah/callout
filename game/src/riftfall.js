@@ -60,7 +60,7 @@
     window.loadMap(MP.TRACK); hemi.intensity = .74; R.toneMappingExposure = 1.2; S.add(root); root.add(ship.g); bots.splice(0, bots.length, ...ALL.slice(0, 5), ...GRANDPRIX.cars); for (const b of GRANDPRIX.cars) S.add(b.g);
     G.slots = bots.map((b, i) => ({ b, car: idOf(b, names[i]), c: null, rig: null, px: 0, rz: 0, hot: 0, to: null, smoke: 0 })); for (const s of G.slots) { s.b.g.rotation.order = 'YXZ'; s.b.g.visible = false; if (window.CRASH) CRASH.repair(s.b.g); }
     G.sys = GU.system(root); if (window.SHOCK) { G.ring = new X.Group(); root.add(G.ring); G.wave = SHOCK.system(G.ring); } G.rig = GU.fit(car, curCar, null, me.weapon); G.rig.up = -9; chutes();
-    G.rigMeshes = (sim.rigs || []).map(() => { const r = makeRig(); r.visible = false; root.add(r); return r; }); G.foot = makeFootDriver(); G.foot.visible = false; root.add(G.foot); { const sh = new X.Mesh(new X.CircleGeometry(.62, 20), new X.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .32, depthWrite: false })); sh.rotation.x = -PI / 2; sh.visible = false; root.add(sh); G.footShadow = sh; }
+    G.rigMeshes = (sim.rigs || []).map(() => { const r = makeRig(); r.visible = false; root.add(r); return r; }); G.foot = makeFootDriver(); G.foot.visible = false; root.add(G.foot); { const sh = new X.Mesh(new X.CircleGeometry(.62, 20), new X.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .32, depthWrite: false })); sh.rotation.x = -PI / 2; sh.visible = false; sh.material.opacity = .2; root.add(sh); G.footShadow = sh; const it = HANDS.cur(), hue = it.id === 'dragontongue' ? 0xff7a2a : it.id === 'redvow' ? 0xff5040 : 0xcfe4ff; if (it.kind === 'blade') { G.trail = HANDS.trail(hue); root.add(G.trail); } }
     garage = false; ui(); $('m').style.display = 'none'; for (const e of [hud, map2, board2]) e.style.visibility = 'hidden'; vb.style.display = 'none'; tags.forEach((e) => { e.style.display = 'none'; });
     document.body.classList.add('arena-on'); const t = typeof touch !== 'undefined' && !!touch; document.body.classList.toggle('arena-tch', t); S.fog.near = 260; S.fog.far = [1050, 1350, 1600][gfx] || 1350; count = 0; time = 0; v = 0; nitro = 1; first = true; window._cy = me.h; run = true; car.visible = true;
     H.show({ power: () => press('power'), kit: () => press('kit'), deploy: () => press('deploy'), watch, leave, ping, mine() { if (G) { G.view = G.me; G.blend = 1; seenAt.clear(); } }, voice, foot: footAct }); assign(true); H.tick(G); place(0); camera(1); MP.frame(0); if (window.FINISH) FINISH.warm([...MYTHIC.fitted.keys()]); try { R.compile(S, cam); } catch (e) {}
@@ -125,16 +125,33 @@
   function seen(o) { const e = seenAt.get(o.id); if (e && e[0] > G.t) return e[1]; const yes = o.team === G.me.team || sight(G.view, o); seenAt.set(o.id, [G.t + .2 + Math.random() * .15, yes]); return yes; }
   /** Enemies that show on the round map: near, shooting, or found by a scan. */
   function known(o) { const c = G.view, d = hyp(o.x - c.x, o.z - c.z); return d < 42 || (G.sim.sweeps[G.me.team] || 0) > G.sim.t || d < 260 && G.sim.t - (G.loud.get(o.id) || -99) < 3 || c.on > 0 && c.K.kind === 'scan' && d < 420; }
-  function aimAt() {
-    const c = G.me, far = more(G.rig.arm); let b = null, bd = 1e9; for (const o of G.sim.cars) { if (o.team === c.team || o.state !== 'live' && o.state !== 'down') continue; const d = hyp(o.x - c.x, o.z - c.z); if (d > far) continue; const a = Math.abs(ang(Math.atan2(o.x - c.x, o.z - c.z) - h)), score = d * (a < .65 ? 1 : a < 1.4 ? 1.8 : 2.8) * (o.state === 'down' ? 2 : 1) - (o === G.lock ? 9 : 0); if (a > .8 && d > 65 || score > bd || !sight(c, o)) continue; bd = score; b = o; } G.lock = b;
+  function aimAt(reach) {
+    const c = G.me, far = reach || more(G.rig.arm); let b = null, bd = 1e9; for (const o of G.sim.cars) { if (o.team === c.team || o.state !== 'live' && o.state !== 'down') continue; const d = hyp(o.x - c.x, o.z - c.z); if (d > far) continue; const a = Math.abs(ang(Math.atan2(o.x - c.x, o.z - c.z) - h)), score = d * (a < .65 ? 1 : a < 1.4 ? 1.8 : 2.8) * (o.state === 'down' ? 2 : 1) - (o === G.lock ? 9 : 0); if (a > .8 && d > 65 || score > bd || !sight(c, o)) continue; bd = score; b = o; } G.lock = b;
   }
   function guns(dt) {
-    const c = G.me, r = G.rig; if (c.foot > 0) { GU.aim(r, 0, 0, dt, false); return; } if (c.weapon !== r.arm.id && c.state !== 'out') { GU.remove(car); G.rig = GU.fit(car, curCar, null, c.weapon); G.rig.up = .2; GU.own('clamp', .6); return; }
+    const c = G.me, r = G.rig; if (c.foot > 0) { GU.aim(r, 0, 0, dt, false); return onFoot(dt); } G.aimYaw = G.aimPit = 0; if (c.weapon !== r.arm.id && c.state !== 'out') { GU.remove(car); G.rig = GU.fit(car, curCar, null, c.weapon); G.rig.up = .2; GU.own('clamp', .6); return; }
     G.lockT -= dt; if (G.lockT <= 0) { G.lockT = .14; if (c.state === 'live') aimAt(); else G.lock = null; } if (G.lock && G.lock.state === 'out') G.lock = null;
     const w = r.arm, o = G.lock, ok = c.state === 'live' && c.emp <= 0 && c.kitT <= 0 && r.up >= 1, vx = Math.sin(va) * v, vz = Math.cos(va) * v; let yaw = 0, pit = -G.px * .6; if (o) { const p = GU.lead(c.x, c.z, o.x, o.z, Math.sin(o.h) * o.v - vx, Math.cos(o.h) * o.v - vz, SPEED * w.speed); yaw = ang(Math.atan2(p[0] - c.x, p[1] - c.z) - h); pit = Math.atan2(o.y + .75 - c.y - r.y - .37, Math.max(4, hyp(o.x - c.x, o.z - c.z) - 1)) + G.px * Math.cos(yaw) - G.rz * Math.sin(yaw); }
     const fire = ok && !!K.fire && c.ammo >= w.use; GU.aim(r, yaw, pit, dt, fire); r.cd -= dt; if (K.fire && ok && c.ammo < w.use && G.t - G.at > .6) { G.at = G.t; GU.own('empty', .7); H.msg('OUT OF AMMO', 'Open a crate', '#ff7a6a', 1200); }
     if (!fire || r.cd > 0 || o && Math.abs(ang(yaw - r.yaw)) > (w.kind === 'rail' ? .04 : .35)) return; r.cd = w.cd; if (!G.sim.spend(G.id, w.use)) return;
     const real = r.pitch; r.pitch = real - (o ? G.px * Math.cos(yaw) - G.rz * Math.sin(yaw) : 0); G.sys.shoot(r, { x: c.x, y: c.y, z: c.z, h, vx, vz }, c, { speed: SPEED, spread: .008 + Math.min(.02, Math.abs(v) * .0003), at: o, far: more(w) / w.reach }); r.pitch = real; GU.own(w.snd, w.kind === 'beam' ? .32 : .48); shake = Math.max(shake, w.kind === 'beam' || w.kind === 'flame' ? .015 : w.cd > .5 ? .13 : .04);
+  }
+  /** The driver's own weapon (HANDS), out of the car. A gun takes its bullets from the car's drum; a blade reaches whoever is near when it passes through. */
+  const muz = new X.Vector3(), HR = { side: 0, bars: [], fl: { position: {}, scale: { setScalar() {} }, material: {} }, y: -.37, z: 0, muz: 0, mx: 0 };
+  function onFoot(dt) {
+    const c = G.me, w = HANDS.cur(), ud = G.foot && G.foot.userData, arms = ud && ud.arms; if (!arms) return; const cutting = w.kind === 'blade', ok = c.state === 'live' && c.emp <= 0 && c.kitT <= 0;
+    G.lockT -= dt; if (G.lockT <= 0) { G.lockT = .12; if (c.state === 'live') aimAt(cutting ? 14 : w.reach * 1.1); else G.lock = null; } if (G.lock && G.lock.state === 'out') G.lock = null;
+    const o = G.lock, d = o ? hyp(o.x - c.x, o.z - c.z) : 0; let yaw = 0, pit = 0; if (o) { const p = cutting ? [o.x, o.z] : GU.lead(c.x, c.z, o.x, o.z, Math.sin(o.h) * o.v, Math.cos(o.h) * o.v, SPEED * w.speed); yaw = ang(Math.atan2(p[0] - c.x, p[1] - c.z) - h); pit = Math.atan2(o.y + .8 - c.y - 1.35, Math.max(2, d)); } const near = !cutting || d < 8; G.aimYaw = o && near && Math.abs(yaw) < 1.6 ? yaw : 0; G.aimPit = o && near ? pit : 0;
+    G.handCd = Math.max(0, (G.handCd || 0) - dt); const fire = ok && !!K.fire;
+    if (cutting) {
+      if (fire && !G.handCd) { G.handCd = w.cd; arms.slash(); G.struck = []; GU.own('swish', .6, .92 + Math.random() * .16); }
+      if (arms.live && G.struck) for (const q of G.sim.cars) { if (q === c || q.team === c.team || q.state !== 'live' && q.state !== 'down' || G.struck.includes(q) || hyp(q.x - c.x, q.z - c.z) > w.reach + 1.3 || Math.abs(q.y - c.y) > 2.4 || Math.abs(ang(Math.atan2(q.x - c.x, q.z - c.z) - h)) > 1.35 || !sight(c, q)) continue; G.struck.push(q); G.sim.hit(G.id, q.id, w.hit); const k = Math.min(1.6, d || 1.6) / Math.max(.1, hyp(q.x - c.x, q.z - c.z)); for (let i = 0; i < 3; i++) G.sys.spark(c.x + (q.x - c.x) * k + (Math.random() - .5) * .5, c.y + .7 + Math.random() * .6, c.z + (q.z - c.z) * k + (Math.random() - .5) * .5, .7 + Math.random() * .5); GU.own('crunch', .5, 1.2); GU.own('ping', .5, .8); shake = Math.max(shake, .11); }
+      return;
+    }
+    if (fire && c.ammo < w.use) { if (G.t - G.at > .6) { G.at = G.t; GU.own('empty', .7); H.msg('OUT OF AMMO', 'Open a crate with a car', '#ff7a6a', 1200); } return; }
+    if (!fire || G.handCd > 0) { if (fire) arms.hot = Math.max(arms.hot, .3); return; } if (!(G.sim.spend(G.id, w.use))) return; G.handCd = w.cd; arms.fire();
+    ud.rifle.updateWorldMatrix(true, false); muz.fromArray(ud.rifle.userData.hold.muz).applyMatrix4(ud.rifle.matrixWorld); let vy = 0, a = h + G.aimYaw; if (o) { a = Math.atan2(o.x - muz.x, o.z - muz.z); if (Math.abs(ang(a - h)) > 1.6) a = h; else { const p = GU.lead(muz.x, muz.z, o.x, o.z, Math.sin(o.h) * o.v, Math.cos(o.h) * o.v, SPEED * w.speed); a = Math.atan2(p[0] - muz.x, p[1] - muz.z); vy = Math.atan2(o.y + .8 - muz.y, Math.max(2, d - 1)); } }
+    HR.arm = w; HR.yaw = 0; HR.pitch = vy; G.sys.shoot(HR, { x: muz.x, y: muz.y, z: muz.z, h: a }, c, { speed: SPEED, spread: .004 + Math.min(.012, Math.abs(v) * .0015), at: o, far: 1 }); GU.own(w.snd, w.cd > .5 ? .5 : .36, w.id === 'wasp' ? 1.35 : w.id === 'longwatch' ? 1.25 : 1.1); if (w.id === 'gatekeeper') setTimeout(() => GU.own('clamp', .35, 1.5), 330); shake = Math.max(shake, w.cd > .5 ? .10 : .025);
   }
   /** A shot of ours on its way: whom does it meet, and what is in between. */
   function meets(b, x0, z0, x1, z1) {
@@ -240,9 +257,9 @@
     if (G.rigMeshes) for (let i = 0; i < G.rigMeshes.length; i++) { const g = G.rigMeshes[i], r = M.rigs[i]; if (!g || !r) continue; const occ = M.cars.find((c) => c.inRig === r.i && c.state !== 'out'); if (occ) { g.position.set(occ.x, occ.y + .02, occ.z); g.rotation.set(0, occ.h, 0); g.visible = true; } else { g.position.set(r.x, ground(r.x, r.z, r.y + 1) + .02, r.z); g.rotation.set(0, r.h, 0); g.visible = hyp(r.x - eye4.x, r.z - eye4.z) < SEEN; } }
     const m = G.me; car.visible = m.state !== 'truck' || seen0 || inBay(); if (m.state === 'truck') { seat(m, car); window._cy = T.h; } else if (m.state !== 'out') { lie(G, m, dt, h); car.position.set(m.x, m.y + .02, m.z); car.rotation.set(G.px, h, G.rz); if (G.tk) { if (trick(G.tk, car, dt)) { if (Math.random() < dt * 40) G.sys.puff('smoke', m.x - Math.sin(h) * 1.6, m.y + .5, m.z - Math.cos(h) * 1.6, 0, .4, 0, .5, 2.2, .8); } else G.tk = null; } wear2(m, dt); } else car.position.set(G.view.x, G.view.y - 40, G.view.z);
     if (m.state === 'live' && m.foot > 0) {
-      if (G.foot) { const fy = ground(m.x, m.z, m.y + 1), mv = Math.abs(m.v) > 1; G.foot.visible = true; G.foot.position.set(m.x, fy, m.z); G.foot.rotation.set(0, h, 0); const ud = G.foot.userData; if (ud && ud.tick) ud.tick(dt, m.v, steer); else if (ud && ud.rig) { try { RIG.solve(ud.rig, footPose(ud.rig, G.walkT || 0, G.t || 0, mv)); } catch (e) {} } else if (ud && ud.legL) { const sw = Math.sin((G.walkT || 0) * 6) * (mv ? .5 : .05), bob = mv ? Math.abs(Math.sin((G.walkT || 0) * 6)) * .05 : 0; G.foot.position.y = fy + bob; ud.legL.rotation.x = sw; ud.legR.rotation.x = -sw; } if (G.footShadow) { G.footShadow.visible = true; G.footShadow.position.set(m.x, fy + .03, m.z); } }
+      if (G.foot) { const fy = ground(m.x, m.z, m.y + 1), mv = Math.abs(m.v) > 1; G.foot.visible = true; G.foot.position.set(m.x, fy, m.z); G.foot.rotation.set(0, h, 0); const ud = G.foot.userData; if (ud && ud.tick) ud.tick(dt, m.v, steer, G.aimYaw, G.aimPit); else if (ud && ud.rig) { try { ud.arms.tick(dt, G.aimYaw, G.aimPit); const po = footPose(ud.rig, G.walkT || 0, G.t || 0, mv), hd = ud.rifle.userData.hold; ud.holder.rotation.y = ud.arms.twist; ud.holder.updateMatrix(); ud.rifle.updateMatrix(); for (const [k, q] of [['haR', hd.R], ['haL', hd.L]]) po[k] = P0.fromArray(q).applyMatrix4(ud.rifle.matrix).applyMatrix4(ud.holder.matrix).toArray(); po.chest = [po.chest[0], po.chest[1] + ud.arms.twist, po.chest[2]]; RIG.solve(ud.rig, po); } catch (e) {} } else if (ud && ud.legL) { const sw = Math.sin((G.walkT || 0) * 6) * (mv ? .5 : .05), bob = mv ? Math.abs(Math.sin((G.walkT || 0) * 6)) * .05 : 0; G.foot.position.y = fy + bob; ud.legL.rotation.x = sw; ud.legR.rotation.x = -sw; } if (G.footShadow) { G.footShadow.visible = true; if (G.trail) G.trail.userData.tick(dt, ud.rifle, !!(ud.arms && ud.arms.live)); G.footShadow.position.set(m.x, fy + .03, m.z); } }
       if (m.husk) { car.visible = true; car.position.set(m.husk.x, ground(m.husk.x, m.husk.z, m.husk.y + 1) + .02, m.husk.z); car.rotation.set(0, m.husk.h, 0); } else car.visible = false;
-    } else { if (G.foot) G.foot.visible = false; if (G.footShadow) G.footShadow.visible = false; if (m.state === 'live' && m.inRig >= 0) car.visible = false; }
+    } else { if (G.foot) G.foot.visible = false; if (G.footShadow) G.footShadow.visible = false; if (G.trail) G.trail.visible = false; if (m.state === 'live' && m.inRig >= 0) car.visible = false; }
   }
   function seat(c, g) { let [o, u] = SM.seatOf(c.i, G.sim.cars.length, G.id), a = 0; const T = G.ship.g; if (c === G.me && G.go) { const t = clamp(G.go.t / OUT, 0, 1), k = t * t * (3 - 2 * t); o = mix(o, -8.2, k * k); u = mix(u, -2, k); a = -.42 * k - Math.sin(k * PI) * .5; } P0.set(o, SM.DECK, u).applyMatrix4(T.matrixWorld); g.position.copy(P0); g.rotation.set(T.rotation.x, T.rotation.y + a, a * .16); }
 
@@ -307,28 +324,6 @@
     g.rotation.order = 'YXZ'; g.traverse((o) => { o.frustumCulled = false; }); g.userData = { legL, legR }; return g;
   }
   /** A compact two-handed carbine for the on-foot driver: barrel along +z, grip near the origin. `acc` is the glow accent. */
-  function makeRifle(acc) {
-    const g = new X.Group();
-    const metal = new X.MeshStandardMaterial({ color: 0x24272c, roughness: .5, metalness: .62 }), dark = new X.MeshStandardMaterial({ color: 0x14161a, roughness: .72, metalness: .35 }), a = new X.MeshStandardMaterial({ color: acc, roughness: .5, metalness: .3, emissive: acc, emissiveIntensity: .3 });
-    const add = (geo, mat, x, y, z, rx, ry) => { const m = new X.Mesh(geo, mat); m.position.set(x, y, z); if (rx || ry) m.rotation.set(rx || 0, ry || 0, 0); g.add(m); return m; };
-    for (const m of [metal, dark, a]) { m.envMapIntensity = .25; m.color.multiplyScalar(.45); }                              // or the sky washes it out
-    // Seen from the side, a part is an outline [z, y, ...] with its edges broken; w is how wide it is.
-    const cut = (mat, w, p, x) => { const S = new X.Shape(); for (let i = 0; i < p.length; i += 2) S[i ? 'lineTo' : 'moveTo'](-p[i], p[i + 1]); const b = Math.min(.006, w * .2), q = new X.ExtrudeGeometry(S, { depth: w - 2 * b, bevelThickness: b, bevelSize: b, bevelSegments: 1, steps: 1 }); q.translate(0, 0, b - w / 2); q.rotateY(PI / 2); return add(q, mat, x || 0, 0, 0); };
-    const tube = (mat, r0, l, y, z, n) => add(new X.CylinderGeometry(r0, r0, l, n || 12).rotateX(PI / 2), mat, 0, y, z);
-    cut(dark, .046, [-.10, -.012, -.10, .05, -.07, .066, .19, .066, .19, -.006, .15, -.022, -.05, -.022]);                      // receiver
-    cut(metal, .052, [-.06, .02, -.06, .046, .17, .046, .17, .02]);                                                              // its side plates
-    cut(dark, .05, [.185, .0, .185, .07, .40, .064, .42, .05, .42, .012, .38, -.004]);                                           // handguard
-    for (let i = 0; i < 4; i++) for (const s of [-1, 1]) add(new X.BoxGeometry(.004, .012, .032), metal, s * .0255, .036, .225 + i * .048);   // its vents
-    tube(metal, .0105, .22, .036, .50); tube(dark, .0165, .07, .036, .60, 8); for (const z of [.585, .612]) add(new X.BoxGeometry(.036, .006, .01), metal, 0, .036, z);   // barrel and brake
-    cut(metal, .02, [-.08, .066, -.08, .078, .38, .078, .38, .066]);                                                             // rail
-    cut(dark, .036, [.0, .078, .0, .10, .02, .128, .10, .128, .115, .11, .115, .078]); tube(a, .0145, .118, .108, .058, 14); tube(dark, .010, .121, .108, .058, 14);   // sight, with a lit ring
-    cut(dark, .034, [-.045, -.018, .012, -.018, -.004, -.075, -.018, -.125, -.066, -.118, -.058, -.07]);                         // pistol grip
-    cut(metal, .010, [.012, -.018, .066, -.018, .066, -.05, .05, -.058, .018, -.056, .018, -.05, .046, -.05, .056, -.044, .056, -.026, .012, -.026]);   // trigger guard
-    cut(metal, .030, [.074, -.016, .132, -.016, .142, -.07, .162, -.128, .106, -.14, .086, -.075]); cut(a, .032, [.098, -.09, .146, -.083, .149, -.092, .100, -.099]);   // magazine and its mark
-    cut(dark, .034, [-.095, .0, -.095, .05, -.16, .056, -.27, .06, -.28, .05, -.28, -.062, -.255, -.068, -.235, -.03, -.16, -.004]); cut(metal, .038, [-.272, -.062, -.272, .06, -.288, .056, -.288, -.058]);   // stock and butt plate
-    for (const s of [-1, 1]) add(new X.BoxGeometry(.003, .006, .15), a, s * .0268, .056, .06);                                 // the driver's own colour along it
-    g.traverse((o) => { o.frustumCulled = false; if (o.isMesh) o.castShadow = false; }); return g;
-  }
   /** The on-foot body is the player's own driver, out of the car: the same cast member, suit and helmet, built on the shared rig. */
   // Procedural 3D armour plates for the premium (Market outfit) skins, bolted onto the driver's rig bones so they move with the body.
   function footArmor(r, col) {
@@ -406,7 +401,7 @@
   function makeFootDriver() {
     if (!window.RIG || !window.DRIVERS) return makePerson(); const D = DRIVERS, me = D.me;
     try {
-      const real = armoured() && ARMOUR.make(SUITS.cur().id, me.sel, makeRifle(D.glow || 0xff5a3a)); if (real) return real;            // an outfit with a model of its own
+      const real = armoured() && ARMOUR.make(SUITS.cur().id, me.sel, HANDS.make(HANDS.cur().id, D.glow || 0xff5a3a)); if (real) return real;            // an outfit with a model of its own
       // HELMET: off while we build the character, so the face is visible (flip FOOT_HELMET back to 1 when the look is finished).
       const FOOT_HELMET = 0;
       const g = new X.Group(), F = D.figure(me.sel, { helm: FOOT_HELMET, dense: 1, gaunt: 1 }), r = RIG.make(F, g);
@@ -418,9 +413,9 @@
       // The body sculpt gives the muscular base; real dragon-scale plates (gold-edged pauldrons, chest emblem, tassets, bracers, leg guards) are bolted onto the rig bones over it, matching the reference armour.
       try { const q = window.SUITS && SUITS.cur(); if (q && q.kind === 'outfit') footArmor(r, { a: q.a, b: q.b, c: q.c, glow: q.glow, rank: q.rank }); } catch (e) { console.warn('footArmor', e); }
       // The weapon rides the driver, sized to their build so a taller racer carries a bigger carbine; both hands reach it in the pose.
-      const H = r.rest.hips.y, hipx = Math.abs(r.rest.thL.x) || .14, sc = clamp(H / .82, .82, 1.25), rifle = makeRifle(D.glow || 0xff5a3a);
-      rifle.scale.setScalar(sc); rifle.position.set(-hipx * .12, H + .12, .3); rifle.rotation.set(.12, -.16, 0); g.add(rifle);
-      g.rotation.order = 'YXZ'; g.scale.set(1.06, 1, 1.06); g.traverse((o) => { o.frustumCulled = false; if (o.isMesh) o.castShadow = false; }); g.userData = { rig: r, rifle }; return g;
+      const H = r.rest.hips.y, hipx = Math.abs(r.rest.thL.x) || .14, sc = clamp(H / .82, .82, 1.25), rifle = HANDS.make(HANDS.cur().id, D.glow || 0xff5a3a), holder = new X.Group(), arms = HANDS.carry(rifle);
+      holder.scale.setScalar(sc); holder.position.set(0, H + .30 * sc, 0); holder.add(rifle); g.add(holder);
+      g.rotation.order = 'YXZ'; g.scale.set(1.06, 1, 1.06); g.traverse((o) => { o.frustumCulled = false; if (o.isMesh) o.castShadow = true; }); g.userData = { rig: r, rifle, arms, holder }; return g;
     } catch (e) { console.warn('footDriver', e); return makePerson(); }
   }
   /** Stand-and-walk pose for the on-foot driver. `ph` grows with distance (so feet plant, no sliding), `t` is time, `mv` whether moving. */
