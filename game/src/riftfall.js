@@ -360,8 +360,8 @@
   /** Walks a figure the way that player moves: how fast and where to is read off the places they have been. */
   function step2(w, dt) {
     const c = w.c, g = w.g, F = w.F, ud = g.userData, y = ground(c.x, c.z, c.y + 1); if (dt > 0) { const vx = (c.x - w.x) / dt, vz = (c.z - w.z) / dt, k = Math.min(1, dt * 9), ok = hyp(vx, vz) < 14; F.vx += ((ok ? vx : 0) - F.vx) * k; F.vz += ((ok ? vz : 0) - F.vz) * k; }
-    w.x = c.x; w.z = c.z; F.yaw = c.h; const v = hyp(F.vx, F.vz), n = { x: 0, y: 0, run: false, jump: false }, vx = F.vx, vz = F.vz; F.low = !!c.low; F.slide = c.low && v > 4.4 ? 1 : 0; F.sl = F.slide; if (dt > 0) { FW.step(F, n, dt); F.vx = vx; F.vz = vz; F.vy = 0; F.sl = 0; FW.shown(F, vx, vz, dt); F.run += ((v > FW.JOG + .5 ? 1 : 0) - F.run) * Math.min(1, dt * 14); } F.air = c.air && c.y > y + .25;
-    g.position.set(c.x, F.air ? c.y : y, c.z); g.rotation.set(0, F.by, 0); if (ud.tick) ud.tick(dt, v, 0, ang(c.h - F.by), 0, F); else if (ud.rig) { try { stance(ud, dt, 0, G.t || 0, v > 1, ang(c.h - F.by), 0, F); } catch (e) {} } else if (ud.legL) { const q = v > 1 ? Math.sin(F.ph * PI * 2) * .5 : 0; ud.legL.rotation.x = q; ud.legR.rotation.x = -q; }
+    w.x = c.x; w.z = c.z; F.yaw = c.h; const v = hyp(F.vx, F.vz), n = { x: 0, y: 0, run: false, jump: false }, vx = F.vx, vz = F.vz; F.low = !!c.low; F.slide = c.low && v > 4.4 ? 1 : 0; F.sl = F.slide; if (dt > 0) { FW.step(F, n, dt); F.vx = vx; F.vz = vz; F.vy = c.air ? clamp((c.y - w.y) / dt, -9, 6) : 0; F.sl = 0; FW.shown(F, vx, vz, dt); F.run += ((v > FW.JOG + .5 ? 1 : 0) - F.run) * Math.min(1, dt * 14); } F.air = c.air && c.y > y + .25;
+    w.y = c.y; g.position.set(c.x, F.air ? c.y : y, c.z); g.rotation.set(0, F.by, 0); if (ud.tick) ud.tick(dt, v, 0, ang(c.h - F.by), 0, F); else if (ud.rig) { try { stance(ud, dt, 0, G.t || 0, v > 1, ang(c.h - F.by), 0, F); } catch (e) {} } else if (ud.legL) { const q = v > 1 ? Math.sin(F.ph * PI * 2) * .5 : 0; ud.legL.rotation.x = q; ud.legR.rotation.x = -q; }
   }
   function walkers(dt) {
     if (!G.net) return; const far = (c) => hyp(c.x - eye4.x, c.z - eye4.z), out = (c) => c !== G.me && c.state === 'live' && c.foot > 0 && far(c) < 260; for (const w of G.walkers) if (w.c && !out(w.c)) { w.c = null; w.t = G.t; w.g.visible = false; }
@@ -561,11 +561,17 @@
     } catch (e) { console.warn('footDriver', e); return makePerson(); }
   }
   const M0 = new X.Matrix4(), M1 = new X.Matrix4();
+  /** With a gun: the left side ahead, the stock in the right shoulder, the cheek down to the sight. */
+  function square(po, A, mv) {
+    const up = A.up, k = A.blade ? 0 : 1, a = k * (.16 + .22 * up), b = k * (.14 + .24 * up), W = A.twist;
+    po.turn = [po.turn[0], po.turn[1] - a, po.turn[2]]; po.chest = [po.chest[0] + .07 * up * k, po.chest[1] + W - b, po.chest[2]]; po.head = [po.head[0] + .15 * up * k, po.head[1] + (a + b) * .95, (po.head[2] || 0) + .13 * up * k]; if (k && !mv && !po.moves) { po.foL = [po.foL[0], po.foL[1], po.foL[2] + .09 + .05 * up]; po.foR = [po.foR[0] * 1.1, po.foR[1], po.foR[2] - .08 - .06 * up]; }
+    return po;
+  }
+  /** The same moves for a suit of armour (game/src/armour.js), whose own skeleton is posed there. */
+  const moves = (r, F, t, A) => square(stride(r, F, t), A, false);
   /** The on-foot driver one step on: the weapon first, then the body with both hands on it. */
   function stance(ud, dt, ph, t, mv, yaw, pitch, F) {
-    const A = ud.arms, r = ud.rig, R = r.rest; A.tick(dt, yaw, pitch); const po = F ? stride(r, F, t) : footPose(r, ph, t, mv), up = A.up, k = A.blade ? 0 : 1, a = k * (.16 + .22 * up), b = k * (.14 + .24 * up), W = A.twist; mv = mv || !!po.moves; ud.holder.rotation.y = W + (po.carry || 0) * -.35 * k * (1 - up); ud.holder.rotation.x = (po.carry || 0) * .30 * k * (1 - up); ud.holder.position.copy(ud.at); ud.holder.position.y += (po.lift || 0); ud.holder.position.x += (po.swing || 0) * k; ud.holder.updateMatrix(); ud.rifle.updateMatrix(); M0.multiplyMatrices(ud.holder.matrix, ud.rifle.matrix);
-    // With a gun: the left side ahead, the stock in the right shoulder, the cheek down to the sight.
-    po.turn = [po.turn[0], po.turn[1] - a, po.turn[2]]; po.chest = [po.chest[0] + .07 * up * k, po.chest[1] + W - b, po.chest[2]]; po.head = [po.head[0] + .15 * up * k, po.head[1] + (a + b) * .95, (po.head[2] || 0) + .13 * up * k]; if (k && !mv) { po.foL = [po.foL[0], po.foL[1], po.foL[2] + .09 + .05 * up]; po.foR = [po.foR[0] * 1.1, po.foR[1], po.foR[2] - .08 - .06 * up]; }
+    const A = ud.arms, r = ud.rig, R = r.rest; A.tick(dt, yaw, pitch); const po = square(F ? stride(r, F, t) : footPose(r, ph, t, mv), A, mv), up = A.up, k = A.blade ? 0 : 1, W = A.twist; ud.holder.rotation.y = W + (po.carry || 0) * -.35 * k * (1 - up); ud.holder.rotation.x = (po.carry || 0) * .30 * k * (1 - up); ud.holder.position.copy(ud.at); ud.holder.position.y += (po.lift || 0); ud.holder.position.x += (po.swing || 0) * k; ud.holder.updateMatrix(); ud.rifle.updateMatrix(); M0.multiplyMatrices(ud.holder.matrix, ud.rifle.matrix);
     ud.grip.tick(dt, A, (s, o) => o.set(R['up' + s].x * 1.25, R['up' + s].y - .24, -.04), M0);
     // An arm that is too short for it pulls the weapon in.
     if (k) { po.elR = [-.62, -.75, -.25]; po.elL = [.30, -1, .05]; } const put = () => { po.haR = ud.grip.R.p.toArray(); po.haL = ud.grip.L.p.toArray(); RIG.solve(r, po); }; put(); r.g.updateWorldMatrix(true, false); M1.copy(r.g.matrixWorld).invert();
@@ -574,21 +580,22 @@
   /** The body for what FOOTWORK says: legs that step the way it goes, hips turned to it, a lean into a sprint, knees up in a jump and bent on landing. */
   function stride(r, F, t) {
     const R = r.rest, H = R.hips.y, fy = R.foL.y, w0 = Math.abs(R.thL.x) || .14, s = Math.sin, c = Math.cos, v = hyp(F.vx, F.vz), go = clamp(v / 1.2, 0, 1), ph = F.ph, hy = F.hip, lx = c(hy), lz = -s(hy), dx = s(F.dir), dz = c(F.dir), quick = clamp((v - 2) / 4, 0, 1), run = F.run;
-    const po = footPose(r, 0, t, false), turn = v < .3 && Math.abs(F.turn) > .5 ? clamp(Math.abs(F.turn) / 2, .3, 1) : 0, air = F.air ? clamp(.35 + Math.abs(F.vy) * .16, .3, 1) : 0, b = c(ph * PI * 4);
+    const po = footPose(r, 0, t, false), turn = v < .3 && Math.abs(F.turn) > .5 ? clamp(Math.abs(F.turn) / 2, .3, 1) : 0, air = F.fly || 0, rise = air * clamp(F.vy / 4.7, 0, 1), fall = air * clamp(-F.vy / 4.5, 0, 1), b = c(ph * PI * 4);
     // Standing: the stance as it was, with small steps while the body comes round.
     const D = F.duck || 0, Z = F.lie || 0;
     // Over something: knees up and swung to one side, then down to the ground again.
     if (F.over) { const e = s(PI * F.over.t / F.over.T), fo = (q) => [q * w0 * .7 - .34 * e, fy + (.30 + (q < 0 ? .12 : 0)) * e, (q > 0 ? .30 : -.05) * e + .06]; return Object.assign(po, { moves: true, hips: [0, H - .16 * e, 0], turn: [.38 * e, 0, -.34 * e], chest: [.10 * e, 0, .22 * e], head: [-.35 * e, 0, .1 * e], foL: fo(1), foR: fo(-1), fL: [.5 * e, 0, 0], fR: [.7 * e, 0, 0], knL: [.1, .5, 1], knR: [-.4, .4, 1], lift: -.10 * e }); }
     // A slide: on one hip, a leg out ahead, the other folded under, the chest up so the gun still points where the eye goes.
     if (Z > .5 && !F.air) { const a = s(F.dir), b2 = c(F.dir), P = (u, n, w) => [b2 * w + a * u, fy + n, -a * w + b2 * u]; return Object.assign(po, { moves: true, hips: [-a * .1, H * (1 - .66 * Z), -b2 * .1], turn: [-.62 * Z * b2, clamp(hy, -.7, .7) * .6, .62 * Z * a], chest: [.62 * Z * b2, 0, -.5 * Z * a], head: [0, 0, 0], foL: P(.80, .05, .10), foR: P(.22, .02, -.26), fL: [-.6, hy, 0], fR: [.9, hy, 0], knL: [a + .1, .8, b2], knR: [a - .9, .5, b2], lift: -H * .60 * Z }); }
-    if (!go && !F.air) { if (turn) for (const [q, k] of [['L', 0], ['R', .5]]) { const u = (ph + k) % 1; po['fo' + q] = po['fo' + q].slice(); po['fo' + q][1] += Math.max(0, s(u * PI * 2)) * .09 * turn; } const dn = .10 * F.land + .12 * F.heavy + H * .36 * D; po.hips = [0, po.hips[1] - dn, -.05 * D]; po.lift = -dn * .95; po.knL = [.25, .2, 1]; po.knR = [-.25, .2, 1]; if (D > .01) { po.foL = [po.foL[0] * 1.1, po.foL[1], po.foL[2] + .20 * D]; po.foR = [po.foR[0] * 1.1, po.foR[1] + .05 * D, po.foR[2] - .26 * D]; po.fR = [.75 * D, 0, 0]; po.turn = [po.turn[0] + .22 * D, po.turn[1], 0]; po.chest = [po.chest[0] + .06 * D, po.chest[1], po.chest[2] || 0]; po.head = [po.head[0] - .26 * D, po.head[1], 0]; } return po; }
+    if (!go && !F.air && air < .02) { if (turn) for (const [q, k] of [['L', 0], ['R', .5]]) { const u = (ph + k) % 1; po['fo' + q] = po['fo' + q].slice(); po['fo' + q][1] += Math.max(0, s(u * PI * 2)) * .09 * turn; } const dn = .10 * F.land + .12 * F.heavy + H * .36 * D; po.hips = [0, po.hips[1] - dn, -.05 * D]; po.lift = -dn * .95; po.knL = [.25, .2, 1]; po.knR = [-.25, .2, 1]; if (D > .01) { po.foL = [po.foL[0] * 1.1, po.foL[1], po.foL[2] + .20 * D]; po.foR = [po.foR[0] * 1.1, po.foR[1] + .05 * D, po.foR[2] - .26 * D]; po.fR = [.75 * D, 0, 0]; po.turn = [po.turn[0] + .22 * D, po.turn[1], 0]; po.chest = [po.chest[0] + .06 * D, po.chest[1], po.chest[2] || 0]; po.head = [po.head[0] - .26 * D, po.head[1], 0]; } return po; }
     const out = {}; for (const [q, k, sg] of [['L', 0, 1], ['R', .5, -1]]) {
       const f = FW.foot(v, ph + k), wide = w0 * (.95 - .35 * quick) * sg; let e = f[0] * go, up = f[1] * go, tilt = f[2] * go * (F.back ? -.45 : 1) * Math.max(.35, Math.abs(c(F.dir - hy)));
-      if (F.air) { const g = sg > 0 ? .30 : -.24, u2 = sg > 0 ? .34 : .20; e = e * (1 - air) + g * air; up = up * (1 - air) + u2 * air; tilt = tilt * (1 - air) + (sg > 0 ? .15 : .7) * air; }
+      if (air > .01) {      // off the back foot with the other knee up, both legs drawn in at the top, then reaching for the ground
+        const g = sg > 0 ? .30 - .16 * fall : -.24 - .20 * rise + .20 * fall, u2 = sg > 0 ? .36 - .26 * fall : .26 - .22 * rise - .20 * fall; e = e * (1 - air) + g * air; up = up * (1 - air) + u2 * air; tilt = tilt * (1 - air) + (sg > 0 ? .15 - .25 * fall : .75 + .25 * rise - .75 * fall) * air; }
       out['fo' + q] = [lx * wide + dx * e, fy + up, lz * wide + dz * e]; out['f' + q] = [tilt, hy, 0]; out['kn' + q] = [s(hy) + lx * .12 * sg, .25, c(hy) + lz * .12 * sg];
     }
     const lean = (.05 + .05 * quick + .17 * run) * go, bob = (-b * (.018 + .022 * quick)) * go * (F.air ? 0 : 1), sway = s(ph * PI * 2) * .02 * go, roll = s(ph * PI * 2) * .05 * go, tw = s(ph * PI * 2) * (.07 + .08 * quick) * go, low = (.035 + .035 * quick) * go + .13 * F.land + .12 * F.heavy + H * .32 * D, la = clamp(F.ax * .012, -.20, .16) * (1 - D), lb = clamp(F.ay * .016, -.20, .20);
-    return Object.assign(po, out, { moves: true, hips: [sway, H - low + bob, 0], turn: [lean * dz * .6 + la + .26 * D, hy + tw, -lean * dx * .6 + roll * .5 - lb], chest: [lean * .75 + .04 + la * .5 + .08 * D, -hy - tw * 1.7, -roll - lb * .3], head: [-lean * .9 - la * 1.3 - .32 * D, tw * .7, lb * .9], carry: run * go, lift: -low * .9 + bob * .8, swing: s(ph * PI * 2) * .025 * (quick + run) });
+    return Object.assign(po, out, { moves: true, hips: [sway, H - low + bob, 0], turn: [lean * dz * .6 + la + .26 * D + .10 * rise + .05 * fall, hy + tw, -lean * dx * .6 + roll * .5 - lb], chest: [lean * .75 + .04 + la * .5 + .08 * D, -hy - tw * 1.7, -roll - lb * .3], head: [-lean * .9 - la * 1.3 - .32 * D, tw * .7, lb * .9], carry: run * go, lift: -low * .9 + bob * .8, swing: s(ph * PI * 2) * .025 * (quick + run) });
   }
   /** Stand-and-walk pose for the on-foot driver. `ph` grows with distance (so feet plant, no sliding), `t` is time, `mv` whether moving. */
   function footPose(r, ph, t, mv) {
@@ -706,7 +713,7 @@
   const step0 = step; step = function (dt) { if (!G) return step0.apply(this, arguments); if (G.hold || G.late > 0) return; G.acc += dt; time += dt; try { mine(dt); } catch (e) { if (!G.err) { G.err = e; console.warn('riftfall drive', e); } } };
   const rain0 = rainTick; rainTick = function (dt) { const r = rain0.apply(this, arguments); if (G) try { frame(dt || 0); } catch (e) { if (G && !G.err2) { G.err2 = e; console.warn('riftfall', e); } } return r; };
   const hud0 = hudDraw; hudDraw = function () { if (!G) return hud0.apply(this, arguments); }; const view0 = view; view = function () { if (!G) return view0.apply(this, arguments); };
-  window.RIFTFALL = { ranked() { ranked = true; save('apex-rift-rank', '1'); open(); }, body: { make: makeFootDriver, stance }, open, leave, gather, get on() { return !!G; }, get state() { return G; }, rank: RK, press, watch, get job() { return job; }, get menu() { return menu(); }, get words() { return words(); }, ping, field };
+  window.RIFTFALL = { ranked() { ranked = true; save('apex-rift-rank', '1'); open(); }, body: { make: makeFootDriver, stance, moves }, open, leave, gather, get on() { return !!G; }, get state() { return G; }, rank: RK, press, watch, get job() { return job; }, get menu() { return menu(); }, get words() { return words(); }, ping, field };
   // Everything that leaves the arena alone leaves this alone too.
   window.arena = new Proxy(AR, { get: (t, k) => k === 'on' ? t.on || !!G : k === 'leave' ? G ? leave : t.leave : t[k], set: (t, k, q) => { t[k] = q; return true; } });
   // Opened from a friend's link: straight into their squad.

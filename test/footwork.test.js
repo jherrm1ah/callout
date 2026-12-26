@@ -52,3 +52,7 @@ test('a slide asked for in the air takes a hard landing; out of a wall at once, 
   const f = F.start(0); go(f, { y: 1, run: 1 }, 1.5); f.air = true; f.vy = -9; f.off = 1; F.step(f, { x: 0, y: 1, low: true }, 1 / 60); F.grounded(f, .05, 0, 1 / 60); assert.equal(f.heavy, 0); F.step(f, { x: 0, y: 1 }, 1 / 60); assert.ok(f.slide > 0 && f.vz > 9);
   assert.equal(F.off(7.6 / 60, 7.6, 1 / 60), 1); assert.ok(2 * F.off(2, 5, 1 / 60) < .2); assert.equal(F.off(0, 0, 0), 1);
 });
+test('the legs go into a jump and come back out of it without a snap', () => {
+  const s = F.start(0); let y = 0, was = 0, top = 0, step = 0; for (let k = 0; k < 120; k++) { F.step(s, { x: 0, y: 1, jump: k > 30 && k < 34 }, 1 / 60); y = F.grounded(s, y, 0, 1 / 60); step = Math.max(step, Math.abs(s.fly - was)); was = s.fly; top = Math.max(top, s.fly); }
+  assert.ok(top > .95, 'all of the body jumps'); assert.ok(step < .35, String(step)); assert.ok(s.fly < .01, 'and it is running again');
+});

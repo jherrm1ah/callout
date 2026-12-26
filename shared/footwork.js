@@ -9,7 +9,7 @@
   // a moment before the ground, or a moment after the edge, still counts. HARD: a landing that knocks the wind out.
   const LOW = 2.6, SLIDE = 9.4, DRAG = 7, REST = 1.7, EARLY = .14, LATE = .12, HARD = 7.5;
   /** Somebody who stands and looks along `yaw`. */
-  const start = (yaw) => ({ yaw, pitch: 0, by: yaw, vx: 0, vz: 0, vy: 0, air: false, run: 0, ph: 0, land: 0, back: false, hip: 0, dir: 0, turn: 0, rec: 0, held: false, foot: 0, low: false, lowHeld: false, duck: 0, slide: 0, sl: 0, rest: 0, buf: 0, off: 9, heavy: 0, ax: 0, ay: 0, over: null });
+  const start = (yaw) => ({ yaw, pitch: 0, by: yaw, vx: 0, vz: 0, vy: 0, air: false, run: 0, ph: 0, land: 0, back: false, hip: 0, dir: 0, turn: 0, rec: 0, held: false, foot: 0, low: false, lowHeld: false, duck: 0, slide: 0, sl: 0, rest: 0, buf: 0, off: 9, fly: 0, heavy: 0, ax: 0, ay: 0, over: null });
   /** Turns the look by dx to the right and dy down (radians). */
   function look(s, dx, dy) { s.yaw = ang(s.yaw - dx); s.pitch = clamp(s.pitch - dy, DOWN, UP); }
   const top = (x, y) => { const m = Math.hypot(x, y) || 1, f = y / m, a = x / m; return Math.hypot(a * SIDE, f * (f < 0 ? BACK : JOG)); };
@@ -35,6 +35,7 @@
     } else { s.vx += (wx - s.vx) * k; s.vz += (wz - s.vz) * k; } if (!(s.slide > 0)) s.sl = 0; if (!m && !s.air && Math.hypot(s.vx, s.vz) < .12) s.vx = s.vz = 0;
     if (press && s.air && s.off > LATE) s.buf = EARLY;
     if ((press || s.buf > 0 && !s.air) && (!s.air || s.off <= LATE && s.vy <= 0)) { s.buf = 0; if (s.low && !s.slide) s.low = false; else { s.vy = JUMP; s.air = s.hop = true; s.off = 9; s.slide = 0; s.low = false; } } if (s.air) s.vy -= FALL * dt; s.land *= Math.exp(-dt * 7);
+    s.fly = (s.fly || 0) + ((s.air ? 1 : 0) - (s.fly || 0)) * (1 - Math.exp(-dt * (s.air ? 16 : 20)));      // how much of the body is in the jump: the legs leave their stride and come back to it
     s.duck += ((s.low ? 1 : 0) - s.duck) * (1 - Math.exp(-dt * 12)); s.lie = (s.lie || 0) + ((s.slide > 0 ? 1 : 0) - (s.lie || 0)) * (1 - Math.exp(-dt * 14));
     // What the speed does shows in the body: ahead of the feet when it picks up, behind them when it stops, into the bend when it turns.
     if (dt > 0) { const e = 1 - Math.exp(-dt * 9), ax = clamp((s.vx - px) / dt, -30, 30), az = clamp((s.vz - pz) / dt, -30, 30), q = s.air || s.slide > 0 ? 0 : 1; s.ax += ((ax * S + az * C) * q - s.ax) * e; s.ay += ((ax * C - az * S) * q - s.ay) * e; }
