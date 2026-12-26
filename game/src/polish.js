@@ -77,7 +77,8 @@ body.res-on #stage>:not(.gl):not(#rs):not(#coCard):not(.keep){visibility:hidden}
   const add = (t, f, c) => { const b = el('button', 'pzb ' + (c || ''), $m, t); b.onclick = f; return b; };
   const again = add('Restart race', () => { $m.classList.remove('pz'); reset(); document.getElementById('go').click(); });
   add('Settings', () => { $m.classList.add('set'); $m.scrollTop = 0; });
-  const quit = add('Leave to garage', () => { $m.classList.remove('pz'); if (battle()) return window.arena.leave(); if (online()) privateMatch.send({ t: 'leave' }); garage = true; lscr = 'home'; ui(); });
+  const quit = add('Leave to garage', () => { $m.classList.remove('pz'); if (battle()) { if (online() && !window.arena.over) { privateMatch.send({ t: 'leave' }); privateMatch.state.room = null; } return window.arena.leave(); }      // out of the battle is out of the room, or the rivals would wait for a lead that is gone
+    if (online()) privateMatch.send({ t: 'leave' }); garage = true; lscr = 'home'; ui(); });
   add('Back to pause menu', () => { $m.classList.remove('set'); }, 'pzx');
   const pz = el('button', '', stage); pz.id = 'pz'; pz.setAttribute('aria-label', 'Pause'); pz.onclick = (e) => { e.stopPropagation(); pz.blur(); if (run) pause(); };
   const rift = () => !!(window.RIFTFALL && RIFTFALL.on), put = (e, t) => { if (e.textContent !== t) e.textContent = t; };

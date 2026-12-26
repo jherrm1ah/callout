@@ -53,7 +53,8 @@ body.solo #hPos{display:none!important}#rs .bt button{white-space:nowrap}.mpage{
   let popT = 0, cells = '';
   const say = (t, sub, col, ms) => { pop.textContent = t; if (sub) { const s = document.createElement('small'); s.textContent = sub; pop.appendChild(s); } pop.style.color = col || '#fff'; pop.style.opacity = 1; clearTimeout(popT); popT = setTimeout(() => { pop.style.opacity = 0; }, ms || 1500); };
   /** The strip under the race info: [[value, label, colour], ...]. */
-  function strip(list) { const h = (list || []).map(([v, l, c]) => `<div${c ? ` style="color:${c}"` : ''}><b>${CO.esc(v)}</b><small>${CO.esc(l)}</small></div>`).join(''); if (h !== cells) hudE.innerHTML = cells = h; }
+  const TONE = { '#ffd27a': 'var(--cy)', '#ffd23a': 'var(--cy)', '#6dff8a': 'var(--cg)', '#4dff88': 'var(--cg)', '#ff8a7a': 'var(--cx)', '#ff7a6a': 'var(--cx)' };      // the card may be white: each colour in the shade that can be read on it
+  function strip(list) { const h = (list || []).map(([v, l, c]) => `<div${c ? ` style="color:${TONE[c] || c}"` : ''}><b>${CO.esc(v)}</b><small>${CO.esc(l)}</small></div>`).join(''); if (h !== cells) hudE.innerHTML = cells = h; }
   (function show() { const on = !!M && run && !done && !garage && !!cells ? 'flex' : 'none'; if (hudE.style.display !== on) hudE.style.display = on; if (on === 'none' && !M) cells = ''; requestAnimationFrame(show); })();
   function page() { const d = document.createElement('div'); d.className = 'mpage keep'; stage.appendChild(d); const shut = () => { d.style.display = 'none'; }; d.onclick = (e) => { if (e.target === d || e.target.closest('[data-x]')) shut(); }; return { el: d, shut, open: (html) => { d.innerHTML = `<div>${html}</div>`; d.style.display = 'flex'; } }; }
   /** Send a link: the phone's own share sheet if it has one, else the clipboard. Resolves to what happened. */
