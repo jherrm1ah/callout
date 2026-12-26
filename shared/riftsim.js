@@ -18,7 +18,7 @@
   };
   // A battlefield rig: nobody owns it, it waits on the map, and a driver on foot can climb aboard. Slow and very hard to stop.
   // It is NOT a roster car — it lives outside CARS so the car shop and the match field never offer it.
-  const RIG = { top: 42, acc: 8, hp: 300, grip: .7, rough: .92, mass: 3.2, kind: 'shock' };
+  const RIG = { top: 42, acc: 9, hp: 400, grip: .7, rough: .97, mass: 4, kind: 'shock' };
   // Out here everybody drives a little slower than on a race track, so that there is time to see, aim and hide. Races are not touched by this.
   const SLOW = .85; for (const k in CARS) CARS[k].top = Math.round(CARS[k].top * SLOW * 10) / 10;
   RIG.top = Math.round(RIG.top * SLOW * 10) / 10;
@@ -128,13 +128,13 @@
     const onGround = (c) => !c.air && Math.abs(c.v) < 12;
     function stowRig(c) { if (c.inRig >= 0) { const r = rigs[c.inRig]; if (r && r.who === c.id) { r.who = null; if (land(c.x, c.z)) { r.x = c.x; r.y = c.y; r.z = c.z; r.h = c.h; } } c.inRig = -1; } }
     /** Knocked down: whoever was on foot or in a rig is towed as the car they came in, next to the rig if they drove one. */
-    function fall(c) { if (c.inRig >= 0) { stowRig(c); [c.x, c.y, c.z] = door(c, 'tanker'); c.aim = null; } if (c.car !== c.base) setCar(c, c.base); c.foot = 0; c.husk = null; }
-    function setCar(c, id) { const K = id === 'tanker' ? RIG : (CARS[id] || CARS.vanta); c.car = (id === 'tanker' || CARS[id]) ? id : 'vanta'; c.K = K; c.max = K.hp; if (c.hp > c.max) c.hp = c.max; }
+    function fall(c) { if (c.inRig >= 0) { stowRig(c); [c.x, c.y, c.z] = door(c, 'tank'); c.aim = null; } if (c.car !== c.base) setCar(c, c.base); c.foot = 0; c.husk = null; }
+    function setCar(c, id) { const K = id === 'tank' ? RIG : (CARS[id] || CARS.vanta); c.car = (id === 'tank' || CARS[id]) ? id : 'vanta'; c.K = K; c.max = K.hp; if (c.hp > c.max) c.hp = c.max; }
     /** Half the width and half the length of what stands there. */
-    const sizeOf = (car) => car === 'tanker' ? [1.65, 4.9] : CARS[car] && CARS[car].mass >= 1.5 ? [1.4, 2.9] : [1.08, 2.4];
+    const sizeOf = (car) => car === 'tank' ? [1.8, 3.8] : CARS[car] && CARS[car].mass >= 1.5 ? [1.4, 2.9] : [1.08, 2.4];
     /** The vehicles a driver on foot cannot walk through, near enough to matter: their own empty car, the rigs, and everybody else's car. */
     function parked(c) {
-      const L = []; if (c.husk) L.push(c.husk); for (const r of rigs) if (r.who == null) L.push({ x: r.x, y: r.y, z: r.z, h: r.h, car: 'tanker' }); for (const o of cars) if (o !== c && !(o.foot > 0) && (o.state === 'live' || o.state === 'down')) L.push(o);
+      const L = []; if (c.husk) L.push(c.husk); for (const r of rigs) if (r.who == null) L.push({ x: r.x, y: r.y, z: r.z, h: r.h, car: 'tank' }); for (const o of cars) if (o !== c && !(o.foot > 0) && (o.state === 'live' || o.state === 'down')) L.push(o);
       return L.filter((o) => Math.abs(o.x - c.x) < 14 && Math.abs(o.z - c.z) < 14 && Math.abs(o.y - c.y) < 3);
     }
     /** Where somebody who wants to stand at (x, z) ends up: beside the vehicles, not in them. r: how wide they are. */
@@ -156,8 +156,8 @@
       const car = c.car; if (c.inRig >= 0) stowRig(c); else c.husk = { x: c.x, y: c.y, z: c.z, h: c.h, car: c.car };
       c.foot = FOOT; c.v = 0; c.vy = 0; c.air = false; [c.x, c.y, c.z] = door(c, car); c.aim = null; const H = c.husk; say('exit', { id, x: c.x, z: c.z, at: H && [H.x, H.y, H.z, H.h] }); return true;
     }
-    /** Climb onto a rig, or back into your own car: whichever is within reach. Stops the blood. */
-    function board(c, r) { stowRig(c); c.inRig = r.i; r.who = c.id; c.foot = 0; setCar(c, 'tanker'); c.hp = Math.min(c.max, c.hp + 70); c.x = r.x; c.y = r.y; c.z = r.z; c.h = r.h; c.v = 0; c.vy = 0; c.air = false; c.aim = null; c.moved = S.t; say('board', { id: c.id, rig: r.i }); }
+    /** Climb into a tank, or back into your own car: whichever is within reach. Stops the blood. */
+    function board(c, r) { stowRig(c); c.inRig = r.i; r.who = c.id; c.foot = 0; setCar(c, 'tank'); if (!r.used) c.hp = Math.min(c.max, c.hp + 200); r.used = true; c.x = r.x; c.y = r.y; c.z = r.z; c.h = r.h; c.v = 0; c.vy = 0; c.air = false; c.aim = null; c.moved = S.t; say('board', { id: c.id, rig: r.i }); }
     function reclaim(c) { const H = c.husk || { x: c.x, y: c.y, z: c.z, h: c.h, car: c.base }; c.foot = 0; setCar(c, H.car || c.base); c.x = H.x; c.y = H.y; c.z = H.z; c.h = H.h; c.v = 0; c.vy = 0; c.air = false; c.husk = null; c.aim = null; c.moved = S.t; say('reclaim', { id: c.id }); }
     /** want: which one another phone chose (a rig's number, or -1 for the car); without it, the nearest rig and then the car. */
     function enter(id, want) {

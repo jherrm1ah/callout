@@ -105,8 +105,8 @@ test('the empty warehouses: nothing in the way, a jump clears the gap, the roof 
     const up = { x: q.x, z: q.z, y: q.top - 2, vy: 9, air: true }; W.lid(world, up); assert.ok(up.vy === 0 && up.y < q.top - 2.5); assert.strictEqual(W.floor(world, q.x, q.z, q.top + 5).y, q.top);
   }
 });
-test('every fuel tanker stands in the open, one in each of its six places', () => {
-  for (let seed = 1; seed <= 20; seed++) { const m = R.create({ seed, cars: field(2), world }); assert.strictEqual(m.rigs.length, 6); for (const r of m.rigs) assert.ok(!world.solids.some((s) => W.dist(s, r.x, r.z) < 4.9), `seed ${seed}, tanker ${r.i}`); }
+test('every tank stands in the open, one in each of its six places', () => {
+  for (let seed = 1; seed <= 20; seed++) { const m = R.create({ seed, cars: field(2), world }); assert.strictEqual(m.rigs.length, 6); for (const r of m.rigs) assert.ok(!world.solids.some((s) => W.dist(s, r.x, r.z) < 4.9), `seed ${seed}, tank ${r.i}`); }
 });
 test('Rift Gates: three pairs; in at one end, out at the other as fast, then a rest, and shut for good outside the zone', () => {
   assert.strictEqual(world.gates.length, 6); for (const g of world.gates) { assert.strictEqual(world.gates[g.to].to, g.i); const o = world.gates[g.to]; assert.ok(Math.hypot(g.x - o.x, g.z - o.z) > 1000, 'worth the trip'); assert.ok(!world.solids.some((s) => { const dx = s.x - g.x, dz = s.z - g.z, d = dx * g.s + dz * g.c; return d > 1 && d < 50 && Math.abs(dx * g.c - dz * g.s) - s.r < 2.5 && !s.a; }), 'a clear run out'); }

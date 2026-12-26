@@ -9,7 +9,7 @@
   const SMALL = { shot: 1, hurt: 1, bump: 1, power: 1, emp: 1, swarm: 1, shove: 1, knock: 1, fixed: 1, loot: 1 };        // only matters to people close by
   const good = (n) => Number.isFinite(n);
 
-  // Where the cars are, 13 bytes each, as text: number, x, y, z in tenths, heading and flags, speed in tenths, health, armour (never over 127: the bit above it is the 256 of a tanker's health).
+  // Where the cars are, 13 bytes each, as text: number, x, y, z in tenths, heading and flags, speed in tenths, health, armour (never over 127: the bit above it is the 256 of a tank's health).
   const CAR = 13, lim = (n, a, b) => Math.max(a, Math.min(b, Math.round(n) || 0));
   function squeeze(L) {
     const n = L.length / 9, v = new DataView(new ArrayBuffer(n * CAR)); for (let k = 0; k < n; k++) { const [i, x, y, z, h, s, hp, ar, f] = L.slice(k * 9, k * 9 + 9), o = k * CAR; v.setUint8(o, i); [x, y, z].forEach((q, j) => v.setInt16(o + 1 + j * 2, lim(q * 10, -32768, 32767))); v.setUint16(o + 7, (Math.round(ang(h) / Math.PI * 2048) & 4095) << 4 | f & 15); v.setInt16(o + 9, lim(s * 10, -32768, 32767)); const H = lim(hp, 0, 511); v.setUint8(o + 11, H & 255); v.setUint8(o + 12, lim(ar, 0, 127) | (H & 256) >> 1); }
@@ -94,7 +94,7 @@
       // Who is on foot and who drives a rig. Our own stands until the leader had time to hear of it; after that the leader is right.
       if (Array.isArray(f.u)) { const J = f.j || []; for (const c of S.cars) {
         if (!c.human || c.state !== 'live' || c === own && S.t - (own.footT || -9) < 1.5) continue; const q = J.find((e) => e[0] === c.i), foot = q ? q[1] : 0, rig = q && S.rigs[q[2]] ? q[2] : -1, H = q && q[3], was = c.foot > 0 !== foot > 0 || c.inRig !== rig;
-        if (was) { S.stowRig(c); S.setCar(c, rig >= 0 ? 'tanker' : c.base); if (rig >= 0) { S.rigs[rig].who = c.id; c.inRig = rig; } const p = m0 && near(m0.c, c.i); if (p) [c.x, c.y, c.z, c.h] = p; c.v = 0; c.aim = null; c.moved = S.t; if (c === own) inbox.push({ t: 'placed', id: me }); }
+        if (was) { S.stowRig(c); S.setCar(c, rig >= 0 ? 'tank' : c.base); if (rig >= 0) { S.rigs[rig].who = c.id; c.inRig = rig; } const p = m0 && near(m0.c, c.i); if (p) [c.x, c.y, c.z, c.h] = p; c.v = 0; c.aim = null; c.moved = S.t; if (c === own) inbox.push({ t: 'placed', id: me }); }
         c.foot = foot; c.husk = H ? { x: H[0], y: H[1], z: H[2], h: H[3], car: KINDS[H[4]] || c.base } : null;
       } f.u.forEach((q, i) => { const r = S.rigs[i]; if (r && r.who == null) [r.x, r.y, r.z, r.h] = q; }); }
       if (f.w !== undefined && !S.over) news({ t: 'end', team: f.w < 0 ? null : f.w });

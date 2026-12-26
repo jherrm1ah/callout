@@ -34,13 +34,15 @@ test('you cannot step out at speed or in the air', () => {
   const { m, me } = ready(); me.v = 30; assert.strictEqual(m.exit(0), false, 'too fast'); me.v = 0; me.air = true; assert.strictEqual(m.exit(0), false, 'in the air'); me.air = false; assert.ok(m.exit(0));
 });
 
-test('a driver on foot climbs aboard a rig and becomes the tanker', () => {
+test('a driver on foot climbs aboard a rig and becomes the tank', () => {
   const { m, me } = ready(); m.exit(0); const r = m.rigs[0]; me.x = r.x + 2; me.z = r.z + 2; me.y = r.y;
   assert.ok(m.enter(0), 'boards the nearby rig');
-  assert.strictEqual(me.car, 'tanker'); assert.strictEqual(me.inRig, r.i); assert.strictEqual(r.who, 0, 'the rig is taken');
-  assert.strictEqual(me.max, R.RIG.hp, 'tanker health'); assert.ok(me.husk, 'the old car still waits');
+  assert.strictEqual(me.car, 'tank'); assert.strictEqual(me.inRig, r.i); assert.strictEqual(r.who, 0, 'the rig is taken');
+  assert.strictEqual(me.max, R.RIG.hp, 'tank health'); assert.ok(me.husk, 'the old car still waits');
+  const hp = me.hp; assert.ok(hp > R.CARS.vanta.hp, 'its plates are worth something');
   // step off: the rig is free again, the old car still there
   assert.ok(m.exit(0)); assert.strictEqual(r.who, null, 'the rig is free again'); assert.ok(me.foot > R.FOOT - .5);
+  me.x = r.x + 2; me.z = r.z + 2; me.y = r.y; me.hp = 50; assert.ok(m.enter(0)); assert.strictEqual(me.hp, 50, 'getting out and in again repairs nothing');
 });
 
 test('on foot, you can climb back into your own car', () => {
