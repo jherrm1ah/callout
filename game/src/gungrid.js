@@ -12,7 +12,7 @@
   const MORE = [['DRAKE', 'razor', 0x1d4e89], ['SABLE', 'fiend', 0x111215], ['QUILL', 'kestrel', 0xe8ebef], ['ONYX', 'brute', 0x7a1f1f]], extra = [];
   const BOTS = ['MERCER', 'BRANDT', 'COLE', 'HARLOW', 'ROURKE', ...GP.names, ...MORE.map((e) => e[0])], TRACK = Object.assign({}, GP.TRACK, { cars: CARS });
   const PAY = [990, 900, 820, 750, 690, 640, 590, 550, 510, 470, 440, 410, 380, 350, 320, 300, 280, 260, 240, 220];
-  let L = null, job = null, lan = false;             // L: the race; job: while the grid fills up
+  const looks = new Map(); let L = null, job = null, lan = false;             // L: the race; job: while the grid fills up
   const r2 = (n) => Math.round(n * 100) / 100, per = () => len / N, END = () => LAPS2 * N, esc = PM.esc, rnd = (n) => Math.random() * n | 0;
 
   // ------------------------------------------------------------------ the cars
@@ -35,7 +35,7 @@
   function roll(f) { for (;;) { let n = Math.random() * SUM; const k = LOOT.find((q) => (n -= q[1]) < 0)[0]; if (k !== f.rig.arm.id && !(f.b && (k === 'furnace' || k === 'breaker'))) return k; } }
   const WHAT = (k) => k === 'repair' ? ['Repair kit', '+60 armour'] : k === 'ammo' ? ['Bullets', 'Fills your gun'] : [ARMDATA.weapon(k).name, ARMDATA.weapon(k).what];
   const PIC = (k) => { const i = W.findIndex((w) => w.id === k); if (i >= 0) return `<i style="background:url(${PICS.arms}) ${(i % 4) / 3 * 100}% ${Math.floor(i / 4) * 100}% / 400% 200%"></i>`; return `<i><svg viewBox="0 0 24 24">${k === 'repair' ? '<path fill="#1f9a4d" d="M3 7h18v13H3zM8 4h8v3H8z"/><path fill="#fff" d="M10.6 9.5h2.8v2.6H16v2.8h-2.6v2.6h-2.8v-2.6H8v-2.8h2.6z"/>' : '<path fill="#d8a546" d="M4 10h3.6v10H4zM10.2 10h3.6v10h-3.6zM16.4 10H20v10h-3.6z"/><path fill="#b06a35" d="M4 9c0-3 1-5 1.800-5S7.600 6 7.600 9zM10.200 9c0-3 1-5 1.800-5s1.800 2 1.800 5zM16.400 9c0-3 1-5 1.800-5S20 6 20 9z"/>'}</svg></i>`; };
-  const css = document.createElement('style'); css.textContent = `#ggc{position:absolute;left:calc(50% - 62px);bottom:calc(20px + var(--b));transform:translateX(-50%);z-index:6;display:none;align-items:center;gap:9px;padding:6px 7px 6px 8px;border-radius:11px;background:#121314e6;border:1px solid #ffffff3a;color:#fff;text-align:left;font-family:inherit;pointer-events:auto;touch-action:none;margin:0}
+  const css = document.createElement('style'); css.textContent = `#ggc{position:absolute;left:max(calc(50% - 165px),calc(178px + var(--l)));bottom:calc(20px + var(--b));z-index:6;display:none;align-items:center;gap:9px;padding:6px 7px 6px 8px;border-radius:11px;background:#121314e6;border:1px solid #ffffff3a;color:#fff;text-align:left;font-family:inherit;pointer-events:auto;touch-action:none;margin:0}
 #ggc i{display:block;width:54px;height:38px;border-radius:6px;background:#2a2c30}#ggc svg{display:block;height:34px;margin:2px auto}#ggc b{display:block;font-size:13.5px;font-weight:900;line-height:1.15;white-space:nowrap}#ggc small{display:block;position:static;max-width:none;margin:0;font-size:10.5px;opacity:.8;white-space:nowrap}#ggc em{font-style:normal;font-weight:900;font-size:13px;background:#fff;color:#121314;border-radius:8px;padding:11px 14px}
 .ggl{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}.ggl span{font-size:11.5px;font-weight:700;padding:4px 9px;border-radius:7px;background:#ffffff14}.ggl .y{background:#fff;color:#121314}.ggn{font-size:26px;font-weight:900;font-style:italic}`; document.head.appendChild(css);
   const card = document.createElement('button'); card.id = 'ggc'; $('stage').appendChild(card); card.onpointerdown = (e) => { e.preventDefault(); e.stopPropagation(); take(); };
@@ -62,19 +62,20 @@
   function spots(dt) {
     const G = GR.state, me = G.me, lap = lapOf(prog), off = myOff(); let on = null;
     for (const s of SPOTS) { const full = s.open <= lap; s.up.rotation.y += dt * 1.4; if (s.g.visible !== full) s.g.visible = full; if (full && !me.dead && inside2(s, prog, off)) on = s; }
-    if (on) { if (!on.what) on.what = roll(me); if (!offer || offer.s !== on) GUN.own('ratchet', .5); offer = { s: on, k: on.what, t: 2.6 }; } else if (offer && ((offer.t -= dt) <= 0 || me.dead)) offer = null; show2();
+    if (on) { if (!on.what || on.what === me.rig.arm.id) on.what = roll(me); if (!offer || offer.s !== on) GUN.own('ratchet', .5); offer = { s: on, k: on.what, t: 2.6 }; } else if (offer && ((offer.t -= dt) <= 0 || me.dead)) offer = null; show2();
     for (const f of G.foes) if (f.b.bot && !f.b.afar && !f.dead && f.b.p > 0) for (const s of SPOTS) if (inside2(s, f.b.p, f.b.off)) { const t = f.took || (f.took = {}), n = lapOf(f.b.p) + 1; if (t[s.k] === n) continue; t[s.k] = n; let k = roll(f); if (f.hp < 55) k = 'repair'; else if (k === 'ammo' && f.rds > 110) continue; GR.supply(f, k); }
   }
   /** A rival goes for a spot when it needs one. */
   function want(f) { if (f.hp > 60 && f.rds > 45 && !(f.rig.arm.id === 'rattler' && f.b.p > N * .1)) return null; for (const s of SPOTS) { const d = gapTo(s, f.b.p); if (d > 0 && d < 95 && (f.took || {})[s.k] !== lapOf(f.b.p) + 1) return s.o; } return null; }
 
   // ------------------------------------------------------------------ the race
-  const real = () => L ? L.foes.filter((f) => f.b.human && !f.gone).length : 0;
+  /** How many other players are still on the road. */
+  const real = () => L ? L.foes.filter((f) => f.b.human && !f.gone && !f.b.home).length : 0;
   /** seats: who is on the grid ([] or null: only this player); at: when it starts, on this phone's clock. */
   function start(seats, info, at) {
     seats = seats && seats.length ? seats : [null]; const me = seats.length > 1 ? M.id : null, others = seats.map((id, i) => ({ id, i, c: (info || [])[i] || ['RIFTBORN', 'concept'] })).filter((q) => q.id && q.id !== me), nb = CARS - 1 - others.length;
-    L = { me: me || 'me', net: !!me, host: !me || !!M.room && M.room.host === M.id, at, others, nb, seat: Math.max(0, seats.indexOf(me)), foes: [], home: 0, sent: 0, hits: new Map(), hitT: 0, quiet: performance.now(), asked: 0 };
-    if (!MODES.start(DEF)) { L = null; return false; } if (at) setTimeout(() => { if (L) { say({ k: 'look', ...LOOKS.look() }); others.forEach((q, i) => setTimeout(() => { const f = L && L.foes.find((e) => e.key === q.id); if (f && !f.b.worn) dressUp(f.b, q.c[1]); }, 1800 + i * 90)); } }, 60); return true;
+    L = { me: me || 'me', net: !!me, host: !me || !!M.room && M.room.host === M.id, at, others, nb, seat: Math.max(0, seats.indexOf(me)), foes: [], home: 0, sent: 0, hits: new Map(), hitT: 0, quiet: performance.now(), asked: 0, passed: -1e9 };
+    const early = new Map(looks); looks.clear(); if (!MODES.start(DEF)) { L = null; return false; } if (at) setTimeout(() => { if (L) { say({ k: 'look', ...LOOKS.look() }); others.forEach((q, i) => setTimeout(() => { const f = L && L.foes.find((e) => e.key === q.id); if (f && !f.b.worn) dressUp(f.b, q.c[1], early.has(q.id) ? LOOKS.clean(early.get(q.id)) : undefined); }, 1800 + i * 90)); } }, 60); return true;
   }
   const say = (d) => { if (L && L.net) PM.send({ t: 'e', d }); };
   const link = {
@@ -85,9 +86,9 @@
     /** Rivals never ease off, and the first five want to be in front of the best player, not behind. PUSH is the fastest they get: a standard car with nitro is quicker. */
     pace(b) { let best = done ? -1e9 : prog; for (const f of L.foes) if (f.b.human && !f.gone && !f.b.home) best = Math.max(best, f.b.p); const back = (best - b.p) * per(), room = (b.bot - 6) * 6; return back > room ? Math.max(0, Math.min(PUSH - b.top * LEVEL.hard().pace, (back - room) * .3)) : 0; },
   };
-  function lead() { if (!L) return; for (const f of L.foes) { const was = f.b.afar; f.b.afar = f.b.human || !L.host || !!f.b.home; if (was && !f.b.afar && GR.state) { const q = GR.state.foes.find((e) => e.b === f.b); if (q) { q.cap = Math.abs(f.b.v); if (q.dead) q.dead = 3; } f.b.rc = null; } } }
+  function lead() { if (!L) return; for (const f of L.foes) { const was = f.b.afar; f.b.afar = f.b.human || !L.host || !!f.b.home; if (!was && f.b.afar && f.b.bot) f.b.st = { p: f.b.p, o: f.b.off || 0, v: Math.abs(f.b.v || 0), t: performance.now() }; if (was && !f.b.afar && GR.state) { const q = GR.state.foes.find((e) => e.b === f.b); if (q) { q.cap = Math.abs(f.b.v); if (q.dead) q.dead = 3; } f.b.rc = null; } } }
   const DEF = {
-    id: MODE, name: 'Gun Race 20', laps: LAPS2, map: TRACK, quiet: true, hardest: true, callAt: 999, bots: [], tops: [],
+    id: MODE, name: 'Gun Race 20', laps: LAPS2, map: TRACK, quiet: true, noCalls: true, hardest: true, callAt: 999, bots: [], tops: [],
     join() {
       for (const [b, e, n] of cars()) { S.add(b.g); ALL.push(b); names.push(n); $('stage').appendChild(e); tags.push(e); }
       const at = (n) => names.indexOf(n); DEF.bots = [...L.others.map((q, i) => at(BOTS[BOTS.length - 1 - i])), ...BOTS.slice(0, L.nb).map(at)]; DEF.tops = [...L.others.map(() => 50), ...BOTS.slice(0, L.nb).map((_, j) => 53 + j * .5)];
@@ -97,20 +98,20 @@
       if (!L) return;
       // Rivals in front, players behind them.
       const put = (b, k) => { const [back, side] = slot(k); b.p = -back / per(); b.off = side; b.v = 0; pose(b.g, L0 + b.p, b.off); }; L.foes.forEach((f) => { put(f.b, f.b.human ? L.nb + L.others.find((q) => q.id === f.key).i : +f.key.slice(1)); }); const [back, side] = slot(L.nb + L.seat); prog = -Math.round(back / per()); idx = wrap(L0 + prog); x = P[idx].x + D[idx].z * side; z = P[idx].z - D[idx].x * side; h = va = Math.atan2(D[idx].x, D[idx].z);
-      for (const s of SPOTS) { s.open = 0; s.what = null; } offer = null; show2(); GR.grid(L.foes.map((f) => [f.b, f.name, f.key]), link);
+      for (const s of SPOTS) { s.open = -1; s.what = null; } offer = null; show2(); GR.grid(L.foes.map((f) => [f.b, f.name, f.key]), link);
     },
     tick(dt) { if (!GR.state) return; spots(dt); for (const f of L.foes) if (f.b.bot && !f.b.afar && f.b.p >= END()) home(f); },
     end() {
       const net = L && L.net; offer = null; show2(); if (kit) { S.remove(kit); kit.traverse((o) => { if (o.isMesh && o.geometry !== plane) o.geometry.dispose(); }); kit = null; }
-      for (const b of ALL) { b.gr = 0; b.want = null; for (const k of ['afar', 'human', 'bot', 'home', 'st']) delete b[k]; } for (const [b, e] of cars()) { b.g.visible = false; S.remove(b.g); e.style.display = 'none'; e.remove(); } tags.splice(5); L = null; if (net) quit(); undress();
+      for (const b of ALL) { b.gr = 0; b.want = null; for (const k of ['afar', 'human', 'bot', 'home', 'st']) delete b[k]; } for (const [b, e] of cars()) { b.g.visible = false; S.remove(b.g); e.style.display = 'none'; e.remove(); } tags.splice(5); L = null; if (net) quit(); else restore(); undress();
     },
     info: () => ({ map: 1 }),
     pay: (won, place) => PAY[place - 1] || 200,
     sub: () => `Lap ${Math.min(lapN, LAPS)} of ${LAPS}  ·  Position ${rank()} of ${CARS}`,
     result(place) {
-      const G = GR.state, all = L.foes.map((f) => ({ n: f.name, p: f.b.p, h: f.b.home, r: f.b.human })).concat([{ n: 'YOU', p: prog, me: 1 }]).sort((a, b) => b.p - a.p), me = all.findIndex((q) => q.me), near = Math.max(4, Math.min(all.length - 2, me));
+      const G = GR.state, all = L.foes.map((f) => ({ n: f.name, p: f.b.p, h: f.b.home, r: f.b.human, g: f.gone })).concat([{ n: 'YOU', p: prog, me: 1 }]).sort((a, b) => b.p - a.p), me = all.findIndex((q) => q.me), near = Math.max(4, Math.min(all.length - 2, me));
       return { again, title: place === 1 ? 'You won Gun Race 20' : place < 4 ? 'On the podium' : place < 11 ? 'You made it home' : 'Shot to pieces', sub: `${G ? G.wrecks[0] : 0} knockout${G && G.wrecks[0] === 1 ? '' : 's'}  ·  Stopped ${G ? G.wrecks[1] : 0} time${G && G.wrecks[1] === 1 ? '' : 's'}`, line: place === 1 ? 'I won a gun race against nineteen cars' : `P${place} of ${CARS} in Gun Race 20`,
-        rows: all.map((r, i) => [i + 1, r.n + (r.r ? '  ·  player' : ''), r.me ? time.toFixed(2) + ' s' : r.h ? 'home' : Math.round((prog - r.p) * per()) + ' m behind', r.me]).filter((r, i) => i < 3 || Math.abs(i - near) < 2) };
+        rows: all.map((r, i) => [i + 1, r.n + (r.r ? '  ·  player' : ''), r.me ? time.toFixed(2) + ' s' : r.g ? 'left' : r.h ? 'home' : Math.round((prog - r.p) * per()) + ' m behind', r.me]).filter((r, i) => i < 3 || Math.abs(i - near) < 2) };
     },
   };
   /** This car has crossed the line: it keeps its place in the order and leaves the road. */
@@ -136,11 +137,11 @@
       L.sent = now; const i = wrap(idx), part = ((x - P[i].x) * D[i].x + (z - P[i].z) * D[i].z) / per(), msg = { t: 's', d: GR.pack(G.me, prog + part, myOff(), run || done ? v : 0, done) };
       if (L.host) { msg.ai = L.foes.filter((f) => f.b.bot).map((f) => GR.pack(G.foes.find((q) => q.b === f.b), f.b.p, f.b.off, run ? f.b.v : 0, f.b.home)); } PM.send(msg);
     }
-    if (now - L.hitT > 160 && L.hits.size) { L.hitT = now; for (const [k, n] of L.hits) if (n > .05) { const [by, to] = k.split('>'); say({ k: 'gh', to, n: r2(Math.min(30, n)), by: by || undefined }); } L.hits.clear(); }
+    if (now - L.hitT > 160 && L.hits.size) { L.hitT = now; const all = new Map(); for (const [k, n] of L.hits) if (n > .05) { const [by, to] = k.split('>'); if (!all.has(to)) all.set(to, []); all.get(to).push([by, r2(Math.min(30, n))]); } L.hits.clear(); for (const [to, l] of all) say({ k: 'gh', to, l }); }
     if (!L.host && !done && now - L.quiet > 2600 && now - L.asked > 1500 && !document.hidden) { L.asked = now; PM.send({ t: 'quiet' }); }
   })(0);
-  setInterval(() => { if (L && L.net && L.host && real() && !done && count <= 0 && !run) pass(); }, 250);      // paused: somebody else drives the rivals
-  function pass() { PM.send({ t: 'pass' }); }
+  setInterval(() => { if (L && L.net && L.host && real() && !run && (done || count <= 0) && performance.now() - L.passed > 1500) pass(); }, 250);      // paused, or home already: somebody on the road drives the rivals
+  function pass() { L.passed = performance.now(); PM.send({ t: 'pass' }); }
   addEventListener('visibilitychange', () => { if (document.hidden && L && L.net && L.host && real()) pass(); });
 
   // ------------------------------------------------------------------ what the server says
@@ -160,7 +161,7 @@
       case 'room': if (m.room && !ours(m.room)) { PM.send({ t: 'leave' }); if (job) job.fail(); return true; } if (!m.room && job) return true; room(m.room); return true;      // an older server does not know this race
       case 'start': if (!m.seats) return true; if (L) return true; M.room = m.room; if (job) job.go(m); return true;
       case 'S': if (!L) return true; for (const [id, d] of m.l || []) if (id !== M.id) hear(by(id), d); if (m.ai && !L.host) { L.quiet = performance.now(); m.ai.forEach((d, j) => hear(by('b' + j), d)); } return true;
-      case 'e': { const d = m.d || {}, f = by(m.id); if (!f) return true; if (d.k === 'look') dressUp(f.b, f.b.car, LOOKS.clean(d)); else if (d.k === 'gh') { const bot = /^b\d+$/.test(d.by || ''); if (bot && (!M.room || M.room.host !== m.id)) return true; GR.struck(bot ? d.by : m.id, d.to, d.n); } else if (d.k === 'gw' && d.to === M.id) GR.stopped(d.who); return true; }
+      case 'e': { const d = m.d || {}, f = by(m.id); if (job && d.k === 'look') looks.set(m.id, d); if (!f) return true; if (d.k === 'look') dressUp(f.b, f.b.car, LOOKS.clean(d)); else if (d.k === 'gh') { for (const [by2, n] of Array.isArray(d.l) ? d.l.slice(0, CARS).filter(Array.isArray) : []) { const bot = /^b\d+$/.test(by2); if (bot && (!M.room || M.room.host !== m.id)) continue; GR.struck(bot ? by2 : m.id, d.to, n); } } else if (d.k === 'gw' && d.to === M.id) GR.stopped(d.who); return true; }
       case 'left': { const f = by(m.id); if (f) gone(f); return true; }
       case 'error': if (job) job.fail(); return true;
       case 'fin': case 'result': case 's': return true;

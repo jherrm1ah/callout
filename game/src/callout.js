@@ -281,7 +281,7 @@
   let still = false;                       // no calls from rivals for now (duo.js: only the police ring)
   let caller = null;                       // {can(), go()}: somebody else answers the call button (duo.js: a friend)
   const canCall = () => caller ? caller.can() : !still && run && !done && count <= 0 && !S.active && !S.called && !inGarage() && effectiveMode() !== 'off' &&
-    !(window.arena && window.arena.on) && !(window.privateMatch && window.privateMatch.state.active) && bots.length > 0;
+    !(window.arena && window.arena.on) && !(window.privateMatch && window.privateMatch.state.active) && !(window.MODES && MODES.on && MODES.on.noCalls) && bots.length > 0;
   function callRival() {
     if (!canCall()) return; if (caller) return caller.go();
     S.called = S.fired = true; const r = pickRival(), mode = effectiveMode();
@@ -289,7 +289,7 @@
     if (mode === 'phone') phoneCall(c); else browserCall(c);
   }
   const callBtn = el('button', 'position:absolute;top:calc(8px + var(--t));left:calc(116px + var(--l));padding:10px 14px;border-radius:8px;background:#1f9d55d9;border-color:#7be39a88;display:none;z-index:5', stage, 'Call rival');
-  callBtn.className = 'phi';
+  callBtn.className = 'phi'; { const s = document.createElement('style'); s.textContent = '@media(max-width:740px){#coCall{padding:9px 8px!important;font-size:12px!important}}'; document.head.appendChild(s); }      // a small phone: clear of the race read-out
   callBtn.id = 'coCall'; callBtn.onclick = e => { e.stopPropagation(); callRival(); callBtn.blur(); };
 
   // Stadium Battle: a rival rings right after a wreck. hooks.state() gives live battle telemetry,
