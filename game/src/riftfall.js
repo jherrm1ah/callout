@@ -40,7 +40,7 @@
     if (job || G) return; if (mates && mates.host == null) mates = null; const J = job = { stop: false, alone: false, mates }, D = Math.random, tell = (o) => { if (job === J) H.state(o); }, wait = (ms) => new Promise((ok) => setTimeout(ok, ms)), next = () => new Promise((ok) => requestAnimationFrame(ok));
     try { audio(); } catch (e) {} GU.ready(); let k = 0; const P = (v) => { k = Math.max(k, v); tell({ k }); }; tell({ busy: true, text: 'Finding players', k: 0, real: 1, text2: '', waiting: true, hurried: false, mate: !!mates && !mates.host });
     // Looking for real players and getting the island ready happen at the same time.
-    const on = (r, left) => { const n = r ? r.players.length : 1; tell({ real: n, text: r && r.quick && r.quick.go ? left ? `Match starts in ${left}` : 'Starting' : 'Finding players', list: r ? r.players.map((p) => ({ name: p.name, av: window.AVATAR ? AVATAR.who(p.name, p.av) : '', human: true, me: p.id === privateMatch.state.id })) : null }); };
+    const on = (r, left) => { const n = r ? r.players.length : 1; tell({ real: n, text: r && r.quick && r.quick.go ? left ? `Match starts in ${left}` : 'Starting' : 'Finding players'}); };
     const got = LN ? LN.find(squad === 4 ? 'riftsquad' : 'riftfall', on) : Promise.resolve(null), out = () => { if (LN) LN.leave(); };
     const suit = armoured() ? ARMOUR.get(SUITS.cur().id) : null, irons = [HANDS.cur(), HANDS.two()].filter((w) => w && window.IRONS && IRONS.has(w.id)).map((w) => IRONS.get(w.id)), iron = irons.length ? Promise.all(irons) : null;
     await MP.prepare((v) => P(v * .4)); if (J.stop) return; tell({ chart: MP.chart() });
@@ -51,11 +51,12 @@
     const seed = m ? m.seed : (D() * 1e9) | 0, way = m ? m.way : D(), route = way * world.routes.length | 0, id = m ? m.seats.indexOf(privateMatch.state.id) : 0, list = field(seed, m ? m.cars : [['YOU', curCar]], id), n = many; if (id < 0) return stop();
     const hard = m || !window.LEVEL ? { harm: 1, think: 1 } : Object.assign({}, LEVEL.hard()); if (!m && ranked) { const t = SM.tier(RK.pts).i; hard.harm *= 1 + .06 * t; hard.think *= 1 - .05 * t; } const sim = SM.create({ seed, squad, route, cars: list, hard, world });
     list.forEach((c, i) => { sim.cars[i].av = c.av; sim.cars[i].look = c.look; });
-    tell({ sim, route: world.routes[route], waiting: false, real: n, list: list.map((c, i) => ({ name: c.name, av: c.av, human: c.human, me: i === id, al: squad > 1 && c.team === list[id].team })), text2: !m && LN && LN.why ? WHY[LN.why] || '' : 'The white line is the carrier’s route' });
-    const net = m ? LN.start(sim, m, { gone: left, lead() {}, alone }) : null; for (let s = m ? clamp(Math.ceil((m.at - privateMatch.state.offset - Date.now()) / 1000), 0, 4) : 4; s > 0; s--) { tell({ text: `Boarding in ${s}` }); GU.own('ping', .4); await wait(900); if (J.stop) return stop(); }
-    tell({ text: 'Loading up' }); await next(); await next(); if (J.stop) return stop(); job = null;
+    tell({ sim, route: world.routes[route], waiting: false, real: n, text2: !m && LN && LN.why ? WHY[LN.why] || '' : '' });
+    const net = m ? LN.start(sim, m, { gone: left, lead() {}, alone }) : null; for (let s = m ? clamp(Math.ceil((m.at - privateMatch.state.offset - Date.now()) / 1000), 0, 4) : 0; s > 0; s--) { tell({ text: `Boarding in ${s}` }); GU.own('ping', .4); await wait(900); if (J.stop) return stop(); }
+    tell({ text: 'Loading up', shut: true }); await next(); await next(); if (J.stop) return stop(); job = null;
     try { enter(sim, world.routes[route], ship, id, net, seed); } catch (e) { console.warn('riftfall', e); if (G) leave(true); else out(); H.lobby(null); if (window.MODES) MODES.toast('Couldn’t start the match. Try again.'); return; }
-    await next(); await next(); await wait(120); if (G) { G.hold = false; H.lobby(null); H.msg(G.squad > 1 ? 'SQUADS OF FOUR' : 'LAST CAR WINS', `${n > 1 ? `${n} players and ${MANY - n} bots. ` : ''}Doors open soon. Pick your drop spot.`, '#fff', 3600); }
+    if (G) G.warm = true; await next(); await next(); await next(); if (G) G.warm = false; await next(); await next(); await wait(120); if (G) {      // everything in the bay is drawn once behind the cover, so the first look inside does not stop the match
+      G.hold = false; H.lobby(null); H.msg(G.squad > 1 ? 'SQUADS OF FOUR' : 'LAST CAR WINS', `${n > 1 ? `${n} players and ${MANY - n} bots. ` : ''}Doors open soon. Pick your drop spot.`, '#fff', 3600); }
   }
   /** A real player is gone for good, or the line is. */
   function left(i) { if (!G) return; const c = G.sim.by.get(i); if (c) H.feed(`${nm(c)} left the match`); }
@@ -709,7 +710,7 @@
 
   // ------------------------------------------------------------------ the camera
   /** Is the camera in the bay, next to our own car? The first moments show the carrier from outside. */
-  const inBay = () => !!G && G.view === G.me && G.me.state === 'truck' && !G.go && G.t > FROM, FROM = 2.4;
+  const inBay = () => !!G && G.view === G.me && G.me.state === 'truck' && !G.go && (G.warm || G.t > FROM), FROM = 2.4;
   /** Beside the car as it leaves the door, then round to its back: k runs from 0 to 1. Mixes into the ordinary camera at the end. */
   function dropCam(c, g, h1, k) {
     const e = ease(k), a = h1 - mix(.95, PI, e), r = mix(6.7, 7, e), px = g.position.x, py = g.position.y, pz = g.position.z, m = ease((k - .72) / .28); let X1 = px + Math.sin(a) * r, Y1 = c.y + mix(.7, 2.45, e), Z1 = pz + Math.cos(a) * r; const f = WD.floor(G.sim.w, X1, Z1, c.y + 1).y + .6; if (Y1 < f) Y1 = f;
@@ -772,7 +773,7 @@
       G.seeT -= dt; if (G.seeT <= 0) { G.seeT = .3; assign(false); } place(dt); guns(dt); G.sys.tick(dt, meets, boom); G.imp.tick(dt); if (G.wave) G.wave.tick(dt); falling();
       if (G.later && (G.later.t -= dt) <= 0) { const o = G.later.to; G.later = null; if (G.view.state === 'out') { if (o && o.state !== 'out') { G.view = o; G.blend = 1; seenAt.clear(); } else watch(1); } } else if (!G.later && G.view.state === 'out' && !M.over && G.view !== G.me) G.later = { t: 1.6, to: null };
       if (G.show && (G.show -= dt) <= 0) { G.show = 0; results(); }
-    } else G.acc = 0;
+    } else { G.acc = 0; if (G.warm) { assign(true); place(0); } }
     camera(on || G.hold ? dt : 0); const Z = M.zone; MP.frame(G.t); MP.crates(M.crates, cam.position.x, cam.position.z, G.t, (b) => M.by.get(b.own.who) && M.by.get(b.own.who).team === G.me.team); if (window.RIFTGATE) RIFTGATE.tick(dt, cam.position); MP.recalls(M.recalls, cam.position.x, cam.position.z, G.t, M.zone.i >= SM.RECALL.shut); MP.wall(Z.x, Z.z, Z.r, Z.i >= 0 && Z.r < 2700);
     H.frame(G, dt); G.tickT -= dt; if (G.tickT <= 0) { G.tickT = .1; H.tick(G); } if ((G.n = (G.n || 0) + 1) % 2 === 0) H.mini(G);
   }
