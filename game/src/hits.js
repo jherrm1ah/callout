@@ -10,7 +10,7 @@
   const root = document.createElement('div'); root.id = 'hits'; root.style.display = 'none'; document.getElementById('stage').append(root);
   const add = (c, h = '') => { const e = document.createElement('div'); e.className = c; e.innerHTML = h; root.append(e); return e; };
   const pool = Array.from({ length: 5 }, () => ({ e: add('n', '<b></b>'), c: null, sum: 0, t: 0 })), x = add('x', '<svg viewBox="0 0 34 34" width="34" height="34" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"><path d="M4 4l8 8M30 4l-8 8M4 30l8-8M30 30l-8-8"/></svg>'), k = add('k', '<u></u><b></b><i></i>'); k.setAttribute('role', 'status');
-  let mark = null, markT = 0, tickT = 0, buzzT = 0, kT = 0, run = 0, runT = -1e9;
+  let mark = null, markT = 0, tickT = 0, whackT = 0, buzzT = 0, kT = 0, run = 0, runT = -1e9;
   const wants = () => !window.CONTROLS || CONTROLS.cfg.rumble !== false;
   /** A buzz. Small ones keep their distance, so that a machine gun does not hum in the hand; a big one always comes through. */
   function buzz(p, big) { const n = performance.now(); if (!wants() || !navigator.vibrate || !big && n - buzzT < 110) return; buzzT = n + (big ? 250 : 0); try { navigator.vibrate(p); } catch (e) {} }
@@ -20,6 +20,7 @@
     const now = performance.now(); let q = pool.find((p) => p.c === c && now - p.t < HOLD); if (!q) { q = pool.reduce((a, b) => a.t < b.t ? a : b); q.c = c; q.sum = 0; } q.sum += n; q.t = now; const b = q.e.firstChild; b.textContent = Math.max(1, Math.round(q.sum)); q.e.className = 'n on ' + (down ? 'dn' : n >= 18 ? 'big' : armour ? 'ar' : ''); pop(b, Math.min(1.9, 1.2 + n * .025), 160);
     mark = c; markT = now; x.style.color = down ? '#ff9a4a' : armour ? '#8fd0ff' : '#fff';
     if (broke) { GU.own('shatter', .55); buzz([25, 30, 25], true); } else { if (now - tickT > 65) { tickT = now; GU.own('tick', Math.min(.5, .22 + n * .012), armour ? 1.35 : 1); } buzz(Math.round(Math.min(38, 9 + n))); }
+    if (now - whackT > 60) { whackT = now; GU.own('whack', Math.min(.62, .24 + n * .016), armour ? 1.25 : down ? .8 : 1); }
   }
   /** Somebody went down by your hand. dead: out of the match. plain: a Mythic car shows a card of its own, so the banner stays away. */
   function kill(c, dead, left, plain) {

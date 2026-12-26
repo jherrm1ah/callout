@@ -296,10 +296,20 @@
     const one = (s) => { if (y > s.top - .3 || y + 1.4 < s.y || s.loose && w.fallen && w.fallen.has(s.i)) return; const dx = x - s.x, dz = z - s.z; let nx, nz, e; if (!s.a && !s.b) { const q = Math.hypot(dx, dz) || .001; e = q - s.r - r; if (e >= 0) return; nx = dx / q; nz = dz / q; } else { const u = dx * s.c - dz * s.s, v = dx * s.s + dz * s.c, cu = clamp(u, -s.a, s.a), cv = clamp(v, -s.b, s.b); let mu = u - cu, mv = v - cv, q = Math.hypot(mu, mv); if (q > 1e-6) { e = q - r; if (e >= 0) return; mu /= q; mv /= q; } else { const pu = s.a - Math.abs(u), pv = s.b - Math.abs(v); if (pu < pv) { mu = Math.sign(u) || 1; mv = 0; e = -pu - r; } else { mu = 0; mv = Math.sign(v) || 1; e = -pv - r; } } nx = mu * s.c + mv * s.s; nz = -mu * s.s + mv * s.c; } if (hit && hit(nx, nz, -e, s) === true) return; x -= nx * e; z -= nz * e; };
     if (c) for (const s of c) one(s); const ux = (x + HALF) / HC - i0, uz = (z + HALF) / HC - j0; if (ux < .1 || ux > .9 || uz < .1 || uz > .9) { const a = ux < .1 ? -1 : ux > .9 ? 1 : 0, b = uz < .1 ? -1 : uz > .9 ? 1 : 0; for (const [p, q] of [[a, 0], [0, b], [a, b]]) if (p || q) { const e = w.cells[(j0 + q) * HN + i0 + p]; if (e) for (const s of e) if (!c.includes(s)) one(s); } } O[0] = x; O[1] = z; return O;
   }
+  /** The rail of a bridge is up on the bridge: whoever is under it sees and shoots through below. */
+  const over = (s, y) => s.k === 'rail' && y < s.y - .2;
   /** Is something in the way between two points? Buildings and hills; a tree or a wreck does not count. */
   function blocked(w, ax, ay, az, bx, by, bz) {
     const dx = bx - ax, dy = by - ay, dz = bz - az, l = Math.hypot(dx, dz) || 1, n = Math.ceil(l / 14); for (let k = 1; k < n; k++) { const t = k / n; if (w.height(ax + dx * t, az + dz * t) > ay + dy * t + .4 && !w.decks.some((d) => d.k !== 'bridge' && inDeck(d, ax + dx * t, az + dz * t))) return true; }
-    let last = -1; for (let k = 0, m = Math.ceil(l / 12); k <= m; k++) { const t = k / m, c = clamp(Math.floor((az + dz * t + HALF) / HC), 0, HN - 1) * HN + clamp(Math.floor((ax + dx * t + HALF) / HC), 0, HN - 1); if (c === last) continue; last = c; for (const s of w.cells[c]) { if (s.top - s.y < 4.4 || s.k === 'tree' || s.k === 'post') continue; const u = cut(s, ax, az, dx, dz); if (u !== null && ay + dy * u < s.top) return true; } } return false;
+    let last = -1; for (let k = 0, m = Math.ceil(l / 12); k <= m; k++) { const t = k / m, c = clamp(Math.floor((az + dz * t + HALF) / HC), 0, HN - 1) * HN + clamp(Math.floor((ax + dx * t + HALF) / HC), 0, HN - 1); if (c === last) continue; last = c; for (const s of w.cells[c]) { if (s.top - s.y < 4.4 || s.k === 'tree' || s.k === 'post') continue; const u = cut(s, ax, az, dx, dz); if (u !== null && ay + dy * u < s.top && !over(s, ay + dy * u)) return true; } } return false;
+  }
+  /** The first wall a shot from a to b meets: {t, nx, nz, s}, t along the way from 0 to 1, or null. The same walls stop it as in blocked(). */
+  function strike(w, ax, ay, az, bx, by, bz) {
+    const dx = bx - ax, dy = by - ay, dz = bz - az, m = Math.ceil((Math.hypot(dx, dz) || 1) / 12); let best = null, bt = 2, last = -1;
+    for (let k = 0; k <= m; k++) { const f = k / m, c = clamp(Math.floor((az + dz * f + HALF) / HC), 0, HN - 1) * HN + clamp(Math.floor((ax + dx * f + HALF) / HC), 0, HN - 1); if (c === last) continue; last = c; for (const s of w.cells[c]) { if (s.top - s.y < 4.4 || s.k === 'tree' || s.k === 'post') continue; const u = cut(s, ax, az, dx, dz); if (u !== null && u < bt && ay + dy * u < s.top && !over(s, ay + dy * u)) { bt = u; best = s; } } }
+    if (!best) return null; const s = best, x = ax + dx * bt - s.x, z = az + dz * bt - s.z; let nx, nz;
+    if (!s.a && !s.b) { const l = Math.hypot(x, z) || 1; nx = x / l; nz = z / l; } else { const u = x * s.c - z * s.s, v = x * s.s + z * s.c, side = s.a - Math.abs(u) < s.b - Math.abs(v), mu = side ? Math.sign(u) || 1 : 0, mv = side ? 0 : Math.sign(v) || 1; nx = mu * s.c + mv * s.s; nz = -mu * s.s + mv * s.c; }
+    return { t: bt, nx, nz, s };
   }
   /** Where a straight line first meets a solid, 0 to 1, or null. */
   function cut(s, ax, az, dx, dz) {
@@ -317,5 +327,5 @@
   const soil = (x, z, y) => { const m = Math.hypot(x - PEAK.x, z - PEAK.z); return Math.hypot(x - DES.x, z - DES.z) < 640 ? 'dry' : m < 640 ? y > 95 ? 'snow' : 'peak' : Math.hypot(x - FOR.x, z - FOR.z) < 520 ? 'wood' : 'open'; };
   /** The name of the place somebody is in, or the nearest road. */
   const placeAt = (x, z) => { let b = null, bd = 1e9; for (const p of PLACES) { const d = Math.hypot(x - p.x, z - p.z) - p.r; if (d < bd && d < 60) { bd = d; b = p; } } return b; };
-  return { soil, shed, lid, onLift, LIFT, HALF, CELL, NV, HC, HN, PLACES, RIVER, WIDE, DECKS, CITY, STREET, FLOORS, paved, clamp, sm, mix, hash, vn, fbm, dice, make, build, floor, push, blocked, ahead, cut, dist, path, deckY, inDeck, placeAt, get ready() { return !!W; }, get world() { return W; } };
+  return { soil, shed, lid, onLift, LIFT, HALF, CELL, NV, HC, HN, PLACES, RIVER, WIDE, DECKS, CITY, STREET, FLOORS, paved, clamp, sm, mix, hash, vn, fbm, dice, make, build, floor, push, blocked, strike, ahead, cut, dist, path, deckY, inDeck, placeAt, get ready() { return !!W; }, get world() { return W; } };
 });
