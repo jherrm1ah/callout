@@ -180,7 +180,7 @@
     };
     /** m: what the server said at the start, or null when there is no line. */
     function finish(m) { if (dead || start2) return; start2 = { m }; clearInterval(poll); if (!m) { if (ours(M.room)) PM.send({ t: 'leave' }); M.room = null; MODES.toast('No connection. Racing the rivals.'); } go(); }
-    function go() { if (dead || !start2 || !ready) return draw(); const m = start2.m; dead = true; job = null; pg.shut(); clearInterval(tick); if (!start(m && m.seats, m && m.cars, m ? m.at - M.offset : 0)) quit(); else if (!m) restore(); }
+    function go() { if (dead || !start2 || !ready) return draw(); const m = start2.m; dead = true; job = null; pg.shut(); clearInterval(tick); COVER.start('Gun Race 20', () => { if (!start(m && m.seats, m && m.cars, m ? m.at - M.offset : 0)) quit(); else if (!m) restore(); }, { live: !!m }); }
     function stop() { dead = true; clearInterval(poll); clearInterval(tick); job = null; quit(); }
     const tick = setInterval(() => { if (pg.el.style.display === 'none') return dead || stop(); draw(); }, 200);
     field((n) => { k = n; }).then(() => { ready = true; go(); }); draw();

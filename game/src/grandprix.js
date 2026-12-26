@@ -51,8 +51,8 @@
     const n = jobs.length; (function next() { if (!jobs.length) return done(); if (progress(1 - jobs.length / n) === false) return; const till = performance.now() + 60; do { try { jobs.shift()(); } catch (e) { console.warn('grand prix', e); } } while (jobs.length && performance.now() < till); requestAnimationFrame(next); })();
   }
   function start() {
-    if (lining || MODES.busy()) return; lining = true; const still = MODES.waiting();
-    field((k) => { if (!still()) return lining = false; MODES.toast(`Lining up 16 cars  ${Math.round(k * 100)}%`); }, () => { lining = false; if (still()) MODES.start(DEF); });
+    if (lining || MODES.busy()) return; lining = true; const still = MODES.waiting(), w = COVER.wait('Grand Prix');
+    field((k) => { if (w.off || !still()) { if (!w.off) COVER.drop(); return lining = false; } w.bar(.06 + k * .6, 'Lining up 16 cars'); }, () => { lining = false; if (w.off) return; if (still()) COVER.start('Grand Prix', () => MODES.start(DEF)); else COVER.drop(); });
   }
   MODES.extra.push(() => ['Grand Prix', 'Start at the back of a full grid on a longer, wider Mesa Speedway.', `${CARS} CARS  |  ${LAPS2} LAPS`, start]);
   window.GRANDPRIX = { start, DEF, TRACK, field, body, get cars() { return made; }, get tags() { return tagE; }, EXTRA, names: EXTRA.map((e) => e[0]) };

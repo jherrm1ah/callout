@@ -1186,7 +1186,7 @@ ${choose('Weapon', A1.W.map((w) => w.id), A1.gun(), 'Weapons')}${choose('Skill',
       introEl.querySelectorAll('[data-buy]').forEach((b) => { b.onclick = () => { if (buyGear(b.dataset.buy)) { msg = `${b.dataset.buy === 'skill' ? SK[A1.skill()].n : GEAR[b.dataset.buy].n} ${b.dataset.buy === 'skill' ? 'upgraded' : 'mounted'}`; mountGear(b.dataset.buy); } draw(); }; });
       introEl.querySelectorAll('[data-use]').forEach((b) => { b.onclick = () => { const k = b.dataset.use; A1.use(k); msg = `${window.VAULT.name(k)} fitted`; if (A1.isGun(k)) { window.GUN.fit(car, id, gearOf(), k); window.GUN.own('clamp', .5); } else if (window.GEARKIT) window.GEARKIT.sound('skill', 1, 1); draw(); }; });
       introEl.querySelectorAll('[data-shop]').forEach((b) => { b.onclick = () => { introEl.style.display = 'none'; gearView(false); if (AR.on) leave(true); window.VAULT.open('', b.dataset.shop); }; });
-      introEl.querySelector('[data-in]').onclick = () => { introEl.style.display = 'none'; gearView(false); if (!opts.lobby) enter({ team: opts.team }); };
+      introEl.querySelector('[data-in]').onclick = () => { introEl.style.display = 'none'; gearView(false); if (!opts.lobby) COVER.start('Stadium Battle', () => enter({ team: opts.team })); };
       const bx = introEl.querySelector('[data-x]'); if (bx) bx.onclick = () => { gearView(false); if (again) introEl.style.display = 'none'; else intro(); };
     };
     draw(); introEl.style.display = 'flex'; gearView(true);

@@ -220,6 +220,6 @@ else if(vK>2.5)totalEmissiveRadiance+=diffuseColor.rgb*(.12+uNight*1.7);`).repla
     },
   };
   (function frame() { if (!garage && !hold) paintCars(); requestAnimationFrame(frame); })();
-  MODES.extra.push(() => ['Highway Battle', TARGETS[st.beat] ? `Weave through traffic. Beat ${CO.full(TARGETS[st.beat][0])}: ${TARGETS[st.beat][1].toLocaleString()} points.` : `Weave through traffic. Your best: ${st.best.toLocaleString()}.`, '75 SECONDS  |  TRAFFIC', () => MODES.start(DEF)]);
+  MODES.extra.push(() => ['Highway Battle', TARGETS[st.beat] ? `Weave through traffic. Beat ${CO.full(TARGETS[st.beat][0])}: ${TARGETS[st.beat][1].toLocaleString()} points.` : `Weave through traffic. Your best: ${st.best.toLocaleString()}.`, '75 SECONDS  |  TRAFFIC', () => !MODES.busy() && COVER.start('Highway Battle', () => MODES.start(DEF))]);
   window.highway = { kit, road, start: () => MODES.start(DEF), get state() { return M; }, get cars() { return cars; }, st, TARGETS };
 })();

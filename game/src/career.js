@@ -26,9 +26,10 @@
     result: (place) => ({ title: place === 1 ? `${r.who} is beaten` : `${r.who} holds the road`, sub: place === 1 ? (k < 4 ? `Next on the road: ${ROAD[k + 1].who}` : 'Only KANE is left') : 'Try again when you are ready', line: place === 1 ? `I beat ${r.who}` : `${r.who} got me this time` }),
   });
   function go(c, s) {
-    if (c > st.c || c === st.c && s > st.s) return; pg.shut(); won = false; setTimeout(() => {
+    if (c > st.c || c === st.c && s > st.s) return; pg.shut(); won = false; const play = () => {
       if (c === 5) { live = { c, s: 0 }; if (!boss.start(1)) live = null; return; } const r = ROAD[c]; live = { c, s }; const ok = s ? MODES.start(duelDef(r, c)) : r.goal[2](); if (ok === false) live = null;
-    }, 30);
+    };
+    if (!s && c === 4) setTimeout(play, 30); else COVER.start(c === 5 ? 'Boss: KANE' : 'Rivals', play);
   }
   MODES.ears.push((w, i) => {
     if (w !== 'finish' || !live) return; won = false; const { c, s } = live; if (c !== st.c || s !== st.s) return;

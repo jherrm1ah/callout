@@ -81,7 +81,7 @@
   // ------------------------------------------------------------------ choosing a track and a ghost
   const pg = MODES.page(), nameBox = () => `<span style="flex:none;font-size:11px;opacity:.8">Your name</span><input data-n maxlength="12" value="${esc(myName())}" aria-label="Your name">`;
   const wire = () => { const i = pg.el.querySelector('[data-n]'); if (i) { i.onchange = () => { save('apex-name', G.cleanName(i.value)); i.value = myName(); }; for (const ev of ['keydown', 'keyup']) i.addEventListener(ev, (e) => e.stopPropagation()); } };
-  const go = (o) => { const i = pg.el.querySelector('[data-n]'); if (i) save('apex-name', G.cleanName(i.value)); pg.shut(); setTimeout(() => MODES.start(def(o)), 30); };
+  const go = (o) => { const i = pg.el.querySelector('[data-n]'); if (i) save('apex-name', G.cleanName(i.value)); pg.shut(); if (!MODES.busy()) COVER.start('Time Trial', () => MODES.start(def(o))); };
   function open() {
     const S2 = sent.map((s, i) => { const g = G.decode(s.g); return `<div class="hl r" style="border-top:1px solid #ffffff66"><span><b>${esc(g.name)}</b> · ${G.TRACKS[g.map].n}<br><i>${G.clock(g.ms)} in the ${esc(CN[g.car] || CN.concept)}${s.beat ? ' · you beat it' : ''}</i></span><button data-del="${i}" aria-label="Remove">✕</button><button class="on" data-s="${i}">Race it</button></div>`; }).join('');
     pg.open(`<div class="top"><b>Time Trial</b>${nameBox()}<button data-x>Close</button></div><p>Two laps alone against the ghost of your best lap. Send a lap to a friend and they race your ghost, whenever they like.</p>${S2}

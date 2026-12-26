@@ -86,13 +86,13 @@ body.solo #hPos{display:none!important}#rs .bt button{white-space:nowrap}.mpage{
   /** The tabs of the Events page, and the cards on each in the order they are shown. f == null shows a locked card. */
   const groups = { Races: ['Circuit Race', 'Grand Prix', 'Time Trial', 'Quick Race'], Duels: ['Rivals', 'Call a Rival', 'Drag Race', 'Boss: KANE'], Action: ['Gun Race 20', 'Gun Race', 'Stadium Battle', 'Police Chase', 'Highway Battle'] };
   function cards(base, tab) {
-    const all = new Map(base.map((c) => [c[0], c])); all.set('Quick Race', ['Quick Race', 'One lap, one rival, about a minute. The phone rings halfway.', '1 VS 1  |  1 LAP', () => start(FIRST)]);
+    const all = new Map(base.map((c) => [c[0], c])); all.set('Quick Race', ['Quick Race', 'One lap, one rival, about a minute. The phone rings halfway.', '1 VS 1  |  1 LAP', BASE['Quick Race']]);
     for (const f of extra) { const c = f(); all.set(c[0], c); }
     return groups[tab].filter((n) => all.has(n)).map((n) => all.get(n));
   }
 
   /** GO buttons: opens an event of the Events page by its name. */
-  const BASE = { 'Circuit Race': () => { setMode(false); mb.textContent = 'Mode: Circuit Race'; raceEntry.open(); }, 'Gun Race': () => gunRace.pick(), 'Stadium Battle': () => arenaIntro(), 'Call a Rival': () => garageCall.pick(), 'Quick Race': () => start(FIRST) };
+  const BASE = { 'Circuit Race': () => { setMode(false); mb.textContent = 'Mode: Circuit Race'; raceEntry.open(); }, 'Gun Race': () => gunRace.pick(), 'Stadium Battle': () => arenaIntro(), 'Call a Rival': () => garageCall.pick(), 'Quick Race': () => !busy() && COVER.start('Quick Race', () => start(FIRST)) };
   function go(name) { const f = BASE[name] || (extra.map((q) => q()).find((c) => c[0] === name) || [])[3]; if (f) f(); return !!f; }
 
   const toastE = document.createElement('div'); toastE.className = 'keep'; toastE.id = 'mtoast'; toastE.style.cssText = 'position:absolute;left:50%;bottom:calc(22px + var(--b));transform:translateX(-50%);background:#fff;color:#121314;border-radius:10px;padding:9px 16px;font-weight:800;font-size:13px;z-index:96;display:none;pointer-events:none;white-space:nowrap'; stage.appendChild(toastE);

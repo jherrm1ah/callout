@@ -148,8 +148,7 @@
   function close() { root.style.display = 'none'; }
   function enter(i) {
     close();
-    if (i !== current()) loadMap(i);
-    setTimeout(() => startRace(), 30);
+    COVER.start('Circuit Race', () => { if (i !== current()) loadMap(i); startRace(); });
   }
   addEventListener('keydown', e => { if (e.key === 'Escape' && root.style.display === 'flex') { e.stopPropagation(); close(); } }, true);
 

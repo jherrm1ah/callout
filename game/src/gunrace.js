@@ -262,7 +262,7 @@ body.gun-race.touchui #gauge{right:calc(236px + var(--r));width:112px;height:112
       <div style="margin:12px 0 4px"><b style="font-size:15px">1 vs 1</b> <span style="font-size:11.5px;opacity:.8">Two laps. Empty armour stops a car for three seconds. Win 700 coins.</span></div>
       ${Object.keys(RV.RIVALS).filter((n) => names.includes(n)).map((n) => `<div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid #ffffff14">${window.callout.badge(n)}<span style="flex:1;line-height:1.25"><b>${RV.who(n).name}</b><br><span style="font-size:11px;opacity:.7">${RV.GARAGE[n].car}</span></span><button data-r="${n}" style="padding:9px 18px;border-radius:9px;background:#fff;color:#121314;font-weight:800">Race</button></div>`).join('')}</div>`;
     pg.style.display = 'flex'; pg.querySelector('[data-x]').onclick = () => { pg.style.display = 'none'; };
-    pg.querySelectorAll('[data-m]').forEach((b) => { b.onclick = () => { pg.style.display = 'none'; (b.dataset.m === 'hunt' ? hunt : brawl)(); }; });
+    pg.querySelectorAll('[data-m]').forEach((b) => { b.onclick = () => { pg.style.display = 'none'; if (!busy()) COVER.start('Gun Race', b.dataset.m === 'hunt' ? hunt : brawl); }; });
     pg.querySelectorAll('[data-r]').forEach((b) => { b.onclick = () => { pg.style.display = 'none'; go(b.dataset.r); }; });
   }
   window.gunRace = { grid: (list, link) => { end(); setup('grid', list, link); }, pack, unpack, arm, supply, struck, stopped, msg, friends, mine, state2, heard, regear, pick, go, hunt, brawl, get state() { return G; } };

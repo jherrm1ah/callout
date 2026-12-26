@@ -1,0 +1,43 @@
+// The picture over the screen while a match gets ready. Making a track, fifteen cars or an arena stops the page for a moment, longest on a
+// phone. This goes up first and is drawn before that work starts; the browser moves the picture, the tips and the shine by itself, so it stays
+// alive while the page stands still. Alone, the countdown waits under it: a match never starts behind it. Riftfall's own (rifthud.js) looks the same.
+// Exposes window.COVER {start(name, work, {live}), wait(name) -> {off, bar(k, text)}, drop(), html(o), on}.
+(() => {
+  if (!window.MODES || typeof step !== 'function') return;
+  const css = document.createElement('style'); css.textContent = `.cov{position:absolute;inset:0;z-index:97;overflow:hidden;background:#17120f;color:#fff;font:600 12.5px/1.35 Inter,system-ui,sans-serif;text-align:left;display:none;transition:opacity .4s}.cov.on{display:block}.cov.off{opacity:0;pointer-events:none}.cov .p{position:absolute;inset:-3%;background:center 45%/cover no-repeat;animation:covp 16s ease-in-out infinite alternate}.cov .g{position:absolute;inset:0;background:linear-gradient(#0b0b0d66,#0b0b0d00 34%,#0b0b0d00 46%,#0b0b0dcc 78%,#0b0b0df5)}
+.cov h1{position:absolute;left:calc(26px + var(--l));top:calc(18px + var(--t));margin:0;font-size:clamp(34px,6.4vw,64px);font-weight:900;font-style:italic;line-height:.95;letter-spacing:-.5px;text-shadow:0 2px 18px #0009}.cov h1 em{color:#e0281f}.cov h1 small{position:static;display:block;margin:5px 0 0;max-width:none;font-size:13px;font-weight:700;font-style:normal;letter-spacing:0}
+.cov .d{position:absolute;left:calc(26px + var(--l));right:calc(26px + var(--r));bottom:calc(16px + var(--b))}.cov .tp{position:relative;height:40px;margin-bottom:8px;font-size:15px;font-weight:700;text-shadow:0 1px 6px #000}.cov .tp span{position:absolute;left:0;right:0;bottom:0;opacity:0;animation:covt 25s linear infinite both}.cov .tp b{color:#ff5a4d;font-weight:900;margin-right:8px}
+.cov .br{position:relative;height:5px;border-radius:3px;background:#ffffff33;overflow:hidden}.cov .br i{position:absolute;inset:0;background:#d6201f;transform:scaleX(0);transform-origin:0 0;transition:transform .5s cubic-bezier(.3,.6,.3,1)}.cov .br u{position:absolute;top:0;bottom:0;left:0;width:22%;background:linear-gradient(90deg,#fff0,#ffffffb0,#fff0);animation:covs 1.5s linear infinite}
+.cov .f{display:flex;align-items:center;gap:10px;margin-top:9px;min-height:40px}.cov .f b{font-size:17px;font-weight:900;font-style:italic}.cov .f span{flex:1;min-width:0;opacity:.85}.cov button{margin:0;border-radius:9px;padding:10px 18px;border:1px solid #fff6;background:#121314b8;color:#fff;font:800 14px Inter,system-ui,sans-serif;white-space:nowrap}.cov .ai{background:#fff;color:#121314}
+@keyframes covp{from{transform:scale(1)}to{transform:scale(1.07) translateX(-1.2%)}}@keyframes covs{from{transform:translateX(-100%)}to{transform:translateX(460%)}}@keyframes covt{0%,20.5%,100%{opacity:0}2%,18.5%{opacity:1}}@media (prefers-reduced-motion:reduce){.cov .p{animation:none}}`; document.head.appendChild(css);
+  /** o: {pic, title, sub, tips: [[word, sentence], ...] (five are shown), buttons} */
+  const html = (o) => `<div class="p" style="background-image:url(${o.pic})"></div><div class="g"></div><h1>${o.title}<small>${o.sub || ''}</small></h1><div class="d"><div class="tp">${[0, 1, 2, 3, 4].map((i) => { const [k, t] = o.tips[i % o.tips.length]; return `<span style="animation-delay:${i * 5 - .4}s"><b>${k}</b>${t}</span>`; }).join('')}</div><div class="br"><i></i><u></u></div><div class="f"><b>Getting ready</b><span></span>${o.buttons || ''}</div></div>`;
+
+  const RACE = [['NITRO', 'Drifting fills it four times as fast as driving straight.'], ['SLIPSTREAM', 'Tuck in close behind a car and the air holds you back less.'], ['CALLS', 'When a rival rings, listen first. They may be bluffing.']], GUNS = [['AMMO', 'Every gun runs dry. Let go of the trigger when nobody is in front of you.'], ['ARMOUR', 'Low on armour? Go for a repair before you go for a rival.'], ['DISTANCE', 'Close shots hit. Get near before you fire.']], TRAFFIC = [['NEAR MISS', 'Pass close to the traffic and your nitro fills.'], ['LOOK AHEAD', 'Pick your gap two cars early.'], ['LANES', 'A car that blinks is about to change lanes.']];
+  const TIPS = { 'Highway Battle': [...TRAFFIC, ['COMBO', 'Every near miss in a row is worth more. A crash ends the row.'], ['SPEED', 'Holding real speed scores points too.']], 'Police Chase': [['THE WAY OUT', 'Up the ramp of a moving truck. There is no other.'], ['STARS', 'The longer you last, the more they send.'], ...TRAFFIC], 'Drag Race': [['SHIFT', 'Change up while the needle is in the green.'], ['START', 'Wait for the green light.'], ['A QUARTER MILE', 'It is over in seconds. One bad shift can cost you the race.']], 'Time Trial': [['GHOST', 'Your best lap drives beside you. Beat it.'], RACE[0], ['BRAKES', 'Slow in, fast out.']], 'Stadium Battle': [['CRATES', 'They come back a while after somebody takes them.'], ['SKILL', 'It fills by itself. Use it, it fills again.'], ...GUNS], 'Gun Race': GUNS, 'Gun Race 20': [['ROADSIDE', 'Guns and repairs wait beside the road. Full ones come back next lap.'], ...GUNS] };
+  const nice = (t) => String(t || '').split(/\s*\|\s*/).map((s) => s.toLowerCase().replace(/^[a-z]/, (c) => c.toUpperCase())).join(' · ');
+  const box = document.createElement('div'); box.id = 'cover'; box.className = 'cov keep'; $('stage').appendChild(box);
+  let up = false, held = false, let3 = 0, job = 0, line = null;
+  function show(name, sub, leave) {
+    if (up) return; up = true; const c = MODES.extra.map((f) => { try { return f(); } catch (e) { return []; } }).find((q) => q[0] === name), P = window.PICS && PICS.modes || {};
+    box.innerHTML = html({ pic: P[name] || P['Circuit Race'], title: name, sub: sub || (c ? nice(c[2]) : ''), tips: TIPS[name] || RACE, buttons: leave ? '<button class="b">Leave</button>' : '' }); if (leave) box.querySelector('.b').onclick = leave; box.className = 'cov keep on'; bar(.06);
+  }
+  function bar(k, text) { if (!up) return; box.querySelector('.br i').style.transform = `scaleX(${k})`; if (text) box.querySelector('.f b').textContent = text; }
+  function drop() { job++; held = false; line = null; if (!up) return; up = false; box.classList.add('off'); setTimeout(() => { if (!up) { box.className = 'cov keep'; box.innerHTML = ''; } }, 450); }
+  /** Once the picture has been drawn. In a tab nobody looks at there are no frames, so not only by those. */
+  function drawn(f) { let went = false; const go = () => { if (!went) { went = true; f(); } }; requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(go, 0))); setTimeout(go, 250); }
+  const pm = () => window.privateMatch && (privateMatch.state.active || privateMatch.state.battle), going = () => !!(run || MODES.on || window.arena && arena.on || pm()), racing = () => !!(run || window.arena && arena.on);
+  /** The picture goes up, then work() makes the match; it comes down when the game runs evenly. live: with other players, whose clock does not wait. */
+  function start(name, work, o = {}) {
+    if (held || line && line.busy) return false; show(name, o.sub); const me = ++job; line = { busy: true }; bar(.35, 'Getting ready');
+    drawn(() => { if (job !== me) return; try { work(); } catch (e) { drop(); throw e; } if (!going()) return drop(); held = !o.live; let3 = 3; bar(.8, 'Almost there'); let n = 0, more = 0, calm = 0, last = performance.now(), was = 0; const t0 = last;
+      (function next() { requestAnimationFrame(() => { if (job !== me) return; const T = performance.now(), d = T - last; last = T; if (!going()) return drop(); if (racing()) { n++; calm = d < Math.max(90, was * 1.6) ? calm + 1 : 0; was = d; } if (more ? !--more : T - t0 > (o.live ? 9000 : 6000)) { bar(1); return drop(); } if (!more && n > 5 && calm > 3) { more = 4; let3 = 3; }      // a few more small steps: what the first moves of the rivals bring with them happens here too
+        next(); }); })(); });
+    return true;
+  }
+  /** For a mode that makes things over many frames first: bar() says how far it is, off turns true when the player leaves. start() goes on from here. */
+  function wait(name) { const w = { off: false, bar }; show(name, '', () => { w.off = true; drop(); }); return w; }
+  // Three small steps put the cars and the camera in their places; then time stands still until the picture is gone.
+  const step0 = step; step = function () { if (held) { if (let3 <= 0) return; let3--; } return step0.apply(this, arguments); };
+  window.COVER = { start, wait, drop, html, get on() { return up; }, get held() { return held; } };
+})();

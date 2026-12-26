@@ -57,7 +57,7 @@
   const currentMap = () => +(store.get('apex-map') || 0);
   const arenas = () => (window.ARENAS && window.ARENAS.LIST) || [{ n: 'Apex Arena', d: '' }], arenaOf = (i) => arenas()[(i | 0) % arenas().length];
   const isBattle = (m) => m === 'battle' || m === 'teambattle';
-  const MODE = { versus: 'VERSUS', team: 'TEAM', battle: 'BATTLE', teambattle: 'TEAM BATTLE', gunrace: 'GUN RACE', cashrun: 'CASH RUN', chase: 'POLICE CHASE' }, isCash = () => !!M.room && M.room.mode === 'cashrun', isGun = () => !!M.room && M.room.mode === 'gunrace', isChase = () => !!M.room && M.room.mode === 'chase', placeName = (r) => isBattle(r.mode) ? arenaOf(r.map).n : r.mode === 'chase' ? 'Night City' : mapName(r.map), modeName = (m) => MODE[m] || 'VERSUS';
+  const MODE = { versus: 'VERSUS', team: 'TEAM', battle: 'BATTLE', teambattle: 'TEAM BATTLE', gunrace: 'GUN RACE', cashrun: 'CASH RUN', chase: 'POLICE CHASE' }, PICT = { gunrace: 'Gun Race', chase: 'Police Chase' }, isCash = () => !!M.room && M.room.mode === 'cashrun', isGun = () => !!M.room && M.room.mode === 'gunrace', isChase = () => !!M.room && M.room.mode === 'chase', placeName = (r) => isBattle(r.mode) ? arenaOf(r.map).n : r.mode === 'chase' ? 'Night City' : mapName(r.map), modeName = (m) => MODE[m] || 'VERSUS';
 
   // ---------------------------------------------------------------- connection
   // The server may ask us to move to a new connection (hosts limit how long one lives), and phones drop
@@ -151,7 +151,7 @@
         else if (M.screen !== 'race' && M.screen !== 'result') M.screen = 'lobby';
         if (isChase() && window.duo && !run) duo.warm();
         if (M.quick && window.QUICK) QUICK.room(m.room); draw(); break;
-      case 'start': begin(m); break;
+      case 'start': COVER.drop(); COVER.start(isBattle(m.room.mode) ? 'Stadium Battle' : PICT[m.room.mode] || 'Find a Match', () => begin(m), { live: true, sub: modeName(m.room.mode) }); break;
       case 's': onState(m); break;
       case 'e': if (m.d && m.d.k === 'look') { gotLook(m.id, m.d); break; } if (m.d && m.d.k === 'hit') { if (M.active && window.CRASH) CRASH.heard(m.id, m.d); break; } if (m.d && isGun()) { if (M.active && window.gunRace) gunRace.heard(m.id, m.d); break; } if (m.d && isCash()) { if (M.active) cashRun.heard(m.id, m.d); break; } if (m.d && isChase()) { if (M.active) duo.heard(m.id, m.d); break; } if (window.arena && window.arena.onNet) window.arena.onNet(m.d); break;
       case 'fin': if (isChase()) { if (m.id !== M.runner) break; duo.over(+m.score > 0); } M.fins.set(m.id, { time: m.time, place: m.place, score: +m.score || 0 }); if (window.MYTHIC && !M.battle && !isChase() && M.fins.size === 1) { const n = M.net.get(m.id); if (n) MYTHIC.win(n.b.g); } if (!(M.battle && M.room && M.room.mode === 'teambattle')) checkOutcome(); break;

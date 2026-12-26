@@ -41,7 +41,7 @@
   /** The rivals, when nobody is there: the same strength the search was for. */
   function rivals() {
     const m = modes[any(modes.length)]; close(); if (m === 'gunrace') return gunRace.pick(); if (m === 'battle') return arenaIntro();
-    setMode(false); mb.textContent = 'Mode: Circuit Race'; const i = Math.random() * MAPS.length | 0; if (i !== MODES.mapNow()) loadMap(i); setTimeout(() => startRace(), 30);
+    setMode(false); mb.textContent = 'Mode: Circuit Race'; const i = Math.random() * MAPS.length | 0; COVER.start('Circuit Race', () => { if (i !== MODES.mapNow()) loadMap(i); startRace(); });
   }
   function say() {
     if (!line || !line.isConnected) return; const r = M.room, left = r && r.quick && r.quick.go ? Math.max(0, Math.ceil((r.quick.go - M.offset - Date.now()) / 1000)) : 0;
