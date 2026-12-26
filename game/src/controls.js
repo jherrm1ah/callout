@@ -162,7 +162,7 @@
       if (k === 'mini') { const n = document.querySelector('#rfh .pl'); if (n) n.style.translate = `${(dx * w).toFixed(1)}px ${(dy * h + 66 * (s - 1)).toFixed(1)}px`; }      // the name of the place hangs under the round map
     }
   }
-  addEventListener('resize', () => setTimeout(arrange, 0)); let wasIn = false, wasFoot = false; setInterval(() => { const f = onFoot(); if (f !== wasFoot) { wasFoot = f; if (!f || touch) K.drift = false; layout(); } if (locked() && (!f || menuUp())) document.exitPointerLock(); if (inside !== wasIn) { wasIn = inside; arrange(); } second(); if (arranging && dress) dress(); }, 250);      // the helmet view keeps the map in its own corner
+  addEventListener('resize', () => setTimeout(arrange, 0)); let wasIn = false, wasFoot = false; setInterval(() => { const f = onFoot(); if (f !== wasFoot) { wasFoot = f; if (!f || touch) K.drift = false; if (touch) for (const k of ['up', 'down', 'left', 'right', 'nitro']) K[k] = false; layout(); } if (locked() && (!f || menuUp())) document.exitPointerLock(); if (inside !== wasIn) { wasIn = inside; arrange(); } second(); if (arranging && dress) dress(); }, 250);      // the helmet view keeps the map in its own corner
   const seen = (k) => { if (k === 'fire' || k === 'skill') { const c = document.body.classList; if (c.contains('rift-on')) return document.querySelector(k === 'fire' ? '#rfh .fi' : '#rfh .sk'); if (k === 'fire' && c.contains('gun-race') && $('grFire')) return $('grFire'); } return thing(k); };        // each kind of match shows its own fire button; they stand in one place
   let stopArranging = null, dress = null;
   const at = (x, y) => $('stage').classList.contains('rot') ? [y, innerWidth - x] : [x, y];              // page to stage

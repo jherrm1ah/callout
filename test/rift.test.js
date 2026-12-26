@@ -123,3 +123,6 @@ test('lifts: drive on, go up, drive onto the roof; it comes back down, and one m
     Object.assign(c, { state: 'live', x: q.x - q.s * 12, z: q.z - q.c * 12, y: q.base, h: q.ry, vy: 0, air: false }); go(4, 7, () => (c.x - q.x) * q.s + (c.z - q.z) * q.c > -.5); go(9, 0, () => q.up === 1 && !q.go); assert.ok(Math.abs(c.y - q.top) < .1, `up there: ${c.y - q.top}`); go(2, 7); assert.ok(Math.abs(c.y - q.top) < 1 && !c.air, 'on the roof'); go(11, 0); assert.strictEqual(q.up, 0, 'back down'); assert.strictEqual(q0.y, q0.base); assert.strictEqual(other.w.lifts[i].up, 0);
   });
 });
+test('nobody sees the island half built, and there is only one of it', () => {
+  const f = require.resolve('../shared/riftworld'), was = require.cache[f]; delete require.cache[f]; const N = require(f); require.cache[f] = was; const a = N.make(), b = N.make(); let q; while (!(q = a.next()).done) { assert.strictEqual(N.ready, false); assert.strictEqual(N.world, null); } assert.strictEqual(N.world, q.value); assert.ok(q.value.crates.length > 100 && q.value.gates.length === 6 && q.value.lifts.length === 7); let r; while (!(r = b.next()).done); assert.strictEqual(r.value, q.value);
+});

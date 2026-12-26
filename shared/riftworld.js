@@ -120,9 +120,9 @@
     for (const d of T) if (d.y0 == null) { const c = [(d.x0 + d.x1) / 2, (d.z0 + d.z1) / 2]; const R = roads.find((r) => r.id === (d.id === 'coast bridge' ? 'main' : d.id === 'north bridge' ? 'north' : d.id === 'mill bridge' ? 'ring' : 'gap')), yAt = (x, z) => { let b = 1e9, y = 0; for (const q of R.p) { const e = Math.hypot(q.x - x, q.z - z); if (e < b) { b = e; y = q.y; } } return y; }; d.y0 = d.ax === 'x' ? yAt(d.x0, c[1]) : yAt(c[0], d.z0); d.y1 = d.ax === 'x' ? yAt(d.x1, c[1]) : yAt(c[0], d.z1); }
     for (const r of roads) for (const q of r.p) for (const d of T) if (d.k === 'bridge' && inDeck(d, q.x, q.z)) { q.y = deckY(d, q.x, q.z); q.on = true; }
     for (const r of roads) for (const q of r.p) if (!q.on && !q.in) q.y = height(q.x, q.z);       // from here on a road lies exactly on the ground
-    W = { off, HALF, CELL, NV, Y, wet, roads, decks: T, hole, height, roadAt, places: PLACES, river, solids: [], props: {}, buildings: [], crates: [], stations: [], recalls: [], ramps: [], sheds: [], vaults: [], lifts: [], gates: [], routes: [] };
-    const hs = {}; for (const id of ['main', 'north', 'ring']) hs[id] = roads.find((r) => r.id === id).p; W.routes = [hs.main, hs.main.slice().reverse(), hs.north, hs.north.slice().reverse()];
-    yield .72; yield* fill(W); yield .92; nav(W); yield 1; return W;
+    const Q = { off, HALF, CELL, NV, Y, wet, roads, decks: T, hole, height, roadAt, places: PLACES, river, solids: [], props: {}, buildings: [], crates: [], stations: [], recalls: [], ramps: [], sheds: [], vaults: [], lifts: [], gates: [], routes: [] };
+    const hs = {}; for (const id of ['main', 'north', 'ring']) hs[id] = roads.find((r) => r.id === id).p; Q.routes = [hs.main, hs.main.slice().reverse(), hs.north, hs.north.slice().reverse()];
+    yield .72; yield* fill(Q); yield .92; nav(Q); yield 1; return W = W || Q;           // nobody gets to see it before it is finished, and there is only ever one
   }
   function build() { const g = make(); let r = g.next(); while (!r.done) r = g.next(); return r.value; }
 

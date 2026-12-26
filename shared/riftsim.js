@@ -301,15 +301,17 @@
         q.y = q.base + (q.top - q.base) * q.up;
       }
     }
-    const gone1 = (g) => Z.i >= 0 && hyp(g.x - Z.x, g.z - Z.z) > Z.r;
+    const gone1 = (g, more = 0) => Z.i >= 0 && hyp(g.x - Z.x, g.z - Z.z) > Z.r + more;
     /** 'ready', 'open' (somebody just went through), 'rest', or 'shut' for good: one of the two ends is outside the zone. */
     const rift = (i) => { const g = w.gates[i], r = rifts[i >> 1]; return gone1(g) || gone1(w.gates[g.to]) ? 'shut' : r.open > 0 ? 'open' : r.cool > 0 ? 'rest' : 'ready'; };
     /** The gate a step from a to b goes through, or -1. */
     const through = (ax, az, bx, bz, y) => { for (const g of w.gates) { const x = ax - g.x, z = az - g.z; if (x > 60 || x < -60 || z > 60 || z < -60) continue; const p = x * g.s + z * g.c, q = (bx - g.x) * g.s + (bz - g.z) * g.c; if (p * q > 0 || p === q) continue; const k = p / (p - q), o = (x + (bx - ax) * k) * g.c - (z + (bz - az) * k) * g.s; if (Math.abs(o) < GATE.half && y > g.y - 2 && y < g.y + 9) return g.i; } return -1; };
     /** Somebody drives or runs through gate i: out of the other one, as fast as they went in. */
     function gate(id, i) {
-      const c = by.get(id), g = w.gates[i]; if (!c || !g || c.state !== 'live' || S.over) return false; const r = rifts[i >> 1], s = rift(i); if (s === 'shut' || s === 'rest' && !(c.far && r.cool > GATE.rest - 1.5)) return false; if (hyp(c.x - g.x, c.z - g.z) > (c.far ? 70 : 25)) return false;
-      const o = w.gates[g.to], way = c.v < 0 ? c.h + Math.PI : c.h, a = ang(way - g.ry), rel = Math.abs(a) > Math.PI / 2 ? ang(a - Math.PI) : a, side = clamp((c.x - g.x) * g.c - (c.z - g.z) * g.s, -3, 3), x0 = c.x, z0 = c.z; if (s === 'ready') r.open = GATE.open;
+      const c = by.get(id), g = w.gates[i]; if (!c || !g || c.state !== 'live' || S.over) return false; const r = rifts[i >> 1], late = c.far ? 1.5 : 0;
+      // Another phone's clock is a moment off, and its driver is already through: what was open or ready a second and a half around now counts.
+      let s = rift(i); if (late && s === 'shut' && !gone1(g, 45) && !gone1(w.gates[g.to], 45)) s = r.open > 0 ? 'open' : r.cool > 0 ? 'rest' : 'ready'; if (late && s === 'rest') s = r.cool < late ? 'ready' : r.cool > GATE.rest - late ? 'open' : s; if (s === 'shut' || s === 'rest') return false; if (hyp(c.x - g.x, c.z - g.z) > (c.far ? 70 : 25)) return false;
+      const o = w.gates[g.to], way = c.v < 0 ? c.h + Math.PI : c.h, a = ang(way - g.ry), rel = Math.abs(a) > Math.PI / 2 ? ang(a - Math.PI) : a, side = clamp((c.x - g.x) * g.c - (c.z - g.z) * g.s, -3, 3), x0 = c.x, z0 = c.z; if (s === 'ready') { r.open = GATE.open; r.cool = 0; }
       c.h = ang(o.ry + clamp(rel, -.6, .6)); c.v = Math.abs(c.v); c.x = o.x + o.s * 3 + o.c * side; c.z = o.z + o.c * 3 - o.s * side; c.y = w.height(c.x, c.z) + .05; c.vy = 0; c.air = false; c.aim = null; c.moved = S.t; c.safe = S.t + GATE.safe; c.deck = null; if (c.ai) { c.ai.path = null; c.ai.goal = ''; c.ai.px = c.x; c.ai.pz = c.z; }
       say('gate', { id, a: i, b: g.to }); return true;
     }
