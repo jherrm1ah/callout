@@ -60,7 +60,7 @@ body.res-on #stage>:not(.gl):not(#rs):not(#coCard):not(.keep){visibility:hidden}
     });
     const cr = el('div', 'cr', box), c = el('b', '', cr, '+0'), say = el('span', '', cr, 'coins' + (window.LEVEL && LEVEL.last && Date.now() - LEVEL.last.t < 9000 ? `  ·  +${LEVEL.last.got} XP` : '')); count2(c, window.lastWon || 0, 900); rs.pay = { c, say, D };
     const bt = el('div', 'bt', box); bt.style.cssText = `flex-wrap:wrap;width:max-content;max-width:${stage.clientWidth - 52}px`;
-    if (!D) { const a = el('button', 'go', bt, 'Race again'); a.onclick = () => { shut(); document.getElementById('go').click(); }; }
+    if (!D) { const a = el('button', 'go', bt, 'Race again'); a.onclick = () => { shut(); if (X && X.again) return X.again(); document.getElementById('go').click(); }; }
     if (window.CAREER) for (const [t, f] of CAREER.after(() => { shut(); home(); })) el('button', 'go2', bt, t).onclick = f;
     if (X && X.buttons) for (const [t, f] of X.buttons) el('button', '', bt, t).onclick = f;
     if (window.REPLAY && REPLAY.ready) el('button', '', bt, 'Replay').onclick = () => REPLAY.play();
@@ -117,7 +117,7 @@ body.res-on #stage>:not(.gl):not(#rs):not(#coCard):not(.keep){visibility:hidden}
   // ---- every frame, just before drawing -----------------------------------------------------
   function frame(dt) {
     if (!garage && !battle()) watchLaps();
-    if (done && !was && !garage && !battle() && !online()) { $m.style.display = 'none'; results(); }
+    if (done && !was && !garage && !battle() && (!online() || window.GUNGRID && GUNGRID.playing)) { $m.style.display = 'none'; results(); }
     was = done;
     if (on) {
       if (garage || run || !done) shut();

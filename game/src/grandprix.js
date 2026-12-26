@@ -26,9 +26,11 @@
   const ORDER = [5, 0, 6, 7, 1, 8, 9, 2, 10, 11, 3, 12, 13, 4, 14], TOPS = ORDER.map((_, i) => 48 + i * .7);
   const PAY = [950, 820, 720, 640, 570, 510, 460, 420, 380, 350, 320, 290, 260, 240, 220, 200];
   let made = [], tagE = [], lining = false;
-  function make([n, id, hex]) {
+  function make(q) { const [b, e] = body(q); made.push(b); tagE.push(e); }
+  /** One more car with its name tag, off the scene. */
+  function body([n, id, hex]) {
     const b = { g: new X.Group(), ws: [], top: 45, p: 0, v: 0, off: 0, car: id, extra: true }, e = document.createElement('div'); b.g.rotation.order = 'YXZ';
-    LOOKS.dress(b, id, LOOKS.clean({ car: id, Paint: LOOKS.CUSTOM, hex, plate: n })); made.push(b); e.className = 'tag'; e.textContent = n; e.style.display = 'none'; tagE.push(e);
+    LOOKS.dress(b, id, LOOKS.clean({ car: id, Paint: LOOKS.CUSTOM, hex, plate: n })); e.className = 'tag'; e.textContent = n; e.style.display = 'none'; return [b, e];
   }
   const DEF = {
     id: 'grand', name: 'Grand Prix', laps: LAPS2, map: TRACK, bots: ORDER, tops: TOPS,
@@ -53,5 +55,5 @@
     field((k) => { if (!still()) return lining = false; MODES.toast(`Lining up 16 cars  ${Math.round(k * 100)}%`); }, () => { lining = false; if (still()) MODES.start(DEF); });
   }
   MODES.extra.push(() => ['Grand Prix', 'Start at the back of a full grid on a longer, wider Mesa Speedway.', `${CARS} CARS  |  ${LAPS2} LAPS`, start]);
-  window.GRANDPRIX = { start, DEF, TRACK, field, get cars() { return made; }, names: EXTRA.map((e) => e[0]) };
+  window.GRANDPRIX = { start, DEF, TRACK, field, body, get cars() { return made; }, get tags() { return tagE; }, EXTRA, names: EXTRA.map((e) => e[0]) };
 })();

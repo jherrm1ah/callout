@@ -19,10 +19,13 @@
 //                                waiting, because the search gets wider the longer it takes. go {} when the countdown has run out
 //                                Riftfall ('riftfall' alone, 'riftsquad' in squads of four) is looked for by itself: up to 100 in one lobby, which leaves after 30 to 60 seconds
 //                                with whoever is there (shared/fair.js RIFT). The game fills the other places with AI rivals.
+//                                Gun Race 20 ('gungrid') too: up to 20 on one grid, off after 20 to 30 seconds (shared/fair.js GRID). Its host's phone drives the rivals in the other places.
+//                                There s carries lists of plain numbers (d the player's car, ai the rivals), and everybody gets them together ten times a second:
+//                                S {l: [[id, d]], ai}. An e with d.to goes to that player only, or to the host when it is a rival ('b3').
 //   r {d}                        Riftfall: from the player whose phone leads the match to everybody, from anybody else to that player only
 //   q {d}                        Riftfall: to one's own squad (a mark on the map, a bit of voice)
-//   pass {}                      Riftfall: the leader puts the game away, somebody else has to lead
-//   quiet {}                     Riftfall: nothing heard from the leader; if that is so, the one who asks leads from now on
+//   pass {}                      Riftfall and Gun Race 20: the leader puts the game away, somebody else has to lead
+//   quiet {}                     Riftfall and Gun Race 20: nothing heard from the leader; if that is so, the one who asks leads from now on
 //   create {party: 1, v}         Riftfall: a squad of up to four that only its secret code opens (an invite link). kick {id}: its host sends somebody away, who cannot come
 //                                back. start {}: its host takes the squad into the public lobby; from then on the code is worth nothing. go {now: 1}: its host does not want to
 //                                wait for more players. A squad keeps its own four places: nobody else is ever put into them. Whoever was sent away hears kicked {}.
@@ -45,7 +48,7 @@ const FAIR = require('../shared/fair'), AV = require('../shared/avatars');
 
 const CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I/L
 const MODES = ['versus', 'team', 'battle', 'teambattle', 'gunrace', 'cashrun', 'chase'];
-const RIFTS = ['riftfall', 'riftsquad'], isRift = (r) => RIFTS.includes(r.mode), HUSH = 2500;      // HUSH: a leader who says nothing for this long can be replaced
+const RIFTS = ['riftfall', 'riftsquad'], isRift = (r) => RIFTS.includes(r.mode), HUSH = 2500, BIG = 'gungrid', isBig = (r) => r.mode === BIG, LOBBY = [...RIFTS, BIG];      // HUSH: a leader who says nothing for this long can be replaced
 const ROOM_TTL = 2 * 3600;
 const QUICK = ['versus', 'gunrace', 'battle'];             // what strangers can play
 const SEEN = 10000;                                       // nobody has asked for this long: they stopped looking
@@ -57,7 +60,7 @@ function cleanName(s) {
 const cleanCar = (s) => String(s || 'concept').replace(/[^\w-]/g, '').slice(0, 24) || 'concept';
 const cleanRep = (n) => Number.isFinite(n) ? Math.max(40, Math.min(100, Math.round(n))) : undefined;   // shown to friends only, never trusted
 const cleanScore = (n) => Math.max(0, Math.min(100000, Math.round(Number(n)) || 0));
-const cleanMode = (m, quick) => MODES.includes(m) || quick && RIFTS.includes(m) ? m : 'versus';
+const cleanMode = (m, quick) => MODES.includes(m) || quick && LOBBY.includes(m) ? m : 'versus';
 const cleanMap = (m) => Math.max(0, Math.min(20, m | 0));
 const cleanV = (v) => Math.max(1, Math.min(999, v | 0));                       // games from before there was a number are version 1
 const sameRoads = (r, v) => { if ((r.v || 1) !== cleanV(v)) throw err(409, (r.v || 1) > cleanV(v) ? 'The tracks are new since your version. Update the game to join this match.' : 'This match runs on an older version of the game. Your friend has to update first.'); };
@@ -66,15 +69,17 @@ const cleanCode = (c) => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '')
 const netOf = (ip) => { const s = String(ip || '').toLowerCase().replace(/^::ffff:(?=\d+\.)/, ''); if (!s.includes(':')) return s; const [a, b] = s.split('::'), h = a ? a.split(':') : [], t = b ? b.split(':') : []; if (b !== undefined) while (h.length + t.length < 8) h.push('0'); return h.concat(t).slice(0, 4).map((x) => x.replace(/^0+(?=.)/, '')).join(':'); };
 const nearKey = (ip) => 'near:' + crypto.createHash('sha256').update(netOf(ip)).digest('hex').slice(0, 24);
 const err = (status, msg) => Object.assign(new Error(msg), { status });
+const home = (r, p) => r.race && r.race.times[p.id] != null ? 1 : 0;
+const numbers = (a, most) => Array.isArray(a) && a.length <= most && a.every((n) => Number.isFinite(n));
 const racing = (room) => !!(room.race && !room.race.over);
 
 /** Room records. Every change is one atomic update, so any instance can make it. Each raises room.ver. */
 class Rooms {
-  constructor({ store = new MemoryStore(), maxPlayers = 4, startDelayMs = 4000, cityMs = 3500, raceGraceMs = 15000, lobbyGraceMs = 90000, partyGraceMs = 600000, fillMs = 10000, moreMs = 5000, now = () => Date.now(), roll = Math.random } = {}) {
-    Object.assign(this, { store, maxPlayers, startDelayMs, cityMs, raceGraceMs, lobbyGraceMs, partyGraceMs, fillMs, moreMs, now, roll });
+  constructor({ store = new MemoryStore(), maxPlayers = 4, startDelayMs = 4000, cityMs = 3500, raceGraceMs = 15000, lobbyGraceMs = 90000, partyGraceMs = 600000, gridMs = 7000, fillMs = 10000, moreMs = 5000, now = () => Date.now(), roll = Math.random } = {}) {
+    Object.assign(this, { store, maxPlayers, startDelayMs, cityMs, raceGraceMs, lobbyGraceMs, partyGraceMs, gridMs, fillMs, moreMs, now, roll });
   }
   /** r.party: 1 while a squad waits for its friends, then the ids of the ones who set out together. */
-  cap(r) { return r.party === 1 ? 4 : isRift(r) ? FAIR.RIFT.max - (r.party ? 4 - r.party.filter((id) => r.players.some((x) => x.id === id)).length : 0) : this.maxPlayers; }
+  cap(r) { return isBig(r) ? FAIR.GRID.max : r.party === 1 ? 4 : isRift(r) ? FAIR.RIFT.max - (r.party ? 4 - r.party.filter((id) => r.players.some((x) => x.id === id)).length : 0) : this.maxPlayers; }
   code(n = 6) { let c = ''; for (const x of crypto.randomBytes(n)) c += CHARS[x % CHARS.length]; return c; }
   key(code) { return 'match:' + code; }
   get(code) { return this.store.get(this.key(code)); }
@@ -94,7 +99,7 @@ class Rooms {
       const code = this.code(party && !quick ? 10 : 6); let taken = false;
       const room = await this.store.upsert(this.key(code), ROOM_TTL, (r) => {
         taken = !!r; if (r) return r;
-        return { code, ver: 1, v: cleanV(v), mode: party && !quick ? 'riftsquad' : cleanMode(mode, quick), party: party && !quick ? 1 : undefined, map: cleanMap(map), players: [this.seat(p)], host: p.id, race: null, round: 0, quick: quick ? { since: this.now(), at: p.fair.at, go: quick && RIFTS.includes(mode) ? this.leaves(1, this.now()) : 0, modes: p.fair.modes, race: cleanMap(quick.map), arena: cleanMap(quick.arena) } : undefined };
+        return { code, ver: 1, v: cleanV(v), mode: party && !quick ? 'riftsquad' : cleanMode(mode, quick), party: party && !quick ? 1 : undefined, map: cleanMap(map), players: [this.seat(p)], host: p.id, race: null, round: 0, quick: quick ? { since: this.now(), at: p.fair.at, go: quick && LOBBY.includes(mode) ? (mode === BIG ? FAIR.lines : FAIR.leaves)(1, this.now(), this.now()) : 0, modes: p.fair.modes, race: cleanMap(quick.map), arena: cleanMap(quick.arena) } : undefined };
       });
       if (!taken) return room;
     }
@@ -148,7 +153,8 @@ class Rooms {
     });
   }
   /** Somebody else leads the match: the first one who is still there. */
-  lead(r, id) { const x = id ? r.players.find((q) => q.id === id) : r.players.find((q) => !q.off && q.id !== r.host); if (x) r.host = x.id; return !!x; }
+  /** (In Gun Race 20 somebody still on the road, if there is one: a phone that shows its result no longer drives the rivals.) */
+  lead(r, id) { const x = id ? r.players.find((q) => q.id === id) : r.players.filter((q) => !q.off && q.id !== r.host).sort((a, b) => home(r, a) - home(r, b))[0]; if (x) r.host = x.id; return !!x; }
   /** Riftfall: `id` takes the lead (or, with no id, the leader gives it away). Only while `from` is still the leader. */
   handOver(code, from, id) { return this.change(code, (r, out) => { if (r.race && r.race.seats && r.host === from && from !== id && this.lead(r, id)) out.ok = true; }); }
   edit(code, p, m) {
@@ -217,7 +223,7 @@ class Rooms {
   /** A public match counts down once two are in it, waits a little more for each one who still comes, and stops when all but one have left. */
   leaves(n, since, last) { return FAIR.leaves(n, since, last || since); }
   fill(r) {
-    const q = r.quick; if (!q || r.round || q.fast) return; if (isRift(r)) { q.go = this.leaves(r.players.length, q.since, q.last); return; } if (r.players.length === 1) q.modes = r.players[0].md || [r.mode]; const n = r.players.length, now = this.now(); q.at = r.players.reduce((a, x) => a + (x.at || 1), 0) / n;
+    const q = r.quick; if (!q || r.round || q.fast) return; if (isBig(r)) { q.go = FAIR.lines(r.players.length, q.since, q.last || q.since); return; } if (isRift(r)) { q.go = this.leaves(r.players.length, q.since, q.last); return; } if (r.players.length === 1) q.modes = r.players[0].md || [r.mode]; const n = r.players.length, now = this.now(); q.at = r.players.reduce((a, x) => a + (x.at || 1), 0) / n;
     if (n < 2) q.go = 0; else if (n >= this.maxPlayers) q.go = Math.min(q.go || Infinity, now + this.moreMs); else q.go = Math.max(q.go, now + (q.go ? this.moreMs : this.fillMs));
   }
   /** Somebody new wants to play one of `want`: false when that is not what this match can be. The first one to join decides it, by lot among what both like. */
@@ -237,8 +243,8 @@ class Rooms {
   async find(p, m, room) {
     const now = this.now(), want = p.fair.modes; if (room && (!room.quick || room.round)) return null;
     if (room && room.players.length > 1 && (room.players.find((x) => !x.off) || p).id !== p.id) return null;      // one of them keeps the match on the list for all
-    const L = await this.waiting(m.v, room); if (room && room.players.length > 1) return null; const rift = RIFTS.includes(want[0]);
-    const near = L.filter((e) => e.n < (rift ? FAIR.RIFT.max : this.maxPlayers) && e.md.some((x) => want.includes(x)) && !(room && e.code === room.code) && (!room || e.n > 1 || e.since < room.quick.since || (e.since === room.quick.since && e.code < room.code)) && (rift || Math.abs(e.at - p.fair.at) <= FAIR.reach((now - e.since) / 1000)))
+    const L = await this.waiting(m.v, room); if (room && room.players.length > 1) return null; const rift = LOBBY.includes(want[0]), most = want[0] === BIG ? FAIR.GRID.max : rift ? FAIR.RIFT.max : this.maxPlayers;
+    const near = L.filter((e) => e.n < most && e.md.some((x) => want.includes(x)) && !(room && e.code === room.code) && (!room || e.n > 1 || e.since < room.quick.since || (e.since === room.quick.since && e.code < room.code)) && (rift || Math.abs(e.at - p.fair.at) <= FAIR.reach((now - e.since) / 1000)))
       .sort((a, b) => rift ? b.n - a.n || a.since - b.since : Math.abs(a.at - p.fair.at) - Math.abs(b.at - p.fair.at)), gone = [];
     for (const e of near.slice(0, 5)) try { const got = await this.join(p, e.code, m.v, true); await this.waiting(m.v, got, room ? [room.code] : []); return got; } catch (x) { if (!x.status) throw x; gone.push(e.code); }
     if (room) { if (gone.length) await this.waiting(m.v, room, gone); return null; }
@@ -248,9 +254,9 @@ class Rooms {
   go(code) {
     return this.change(code, (r, out) => {
       const q = r.quick; if (!q || r.round || !q.go || this.now() < q.go - 400) return; const here = r.players.filter((x) => !x.off);
-      if (here.length < 2 && !(here.length && isRift(r))) { if (here.length) { out.left = r.players.filter((x) => x.off).map((x) => x.id); r.players = here; r.host = here[0].id; this.fill(r); out.ok = true; } return; }
-      r.players = here; if (!here.some((x) => x.id === r.host)) r.host = here[0].id; r.round = 1; r.race = { at: this.now() + this.startDelayMs, times: {}, over: false }; out.on = true;
-      if (isRift(r)) Object.assign(r.race, { seats: this.places(r).map((x) => x && x.id), cars: this.places(r).map((x) => !x ? null : x.av ? [x.name, x.car, x.av] : [x.name, x.car]), seed: Math.floor(this.roll() * 1e9), way: this.roll() });      // everybody builds the same match from these
+      if (here.length < 2 && !(here.length && (isRift(r) || isBig(r)))) { if (here.length) { out.left = r.players.filter((x) => x.off).map((x) => x.id); r.players = here; r.host = here[0].id; this.fill(r); out.ok = true; } return; }
+      r.players = here; if (!here.some((x) => x.id === r.host)) r.host = here[0].id; r.round = 1; r.race = { at: this.now() + this.startDelayMs + (isBig(r) ? this.gridMs : 0), times: {}, over: false }; out.on = true;
+      if (isRift(r) || isBig(r)) Object.assign(r.race, { seats: this.places(r).map((x) => x && x.id), cars: this.places(r).map((x) => !x ? null : x.av ? [x.name, x.car, x.av] : [x.name, x.car]), seed: Math.floor(this.roll() * 1e9), way: this.roll() });      // everybody builds the same match from these
     });
   }
   /** Who runs in the next chase: the one whose turn it is, or the host. */
@@ -281,6 +287,7 @@ class Rooms {
   }
 }
 
+const FLOCK = 100;            // ms between the positions of a full grid
 const BUNDLE = 45;            // ms that messages to another instance wait for each other
 const BEAT = 5000;            // how often an instance looks after the rooms it has players in
 const SILENT = 20000;         // no word from another instance's player for this long: their instance is gone
@@ -337,6 +344,12 @@ function attachMatches(server, { store = new MemoryStore(), log = console, metri
     deliver(h, b);
     if (!others || only && !room && only.every((id) => h.conns.has(id) && h.room && h.room.players.some((x) => x.id === id && x.inst === inst))) return;      // everybody it is for is here
     if (soon) return bundle(h, { ms, only }); ship(h); return quietly(store.publish('match:' + h.code, b));
+  }
+  /** A full grid: twenty phones each telling nineteen others would be thousands of messages a second, so the cars of this instance go out together. */
+  function flock(h, p, m) {
+    const host = h.room.host === p.id; if (!numbers(m.d, 10)) return; if (!h.cars) h.cars = new Map(); h.cars.set(p.id, m.d);
+    if (host && Array.isArray(m.ai) && m.ai.length <= FAIR.GRID.max && m.ai.every((a) => numbers(a, 10))) h.ai = m.ai;
+    if (!h.carsT) h.carsT = setTimeout(() => { h.carsT = null; const l = [...h.cars], ai = h.ai; h.cars.clear(); h.ai = null; if (hubs.get(h.code) === h && h.room) tell(h, [{ t: 'S', l, ai: ai || undefined }], { said: ai ? h.room.host : undefined }); }, FLOCK);
   }
   const roomMsg = (room) => ({ t: 'room', room: rooms.view(room) });
   /** Announce a change: who left, the new room, and the result if the change ended the race. */
@@ -422,7 +435,7 @@ function attachMatches(server, { store = new MemoryStore(), log = console, metri
         case 'find': {
           if (await store.incr('rl:find:' + ip, 60) > maxFindPerMin) throw err(429, 'Too many searches from your network. Wait a minute.');
           const q = h && h.room && h.room.quick ? h.room : null, now = q && !q.round ? q : null; if (q && racing(q)) break;      // sent just before the race began
-          if (!now || !p.fair) { const rift = Array.isArray(m.modes) && RIFTS.find((x) => m.modes[0] === x), modes = rift ? [rift] : QUICK.filter((x) => Array.isArray(m.modes) && m.modes.includes(x)); if (!modes.length) modes.push('versus'); const r = FAIR.rate(m.me, !modes.includes('versus')); p.fair = Object.assign(FAIR.seek(r, rooms.roll()), { lvl: r.lvl, modes }); if (h && !now) await exit(); }
+          if (!now || !p.fair) { const rift = Array.isArray(m.modes) && LOBBY.find((x) => m.modes[0] === x), modes = rift ? [rift] : QUICK.filter((x) => Array.isArray(m.modes) && m.modes.includes(x)); if (!modes.length) modes.push('versus'); const r = FAIR.rate(m.me, !modes.includes('versus')); p.fair = Object.assign(FAIR.seek(r, rooms.roll()), { lvl: r.lvl, modes }); if (h && !now) await exit(); }
           const room = await rooms.find(p, m, now); if (!room) break;
           const n = await hubFor(room.code); await exit(); enter(n); const seen = await rooms.get(room.code) || room;      // somebody may have joined before we listened
           metrics && metrics.inc(room.players.length > 1 ? 'match_quick_met' : 'match_quick_waiting', { mode: room.mode });
@@ -484,6 +497,8 @@ function attachMatches(server, { store = new MemoryStore(), log = console, metri
       // The fast path never waits on the store: positions and events go straight out.
       const h = mine() ? p.hub : null, r = h && h.room;
       if (m.t === 'ping') return send({ t: 'pong', c: m.c, s: now });
+      if (m.t === 's' && r && isBig(r)) { if (r.race) flock(h, p, m); return; }
+      if (m.t === 'e' && r && isBig(r) && m.d && m.d.to != null) { if (r.race) tell(h, [{ t: 'e', id: p.id, d: m.d }], { only: [/^b\d+$/.test(m.d.to) ? r.host : String(m.d.to)], soon: true }); return; }
       if (m.t === 's') { if (r && r.race) tell(h, [{ t: 's', id: p.id, d: m.d, ai: r.host === p.id ? m.ai : undefined }], { except: p.id }); return; }
       if (m.t === 'e') { if (r && racing(r) && m.d && typeof m.d === 'object') tell(h, [{ t: 'e', id: p.id, d: m.d }], { except: p.id }); return; }
       if (m.t === 'r' || m.t === 'q') {                                // Riftfall

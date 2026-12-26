@@ -9,6 +9,7 @@ const FLASH = () => { for (const f of gunRace.state.F) { if (!f.rig.shown) { f.r
 const SCENES = {
   riftfall: { car: 'razor', rift: true },
   gun: { car: 'grudge', rivals: ['fiend', 'brute', 'razor', 'mantis', 'vanta'], run: go(() => gunRace.brawl()), map: 6, p: 44, cars: [['me', 0, 1.2, 0], [0, 11, -1.6, .22], [1, 19, 2.4, -.1], [2, 30, -2, 0]], after: FLASH, cam: [-3.2, 2.7, -7.2], at: [1.2, 1.1, 8], fov: 42 },
+  gungrid: { car: 'fiend', run: async (p) => { await p.evaluate(() => GUNGRID.field(() => {})); await p.evaluate(() => { GUNGRID.start(null, null, 0); window.__p = L0 + GUNGRID.SPOTS[1].p - 9 / (len / N); }); await p.waitForTimeout(3000); }, wait: 1500, cars: [['me', 0, 9.5, 0], [0, -7, 5.6, 0], [4, -9, 1.6, .05], [1, -15, 8.6, 0], [2, -17, 4, 0], [3, -20, -1.2, 0], [5, -26, 7, 0], [6, -29, 2, 0], [7, -34, -3, 0], [8, -38, 5.4, 0]], after: FLASH, cam: [-0.6, 2.1, 10.5], at: [2.6, 1.3, -8], fov: 36 },
   stadium: { car: 'auron', arena: true },
   police: { light: 1.5, car: 'razor', run: async (p) => { await p.evaluate(() => police.start()); await p.waitForFunction(() => police.state, null, { timeout: 60000 }); }, wait: 1500, p: 60, cops: 3, cars: [['me', 0, 1, .05], ['c0', -8, -2.4, 0], ['c1', -11, 3.4, -.04], ['c2', -17, .4, 0]], cam: [2.7, 1.2, 8.4], at: [-1.2, 1.1, -5], fov: 38 },
   highway: { car: 'mantis', run: go(() => highway.start()), wait: 2500, traffic: [[9, 0], [15, 1], [26, 0], [22, 2], [38, 1], [50, 2], [56, 0]], cars: [['me', 0, .4, .07]], cam: [-3.4, 2.3, -7.8], at: [1.3, .9, 8], fov: 42 },
@@ -43,7 +44,7 @@ module.exports = async ({ br, pg, out, arg }) => {
       Object.assign(q, { cam: [5.2, 2, 10.5], at: [-2, 1.2, -4], fov: 40 });
     }
     await p.evaluate((q) => {
-      const { cars, cam: C, at, fov } = q; let p0 = q.p; if (q.traffic) prog += 60; if (q.traffic || q.here) p0 = L0 + prog; if (q.cops) window.__after = () => highway.kit.show([], prog); if (q.night) { tm = 2; setTime(); }
+      const { cars, cam: C, at, fov } = q; let p0 = q.p != null ? q.p : window.__p; if (q.traffic) prog += 60; if (q.traffic || q.here) p0 = L0 + prog; if (q.cops) window.__after = () => highway.kit.show([], prog); if (q.night) { tm = 2; setTime(); }
       window.step = () => {}; const m1 = len / N, put = (g, d, off, turn) => { const i = ((p0 + d / m1) % N + N) % N, a = i | 0, f = i - a, A = P[a], B = P[(a + 1) % N], D0 = D[a]; return [g, A.x + (B.x - A.x) * f - D0.z * off, A.y + (B.y - A.y) * f, A.z + (B.z - A.z) * f + D0.x * off, Math.atan2(D0.x, D0.z) + (turn || 0)]; };
       if (q.traffic) { const V = highway.kit, side = V.LANES, L = q.traffic.map(([d, l], i) => ({ on: true, p: prog + d / m1, off: -side[l + 1 < side.length ? l + (l && 1) : l], v: 20, vy: 0, k: [0, 3, 1, 5, 2, 0, 4][i] % V.KINDS.length, col: [0xf2c230, 0xffffff, 0x2f6fd0, 0xd8dde2, 0xc02a2a, 0x3a3f45, 0x5f9a5a][i], blink: 0, br: 0, haz: 0, rot: 0, lane: l, to: l })); window.__after = () => V.show(L, prog); }
       if (q.cops) { while (police.cops.length < q.cops) police.star(police.cops.length + 2); }

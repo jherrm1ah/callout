@@ -7,7 +7,7 @@
   const ACT = {
     up: ['Accelerate', ['KeyW', 'ArrowUp']], down: ['Brake / reverse', ['KeyS', 'ArrowDown']], left: ['Steer left', ['KeyA', 'ArrowLeft']], right: ['Steer right', ['KeyD', 'ArrowRight']],
     drift: ['Handbrake', ['Space', '']], nitro: ['Nitro', ['ShiftLeft', 'ShiftRight']], view: ['Change view', ['KeyC', '']], gearUp: ['Gear up (manual)', ['KeyE', '']], gearDown: ['Gear down (manual)', ['KeyQ', '']],
-    call: ['Call your rival', ['KeyP', '']], fire: ['Fire (hold for the gun)', ['KeyF', '']], skill: ['Arena: special skill', ['KeyE', '']], aim: ['Riftfall: aim through the sight', ['KeyX', '']], reload: ['Riftfall: new magazine', ['KeyT', '']], pause: ['Pause', ['Escape', '']],
+    call: ['Call your rival', ['KeyP', '']], fire: ['Fire (hold for the gun)', ['KeyF', '']], skill: ['Arena: special skill', ['KeyE', '']], aim: ['Riftfall: aim through the sight', ['KeyX', '']], reload: ['Riftfall: new magazine. Gun Race 20: pick up', ['KeyT', '']], pause: ['Pause', ['Escape', '']],
   };
   const HOLD = ['up', 'down', 'left', 'right', 'drift', 'nitro'], KEYOF = { view: 'c', gearUp: 'e', gearDown: 'q', call: 'p', fire: 'f', skill: 'e', aim: 'x', reload: 't' };
   const OLD = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight', 'KeyC', 'KeyE', 'KeyQ', 'KeyP', 'KeyF']);

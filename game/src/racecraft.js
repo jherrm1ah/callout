@@ -73,7 +73,7 @@
     const alt = window.trackAlt ? trackAlt.samplesFor(curve) : [], out = HW + 2.5;
     // Clear of every other stretch of road, the shortcut included.
     const clear = (i, off) => { const px = P[at(i)].x + D[at(i)].z * off, pz = P[at(i)].z - D[at(i)].x * off, r = (HW + 1.6) ** 2; for (let k = 0; k < N; k += 2) if ((P[k].x - px) ** 2 + (P[k].z - pz) ** 2 < r) return false; return !alt.some((s) => (s.x - px) ** 2 + (s.z - pz) ** 2 < 130); };
-    const boxes = window.MAPTH && MAPTH.grid ? 16 : 8;
+    const boxes = window.MAPTH && MAPTH.grid ? MAPTH.cars || 16 : 8;
     for (let k = 0; k < boxes; k++) { const [back, c] = slot(k), f = -back + 2.6, i = L0; put(marks, i, c, .035, 0, 2.7, 1, .16, f); for (const s of [-1, 1]) put(marks, i, c + s * 1.35, .035, 0, .16, 1, 1.6, f - .8); }
     const w = Math.round(30 / m), gap = Math.max(2, Math.round(9 / m)); let inside = false, last = -1e9;
     for (let i = 0; i < N; i++) {

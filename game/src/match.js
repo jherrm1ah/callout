@@ -62,7 +62,7 @@
   // ---------------------------------------------------------------- connection
   // The server may ask us to move to a new connection (hosts limit how long one lives), and phones drop
   // signal. Either way we take our seat back with the key from hello; the race carries on meanwhile.
-  const RETRY = () => (window.RIFTLINE && RIFTLINE.crew ? 600000 : window.RIFTLINE && RIFTLINE.playing ? 8000 : M.active || M.battle ? 15000 : 90000);
+  const RETRY = () => (window.RIFTLINE && RIFTLINE.crew ? 600000 : window.RIFTLINE && RIFTLINE.playing ? 8000 : window.GUNGRID && GUNGRID.playing ? 12000 : M.active || M.battle ? 15000 : 90000);
   const wsUrl = () => location.origin.replace(/^http/, 'ws') + '/race';
   // Inside the Android app a match can also run between phones on one WiFi, with no internet (android/web/app.js).
   const APP = window.APEXAPP, LAN = () => !!(APP && APP.lan), dial = () => APP ? APP.socket() : new WebSocket(wsUrl()), HOME = APP ? APP.site : location.origin + location.pathname;
@@ -84,7 +84,7 @@
     ws.onmessage = (ev) => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } if (M.ws === ws || m.t !== 'left') onMsg(m); };
   }
   function lost() {
-    M.back = null; M.unsent = []; if (window.RIFTLINE && RIFTLINE.lost()) return; if (!M.room) return;
+    M.back = null; M.unsent = []; if (window.RIFTLINE && RIFTLINE.lost()) return; if (window.GUNGRID && GUNGRID.lost()) return; if (!M.room) return;
     const mid = M.active || M.battle; REP.drop(); M.err = 'Connection lost.'; M.room = null;
     if (M.battle && window.arena) { try { window.arena.leave(true); } catch (e) {} M.battle = false; }
     endMatch(); M.screen = 'home'; if (mid && window.polish) { polish.leave(); open(); } draw(); if (LAN()) { APP.room(null); redial(true); connect().catch(() => {}); }
@@ -136,6 +136,7 @@
 
   function onMsg(m) {
     if (window.RIFTLINE && RIFTLINE.heard(m)) return;                      // Riftfall looks after its own matches (riftline.js)
+    if (window.GUNGRID && GUNGRID.heard(m)) return;                         // and so does Gun Race 20 (gungrid.js)
     switch (m.t) {
       case 'nearby': if (JSON.stringify(m.list) !== JSON.stringify(nearL)) { nearL = m.list || []; drawNear(); } break;
       case 'hello': M.id = m.id; M.key = m.key; break;

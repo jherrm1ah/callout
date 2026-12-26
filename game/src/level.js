@@ -4,9 +4,9 @@
   const D = window.LEVELDATA; if (!D || typeof load !== 'function') return;
   const st = (() => { try { const s = JSON.parse(load('apex-level') || 'null'); if (s && Number.isFinite(s.xp)) return { xp: Math.max(0, s.xp | 0) }; } catch (e) {} return { xp: D.start(prof.races, prof.wins) }; })();
   const keep = () => save('apex-level', JSON.stringify(st)), up = [], got = [], friends = () => !!(window.privateMatch && (privateMatch.state.active || privateMatch.state.battle));
-  let was = -1, H = D.EVEN, last = null;
+  const top = D.hard(D.TOP); let was = -1, H = D.EVEN, last = null;
   /** How the rivals are right now: {pace, harm, think}. */
-  function hard() { if (friends() || window.DEMO) return D.EVEN; if (was !== st.xp) { was = st.xp; H = D.hard(D.level(st.xp).n); } return above || H; }
+  function hard() { if (window.MODES && MODES.on && MODES.on.hardest) return top; if (friends() || window.DEMO) return D.EVEN; if (was !== st.xp) { was = st.xp; H = D.hard(D.level(st.xp).n); } return above || H; }
   /** Called when a circuit race, a gun race or an arena begins. A setup far above the player's level sometimes brings rivals from
       a higher one (shared/fair.js), and the game says so. Career, bosses and the other events keep the rivals they were made with. */
   let above = null;

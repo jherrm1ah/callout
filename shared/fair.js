@@ -39,5 +39,8 @@
   const RIFT = { max: 100, good: 10, few: 5, soon: 30, mid: 45, late: 60, more: 4 };
   /** When a lobby that opened at `since` leaves, in milliseconds. n: real players in it, last: when the newest came. */
   const leaves = (n, since, last) => { const s = 1000, end = since + RIFT.late * s; return n >= RIFT.max ? Math.min(end, last + 3 * s) : n >= RIFT.good ? Math.min(end, Math.max(since + RIFT.soon * s, last + RIFT.more * s)) : n >= RIFT.few ? Math.max(since + RIFT.mid * s, Math.min(end, last + RIFT.more * s)) : end; };
-  return { RIFT, leaves, PARTS, CARS, FULL, clean, normal, setup, rate, chance, seek, reach, after };
+  // Gun Race 20: twenty cars on one grid. Nobody waits longer than half a minute; rivals take the places that are left.
+  const GRID = { max: 20, good: 10, soon: 20, late: 30, more: 4 };
+  const lines = (n, since, last) => { const s = 1000, end = since + GRID.late * s; return n >= GRID.max ? Math.min(end, last + 3 * s) : n >= GRID.good ? Math.min(end, Math.max(since + GRID.soon * s, last + GRID.more * s)) : end; };
+  return { RIFT, leaves, GRID, lines, PARTS, CARS, FULL, clean, normal, setup, rate, chance, seek, reach, after };
 });
