@@ -398,7 +398,7 @@
       if (s.rig) { s.hot -= dt; const o = s.to; let yaw = 0, pit = 0; if (s.hot > 0 && o) { yaw = ang(Math.atan2(o.x - c.x, o.z - c.z) - c.h); pit = s.rig.pitch; } GU.aim(s.rig, yaw, pit, dt, s.hot > .3); s.rig.cd -= dt; }
       if (d < 150) { if (!c.onRoad && c.v > 9 && !c.air && Math.random() < dt * 11) dust(c, 1); wear2(c, dt); }
     }
-    if (G.rigMeshes) for (let i = 0; i < G.rigMeshes.length; i++) { const g = G.rigMeshes[i], r = M.rigs[i]; if (!g || !r) continue; const occ = M.cars.find((c) => c.inRig === r.i && c.state !== 'out'); if (occ) { g.position.set(occ.x, occ.y + .02, occ.z); g.rotation.set(0, occ.h, 0); g.visible = true; } else { g.position.set(r.x, ground(r.x, r.z, r.y + 1) + .02, r.z); g.rotation.set(0, r.h, 0); g.visible = hyp(r.x - eye4.x, r.z - eye4.z) < SEEN; } }
+    if (G.rigMeshes) for (let i = 0; i < G.rigMeshes.length; i++) { const g = G.rigMeshes[i], r = M.rigs[i]; if (!g || !r) continue; const occ = M.cars.find((c) => c.inRig === r.i && c.state !== 'out'); if (occ) { g.visible = true; rigAt(g, occ.x, occ.y, occ.z, occ === G.me ? h : occ.h, true, dt); } else { const near = hyp(r.x - eye4.x, r.z - eye4.z) < SEEN; if (near && !(g.visible && g.userData.at === r.x + r.z)) { rigAt(g, r.x, ground(r.x, r.z, r.y + 1), r.z, r.h, false, 0); g.userData.at = r.x + r.z; } g.visible = near; } if (occ) g.userData.at = null; }
     walkers(dt); falls(dt); const m = G.me; car.visible = m.state !== 'truck' || seen0 || inBay(); if (m.state === 'truck') { seat(m, car); window._cy = T.h; } else if (m.state !== 'out') { lie(G, m, dt, h); car.position.set(m.x, m.y + .02 + (G.bd ? G.bd.hy : 0), m.z); if (m.foot <= 0) roll4(G, wheels, m.air, dt); if (bodyM) bodyM.rotation.x = bodyM.rotation.z = 0; car.rotation.set(G.px, h, G.rz); if (G.tk) { if (trick(G.tk, car, dt)) { if (Math.random() < dt * 40) G.sys.puff('smoke', m.x - Math.sin(h) * 1.6, m.y + .5, m.z - Math.cos(h) * 1.6, 0, .4, 0, .5, 2.2, .8); } else G.tk = null; } wear2(m, dt); } else car.position.set(G.view.x, G.view.y - 40, G.view.z);
     const out = m.state === 'live' && m.foot > 0; if (out || G.empty) { G.empty = out; wheel(!out); }
     if (out) {
@@ -431,16 +431,15 @@
   }
 
   // ------------------------------------------------------------------ the rigs and going on foot
-  /** A battlefield fuel tanker: cab, a long steel drum, six wheels. Nobody owns it until a driver on foot climbs aboard. */
-  function makeRig() {
-    const g = new X.Group(); const body = new X.MeshStandardMaterial({ color: 0x3c4650, roughness: .7, metalness: .4 }), tank = new X.MeshStandardMaterial({ color: 0x9aa0a8, roughness: .32, metalness: .85 }), dark = new X.MeshStandardMaterial({ color: 0x15191d, roughness: .6, metalness: .3 }), red = new X.MeshStandardMaterial({ color: 0xb5231b, roughness: .5, metalness: .2 }), glass = new X.MeshStandardMaterial({ color: 0x12304a, roughness: .2, metalness: .6 });
-    const add = (geo, mat, x, y, z) => { const m = new X.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; };
-    add(new X.BoxGeometry(2.7, .7, 9.4), dark, 0, .75, 0);                         // chassis
-    add(new X.BoxGeometry(2.6, 2, 2.5), body, 0, 2, 3.3); add(new X.BoxGeometry(2.4, 1, .12), glass, 0, 2.5, 4.57); // cab + windscreen
-    const cyl = add(new X.CylinderGeometry(1.55, 1.55, 6.2, 22), tank, 0, 2.5, -1.2); cyl.rotation.x = Math.PI / 2; // the drum, lying along the body
-    add(new X.CylinderGeometry(1.58, 1.58, .5, 22), dark, 0, 2.5, -4.35).rotation.x = Math.PI / 2; add(new X.BoxGeometry(3.2, .55, 1.3), red, 0, 2.5, -1.2); // end cap + hazard band
-    const wheel = new X.CylinderGeometry(.82, .82, .55, 16); for (const [wx, wz] of [[-1.3, 3.1], [1.3, 3.1], [-1.3, -.4], [1.3, -.4], [-1.3, -2.7], [1.3, -2.7]]) add(wheel, dark, wx, .82, wz).rotation.z = Math.PI / 2;
-    g.rotation.order = 'YXZ'; g.traverse((o) => { o.frustumCulled = false; }); return g;
+  /** A battlefield fuel tanker (riftcarrier.js draws it). Nobody owns it until a driver on foot climbs aboard. */
+  const makeRig = () => RIFTCARRIER.tanker();
+  /** Where a tanker stands or drives: on the slope of the ground, its wheels rolling and steering by how it moved. */
+  function rigAt(g, px, py, pz, a, on, dt) {
+    const s = Math.sin(a), q = Math.cos(a), p0 = g.position, u = g.userData, m = (px - p0.x) * s + (pz - p0.z) * q, jump = hyp(px - p0.x, pz - p0.z) > 8, e = jump || !dt ? 1 : 1 - Math.exp(-dt * 9), y = (f, l) => ground(px + s * f + q * l, pz + q * f - s * l, py + 1.6);
+    if (!jump && dt > 0) { const v = m / dt; u.v = (u.v || 0) + (v - (u.v || 0)) * e; if (Math.abs(m) > .02) { const k = clamp(ang(a - g.rotation.y) / m, -.12, .12); u.k = (u.k || 0) + (k - (u.k || 0)) * e; } else u.k = (u.k || 0) * (1 - e * .3); } else u.v = 0;
+    const pit = clamp(-Math.atan2(y(3.2, 0) - y(-3.2, 0), 6.4), -.45, .45), rol = clamp(Math.atan2(y(0, 1.2) - y(0, -1.2), 2.4), -.35, .35); u.p = jump ? pit : (u.p || 0) + (pit - (u.p || 0)) * e; u.r = jump ? rol : (u.r || 0) + (rol - (u.r || 0)) * e;
+    p0.set(px, py + .02, pz); g.rotation.set(u.p, a, u.r); u.roll(jump ? 0 : m, u.k || 0, clamp((u.k || 0) * (u.v || 0) * (u.v || 0) * .004, -.05, .05), on);
+    if (on && dt > 0 && (u.fume = (u.fume || 0) - dt) <= 0) { u.fume = .14; G.sys.puff('smoke', px + s * 1.75 + q * 1.3, py + 4.1, pz + q * 1.75 - s * 1.3, s * u.v * .5, 1.8, q * u.v * .5, .25, 1.2, 1); }
   }
   /** A driver out of the car: a small figure that walks. */
   function makePerson() {
