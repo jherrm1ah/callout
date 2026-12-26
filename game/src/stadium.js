@@ -988,13 +988,13 @@
 #arh .top{position:absolute;top:calc(8px + var(--t,0px));left:50%;transform:translateX(-50%);text-align:center}
 #arh .clock{font:900 34px/1 Inter,system-ui,sans-serif;letter-spacing:1px;text-shadow:0 2px 8px #000a}
 #arh .lbl{font-size:11px;letter-spacing:3px;opacity:.75}
-#arh .board{position:absolute;top:calc(8px + var(--t,0px));right:calc(10px + var(--r,0px));background:rgba(var(--cr),var(--ca));color:var(--ct);border:1px solid var(--cl);border-radius:10px;padding:6px 8px;min-width:190px;font-size:12px}
-#arh .board div{display:flex;justify-content:space-between;gap:10px;padding:2px 4px;border-radius:5px}
+#arh .board{position:absolute;top:calc(8px + var(--t,0px));right:calc(10px + var(--r,0px));background:rgba(var(--cr),var(--ca));color:var(--ct);border:1px solid var(--cl);border-radius:2px;padding:6px 8px;min-width:190px;font-size:12px}
+#arh .board div{display:flex;justify-content:space-between;gap:10px;padding:2px 4px}
 #arh .board .score{font-size:14px;letter-spacing:1px;padding:2px 4px 6px;border-bottom:1px solid var(--cl);margin-bottom:4px}
-#arh .board .me{background:var(--ct);color:rgb(var(--cr))}
+#arh .board .me{background:var(--ac);color:#121314}
 body.arena-on #coCard{top:calc(290px + var(--t,0px))!important}
 /* Phones: a small score card, and during a call only its score line, so the call fits above the buttons. */
-#arh.tch .board{min-width:0;width:176px;box-sizing:border-box;padding:4px 6px;font-size:10px;line-height:1.25;border-radius:8px}#arh.tch .board div{padding:1px 4px}#arh.tch .board .hd{display:none!important}
+#arh.tch .board{min-width:0;width:176px;box-sizing:border-box;padding:4px 6px;font-size:10px;line-height:1.25;border-radius:2px}#arh.tch .board div{padding:1px 4px}#arh.tch .board .hd{display:none!important}
 #arh.tch .board .score{font-size:10.5px;letter-spacing:0;gap:6px;padding:1px 4px 3px;margin-bottom:2px;white-space:nowrap}#arh.tch .feed{top:calc(130px + var(--t,0px));font-size:10px;max-width:210px;line-height:1.3}
 body.arena-tch.arena-call #arh .board>:not(.score):not(.me){display:none!important}body.arena-tch.arena-call #arh .board.tm .me{display:none!important}body.arena-tch.arena-call #arh .board .score{border:0;margin:0;padding:1px 4px}body.arena-tch.arena-call #arh .feed{display:none}body.arena-on.arena-tch #vsub{top:calc(66px + var(--t,0px))!important;bottom:auto!important;font-size:12px!important;max-width:46%}
 body.arena-on.arena-tch #coCard{top:calc(38px + var(--t,0px))!important;right:calc(10px + var(--r,0px));width:236px;box-sizing:border-box;padding:7px 10px;border-radius:10px;max-height:162px;overflow:hidden}
@@ -1002,10 +1002,10 @@ body.arena-on.arena-tch #coCard .who{font-size:13px}body.arena-on.arena-tch #coC
 body.arena-on.arena-tch #coCard .ch{margin-top:6px}body.arena-on.arena-tch #coCard .ch button{padding:9px 6px;font-size:12px}body.arena-on.arena-tch #coCard .ttl{font-size:16px;margin-top:2px}body.arena-on.arena-tch #coCard .tx{font-size:11px;margin-top:2px;line-height:1.25}
 #arh .feed{position:absolute;top:calc(196px + var(--t,0px));right:calc(10px + var(--r,0px));text-align:right;font-size:12px;font-weight:700;text-shadow:0 1px 4px #000}
 #arh .me-box{position:absolute;left:calc(14px + var(--l,0px));bottom:calc(16px + var(--b,0px));width:300px}
-#arh .hp{height:14px;background:#0008;border-radius:7px;overflow:hidden;border:1px solid #fff3}
-#arh .hp i{display:block;height:100%;background:linear-gradient(90deg,#ff3a3a,#ffcf3a 50%,#4dff88);transition:width .15s}
+#arh .hp{height:10px;background:#16181b8c;overflow:hidden}
+#arh .hp i{display:block;height:100%;background:#fff;transition:width .15s}
 #arh .slot{display:flex;gap:8px;margin-top:8px}
-#arh .card{flex:1;background:rgba(var(--cr),var(--ca));border:1px solid var(--cl);border-radius:10px;padding:7px 9px;font-size:11px;position:relative;overflow:hidden}
+#arh .card{flex:1;background:rgba(var(--cr),var(--ca));border:1px solid var(--cl);border-radius:2px;padding:7px 9px;font-size:11px;position:relative;overflow:hidden}
 #arh .skl b,#arh .card span{color:var(--ct)}#arh .card b{display:block;font-size:14px;letter-spacing:.5px}
 #arh .card .fill{position:absolute;left:0;bottom:0;height:4px;background:currentColor}
 #arh .card.ready{box-shadow:0 0 0 2px currentColor,0 0 14px currentColor;animation:arp 1s infinite alternate}
@@ -1016,7 +1016,7 @@ body.arena-on.arena-tch #coCard .ch{margin-top:6px}body.arena-on.arena-tch #coCa
 #arh .hurt{position:absolute;inset:0;will-change:opacity;background:radial-gradient(ellipse at center,#f000 52%,#f00c 105%);opacity:0;transition:opacity .3s}
 #arh canvas{position:absolute;left:calc(14px + var(--l,0px));bottom:calc(132px + var(--b,0px));width:140px;height:140px}
 #arh .tb{position:absolute;right:calc(240px + var(--r,0px));bottom:calc(30px + var(--b,0px));display:flex;gap:12px;pointer-events:auto}
-#arh .tb button{width:74px;height:74px;border-radius:50%;border:2px solid #fff6;background:#121314aa;color:#fff;font-weight:800;font-size:13px}
+#arh .tb button{width:74px;height:74px;border-radius:50%;border:1.5px solid #ffffff52;background:#4a4d5280;color:#fff;font-weight:800;font-size:13px}
 #arh .tags>div{position:absolute;left:0;top:0;will-change:transform}#arh .tag>div{transform:translate(-50%,-100%) scale(var(--nz));transform-origin:50% 100%}#arh .tag small{font-weight:600;opacity:.75;font-size:9px}#arh .tag.al{color:#7dff9a}#arh .tag.en{color:#ffb39f}#arh .tag.sm>div{font-size:9.5px}#arh .tag.sm i{width:36px;height:4px}
 #arh .arw b{position:absolute;left:-11px;top:-11px;width:0;height:0;border:11px solid #0000;border-top:0;border-bottom:18px solid #ff4a3a;filter:drop-shadow(0 0 2px #000)}#arh .arw.hot b{border-bottom-color:#ff2a1a;animation:arw .35s infinite alternate}@keyframes arw{to{opacity:.35}}
 #arh .tag{background:none;padding:0;border-radius:0;font-size:11px;font-weight:700;text-align:center;text-shadow:0 1px 3px #000;white-space:nowrap}
@@ -1042,7 +1042,7 @@ body.arena-on.arena-tch #coCard .ch{margin-top:6px}body.arena-on.arena-tch #coCa
 #arintro .gr b{display:block;font-size:14px}#arintro .pips i{display:inline-block;width:16px;height:5px;border-radius:2px;margin-left:4px;vertical-align:middle}
 #arintro .foot{position:sticky;bottom:0;padding:6px 0 8px;background:linear-gradient(#08090a00,#08090a 30%)}
 #arintro .gr button{margin:0;min-width:84px;background:#d6201f;color:#fff}#arintro .gr button:disabled{background:#fff2;color:#fff8;cursor:default}
-#arintro{touch-action:pan-x pan-y}#arintro:not(.gear) .p{box-sizing:border-box;width:min(760px,100%)}#arh.tch .tb{right:calc(158px + var(--r,0px));bottom:calc(14px + var(--b,0px));flex-direction:column;gap:8px}#arh.tch .tb button{width:66px;height:66px}#arh.tch .me-box{left:calc(188px + var(--l,0px));right:calc(240px + var(--r,0px));bottom:calc(8px + var(--b,0px));width:auto;max-width:300px;margin:0 auto}#arh.tch .hp{height:9px}#arh.tch .slot{margin-top:5px;gap:6px}#arh.tch .card{padding:4px 8px 6px;font-size:9px;border-radius:8px}#arh.tch .card b{font-size:12px;white-space:nowrap}#arh.tch kbd{display:none}body.arena-on.arena-tch #gauge,body.arena-on.arena-tch #spd{display:none!important}#arintro .maps{display:flex;gap:8px;overflow-x:auto;margin:10px 0 6px;padding-bottom:4px}#arintro .maps button{flex:0 0 auto;width:206px;margin:0;padding:8px;display:flex;gap:9px;align-items:center;text-align:left;background:#121314;border:2px solid #fff2;color:#fff;font-size:10.5px;line-height:1.35;font-weight:500}#arintro .maps button.on{border-color:#fff;background:#292a2d}#arintro .maps canvas{width:72px;height:72px;flex:none}#arintro .maps b{display:block;font-size:13px;font-style:italic;font-weight:900}#arintro .maps i{display:block;font-style:normal;font-weight:800;font-size:9px;letter-spacing:1.2px;margin:1px 0 3px}#arintro kbd{background:#fff2;border-radius:4px;padding:1px 6px;font-weight:700}`;
+#arintro{touch-action:pan-x pan-y}#arintro:not(.gear) .p{box-sizing:border-box;width:min(760px,100%)}#arh.tch .tb{right:calc(158px + var(--r,0px));bottom:calc(14px + var(--b,0px));flex-direction:column;gap:8px}#arh.tch .tb button{width:66px;height:66px}#arh.tch .me-box{left:calc(188px + var(--l,0px));right:calc(240px + var(--r,0px));bottom:calc(8px + var(--b,0px));width:auto;max-width:300px;margin:0 auto}#arh.tch .hp{height:6px}#arh.tch .slot{margin-top:5px;gap:6px}#arh.tch .card{padding:4px 8px 6px;font-size:9px;border-radius:2px}#arh.tch .card b{font-size:12px;white-space:nowrap}#arh.tch kbd{display:none}body.arena-on.arena-tch #gauge,body.arena-on.arena-tch #spd{display:none!important}#arintro .maps{display:flex;gap:8px;overflow-x:auto;margin:10px 0 6px;padding-bottom:4px}#arintro .maps button{flex:0 0 auto;width:206px;margin:0;padding:8px;display:flex;gap:9px;align-items:center;text-align:left;background:#121314;border:2px solid #fff2;color:#fff;font-size:10.5px;line-height:1.35;font-weight:500}#arintro .maps button.on{border-color:#fff;background:#292a2d}#arintro .maps canvas{width:72px;height:72px;flex:none}#arintro .maps b{display:block;font-size:13px;font-style:italic;font-weight:900}#arintro .maps i{display:block;font-style:normal;font-weight:800;font-size:9px;letter-spacing:1.2px;margin:1px 0 3px}#arintro kbd{background:#fff2;border-radius:4px;padding:1px 6px;font-weight:700}`;
   document.head.appendChild(css); try { vsub.id = 'vsub'; } catch (e) {}
   const hudEl = document.createElement('div'); hudEl.id = 'arh';
   hudEl.innerHTML = `<div class="hurt"></div><div class="tags"></div><canvas width="300" height="300"></canvas><div class="top"><div class="lbl">STADIUM BATTLE</div><div class="clock">3:00</div></div><div class="board"></div><div class="feed"></div>
