@@ -28,14 +28,14 @@
 
   // ------------------------------------------------------------------ the land in squares of 256 m
   const C1 = 256, NC = WD.HALF * 2 / C1, M = C1 / WD.CELL;
-  const floorAt = (x, z) => { for (const k in WD.FLOORS) { const f = WD.FLOORS[k]; if (x > f[0] && x < f[1] && z > f[2] && z < f[3]) return true; } return !!WD.shed(w, x, z, 9); };
+  const floorAt = (x, z, s) => { for (const k in WD.FLOORS) { const f = WD.FLOORS[k]; if (x > f[0] && x < f[1] && z > f[2] && z < f[3]) return true; } return !!WD.shed(w, x, z, -.71 * s * WD.CELL); };
   function square(ci, cj, mat) {
     const V = [], Q = [], i0 = ci * M, j0 = cj * M, H = (i, j) => w.Y[clamp(j, 0, WD.NV - 1) * WD.NV + clamp(i, 0, WD.NV - 1)]; let lo = 1e9, hi = -1e9;
     const put = (i, j, dy) => { const y = H(i0 + i, j0 + j); lo = Math.min(lo, y); hi = Math.max(hi, y); V.push((i0 + i) * WD.CELL - WD.HALF, y - dy, (j0 + j) * WD.CELL - WD.HALF); const a = H(i0 + i - 1, j0 + j) - H(i0 + i + 1, j0 + j), b = H(i0 + i, j0 + j - 1) - H(i0 + i, j0 + j + 1), l = Math.hypot(a, 16, b); Q.push(a / l, 16 / l, b / l); };
     for (let j = 0; j <= M; j++) for (let i = 0; i <= M; i++) put(i, j, 0); const E = []; for (let i = 0; i <= M; i++) { E.push([i, 0], [i, M], [0, i], [M, i]); } const at0 = V.length / 3, key = new Map(); E.forEach(([i, j], k) => { put(i, j, 9); key.set(k, at0 + k); });
     const pos = new X.Float32BufferAttribute(V, 3), nor = new X.Float32BufferAttribute(Q, 3), sphere = new X.Sphere(new X.Vector3((i0 + M / 2) * WD.CELL - WD.HALF, (lo + hi) / 2, (j0 + M / 2) * WD.CELL - WD.HALF), Math.hypot(C1 * .71, (hi - lo) / 2 + 9));
     const lods = [1, 2, 4].map((s) => {
-      const I = [], N1 = M + 1; for (let j = 0; j < M; j += s) for (let i = 0; i < M; i += s) { const x = (i0 + i + s / 2) * WD.CELL - WD.HALF, z = (j0 + j + s / 2) * WD.CELL - WD.HALF; if (floorAt(x, z) || (s === 1 && w.hole.has((j0 + j) * (WD.NV - 1) + i0 + i))) continue; const a = j * N1 + i, b = a + s, c = a + s * N1, d = c + s; I.push(a, c, b, b, c, d); }
+      const I = [], N1 = M + 1; for (let j = 0; j < M; j += s) for (let i = 0; i < M; i += s) { const x = (i0 + i + s / 2) * WD.CELL - WD.HALF, z = (j0 + j + s / 2) * WD.CELL - WD.HALF; if (floorAt(x, z, s) || (s === 1 && w.hole.has((j0 + j) * (WD.NV - 1) + i0 + i))) continue; const a = j * N1 + i, b = a + s, c = a + s * N1, d = c + s; I.push(a, c, b, b, c, d); }
       for (let i = 0; i < M; i += s) { const e = (k, t) => at0 + k * 4 + t; I.push(i, i + s, e(i, 0), i + s, e(i + s, 0), e(i, 0)); const q = M * N1; I.push(q + i, e(i, 1), q + i + s, q + i + s, e(i, 1), e(i + s, 1)); I.push(i * N1, e(i, 2), (i + s) * N1, (i + s) * N1, e(i, 2), e(i + s, 2)); I.push(i * N1 + M, (i + s) * N1 + M, e(i, 3), (i + s) * N1 + M, e(i + s, 3), e(i, 3)); }
       const g = new X.BufferGeometry(); g.setAttribute('position', pos); g.setAttribute('normal', nor); g.setIndex(I); g.boundingSphere = sphere; return g;
     });
@@ -203,7 +203,7 @@
     list.forEach((p, k) => { o.position.set(p.x, p.y, p.z); o.rotation.set(0, p.ry, 0); o.scale.set(1, 1, 1); fn(o, p, k); o.updateMatrix(); o.matrix.toArray(M4, k * 16); if (tint) { c.set(tint(p, k)).convertSRGBToLinear(); c.toArray(C4, k * 3); } cells[clamp(Math.floor((p.z + WD.HALF) / CS), 0, NB - 1) * NB + clamp(Math.floor((p.x + WD.HALF) / CS), 0, NB - 1)].push(k); });
     const r = Math.ceil(far / CS); let cap = 1; for (let j = 0; j < NB; j++) for (let i = 0; i < NB; i++) { let s = 0; for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) if (i + a >= 0 && i + a < NB && j + b >= 0 && j + b < NB) s += cells[(j + b) * NB + i + a].length; cap = Math.max(cap, s); }
     const m = new X.InstancedMesh(geo, mats, cap); m.frustumCulled = false; if (tint) m.instanceColor = new X.InstancedBufferAttribute(new Float32Array(cap * 3), 3); m.count = 0; G.add(m);
-    return { m, fill(x, z) { const i0 = Math.floor((x + WD.HALF) / CS), j0 = Math.floor((z + WD.HALF) / CS), A = m.instanceMatrix.array, B = tint && m.instanceColor.array; let k = 0; const f2 = far * far; for (let j = Math.max(0, j0 - r); j <= Math.min(NB - 1, j0 + r); j++) for (let i = Math.max(0, i0 - r); i <= Math.min(NB - 1, i0 + r); i++) for (const q of cells[j * NB + i]) { const dx = M4[q * 16 + 12] - x, dz = M4[q * 16 + 14] - z; if (dx * dx + dz * dz > f2) continue; for (let e = 0; e < 16; e++) A[k * 16 + e] = M4[q * 16 + e]; if (B) { B[k * 3] = C4[q * 3]; B[k * 3 + 1] = C4[q * 3 + 1]; B[k * 3 + 2] = C4[q * 3 + 2]; } k++; } m.count = k; m.instanceMatrix.needsUpdate = true; if (B) m.instanceColor.needsUpdate = true; } };
+    return { m, M4, find(x, z) { const L = []; for (const q of cells[clamp(Math.floor((z + WD.HALF) / CS), 0, NB - 1) * NB + clamp(Math.floor((x + WD.HALF) / CS), 0, NB - 1)]) if (Math.abs(M4[q * 16 + 12] - x) < .05 && Math.abs(M4[q * 16 + 14] - z) < .05) L.push(q); return L; }, fill(x, z) { const i0 = Math.floor((x + WD.HALF) / CS), j0 = Math.floor((z + WD.HALF) / CS), A = m.instanceMatrix.array, B = tint && m.instanceColor.array; let k = 0; const f2 = far * far; for (let j = Math.max(0, j0 - r); j <= Math.min(NB - 1, j0 + r); j++) for (let i = Math.max(0, i0 - r); i <= Math.min(NB - 1, i0 + r); i++) for (const q of cells[j * NB + i]) { const dx = M4[q * 16 + 12] - x, dz = M4[q * 16 + 14] - z; if (dx * dx + dz * dz > f2) continue; for (let e = 0; e < 16; e++) A[k * 16 + e] = M4[q * 16 + e]; if (B) { B[k * 3] = C4[q * 3]; B[k * 3 + 1] = C4[q * 3 + 1]; B[k * 3 + 2] = C4[q * 3 + 2]; } k++; } m.count = k; m.instanceMatrix.needsUpdate = true; if (B) m.instanceColor.needsUpdate = true; } };
   }
   function grow() {
     const p = w.props, far = [420, 560, 700][gfx] || 560, lf = K.leaves(K.trees()), sf = K.leaves(K.scrub()); K.reseed(23); flocks = [];
@@ -309,15 +309,25 @@
     }
     if (any) T.mesh.instanceMatrix.needsUpdate = T.mesh.instanceColor.needsUpdate = true;
   }
-  let lod = 0;
+  let lod = 0, down = [], base4 = [];
+  /** What stands at (x, z), a post or a cactus, falls the way a points. */
+  function fell(x, z, a) { for (const f of flocks || []) for (const q of f.find(x, z)) { const m = new X.Matrix4().fromArray(f.M4, q * 16); base4.push([f, q, m]); down.push({ f, q, m, a, t: 0, v: 1.6, r: 0 }); } }
+  /** A new match: all of it stands again. */
+  function stand() { for (const [f, q, m] of base4) m.toArray(f.M4, q * 16); base4 = []; down = []; lastX = 1e9; }
+  const axis = new X.Vector3(), tm1 = new X.Matrix4(), tm2a = new X.Matrix4();
+  function topple(dt) {
+    const redo = new Set(); for (const d of down) { d.v += (.6 + 9 * Math.sin(d.r)) * dt; d.r += d.v * dt; if (d.r > 1.5) { d.r = 1.5; d.v *= -.22; if (Math.abs(d.v) < .4) d.done = true; } axis.set(Math.cos(d.a), 0, -Math.sin(d.a)); const e = d.m.elements; tm1.makeTranslation(e[12], e[13] + .06, e[14]).multiply(tm2a.makeRotationAxis(axis, d.r)).multiply(tm2a.makeTranslation(-e[12], -e[13], -e[14])).multiply(d.m); tm1.toArray(d.f.M4, d.q * 16); if (Math.abs(e[12] - lastX) < 400 && Math.abs(e[14] - lastZ) < 400) redo.add(d.f); }
+    down = down.filter((d) => !d.done); for (const f of redo) f.fill(lastX, lastZ);
+  }
+  let wasT = 0;
   /** Every picture: coarser squares far off, and the small things around the camera. */
   function frame(t) {
-    if (!G) return; const x = cam.position.x, z = cam.position.z, near = [230, 330, 460][gfx] || 330, midd = near * 2.1; U.uTime.value = t % 3600; if (rift) { rift.rocks.rotation.y = t * .02; rift.rocks.position.y = Math.sin(t * .4) * 2; }
+    if (!G) return; const dt = clamp(t - wasT, 0, .05); wasT = t; if (down.length) topple(dt); const x = cam.position.x, z = cam.position.z, near = [230, 330, 460][gfx] || 330, midd = near * 2.1; U.uTime.value = t % 3600; if (rift) { rift.rocks.rotation.y = t * .02; rift.rocks.position.y = Math.sin(t * .4) * 2; }
     if (++lod % 6 === 0 || Math.hypot(x - lastX, z - lastZ) > 60) for (const m of tiles) { if (m.deep) continue; const d = Math.max(Math.abs(x - m.cx), Math.abs(z - m.cz)) - 128, k = d < near * .5 ? 0 : d < midd ? 1 : 2; if (m.geometry !== m.lods[k]) m.geometry = m.lods[k]; }
     U.uEye.value.set(x, z); if (turf && Math.hypot(x - turf.x, z - turf.z) > 3) lay(x, z);
     if (Math.hypot(x - lastX, z - lastZ) > 22) { lastX = x; lastZ = z; for (const f of flocks) f.fill(x, z); for (const m of small) { const c = m.geometry.boundingSphere.center; m.visible = Math.hypot(x - c.x, z - c.z) < m.far + 48; } }
   }
   const TRACK = { n: 'Riftfall', tm: 1, fog: [0xc9bfae, 0xd39a72, 0x1a1822], hor: [1.15, .62, .34, .5], hw: 10.5, pts: Array.from({ length: 24 }, (_, k) => [Math.cos(k / 24 * TAU) * 2600, 0, Math.sin(k / 24 * TAU) * 2600]), build() { const g = window.RIFTMAP.staged || new X.Group(); if (!window.RIFTMAP.staged) { const it = build(g); while (!it.next().done); } window.RIFTMAP.staged = null; G = g; lastX = 1e9; S.add(g); } };
   function drop() { G = null; flocks = []; tiles = []; small = []; wallM = rift = live = turf = null; }
-  window.RIFTMAP = { TRACK, prepare, build, frame, crates, recalls, chart, drop, staged: null, uni: U, wall(x, z, r, on) { if (!wallM) return; wallM.visible = on; wallM.position.set(x, -12, z); wallM.scale.set(r, 150, r); U.uR.value = r; }, get group() { return G; }, get world() { return w; }, get tiles() { return tiles; }, get flocks() { return flocks; } };
+  window.RIFTMAP = { TRACK, fell, stand, prepare, build, frame, crates, recalls, chart, drop, staged: null, uni: U, wall(x, z, r, on) { if (!wallM) return; wallM.visible = on; wallM.position.set(x, -12, z); wallM.scale.set(r, 150, r); U.uR.value = r; }, get group() { return G; }, get world() { return w; }, get tiles() { return tiles; }, get flocks() { return flocks; } };
 })();

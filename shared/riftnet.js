@@ -6,7 +6,7 @@
   'use strict';
   const EVERY = .11, WHOLE = 1, NEAR = 280, FAR = 700, hyp = Math.hypot, ang = (a) => Math.atan2(Math.sin(a), Math.cos(a)), r1 = (n) => Math.round(n * 10) / 10, r2 = (n) => Math.round(n * 100) / 100;
   const GUNS = ['rattler', 'breaker', 'hammer', 'furnace', 'cutter', 'hornets', 'needle'], PARTS = ['engine', 'armour', 'tyres', 'gun'], STATES = ['truck', 'live', 'down', 'out'], WAY = ['gun', 'ram', 'shock', 'emp', 'swarm', 'zone', 'water', 'crash', 'left'];
-  const SMALL = { shot: 1, hurt: 1, bump: 1, power: 1, emp: 1, swarm: 1, shove: 1, fixed: 1, loot: 1 };        // only matters to people close by
+  const SMALL = { shot: 1, hurt: 1, bump: 1, power: 1, emp: 1, swarm: 1, shove: 1, knock: 1, fixed: 1, loot: 1 };        // only matters to people close by
   const good = (n) => Number.isFinite(n);
 
   // Where the cars are, 13 bytes each, as text: number, x, y, z in tenths, heading and flags, speed in tenths, health, armour.
@@ -22,7 +22,7 @@
 
   /** sim: this phone's copy. me: the number of this player's car. host: does this phone lead? send(d): to the leader, or to everybody when leading. */
   function join(sim, { me, host, send }) {
-    const S = sim, own = S.by.get(me), base = S.w.crates.length, real = {}; for (const k of ['tick', 'drain', 'move', 'hit', 'hurt', 'deploy', 'power', 'kit', 'spend', 'rescue', 'leave', 'order', 'exit', 'enter', 'gate', 'swap', 'upgrade', 'bring']) real[k] = S[k];
+    const S = sim, own = S.by.get(me), base = S.w.crates.length, real = {}; for (const k of ['tick', 'drain', 'move', 'hit', 'hurt', 'deploy', 'power', 'kit', 'spend', 'rescue', 'leave', 'order', 'exit', 'enter', 'gate', 'knock', 'swap', 'upgrade', 'bring']) real[k] = S[k];
     let inbox = [], out = [], acts = [], used = 0, sendT = 0, wholeT = 0, turn = 0, told = 0; const left = new Set();
     const N = { host: !!host, off: false, get quiet() { return told; }, stale: false, away() { if (!N.host) N.stale = true; }, hear, lead, follow, gone, alone, flush, whole };
     for (const c of S.cars) c.far = c.human && c.id !== me;
@@ -68,6 +68,7 @@
         case 'down': if (!c || c.state !== 'live') return; c.state = 'down'; c.hp = 0; c.bleed = SIM.BLEED; c.tow = 0; c.kitT = 0; if (k) { k.kos++; c.scored = true; } helped(e.as); break;
         case 'up': if (c) { c.state = 'live'; c.scored = false; c.bleed = 0; } break;
         case 'ko': if (!c || c.state === 'out') return; c.state = 'out'; c.hp = 0; c.out = S.t; c.cards = c.coins = 0; c.place = e.place; c.killer = e.by; c.how = e.how; if (k && k !== c && !c.scored) k.kos++; helped(e.as); break;
+        case 'knock': if (S.w.solids[e.i] && S.w.solids[e.i].loose) S.w.fallen.add(e.i); break;
         case 'gate': if (c && c !== own) c.aim = null; { const r = S.rifts[e.a >> 1]; if (r && !(r.open > 0)) { r.open = SIM.GATE.open; r.cool = 0; } } break;
         case 'recall': for (const p of e.at || []) S.back(...p); break;
         case 'sweep': S.sweeps[e.team] = S.t + SIM.RECALL.sweep; break;
@@ -89,7 +90,7 @@
     }
 
     // ---- what the leader is asked to do. Nobody can act for anybody else, and the match checks every one of these itself.
-    const DO = { deploy: (id) => real.deploy(id), power: (id) => real.power(id), kit: (id) => real.kit(id), rescue: (id) => real.rescue(id), leave: (id) => real.leave(id), exit: (id) => real.exit(id), enter: (id) => real.enter(id), gate: (id, i) => real.gate(id, i), swap: (id) => real.swap(id), upgrade: (id, w) => real.upgrade(id, w), bring: (id, n) => good(n) && real.bring(id, n), order: (id, k, x, z, to) => real.order(id, k, x, z, to), spend: (id, n) => good(n) && n > 0 && real.spend(id, n), hit: (id, to, n, how) => good(n) && real.hit(id, to, n, how === 'gun' ? how : undefined), hurt: (id, n, how) => good(n) && n > 0 && real.hurt(id, Math.min(n, 200), null, how === 'water' ? how : 'crash') };
+    const DO = { deploy: (id) => real.deploy(id), power: (id) => real.power(id), kit: (id) => real.kit(id), rescue: (id) => real.rescue(id), leave: (id) => real.leave(id), exit: (id) => real.exit(id), enter: (id) => real.enter(id), gate: (id, i) => real.gate(id, i), knock: (id, i, a) => Number.isInteger(i) && real.knock(id, i, a), swap: (id) => real.swap(id), upgrade: (id, w) => real.upgrade(id, w), bring: (id, n) => good(n) && real.bring(id, n), order: (id, k, x, z, to) => real.order(id, k, x, z, to), spend: (id, n) => good(n) && n > 0 && real.spend(id, n), hit: (id, to, n, how) => good(n) && real.hit(id, to, n, how === 'gun' ? how : undefined), hurt: (id, n, how) => good(n) && n > 0 && real.hurt(id, Math.min(n, 200), null, how === 'water' ? how : 'crash') };
     function asked(id, d) { const c = S.by.get(id); if (!c || !c.human || !c.far || !d || typeof d !== 'object') return; if (Array.isArray(d.m)) real.move(id, ...d.m.slice(0, 6)); if (Array.isArray(d.a)) for (const a of d.a.slice(0, 60)) if (Array.isArray(a) && Object.prototype.hasOwnProperty.call(DO, a[0])) DO[a[0]](id, ...a.slice(1, 5)); }
     /** Something came over the line from car number id. lead: did it come from the leader? */
     function hear(id, d, lead) { if (!d) return; if (N.host) { if (!d.p) asked(id, d); } else if (d.p && lead) put(d.p); }
@@ -120,6 +121,7 @@
     S.swap = (id) => { if (!mine(id)) return real.swap(id); const ok = real.swap(id); if (ok) { own.swapT = S.t; ask('swap'); } return ok; };
     S.upgrade = (id, w) => { if (!mine(id)) return real.upgrade(id, w); ask('upgrade', w); return true; };
     S.bring = (id, n) => { if (!mine(id)) return real.bring(id, n); ask('bring', n); return true; };
+    S.knock = (id, i, a) => { const ok = real.knock(id, i, a); if (ok && mine(id)) ask('knock', i, a); return ok; };
     S.gate = (id, i) => { if (!mine(id)) return real.gate(id, i); const ok = real.gate(id, i); if (ok) { own.gateT = S.t; ask('gate', i); } return ok; };
     S.enter = (id) => { if (!mine(id)) return real.enter(id); const ok = real.enter(id); if (ok) ask('enter'); return ok; };
     /** Sends what there is to send. */

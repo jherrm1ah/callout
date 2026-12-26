@@ -235,6 +235,8 @@
         for (const k of ['bush', 'rock']) if (w.props[k]) w.props[k] = w.props[k].filter((q) => Math.hypot(q.x - x, q.z - z) > 9); };
       for (const q of w.sheds) { const u = q.a + LIFT.b - .3, v = -9; lift(q.x + u * q.c + v * q.s, q.z - u * q.s + v * q.c, Math.atan2(-q.c, q.s), q.y, q.top); }
       for (const q of w.vaults) lift(q.x, q.z + q.b + LIFT.b - .3, Math.PI, q.y, q.y + q.h); }
+    // What a car can knock over: street lamps, traffic lights and cactuses.
+    { const at = new Map(), key = (x, z) => `${Math.round(x * 20)},${Math.round(z * 20)}`; for (const k of ['lamp', 'street', 'signal', 'cactus']) for (const q of w.props[k] || []) at.set(key(q.x, q.z), k); for (const s of w.solids) if ((s.k === 'post' || s.k === 'tree') && !s.a && !s.b && s.r < .4) { const k = at.get(key(s.x, s.z)); if (k) s.loose = k; } }
     // Rift Gates, in pairs (0-1, 2-3, 4-5): each goes to the best spot near where it should be, with a clear run in front of it.
     for (const [ax, az] of [[760, -760], [-800, 860], [1020, 640], [-700, -420], [300, -900], [330, 1000]]) {
       let b = null, bd = 1e9; for (let r = 0; r < 330; r += 15) for (let k = 0, m = Math.max(1, Math.round(r / 12)); k < m; k++) {
@@ -291,7 +293,7 @@
   const O = [0, 0];
   function push(w, x, z, y, r, hit) {
     const c = w.cells[clamp(Math.floor((z + HALF) / HC), 0, HN - 1) * HN + clamp(Math.floor((x + HALF) / HC), 0, HN - 1)], i0 = Math.floor((x + HALF) / HC), j0 = Math.floor((z + HALF) / HC);
-    const one = (s) => { if (y > s.top - .3 || y + 1.4 < s.y) return; const dx = x - s.x, dz = z - s.z; let nx, nz, e; if (!s.a && !s.b) { const q = Math.hypot(dx, dz) || .001; e = q - s.r - r; if (e >= 0) return; nx = dx / q; nz = dz / q; } else { const u = dx * s.c - dz * s.s, v = dx * s.s + dz * s.c, cu = clamp(u, -s.a, s.a), cv = clamp(v, -s.b, s.b); let mu = u - cu, mv = v - cv, q = Math.hypot(mu, mv); if (q > 1e-6) { e = q - r; if (e >= 0) return; mu /= q; mv /= q; } else { const pu = s.a - Math.abs(u), pv = s.b - Math.abs(v); if (pu < pv) { mu = Math.sign(u) || 1; mv = 0; e = -pu - r; } else { mu = 0; mv = Math.sign(v) || 1; e = -pv - r; } } nx = mu * s.c + mv * s.s; nz = -mu * s.s + mv * s.c; } x -= nx * e; z -= nz * e; if (hit) hit(nx, nz, -e, s); };
+    const one = (s) => { if (y > s.top - .3 || y + 1.4 < s.y || s.loose && w.fallen && w.fallen.has(s.i)) return; const dx = x - s.x, dz = z - s.z; let nx, nz, e; if (!s.a && !s.b) { const q = Math.hypot(dx, dz) || .001; e = q - s.r - r; if (e >= 0) return; nx = dx / q; nz = dz / q; } else { const u = dx * s.c - dz * s.s, v = dx * s.s + dz * s.c, cu = clamp(u, -s.a, s.a), cv = clamp(v, -s.b, s.b); let mu = u - cu, mv = v - cv, q = Math.hypot(mu, mv); if (q > 1e-6) { e = q - r; if (e >= 0) return; mu /= q; mv /= q; } else { const pu = s.a - Math.abs(u), pv = s.b - Math.abs(v); if (pu < pv) { mu = Math.sign(u) || 1; mv = 0; e = -pu - r; } else { mu = 0; mv = Math.sign(v) || 1; e = -pv - r; } } nx = mu * s.c + mv * s.s; nz = -mu * s.s + mv * s.c; } if (hit && hit(nx, nz, -e, s) === true) return; x -= nx * e; z -= nz * e; };
     if (c) for (const s of c) one(s); const ux = (x + HALF) / HC - i0, uz = (z + HALF) / HC - j0; if (ux < .1 || ux > .9 || uz < .1 || uz > .9) { const a = ux < .1 ? -1 : ux > .9 ? 1 : 0, b = uz < .1 ? -1 : uz > .9 ? 1 : 0; for (const [p, q] of [[a, 0], [0, b], [a, b]]) if (p || q) { const e = w.cells[(j0 + q) * HN + i0 + p]; if (e) for (const s of e) if (!c.includes(s)) one(s); } } O[0] = x; O[1] = z; return O;
   }
   /** Is something in the way between two points? Buildings and hills; a tree or a wreck does not count. */
@@ -308,10 +310,12 @@
   const AH = { t: 0, s: null, side: 0 }, FAT = { a: 0, b: 0, r: 0, x: 0, z: 0, c: 1, s: 0 };
   function ahead(w, x, z, y, dx, dz, len, r) {
     AH.s = null; AH.t = 1; let last = -1; for (let k = 0; k <= 3; k++) { const c = clamp(Math.floor((z + dz * len * k / 3 + HALF) / HC), 0, HN - 1) * HN + clamp(Math.floor((x + dx * len * k / 3 + HALF) / HC), 0, HN - 1); if (c === last) continue; last = c;
-      for (const s of w.cells[c]) { if (y > s.top - .3 || y + 1.4 < s.y) continue; const box = s.a || s.b; FAT.x = s.x; FAT.z = s.z; FAT.c = s.c; FAT.s = s.s; FAT.a = box ? s.a + r : 0; FAT.b = box ? s.b + r : 0; FAT.r = box ? 0 : s.r + r; const t = cut(FAT, x, z, dx * len, dz * len); if (t !== null && t < AH.t) { AH.t = t; AH.s = s; AH.side = (s.x - x) * dz - (s.z - z) * dx > 0 ? 1 : -1; } } }
+      for (const s of w.cells[c]) { if (y > s.top - .3 || y + 1.4 < s.y || s.loose && w.fallen && w.fallen.has(s.i)) continue; const box = s.a || s.b; FAT.x = s.x; FAT.z = s.z; FAT.c = s.c; FAT.s = s.s; FAT.a = box ? s.a + r : 0; FAT.b = box ? s.b + r : 0; FAT.r = box ? 0 : s.r + r; const t = cut(FAT, x, z, dx * len, dz * len); if (t !== null && t < AH.t) { AH.t = t; AH.s = s; AH.side = (s.x - x) * dz - (s.z - z) * dx > 0 ? 1 : -1; } } }
     return AH.s ? AH : null;
   }
+  /** What the ground is made of away from the roads: 'open', 'wood', 'peak', 'dry' (sand) or 'snow'. */
+  const soil = (x, z, y) => { const m = Math.hypot(x - PEAK.x, z - PEAK.z); return Math.hypot(x - DES.x, z - DES.z) < 640 ? 'dry' : m < 640 ? y > 95 ? 'snow' : 'peak' : Math.hypot(x - FOR.x, z - FOR.z) < 520 ? 'wood' : 'open'; };
   /** The name of the place somebody is in, or the nearest road. */
   const placeAt = (x, z) => { let b = null, bd = 1e9; for (const p of PLACES) { const d = Math.hypot(x - p.x, z - p.z) - p.r; if (d < bd && d < 60) { bd = d; b = p; } } return b; };
-  return { shed, lid, onLift, LIFT, HALF, CELL, NV, HC, HN, PLACES, RIVER, WIDE, DECKS, CITY, STREET, FLOORS, paved, clamp, sm, mix, hash, vn, fbm, dice, make, build, floor, push, blocked, ahead, cut, dist, path, deckY, inDeck, placeAt, get ready() { return !!W; }, get world() { return W; } };
+  return { soil, shed, lid, onLift, LIFT, HALF, CELL, NV, HC, HN, PLACES, RIVER, WIDE, DECKS, CITY, STREET, FLOORS, paved, clamp, sm, mix, hash, vn, fbm, dice, make, build, floor, push, blocked, ahead, cut, dist, path, deckY, inDeck, placeAt, get ready() { return !!W; }, get world() { return W; } };
 });
