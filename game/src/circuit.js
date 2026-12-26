@@ -236,7 +236,7 @@
 
     // Chequered flag: out from the final lap, waved hard at the finish.
     const lap = typeof lapN === 'number' ? lapN : 1;
-    flag.visible = (run && lap >= LAPS) || done;
+    flag.visible = !(window.MAPTH && MAPTH.street) && ((run && lap >= LAPS) || done);
     if (flag.visible) {
       const w = done ? 9 : 4, a = done ? .55 : .2, p = flagGeo.attributes.position.array, t = now / 1000;
       for (let i = 0; i < p.length; i += 3) {

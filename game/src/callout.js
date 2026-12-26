@@ -289,7 +289,7 @@
     if (mode === 'phone') phoneCall(c); else browserCall(c);
   }
   const callBtn = el('button', 'position:absolute;top:calc(8px + var(--t));left:calc(116px + var(--l));padding:10px 14px;border-radius:8px;background:#1f9d55d9;border-color:#7be39a88;display:none;z-index:5', stage, 'Call rival');
-  callBtn.className = 'phi'; { const s = document.createElement('style'); s.textContent = '@media(max-width:740px){#coCall{padding:9px 8px!important;font-size:12px!important}}'; document.head.appendChild(s); }      // a small phone: clear of the race read-out
+  callBtn.className = 'phi'; { const s = document.createElement('style'); s.textContent = '@media(max-width:740px){#coCall{padding:9px 8px!important;font-size:12px!important}}@media(max-width:600px){#coCall{width:44px;height:36px;padding:0!important;font-size:0!important}#coCall::before{width:18px;height:18px;margin:0!important;vertical-align:middle!important}}'; document.head.appendChild(s); }      // a small phone: clear of the race read-out
   callBtn.id = 'coCall'; callBtn.onclick = e => { e.stopPropagation(); callRival(); callBtn.blur(); };
 
   // Stadium Battle: a rival rings right after a wreck. hooks.state() gives live battle telemetry,
