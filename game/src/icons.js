@@ -26,10 +26,12 @@
     drift: line(4.600, '<circle cx="24" cy="26" r="13.500"/>') + '<circle cx="24" cy="26" r="4.600"/><g fill="none" stroke="currentColor"><path d="M12 24.500 24 26 36 24.500M24 27V38" stroke-width="4"/><path d="M5 17A21 21 0 0 1 18 5.500M43 17A21 21 0 0 0 30 5.500" stroke-width="3.600"/></g><path d="M1 14.500 10.500 17.500 3 24.500ZM47 14.500 37.500 17.500 45 24.500Z"/>',
     // a nitro bottle with its valve and two bands, fire coming out of it; it leans away from the bullet, which sits beside it
     nitro: '<g transform="rotate(-32 24 24) translate(2.600 1.300) scale(.9)"><path d="M20 0H28V3.500H26V6H22V3.500H20ZM24 7C30 7 33 10.500 33 15V17H15V15C15 10.500 18 7 24 7ZM15 19.500H33V29H15ZM15 31.500H33V33H15Z"/><path d="M16 35.500H32C34 41 29 43 28.500 49 26.500 47.500 25.800 46 25.500 44 24.500 47 23.500 49.500 21 52 21 46 14 42 16 35.500Z"/></g>',
+    // somebody in the air, knees up, over an arrow
+    jump: '<circle cx="27" cy="7" r="4.800"/>' + line(5.200, '<path d="M25 15 21 26 30 30 27 39M21 26 13 30 11 38M25 16 34 21 39 15M25 16 15 19 12 25"/>') + line(3.400, '<path d="M15 45H33"/>'),
     swarm: `<g transform="translate(24 16)">${dart}</g><g transform="translate(11 32) scale(.86)">${dart}</g><g transform="translate(37 32) scale(.86)">${dart}</g>`,
   };
   window.ICONS = (n, size = 30) => `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true" style="display:block;margin:0 auto">${S[n] || ''}</svg>`; window.ICONS.names = Object.keys(S);
-  // The pedals on a touch screen. On foot in Riftfall the same buttons walk the driver, and then they show their words (rifthud.js sets on-foot).
-  const css = document.createElement('style'); css.textContent = '#cr button svg{pointer-events:none;filter:drop-shadow(0 1px 3px #000c)}#cr button i.w{display:none;font-style:inherit;pointer-events:none}body.on-foot #cr button i.w{display:inline}body.on-foot #cr button i.w+svg{display:none!important}'; document.head.appendChild(css);
+  // The pedals on a touch screen. Nobody needs them on foot: there is a stick then (controls.js).
+  const css = document.createElement('style'); css.textContent = '#cr button svg{pointer-events:none;filter:drop-shadow(0 1px 3px #000c)}#cr button i.w{display:none;font-style:inherit;pointer-events:none}'; document.head.appendChild(css);
   for (const [k, n] of [['up', 'gas'], ['down', 'brake'], ['drift', 'drift'], ['nitro', 'nitro']]) { const b = document.querySelector(`#cr [data-k=${k}]`); if (!b) continue; const w = b.textContent; b.setAttribute('aria-label', w); b.innerHTML = `<i class="w">${w}</i>${window.ICONS(n, 38)}`; }
 })();

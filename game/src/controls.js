@@ -5,19 +5,19 @@
 (() => {
   if (typeof K === 'undefined') return;
   const ACT = {
-    up: ['Accelerate', ['KeyW', 'ArrowUp']], down: ['Brake / reverse', ['KeyS', 'ArrowDown']], left: ['Steer left', ['KeyA', 'ArrowLeft']], right: ['Steer right', ['KeyD', 'ArrowRight']],
-    drift: ['Handbrake', ['Space', '']], nitro: ['Nitro', ['ShiftLeft', 'ShiftRight']], view: ['Change view', ['KeyC', '']], gearUp: ['Gear up (manual)', ['KeyE', '']], gearDown: ['Gear down (manual)', ['KeyQ', '']],
+    up: ['Accelerate / walk ahead', ['KeyW', 'ArrowUp']], down: ['Brake / walk back', ['KeyS', 'ArrowDown']], left: ['Steer left / step left', ['KeyA', 'ArrowLeft']], right: ['Steer right / step right', ['KeyD', 'ArrowRight']],
+    drift: ['Handbrake / jump', ['Space', '']], nitro: ['Nitro / sprint', ['ShiftLeft', 'ShiftRight']], view: ['Change view', ['KeyC', '']], gearUp: ['Gear up (manual)', ['KeyE', '']], gearDown: ['Gear down (manual)', ['KeyQ', '']],
     call: ['Call your rival', ['KeyP', '']], fire: ['Fire (hold for the gun)', ['KeyF', '']], skill: ['Arena: special skill', ['KeyE', '']], aim: ['Riftfall: aim through the sight', ['KeyX', '']], reload: ['Riftfall: new magazine. Gun Race 20: pick up', ['KeyT', '']], pause: ['Pause', ['Escape', '']],
   };
   const HOLD = ['up', 'down', 'left', 'right', 'drift', 'nitro'], KEYOF = { view: 'c', gearUp: 'e', gearDown: 'q', call: 'p', fire: 'f', skill: 'e', aim: 'x', reload: 't' };
   const OLD = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight', 'KeyC', 'KeyE', 'KeyQ', 'KeyP', 'KeyF']);
   const PADBTN = { nitro: 0, drift: 1, fire: 2, skill: 3, gearDown: 4, gearUp: 5, view: 8, pause: 9, call: 12, aim: 11, reload: 13 }; // standard layout: A B X Y LB RB View Menu, d-pad up, right stick pressed, d-pad down
-  const def = () => ({ keys: Object.fromEntries(Object.entries(ACT).map(([k, v]) => [k, v[1].slice()])), sens: 100, smooth: 100, dead: 12, touch: 'buttons', size: 100, auto: false, tilt: 25, rumble: true, opacity: 100, drive: 'std', walk: 'same', shoot: 'right', fire2: false });
+  const def = () => ({ keys: Object.fromEntries(Object.entries(ACT).map(([k, v]) => [k, v[1].slice()])), sens: 100, smooth: 100, dead: 12, touch: 'buttons', size: 100, auto: false, tilt: 25, rumble: true, opacity: 100, drive: 'std', walk: 'fixed', look: 100, shoot: 'right', fire2: false });
   // `card`, the call card, is [x, y, size] of its middle instead, and missing while it finds its own place.
   const place = {};                               // button -> [dx, dy, size]: moved by that share of the screen's width and height
   try { const s = JSON.parse(load('apex-layout') || '{}'); for (const k in s) if (Array.isArray(s[k]) && s[k].length === 3 && s[k].every(Number.isFinite)) place[k] = s[k]; } catch (e) {}
   let C = def(); try { const s = JSON.parse(load('apex-controls') || '{}'), d = def(); for (const k in d) if (k !== 'keys' && typeof s[k] === typeof d[k]) C[k] = s[k]; for (const a in ACT) if (s.keys && Array.isArray(s.keys[a])) C.keys[a] = [0, 1].map((i) => String(s.keys[a][i] || ''));
-    if (!s.drive) { C.drive = C.touch === 'buttons' ? 'std' : C.touch; if (['left', 'right', 'slide', 'up', 'down', 'drift', 'nitro'].some((k) => place[k])) C.drive = 'own'; if (place.fire) C.shoot = 'own'; } } catch (e) {}      // saved before there were ready-made layouts
+    if (!s.drive) { C.drive = C.touch === 'buttons' ? 'std' : C.touch; if (['left', 'right', 'slide', 'up', 'down', 'drift', 'nitro'].some((k) => place[k])) C.drive = 'own'; if (place.fire) C.shoot = 'own'; } if (C.walk !== 'follow') C.walk = 'fixed'; } catch (e) {}      // saved before there were ready-made layouts
   const store = () => { try { save('apex-controls', JSON.stringify(C)); } catch (e) {} };
   const typing = (t) => t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName);
   const actionsOf = (code) => Object.keys(ACT).filter((a) => C.keys[a].includes(code));
@@ -51,17 +51,40 @@
     if (!padOn) { padOn = true; padName = p.id; if (typeof toastPad === 'function') toastPad(); }
     const b = (i) => p.buttons[i] ? (p.buttons[i].pressed ? Math.max(p.buttons[i].value, .5) : p.buttons[i].value) : 0;
     const set = (a, on) => { if (!!held[a] === on) return; held[a] = on; if (HOLD.includes(a)) K[a] = on; else if (on) send(a); else if (a === 'fire') K.fire = false; };
-    set('up', b(7) > .15); set('down', b(6) > .15); set('left', b(14) > .5); set('right', b(15) > .5);
-    for (const a in PADBTN) set(a, b(PADBTN[a]) > .4);
+    const feet = onFoot(); set('up', !feet && b(7) > .15); set('down', !feet && b(6) > .15); if (feet) { const u = b(6) > .4; if (u !== !!held.eye) { held.eye = u; send('aim'); } } set('left', b(14) > .5); set('right', b(15) > .5);
+    for (const a in PADBTN) set(a, b(PADBTN[a]) > .4 || feet && a === 'fire' && b(7) > .3);
     const x0 = p.axes[0], d = C.dead / 100; if (Math.abs(x0) > d) { const u = (Math.abs(x0) - d) / (1 - d); analog = -Math.sign(x0) * Math.pow(Math.min(1, u), 1.4); held.stick = true; } else if (held.stick) { held.stick = false; analog = null; }
+    padWalk = feet ? round(x0, p.axes[1] || 0, d) : null; const e = feet && p.axes.length > 3 ? round(p.axes[2], p.axes[3], d) : null, now = performance.now(), dt = Math.min(.05, (now - padT) / 1000); padT = now; if (e) turnLook(e[0] * Math.hypot(...e) * 3.4 * dt, e[1] * Math.hypot(...e) * 2.2 * dt);
   }
+
+  let padWalk = null, padT = 0; const round = (x, y, d) => { const m = Math.hypot(x, y); if (m <= d) return null; const k = Math.min(1, (m - d) / (1 - d)) / m; return [x * k, y * k]; };
+
+  // ---- on foot: the stick (or the keys) says which way to go, a finger on the rest of the screen (or the mouse) where to look
+  const eyes = new Map(), turned = [0, 0], turnLook = (x, y) => { turned[0] += x * C.look / 100; turned[1] += y * C.look / 100; };
+  /** {x: right, y: ahead, run}: how far and which way the driver wants to go. */
+  function move() {
+    if (hold && hold.walk) return { x: hold.u, y: -hold.w, run: hold.run }; if (padWalk) return { x: padWalk[0], y: -padWalk[1], run: !!(held.nitro || K.nitro) };
+    return { x: (K.right ? 1 : 0) - (K.left ? 1 : 0), y: (K.up && !autoOn ? 1 : 0) - (K.down ? 1 : 0), run: !!K.nitro };
+  }
+  /** [right, down] in radians: how far the look went since the last time this was asked. */
+  const looked = () => { const r = [turned[0], turned[1]]; turned[0] = turned[1] = 0; return r; };
+  const glass = () => R.domElement, locked = () => document.pointerLockElement === glass(), menuUp = () => $('m').style.display === 'flex';
+  addEventListener('pointerdown', (e) => {
+    if (garage || arranging || !onFoot() || menuUp()) return; const t = e.target;
+    if (e.pointerType === 'mouse') { if (!locked() && t === glass() && e.button === 0) try { const p = glass().requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (q) {} return; }
+    if (t === glass() || t.closest && t.closest('#rfh .fi,#rfh .am,#fire2')) eyes.set(e.pointerId, stage2(e));                 // the thumb that fires can aim as well
+  }, true);
+  addEventListener('pointermove', (e) => { const p = eyes.get(e.pointerId); if (!p) return; const q = stage2(e); turnLook((q[0] - p[0]) * .0066, (q[1] - p[1]) * .0052); eyes.set(e.pointerId, q); }, true);
+  for (const n of ['pointerup', 'pointercancel']) addEventListener(n, (e) => { eyes.delete(e.pointerId); }, true);
+  addEventListener('mousedown', (e) => { if (e.button === 0 && locked()) K.fire = true; }); addEventListener('mouseup', (e) => { if (e.button === 0 && locked()) K.fire = false; });
+  addEventListener('mousemove', (e) => { if (locked() && Math.abs(e.movementX) < 400) turnLook(e.movementX * .0022, e.movementY * .0022); });
 
   let arranging = false;
   // ---- touch: buttons, a sliding pad, a stick, or tilting the phone
   const cl = $('cl'), cr = $('cr'), slide = document.createElement('div'); slide.id = 'slide'; slide.innerHTML = '<i></i>'; $('stage').appendChild(slide);
   const css = document.createElement('style'); css.textContent = `#slide{position:absolute;left:calc(14px + var(--l));bottom:calc(16px + var(--b));width:220px;height:88px;border-radius:44px;background:#12131488;border:2px solid #fff4;display:none;touch-action:none;z-index:5}
 #slide i{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px;border-radius:50%;background:#ffffffd0;border:2px solid #fff8}
-#stk{position:absolute;left:calc(22px + var(--l));bottom:calc(20px + var(--b));width:124px;height:124px;border-radius:50%;background:#12131470;border:2px solid #fff5;display:none;touch-action:none;z-index:5;box-sizing:border-box}#stk i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:#ffffffd0;pointer-events:none}#stkz{position:absolute;left:0;bottom:0;width:38%;height:62%;display:none;touch-action:none}body.rift-see #stk,body.rift-see #stkz,body.drag-on #stk{display:none!important}
+#stk{position:absolute;left:calc(22px + var(--l));bottom:calc(20px + var(--b));width:124px;height:124px;border-radius:50%;background:#12131470;border:2px solid #fff5;display:none;touch-action:none;z-index:5;box-sizing:border-box}#stk i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:#ffffffd0;pointer-events:none}#stkz{position:absolute;left:0;bottom:0;width:38%;height:62%;display:none;touch-action:none}#stk::before{content:"";position:absolute;left:50%;top:-17px;width:13px;height:13px;margin-left:-8px;border:solid #fff;border-width:3px 0 0 3px;transform:rotate(45deg);opacity:0;transition:opacity .12s}#stk.walk::before{opacity:.45}#stk.run::before{opacity:1;border-color:#ff4a3a}#stk.run{border-color:#ff4a3a}body.rift-see #stk,body.rift-see #stkz,body.drag-on #stk{display:none!important}
 #fire2{position:absolute;left:calc(158px + var(--l));bottom:calc(88px + var(--b));width:66px;height:66px;border-radius:50%;border:2px solid #fff6;background:#121314aa;color:#fff;padding:0;margin:0;display:none;z-index:7;touch-action:none;place-items:center}#fire2:active{background:#c3241d}#fire2 svg{display:block;margin:auto;pointer-events:none}
 #ctl{position:absolute;inset:0;z-index:60;display:none;overflow:auto;background:#0b0c0df7;color:#f2f3f5;font:13px/1.4 Inter,system-ui,sans-serif;text-align:left}
 #ctl .w{max-width:760px;margin:0 auto;padding:calc(18px + var(--t)) 18px calc(24px + var(--b))}#ctl h2{margin:0;font-size:26px;font-style:italic;font-weight:900}#ctl h3{margin:20px 0 6px;font-size:12px;letter-spacing:2px;opacity:.65}
@@ -79,13 +102,15 @@
   slide.onpointerdown = (e) => { slide.setPointerCapture(e.pointerId); mv(e); }; slide.onpointermove = (e) => { if (slide.hasPointerCapture(e.pointerId)) mv(e); }; slide.onpointerup = slide.onpointercancel = () => { analog = null; knob.style.left = '50%'; };
   // ---- the stick: steers a car; on foot it also walks. It stays where it is, or comes up under the thumb.
   const stk = document.createElement('div'), zone = document.createElement('div'); stk.id = 'stk'; zone.id = 'stkz'; stk.innerHTML = '<i></i>'; $('stage').appendChild(stk); cl.before(zone);
-  const uses = (k) => { const h = how(); return k === 'left' || k === 'right' ? h === 'buttons' : k === 'slide' ? h === 'slide' : k === 'stick' ? h === 'stick' : !((k === 'up' || k === 'down') && onFoot() && h === 'stick'); };
-  const onFoot = () => (arranging ? view === 'foot' : document.body.classList.contains('on-foot')), how = () => onFoot() && C.walk !== 'same' ? 'stick' : C.touch;
+  const uses = (k) => { const h = how(); return k === 'left' || k === 'right' ? h === 'buttons' : k === 'slide' ? h === 'slide' : k === 'stick' ? h === 'stick' : true; };
+  const onFoot = () => (arranging ? view === 'foot' : document.body.classList.contains('on-foot')), how = () => onFoot() ? 'stick' : C.touch;
   let hold = null; const nub = stk.firstChild, stage2 = (e) => $('stage').classList.contains('rot') ? [e.clientY, innerWidth - e.clientX] : [e.clientX, e.clientY];
-  function letGo() { if (!hold) return; if (hold.walk) K.up = K.down = false; hold = null; analog = null; nub.style.translate = ''; stk.style.margin = ''; }
+  function letGo() { if (!hold) return; hold = null; analog = null; stk.classList.remove('run'); nub.style.translate = ''; stk.style.margin = ''; }
   const push = (e) => {
     const [x, y] = stage2(e), R0 = 46, dx = x - hold.x, dy = y - hold.y, d = Math.hypot(dx, dy), k = d > R0 ? R0 / d : 1, u = dx * k / R0, w = dy * k / R0; nub.style.translate = `${(dx * k).toFixed(1)}px ${(dy * k).toFixed(1)}px`;
-    analog = Math.abs(u) < .14 ? null : -Math.sign(u) * Math.pow((Math.abs(u) - .14) / .86, 1.3); if (hold.walk) { K.up = w < -.3; K.down = w > .45; }
+    // On foot it goes any way, as fast as it is pushed; well past its edge and ahead, the driver sprints.
+    if (hold.walk) { const m = Math.hypot(u, w), g = m < .16 ? 0 : (m - .16) / .84 / m; hold.u = u * g; hold.w = w * g; hold.run = d > R0 * (hold.run ? 1.2 : 1.45) && -w > .72; stk.classList.toggle('run', hold.run); return; }
+    analog = Math.abs(u) < .14 ? null : -Math.sign(u) * Math.pow((Math.abs(u) - .14) / .86, 1.3);
   };
   const grabStick = (e, jump) => {
     if (hold || arranging) return; e.currentTarget.setPointerCapture(e.pointerId); const [x, y] = stage2(e), b = box(stk), c = [b[0] + b[2] / 2, b[1] + b[3] / 2]; hold = { id: e.pointerId, x: c[0], y: c[1], walk: onFoot() };
@@ -107,11 +132,11 @@
   });
   function layout() {
     const s = C.size / 100; cr.style.transform = cl.style.transform = s === 1 ? '' : `scale(${s})`; cl.style.transformOrigin = 'left bottom'; cr.style.transformOrigin = 'right bottom'; slide.style.transform = `scale(${s})`; slide.style.transformOrigin = 'left bottom';
-    const h = how(), here = touch && (!garage || arranging); letGo(); cl.style.display = h === 'buttons' ? '' : 'none'; slide.style.display = here && h === 'slide' ? 'block' : 'none'; stk.style.display = here && h === 'stick' ? 'block' : 'none'; zone.style.display = here && !arranging && onFoot() && C.walk === 'follow' ? 'block' : 'none';
-    cr.style.display = onFoot() && h === 'stick' ? 'none' : ''; arrange();
+    const h = how(), here = touch && (!garage || arranging); letGo(); eyes.clear(); stk.classList.toggle('walk', onFoot()); cl.style.display = h === 'buttons' ? '' : 'none'; slide.style.display = here && h === 'slide' ? 'block' : 'none'; stk.style.display = here && h === 'stick' ? 'block' : 'none'; zone.style.display = here && !arranging && onFoot() && C.walk === 'follow' ? 'block' : 'none';
+    cr.style.display = onFoot() ? 'none' : ''; arrange();
   }
   // ---- where each touch button sits: drag it anywhere, make it bigger or smaller
-  const NAMES = { left: 'Steer left', right: 'Steer right', slide: 'Slide pad', stick: 'Stick', up: 'Gas', down: 'Brake', drift: 'Drift', nitro: 'Nitro', fire: 'Fire', skill: 'Skill', aim: 'Aim', reload: 'Reload', view: 'View', pause: 'Pause', call: 'Call rival', gear: 'Gear − / +', shift: 'Shift',
+  const NAMES = { left: 'Steer left', right: 'Steer right', slide: 'Slide pad', stick: 'Stick', up: 'Gas', down: 'Brake', drift: 'Drift', nitro: 'Nitro', fire: 'Fire', skill: 'Skill', aim: 'Aim', reload: 'Reload', jump: 'Jump', view: 'View', pause: 'Pause', call: 'Call rival', gear: 'Gear − / +', shift: 'Shift',
     map: 'Track map', info: 'Race info', order: 'Positions', dial: 'Speed dial', revs: 'Rev bar', card: 'Call card' };
   const OLDEN = Object.keys(NAMES);               // what a call card keeps clear of
   Object.assign(NAMES, { fire2: 'Second fire', swap: 'Swap weapon', kit: 'Medkit', trunk: 'Trunkbox', door: 'Get in / out', ping: 'Ping', mic: 'Microphone', mini: 'Round map', count: 'Cars left', kills: 'Eliminations', squad: 'Squad', life: 'Health and ammo',
@@ -121,10 +146,10 @@
   const thing = (k) => CARD[k] ? $(CARD[k]) : k === 'view' ? (typeof vb === 'undefined' ? null : vb) : document.querySelector(IN[k] || `[data-k=${k}]`);
   // What there is on the screen, one kind of match at a time. On foot has a layout of its own; until it is changed it follows the car's.
   const GO = ['left', 'right', 'slide', 'stick', 'up', 'down', 'drift', 'nitro', 'pause'], RIFT = ['fire', 'fire2', 'skill', 'swap', 'door', 'ping', 'mic', 'mini', 'count', 'kills', 'squad', 'life'];
-  const VIEWS = { race: ['Race', [...GO, 'view', 'call', 'gear', 'map', 'info', 'order', 'dial', 'card'], ''], gun: ['Gun race', [...GO, 'fire', 'fire2', 'bars', 'pick', 'view', 'map', 'info', 'order', 'dial', 'call'], 'gun-race'], arena: ['Stadium', [...GO, 'fire', 'fire2', 'skill', 'radar', 'score', 'health', 'clock', 'knocks'], 'arena-on arena-tch'], rift: ['Riftfall', [...GO, ...RIFT, 'aim', 'kit', 'trunk'], 'arena-on arena-tch rift-on'], foot: ['On foot', [...GO.filter((k) => k !== 'drift' && k !== 'nitro'), ...RIFT, 'aim', 'reload', 'kit'], 'arena-on arena-tch rift-on on-foot'], drag: ['Drag race', ['up', 'pause', 'shift', 'revs'], 'drag-on'] };
-  let view = 'race'; const key = (k) => onFoot() ? 'f.' + k : k, spot = (k) => (onFoot() && place['f.' + k]) || place[k];
+  const VIEWS = { race: ['Race', [...GO, 'view', 'call', 'gear', 'map', 'info', 'order', 'dial', 'card'], ''], gun: ['Gun race', [...GO, 'fire', 'fire2', 'bars', 'pick', 'view', 'map', 'info', 'order', 'dial', 'call'], 'gun-race'], arena: ['Stadium', [...GO, 'fire', 'fire2', 'skill', 'radar', 'score', 'health', 'clock', 'knocks'], 'arena-on arena-tch'], rift: ['Riftfall', [...GO, ...RIFT, 'aim', 'kit', 'trunk'], 'arena-on arena-tch rift-on'], foot: ['On foot', ['stick', 'jump', 'pause', ...RIFT, 'aim', 'reload'], 'arena-on arena-tch rift-on on-foot'], drag: ['Drag race', ['up', 'pause', 'shift', 'revs'], 'drag-on'] };
+  let view = 'race'; const key = (k) => onFoot() ? 'f.' + k : k, HANDY = new Set(['stick', 'jump', 'fire', 'fire2', 'skill', 'swap', 'aim', 'reload']), spot = (k) => onFoot() ? place['f.' + k] || (HANDY.has(k) ? undefined : place[k]) : place[k];      // what the hands use on foot stands elsewhere, so it does not follow the car's
   const outer = (k) => /^(left|right|up|down|drift|nitro|slide|stick)$/.test(k) ? C.size / 100 : 1;      // these already carry the overall size
-  const SEE = ['left', 'right', 'slide', 'up', 'down', 'drift', 'nitro', 'fire', 'skill', 'aim', 'reload', 'shift', 'stick', 'fire2', 'swap', 'kit', 'trunk', 'door', 'ping', 'mic'];
+  const SEE = ['left', 'right', 'slide', 'up', 'down', 'drift', 'nitro', 'fire', 'skill', 'aim', 'reload', 'jump', 'shift', 'stick', 'fire2', 'swap', 'kit', 'trunk', 'door', 'ping', 'mic'];
   function arrange() {
     const w = $('stage').clientWidth, h = $('stage').clientHeight;
     if (window.callout) callout.fit();
@@ -136,7 +161,7 @@
       if (k === 'mini') { const n = document.querySelector('#rfh .pl'); if (n) n.style.translate = `${(dx * w).toFixed(1)}px ${(dy * h + 66 * (s - 1)).toFixed(1)}px`; }      // the name of the place hangs under the round map
     }
   }
-  addEventListener('resize', () => setTimeout(arrange, 0)); let wasIn = false, wasFoot = false; setInterval(() => { const f = onFoot(); if (f !== wasFoot) { wasFoot = f; layout(); } if (inside !== wasIn) { wasIn = inside; arrange(); } second(); if (arranging && dress) dress(); }, 250);      // the helmet view keeps the map in its own corner
+  addEventListener('resize', () => setTimeout(arrange, 0)); let wasIn = false, wasFoot = false; setInterval(() => { const f = onFoot(); if (f !== wasFoot) { wasFoot = f; if (!f || touch) K.drift = false; layout(); } if (locked() && (!f || menuUp())) document.exitPointerLock(); if (inside !== wasIn) { wasIn = inside; arrange(); } second(); if (arranging && dress) dress(); }, 250);      // the helmet view keeps the map in its own corner
   const seen = (k) => { if (k === 'fire' || k === 'skill') { const c = document.body.classList; if (c.contains('rift-on')) return document.querySelector(k === 'fire' ? '#rfh .fi' : '#rfh .sk'); if (k === 'fire' && c.contains('gun-race') && $('grFire')) return $('grFire'); } return thing(k); };        // each kind of match shows its own fire button; they stand in one place
   let stopArranging = null, dress = null;
   const at = (x, y) => $('stage').classList.contains('rot') ? [y, innerWidth - x] : [x, y];              // page to stage
@@ -214,21 +239,21 @@
   function setShoot(id) {
     const W = $('stage').clientWidth, H = $('stage').clientHeight, [L, Rr] = inset(); wipe(['fire', 'fire2']); C.shoot = id; C.fire2 = id === 'both';
     // The left thumb's fire button stands beside the steering, clear of the squad's list; the slide pad reaches further, so there it goes above.
-    if (id === 'right') return; const side = C.drive === 'slide' ? 16 : 0, x = L + 191 - side, up2 = (C.drive === 'slide' ? 24 : 0) / H; if (id === 'left') place.fire = [(x - (W - Rr - 191)) / W, -up2, 1]; else if (up2) place.fire2 = [-side / W, -up2, 1];
+    if (id === 'right') return; const side = C.drive === 'slide' ? 16 : 0, x = L + 191 - side, up2 = (C.drive === 'slide' ? 24 : 0) / H; if (id === 'left') { place.fire = [(x - (W - Rr - 191)) / W, -up2, 1]; place['f.fire'] = [(L + 191 - (W - Rr - 100)) / W, -25 / H, 1]; } else if (up2) place.fire2 = [-side / W, -up2, 1];
   }
   const DOT = (x, y, r, on) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${on ? '#d6201f' : '#ffffff24'}" stroke="#fff" stroke-width="1.200"/>`, ARW = (x, y, a) => `<path d="M-2.500 2.500 2 0-2.500-2.500" transform="translate(${x} ${y}) rotate(${a})" fill="none" stroke="#fff" stroke-width="1.600"/>`, scr = (t) => `<svg viewBox="0 0 120 56" aria-hidden="true"><rect width="120" height="56" fill="#2b2e33"/><path d="M0 34 60 22l60 12v22H0z" fill="#1c1e21"/>${t}</svg>`;
   const ST = (x) => DOT(x, 45, 7) + ARW(x, 45, 180) + DOT(x + 17, 45, 7) + ARW(x + 17, 45, 0), GB = (x, m) => DOT(m ? x : x + 14, 46, 6, 1) + ARW(m ? x : x + 14, 46, -90) + DOT(m ? x + 14 : x, 46, 6) + DOT(x, 32, 6) + DOT(x + 14, 32, 6), STK = (x, y) => DOT(x, y, 11) + `<circle cx="${x + 3}" cy="${y - 3}" r="4.500" fill="#fff"/>`, FR = (x, y) => DOT(x, y, 7, 1) + `<path d="M${x - 3} ${y}h6M${x} ${y - 3}v6" stroke="#fff" stroke-width="1.400"/>`;
   const SETS = {
     drive: [['std', 'Steer left, gas right', ST(12) + GB(94)], ['swap', 'Gas left, steer right', GB(11, 1) + ST(90)], ['stick', 'Stick', STK(19, 40) + GB(94)], ['slide', 'Slide pad', '<rect x="6" y="36" width="42" height="16" rx="8" fill="#ffffff24" stroke="#fff" stroke-width="1.200"/><circle cx="27" cy="44" r="5.500" fill="#fff"/>' + GB(94)], ['tilt', 'Tilt the phone', '<path d="M46 14a20 20 0 0 1 28 0M46 14l1-5M46 14l5 1M74 14l-1-5M74 14l-5 1" fill="none" stroke="#fff" stroke-width="1.600"/>' + DOT(14, 45, 8) + DOT(14, 30, 6) + DOT(106, 45, 8, 1) + ARW(106, 45, -90) + DOT(106, 30, 6)]],
-    walk: [['same', 'Same as driving', ST(12) + DOT(106, 45, 8) + ARW(106, 45, -90)], ['fixed', 'Stick stays put', STK(19, 40)], ['follow', 'Stick follows your thumb', '<rect x="3" y="14" width="46" height="39" rx="5" fill="none" stroke="#fff" stroke-width="1" stroke-dasharray="3 3"/>' + STK(28, 34)]],
+    walk: [['fixed', 'Stick stays put', STK(19, 40)], ['follow', 'Stick follows your thumb', '<rect x="3" y="14" width="46" height="39" rx="5" fill="none" stroke="#fff" stroke-width="1" stroke-dasharray="3 3"/>' + STK(28, 34)]],
     shoot: [['right', 'Fire on the right', STK(19, 40) + FR(100, 40)], ['both', 'Fire on both sides', STK(19, 42) + FR(42, 28) + FR(100, 40)], ['left', 'Fire on the left', STK(19, 42) + FR(42, 28)]],
   };
   const cards = (g, t) => `<h3>${t}</h3><div class="pc">${SETS[g].map(([id, n, d]) => `<button data-set="${g}" data-id="${id}" class="${C[g] === id ? 'on' : ''}" aria-pressed="${C[g] === id}">${scr(d)}${n}</button>`).join('')}${g === 'walk' ? '' : `<button data-own="${g}" class="${C[g] === 'own' ? 'on' : ''}" aria-pressed="${C[g] === 'own'}">${scr('<path d="M60 14v24M48 26h24" stroke="#fff" stroke-width="3" stroke-linecap="round"/>')}Your own</button>`}</div>`;
   const keepPlace = () => { try { save('apex-layout', JSON.stringify(place)); } catch (e) {} };
   // Three layouts to keep and go back to.
-  const PART = ['touch', 'size', 'opacity', 'auto', 'drive', 'walk', 'shoot', 'fire2']; let slots = [0, 0, 0]; try { const q = JSON.parse(load('apex-layouts') || '[]'); slots = slots.map((_, i) => q[i] && q[i].p && q[i].c ? q[i] : 0); } catch (e) {}
+  const PART = ['look', 'touch', 'size', 'opacity', 'auto', 'drive', 'walk', 'shoot', 'fire2']; let slots = [0, 0, 0]; try { const q = JSON.parse(load('apex-layouts') || '[]'); slots = slots.map((_, i) => q[i] && q[i].p && q[i].c ? q[i] : 0); } catch (e) {}
   const keepSlot = (i) => { slots[i] = { p: JSON.parse(JSON.stringify(place)), c: Object.fromEntries(PART.map((k) => [k, C[k]])) }; try { save('apex-layouts', JSON.stringify(slots)); } catch (e) {} };
-  function useSlot(i) { const q = slots[i], d = def(); if (!q) return; for (const k in place) delete place[k]; for (const k in q.p) if (Array.isArray(q.p[k]) && q.p[k].length === 3 && q.p[k].every(Number.isFinite)) place[k] = q.p[k].slice(); for (const k of PART) if (typeof q.c[k] === typeof d[k]) C[k] = q.c[k]; }
+  function useSlot(i) { const q = slots[i], d = def(); if (!q) return; for (const k in place) delete place[k]; for (const k in q.p) if (Array.isArray(q.p[k]) && q.p[k].length === 3 && q.p[k].every(Number.isFinite)) place[k] = q.p[k].slice(); for (const k of PART) if (typeof q.c[k] === typeof d[k]) C[k] = q.c[k]; if (C.walk !== 'follow') C.walk = 'fixed'; }
   let autoOn = false;
   function frame() {
     pad(); if (arranging && rolling()) stopArranging();               // a friend's match started meanwhile
@@ -246,9 +271,9 @@
     const TOUCH = `<div class="r"><span>Move and resize anything on the screen: racing, Riftfall, on foot</span><button data-arr class="on">Arrange buttons</button></div>${cards('drive', 'DRIVING')}${cards('walk', 'ON FOOT')}${cards('shoot', 'FIRE BUTTON')}
 <h3>YOUR SAVED LAYOUTS</h3><div class="r">${slots.map((q, i) => `<div class="sv">${i + 1}<button data-keep="${i}">Save</button>${q ? `<button data-use="${i}" class="on">Use</button>` : '<span style="opacity:.6">Empty</span>'}</div>`).join('')}</div><h3>SIZE AND FEEL</h3>${sl('size', 'All buttons size', 70, 150, 5, '%')}${sl('opacity', 'Button visibility', 20, 100, 5, '%')}${sl('tilt', 'Tilt for full lock', 10, 45, 1, '°')}<div class="r"><span>Auto accelerate</span><button data-auto class="${C.auto ? 'on' : ''}">${C.auto ? 'On' : 'Off'}</button></div>`;
     pg.innerHTML = `<div class="w"><div class="top"><h2>CONTROLS</h2><div><button data-reset>Reset</button> <button class="on" data-x>Done</button></div></div><div style="min-height:20px;color:#fff;margin-top:6px">${msg || (touch ? 'Set the game up the way you like to hold your phone.' : 'Click a key to change it. Each action can have two.')}</div>
-${touch ? TOUCH + `<div class="r"><span>Vibration</span><button data-buzz class="${C.rumble ? 'on' : ''}">${C.rumble ? 'On' : 'Off'}</button></div>` : ''}<h3>STEERING</h3>${sl('sens', 'Steering sensitivity', 50, 200, 5, '%')}${sl('smooth', 'Steering speed (lower is smoother)', 40, 200, 10, '%')}${sl('dead', 'Gamepad stick dead zone', 0, 40, 1, '%')}
+${touch ? TOUCH + `<div class="r"><span>Vibration</span><button data-buzz class="${C.rumble ? 'on' : ''}">${C.rumble ? 'On' : 'Off'}</button></div>` : ''}${touch ? '<p style="margin:8px 0 0;opacity:.8">On foot: the stick walks any way you push it, past its edge you sprint. Drag anywhere else to look and aim.</p>' : '<p style="margin:8px 0 0;opacity:.8">On foot: click the screen, then look and aim with the mouse. Left button fires, right button aims.</p>'}${sl('look', 'Look speed on foot', 30, 250, 5, '%')}<h3>STEERING</h3>${sl('sens', 'Steering sensitivity', 50, 200, 5, '%')}${sl('smooth', 'Steering speed (lower is smoother)', 40, 200, 10, '%')}${sl('dead', 'Gamepad stick dead zone', 0, 40, 1, '%')}
 <h3>KEYS</h3><div class="g">${Object.entries(ACT).map(([a, v]) => `<div class="r"><span>${v[0]}</span>${[0, 1].map((i) => `<button data-a="${a}" data-i="${i}">${nice(C.keys[a][i])}</button>`).join('')}</div>`).join('')}</div>
-${touch ? '' : TOUCH}<h3>GAMEPAD</h3><p style="margin:0;opacity:.8">${padOn ? 'Connected: ' + padName.replace(/[<>&]/g, '').slice(0, 60) : 'Plug one in and press a button.'}<br>Left stick steer · right trigger gas · left trigger brake · A nitro · B handbrake · X fire · Y skill · LB / RB gears · d-pad up call · View camera · Menu pause</p></div>`;
+${touch ? '' : TOUCH}<h3>GAMEPAD</h3><p style="margin:0;opacity:.8">${padOn ? 'Connected: ' + padName.replace(/[<>&]/g, '').slice(0, 60) : 'Plug one in and press a button.'}<br>Left stick steer · right trigger gas · left trigger brake · A nitro · B handbrake · X fire · Y skill · LB / RB gears · d-pad up call · View camera · Menu pause<br>On foot: left stick walk · right stick look · right trigger fire · left trigger aim · B jump · hold A to sprint</p></div>`;
     pg.scrollTop = top0;
     pg.querySelectorAll('[data-a]').forEach((b) => { b.onclick = () => { const a = b.dataset.a, i = +b.dataset.i; b.textContent = 'Press a key'; b.classList.add('on'); capture = (code) => { const m = bind(a, i, code); draw(m); }; }; });
     pg.querySelectorAll('[data-s]').forEach((r) => { r.oninput = () => { C[r.dataset.s] = +r.value; r.nextElementSibling.textContent = r.value + (r.dataset.s === 'tilt' ? '°' : '%'); layout(); store(); }; });
@@ -275,7 +300,7 @@ ${touch ? '' : TOUCH}<h3>GAMEPAD</h3><p style="margin:0;opacity:.8">${padOn ? 'C
   }
   const open = () => { draw(); pg.style.display = 'block'; };
   try { btn('Controls', $('m'), open); } catch (e) {}
-  window.CONTROLS = { save: store, steer: steerNow, rate, open, label, bind, boxes, cfg: C, place, arrange: startArranging, get pad() { return padOn; } };
+  window.CONTROLS = { move, looked, get locked() { return locked(); }, save: store, steer: steerNow, rate, open, label, bind, boxes, cfg: C, place, arrange: startArranging, get pad() { return padOn; } };
   if (window.arenaMount) window.arenaMount();       // its touch buttons can be arranged too
 setTimeout(arrange, 0);             // the pause button is made later
   layout(); requestAnimationFrame(frame);

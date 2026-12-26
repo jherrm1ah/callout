@@ -194,6 +194,8 @@
     tick: [.09, (d, sr) => { let ph = 0; for (let i = 0; i < d.length; i++) { const t = i / sr; ph += 2 * PI * (1500 + 1700 * Math.exp(-t * 120)) / sr; d[i] = (Math.sin(ph) * Math.exp(-t * 75) * .8 + rnd() * Math.exp(-t * 420) * .5) * Math.min(1, (d.length - i) / 200); } }],
     shatter: [.55, (d, sr) => { metal(d, sr, 0, 620, .5, .07); for (let k = 0; k < 12; k++) { const s = Math.floor(Math.random() * .2 * sr), w = 2 * PI * (2300 + Math.random() * 4200) / sr, a = .1 + Math.random() * .12; for (let i = s, m = Math.min(d.length, s + sr * .2); i < m; i++) d[i] += Math.sin((i - s) * w) * a * Math.exp(-(i - s) / sr * 30); } for (let i = 0; i < d.length; i++) d[i] = soft(d[i] + rnd() * Math.exp(-i / sr * 60) * .6) * .8 * Math.min(1, (d.length - i) / 900); }],
     kill: [1, (d, sr) => { let ph = 0; for (let i = 0; i < d.length; i++) { const t = i / sr; ph += 2 * PI * (46 + 130 * Math.exp(-t * 26)) / sr; let v = Math.sin(ph) * Math.exp(-t * 9) * 1.3 + rnd() * Math.exp(-t * 120) * .5; for (const [at, hz] of [[.05, 523.250], [.15, 783.990]]) if (t > at) { const u = t - at, w = 2 * PI * hz * u; v += (Math.sin(w) + .45 * Math.sin(2.01 * w) + .2 * Math.sin(3.02 * w)) * Math.exp(-u * 6.5) * Math.min(1, u * 400) * .42; } d[i] = soft(v * 1.2) * .8 * Math.min(1, (d.length - i) / 2000); } }],
+    // A boot on the ground: the heel, then the grit under the sole.
+    step: [.16, (d, sr) => { let lo = 0, bp = 0, w = 0; for (let i = 0; i < d.length; i++) { const t = i / sr, n = rnd(); lo += (n - lo) * .045; bp += (n - bp) * .32; w += (bp - w) * .06; d[i] = (Math.sin(2 * PI * 74 * t) * Math.exp(-t * 58) * .7 + lo * Math.exp(-t * 46) * 3 + (bp - w) * (Math.exp(-t * 60) * .35 + .3 * Math.exp(-Math.pow((t - .055) / .022, 2)))) * Math.min(1, t * 900) * Math.min(1, (d.length - i) / (sr * .02)); } }],
     thud: [.3, (d, sr) => { metal(d, sr, 0, 310, .75, .1, .6); }],
     slam: [1.7, (d, sr) => { metal(d, sr, 0, 92, 1, 1.25, .7); metal(d, sr, .012, 217, .6, .7); for (let i = 0; i < d.length; i++) d[i] = soft(d[i] * 1.7) * .9; }],
     clamp: [.7, (d, sr) => { metal(d, sr, 0, 380, .8, .28); metal(d, sr, .07, 540, .6, .2); for (let i = 0; i < d.length; i++) d[i] = soft(d[i] * 1.5) * .8; }],
@@ -236,7 +238,7 @@
   // The sounds of the weapons from the Market are only worked out when a car with that weapon turns up.
   /** The crash is long and thick, so it is made at half the detail: half the wait, and little to hear of the difference. */
   const rate = (A, k) => k === 'crunch' ? Math.max(16000, A.sampleRate / 2) : A.sampleRate;
-  const EXTRA = { swish: 2, cannon: 3, scatter: 2, flame: 3, beam: 1, rocket: 2, rail: 2, blast: 2 }, made = {}, VAR = Object.assign({ shot: 5, ping: 3, crunch: 3 }, EXTRA), wants = [];
+  const EXTRA = { swish: 2, cannon: 3, scatter: 2, flame: 3, beam: 1, rocket: 2, rail: 2, blast: 2 }, made = {}, VAR = Object.assign({ shot: 5, step: 4, ping: 3, crunch: 3 }, EXTRA), wants = [];
   /** Gets the sounds of a weapon ready, one after another, a moment apart. */
   function voice(w) { const L = [w.snd, ...(w.blast ? ['blast'] : [])].filter((k) => EXTRA[k] && !wants.includes(k)); if (!L.length) return; const go = wants.length; wants.push(...L); if (go) return; const next = () => { const k = wants[0]; if (!k) return; if (!A) return setTimeout(next, 700); if ((made[k] || []).filter(Boolean).length >= VAR[k]) wants.shift(); else try { make(k); } catch (e) { wants.shift(); } setTimeout(next, 45); }; setTimeout(next, 250); }
   function buffer(A, kind) {
