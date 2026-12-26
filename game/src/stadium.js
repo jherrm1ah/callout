@@ -1023,7 +1023,7 @@ body.arena-on.arena-tch #coCard .ch{margin-top:6px}body.arena-on.arena-tch #coCa
 #arh .tag i{display:block;width:54px;height:5px;margin:2px auto 0;background:#0009;border-radius:3px;overflow:hidden}
 #arh .tag i u{display:block;height:100%;background:#ff4a3a}
 #arh .tag.rv{color:#4dff88;font-size:13px}#arh .tag.rv i{width:96px;height:7px}
-#arres{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:radial-gradient(#121314cc,#08090af2);z-index:30;font-family:Inter,system-ui,sans-serif;color:#fff}
+#arres{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:radial-gradient(#121314cc,#08090af2);z-index:30;font-family:Inter,system-ui,sans-serif;color:#fff;overflow:auto;touch-action:pan-y}#arres .p{margin:auto}#arres.low{line-height:1.25}#arres.low .p{padding:0 8px}#arres.low .p>div{font-size:12px!important}#arres.low .p>div:first-child{display:none}#arres.low .p>.sc{font-size:18px!important;margin:0!important}#arres.low h2{font-size:22px!important;margin:0 0 2px!important}#arres.low table{margin:4px auto!important}#arres.low td,#arres.low th{padding-top:3px!important;padding-bottom:3px!important;font-size:12px}#arres.low button{padding-top:9px!important;padding-bottom:9px!important;margin-top:2px!important}
 #arres .p{min-width:min(560px,92vw);text-align:center}
 #arres h2{font:900 46px/1.05 Inter,system-ui,sans-serif;font-style:italic;margin:0 0 6px}
 #arres table{width:100%;border-collapse:collapse;margin:16px 0;font-size:14px}
@@ -1257,6 +1257,8 @@ ${choose('Weapon', A1.W.map((w) => w.id), A1.gun(), 'Weapons')}${choose('Skill',
     try { setMode(duel); } catch (e) { try { reset(); } catch (e2) {} }
     if (!quiet) { run = false; garage = true; try { lscr = 'home'; tab = 'Studio'; show(); ui(); } catch (e) {} }
   }
+  /** The result on a low screen: everything closer together, so that the buttons are on it. */
+  function fit() { resEl.classList.remove('low'); const p = resEl.firstElementChild; if (p && p.offsetHeight > resEl.clientHeight - 8) resEl.classList.add('low'); resEl.scrollTop = 0; }
   function finish() {
     if (AR.over) return; AR.over = true;
     if (AR.team) return finishTeam();
@@ -1270,7 +1272,7 @@ ${choose('Weapon', A1.W.map((w) => w.id), A1.gun(), 'Weapons')}${choose('Skill',
 <div style="opacity:.8">You finished ${place} of ${st.length} · +${won} coins</div>
 <table><tr><th>#</th><th>RIFTBORN</th><th>SKILL</th><th>KO</th><th>WRECKED</th><th>DAMAGE</th></tr>${st.map((f, i) => `<tr class="${f.me ? 'me' : ''}"><td>${i + 1}</td><td><b>${f.name}</b></td><td style="color:${SK[f.skl].col}">${SK[f.skl].n}</td><td><b>${f.ko}</b></td><td>${f.deaths}</td><td>${Math.round(f.dmg)}</td></tr>`).join('')}</table>
 ${AR.net ? '' : '<button style="background:#fff;color:#121314" data-again>Battle again</button>'}<button style="background:#fff2;color:#fff" data-out>Back to garage</button></div>`;
-      resEl.style.display = 'flex';
+      resEl.style.display = 'flex'; fit();
       const a = resEl.querySelector('[data-again]'); if (a) a.onclick = () => gearUp({ team: false }, true);
       resEl.querySelector('[data-out]').onclick = () => leave();
       if (AR.net && AR.net.result) AR.net.result(st, place);
@@ -1290,11 +1292,11 @@ ${AR.net ? '' : '<button style="background:#fff;color:#121314" data-again>Battle
     const mvp = st.filter((f) => f.side === 'H')[0];
     setTimeout(() => {
       resEl.innerHTML = `<div class="p"><div style="letter-spacing:4px;font-size:12px;opacity:.6">TEAM BATTLE · RESULT</div><h2 style="color:${res > 0 ? '#7dff9a' : res < 0 ? '#ff6a4a' : '#fff'}">${res > 0 ? 'TEAM VICTORY' : res < 0 ? 'RIVALS WIN' : 'DRAW'}</h2>
-<div style="font:900 30px Inter,system-ui,sans-serif;margin:4px 0"><span style="color:#7dff9a">${h}</span> <span style="opacity:.5">–</span> <span style="color:#ff6a4a">${r}</span></div>
+<div class="sc" style="font:900 30px Inter,system-ui,sans-serif;margin:4px 0"><span style="color:#7dff9a">${h}</span> <span style="opacity:.5">–</span> <span style="color:#ff6a4a">${r}</span></div>
 <div style="opacity:.8">${h === r ? `Level on knockouts: ${teamDeaths('H')} wrecks to ${teamDeaths('R')}. ` : ''}Team MVP: ${mvp ? (mvp.me ? 'you' : mvp.name) : '-'} · +${won} coins</div>
 <table><tr><th></th><th>RIFTBORN</th><th>SKILL</th><th>KO</th><th>WRECKED</th><th>REVIVES</th><th>DAMAGE</th></tr>${st.filter((f) => f.side === 'H').map(row).join('')}<tr><td colspan="7" style="height:6px"></td></tr>${st.filter((f) => f.side === 'R').map(row).join('')}</table>
 ${AR.net ? '' : '<button style="background:#fff;color:#121314" data-again>Battle again</button>'}<button style="background:#fff2;color:#fff" data-out>Back to garage</button></div>`;
-      resEl.style.display = 'flex';
+      resEl.style.display = 'flex'; fit();
       const a = resEl.querySelector('[data-again]'); if (a) a.onclick = () => gearUp({ team: true }, true);
       resEl.querySelector('[data-out]').onclick = () => leave();
       if (AR.net && AR.net.result) AR.net.result(st, res > 0 ? 1 : 2, { team: true, res, h, r });

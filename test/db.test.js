@@ -68,3 +68,14 @@ test('accounts, wallet and saves', { skip: !pg.has && 'no Postgres here' }, asyn
     for (const n of ['players', 'ledger', 'saves', 'purchases']) assert.match(sql(`set role anon; select * from ${n}`), /^ERR permission denied/); assert.match(sql(`set role anon; select account_sync('${h}','[]',0,null)`), /^ERR permission denied/);
   });
 });
+test('the gems of a weekend event count, for that weekend and that place on its track', () => {
+  const E = require('../shared/event'), now = Date.now(), n = E.at(new Date(now).toISOString().slice(0, 10)).n; assert.ok(n >= 0);
+  E.TRACK.forEach((_, i) => { const w = E.reward(n, i).gems || 0; if (!w) return assert.equal(A.gift(`event-${n}-${i}`, 10, now), 0); assert.equal(A.gift(`event-${n}-${i}`, w, now), w); assert.equal(A.gift(`event-${n}-${i}`, w + 1, now), 0); assert.equal(A.gift(`event-${n + 5}-${i}`, w, now), 0, 'not before it is there'); });
+  assert.equal(A.gift('event-0-99', 10, now), 0);
+});
+test('an address that is no address gets an answer, and the server stays up', async (t) => {
+  const app = createApp({ cfg: config.load({}), store: new MemoryStore(), log: quiet }); await new Promise((ok) => app.server.listen(0, ok)); t.after(() => { app.server.closeAllConnections(); app.server.close(); }); const port = app.server.address().port;
+  const raw = (text) => new Promise((ok) => { const s = require('net').connect(port, '127.0.0.1', () => s.write(text)); let d = ''; s.on('data', (b) => { d += b; s.end(); }); s.on('close', () => ok(d)); s.on('error', () => ok(d)); });
+  assert.match(await raw('GET // HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n'), /^HTTP\/1\.1 400/); await raw('GET // HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n');
+  assert.equal((await fetch(`http://127.0.0.1:${port}/api/account`)).status, 200);
+});

@@ -2,7 +2,7 @@
 // An account belongs to whoever holds its save code: no name, no email, no phone number. The game sends what happened
 // (coins won and spent, gifts taken) and its progress; this file decides what of that can be true, the database adds it up.
 const crypto = require('crypto');
-const M = require('../shared/market');
+const M = require('../shared/market'), E = require('../shared/event');
 
 /** Talks to the database through Supabase's web address. The key stays on the server: it may do everything. */
 class Rest {
@@ -31,6 +31,7 @@ function gift(ref, n, now = Date.now()) {
   if ((r = /^level-(\d{1,2})$/.exec(ref))) return +r[1] <= 60 && M.levelGems(+r[1]) === n ? n : 0;
   if ((r = /^season-(\d{1,3})-([fp])(\d{1,2})$/.exec(ref))) { const s = M.season(iso(now + DAY)).n, w = M.reward(+r[3], r[2] === 'p'); return +r[1] >= 1 && +r[1] <= s && w && w.gems === n ? n : 0; }
   if ((r = /^spin-(\d{4}-\d\d-\d\d)$/.exec(ref))) { const t = Date.parse(r[1] + 'T00:00:00Z'); return t <= now + DAY && t >= Date.parse(M.SEASON.first) && M.SPIN.some((s) => s.gems === n) ? n : 0; }
+  if ((r = /^event-(\d{1,4})-(\d{1,2})$/.exec(ref))) { const w = +r[1] <= E.at(iso(now + DAY)).n && E.reward(+r[1], +r[2]); return w && w.gems === n ? n : 0; }
   return 0;
 }
 /** Sorts what the game says happened into moves to book and names of those that cannot be. */
@@ -59,7 +60,7 @@ class Accounts {
     return Object.assign({ code }, r);
   }
   /** The most gems a gift with this name can have held. */
-  worth(ref) { const now = this.now(), all = [...new Set([30, 8, 25, 50, 10, 15, 40, ...M.SPIN.map((s) => s.gems || 0)])]; return Math.max(0, ...all.filter((n) => n && gift(ref, n, now) === n)); }
+  worth(ref) { const now = this.now(), all = [...new Set([30, 8, 25, 50, 10, 15, 40, ...M.SPIN.map((s) => s.gems || 0), ...E.TRACK.map((t) => t[1].gems || 0)])]; return Math.max(0, ...all.filter((n) => n && gift(ref, n, now) === n)); }
   async sync(code, b) {
     const { ok, no } = check(b.moves, this.now()), base = Math.max(0, int(b.base) || 0), r = await this.db.rpc('account_sync', { c: hash(code), moves: ok, base, d: progress(b.save) });
     if (r && (r.refused = no.concat(r.refused || [])).length) this.log.warn('[accounts] refused', r.refused.length, r.refused.slice(0, 5).join(' '));

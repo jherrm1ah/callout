@@ -99,7 +99,7 @@
     function hurt(c, n, from, how) {
       if (c.state !== 'live' && c.state !== 'down' || S.over || !(n > 0)) return 0; const b = from == null ? null : by.get(from); if (b && b.team === c.team && b !== c) return 0; if (c.on > 0 && c.K.kind === 'bulwark' && how !== 'bleed') n *= .2; if (how !== 'zone' && how !== 'water' && how !== 'bleed') n *= 1 - .09 * c.up.armour;
       let a = 0; if (how !== 'zone' && how !== 'bleed' && c.armour > 0) { a = Math.min(c.armour, n); c.armour -= a; } const h = n - a, was = c.hp; if (c.state === 'down') { if (b && b.human && b !== c) say('hurt', { id: c.id, by: b.id, n, how, armour: false, down: 1 }); c.bleed -= n * .4; if (c.bleed <= 0) out(c, b, how); return n; } c.hp -= h; c.hurtT = S.t; if (b && b !== c) { b.dmg += Math.min(n, was + a); c.hits[b.id] = S.t; c.last = b.id; c.lastT = S.t; c.lastHow = how; } if (c.kitT > 0 && how !== 'zone') c.kitT = 0; say('hurt', { id: c.id, by: b ? b.id : null, n, how, armour: a > h, broke: a > 0 && c.armour <= 0 ? 1 : undefined });
-      if (c.hp <= 0) { c.hp = 0; const k = b || (c.last != null && S.t - c.lastT < 12 ? by.get(c.last) : null); if (cars.some((q) => q !== c && q.team === c.team && q.state === 'live')) { c.state = 'down'; c.bleed = BLEED; c.tow = 0; c.kitT = 0; c.v *= .3; c.foot = 0; stowRig(c); c.fell = k ? k.id : null; say('down', { id: c.id, by: k ? k.id : null, how, as: k ? score(c, k) : [] }); } else { out(c, k, how); for (const q of cars) if (q.team === c.team && q.state === 'down') out(q, by.get(q.fell) || k, how); } } return n;
+      if (c.hp <= 0) { c.hp = 0; const k = b || (c.last != null && S.t - c.lastT < 12 ? by.get(c.last) : null); if (cars.some((q) => q !== c && q.team === c.team && q.state === 'live')) { c.state = 'down'; c.bleed = BLEED; c.tow = 0; c.kitT = 0; c.v *= .3; fall(c); c.fell = k ? k.id : null; say('down', { id: c.id, by: k ? k.id : null, how, as: k ? score(c, k) : [] }); } else { out(c, k, how); for (const q of cars) if (q.team === c.team && q.state === 'down') out(q, by.get(q.fell) || k, how); } } return n;
     }
     /** A knockout for k, and an assist for everybody else who hurt that car a moment ago. */
     function score(c, k) { k.kos++; c.scored = true; const as = []; for (const q in c.hits) { const o = by.get(+q) || by.get(q); if (o && o !== k && o !== c && S.t - c.hits[q] < 20) { o.assists++; as.push(o.id); } } c.hits = {}; return as; }
@@ -127,6 +127,8 @@
     // ---------------------------------------------------------------- on foot, and the rigs
     const onGround = (c) => !c.air && Math.abs(c.v) < 12;
     function stowRig(c) { if (c.inRig >= 0) { const r = rigs[c.inRig]; if (r && r.who === c.id) { r.who = null; if (land(c.x, c.z)) { r.x = c.x; r.y = c.y; r.z = c.z; r.h = c.h; } } c.inRig = -1; } }
+    /** Knocked down: whoever was on foot or in a rig is towed as the car they came in, next to the rig if they drove one. */
+    function fall(c) { if (c.inRig >= 0) { stowRig(c); [c.x, c.y, c.z] = door(c, 'tanker'); c.aim = null; } if (c.car !== c.base) setCar(c, c.base); c.foot = 0; c.husk = null; }
     function setCar(c, id) { const K = id === 'tanker' ? RIG : (CARS[id] || CARS.vanta); c.car = (id === 'tanker' || CARS[id]) ? id : 'vanta'; c.K = K; c.max = K.hp; if (c.hp > c.max) c.hp = c.max; }
     /** Half the width and half the length of what stands there. */
     const sizeOf = (car) => car === 'tanker' ? [1.65, 4.9] : CARS[car] && CARS[car].mass >= 1.5 ? [1.4, 2.9] : [1.08, 2.4];
@@ -152,15 +154,16 @@
     function exit(id) {
       const c = by.get(id); if (!c || !c.human || c.state !== 'live' || c.foot > 0 || !onGround(c) || S.over) return false;
       const car = c.car; if (c.inRig >= 0) stowRig(c); else c.husk = { x: c.x, y: c.y, z: c.z, h: c.h, car: c.car };
-      c.foot = FOOT; c.v = 0; c.vy = 0; c.air = false; [c.x, c.y, c.z] = door(c, car); say('exit', { id, x: c.x, z: c.z }); return true;
+      c.foot = FOOT; c.v = 0; c.vy = 0; c.air = false; [c.x, c.y, c.z] = door(c, car); c.aim = null; const H = c.husk; say('exit', { id, x: c.x, z: c.z, at: H && [H.x, H.y, H.z, H.h] }); return true;
     }
     /** Climb onto a rig, or back into your own car: whichever is within reach. Stops the blood. */
-    function board(c, r) { stowRig(c); c.inRig = r.i; r.who = c.id; c.foot = 0; setCar(c, 'tanker'); c.hp = Math.min(c.max, c.hp + 70); c.x = r.x; c.y = r.y; c.z = r.z; c.h = r.h; c.v = 0; c.vy = 0; c.air = false; say('board', { id: c.id, rig: r.i }); }
-    function reclaim(c) { const H = c.husk || { x: c.x, y: c.y, z: c.z, h: c.h, car: c.base }; c.foot = 0; setCar(c, H.car || c.base); c.x = H.x; c.y = H.y; c.z = H.z; c.h = H.h; c.v = 0; c.vy = 0; c.air = false; c.husk = null; say('reclaim', { id: c.id }); }
-    function enter(id) {
+    function board(c, r) { stowRig(c); c.inRig = r.i; r.who = c.id; c.foot = 0; setCar(c, 'tanker'); c.hp = Math.min(c.max, c.hp + 70); c.x = r.x; c.y = r.y; c.z = r.z; c.h = r.h; c.v = 0; c.vy = 0; c.air = false; c.aim = null; c.moved = S.t; say('board', { id: c.id, rig: r.i }); }
+    function reclaim(c) { const H = c.husk || { x: c.x, y: c.y, z: c.z, h: c.h, car: c.base }; c.foot = 0; setCar(c, H.car || c.base); c.x = H.x; c.y = H.y; c.z = H.z; c.h = H.h; c.v = 0; c.vy = 0; c.air = false; c.husk = null; c.aim = null; c.moved = S.t; say('reclaim', { id: c.id }); }
+    /** want: which one another phone chose (a rig's number, or -1 for the car); without it, the nearest rig and then the car. */
+    function enter(id, want) {
       const c = by.get(id); if (!c || !c.human || c.state !== 'live' || c.foot <= 0 || S.over) return false;
-      let best = null, bd = ENTER; for (const r of rigs) { if (r.who != null && r.who !== id) continue; const d = hyp(r.x - c.x, r.z - c.z); if (d < bd && Math.abs(r.y - c.y) < 4) { bd = d; best = r; } }
-      if (best) { board(c, best); return true; }
+      let best = null, bd = ENTER; for (const r of rigs) { if (want != null && r.i !== want) continue; if (r.who != null && r.who !== id) continue; const d = hyp(r.x - c.x, r.z - c.z); if (d < bd && Math.abs(r.y - c.y) < 4) { bd = d; best = r; } }
+      if (best) { board(c, best); return true; } if (want >= 0) return false;
       if (c.husk && hyp(c.husk.x - c.x, c.husk.z - c.z) < ENTER && Math.abs(c.husk.y - c.y) < 4) { reclaim(c); return true; }
       return false;
     }
@@ -349,7 +352,7 @@
     // Everybody picks a place to go: some like it quiet, and half of those bound for a place with red crates make straight for one. A squad goes together.
     rideTo(0); cars.forEach(seat); const home = {}; for (const c of cars) if (!c.human) { const T = c.team; if (!home[T]) { const p = any(w.places.filter((q) => q.id !== 'radar' && q.id !== 'peaks')), a = rnd() * 6.283, d = rnd() * p.r * .55; const red = crates.filter((q) => q.tier === 3 && hyp(q.x - p.x, q.z - p.z) < p.r + 60), q = red.length && rnd() < .5 ? any(red) : null; home[T] = q ? { x: q.x, z: q.z } : { x: p.x + Math.sin(a) * d, z: p.z + Math.cos(a) * d }; }
       c.ai.home = home[T]; c.ai.jam = 0; let b = 1e9, bs = 0; for (const q of route) { const s = Math.abs(q.s - route[0].s); if (s < 230 || s > span - 160) continue; const d = hyp(q.x - home[T].x, q.z - home[T].z); if (d < b) { b = d; bs = s; } } c.ai.jump = clamp(bs - 60 + (c.i % 4) * 26 + rng(-60, 60), 215, span - 135); }
-    return Object.assign(S, { tick, move, hit, hurt: (id, n, from, how) => { const c = by.get(id); return c ? hurt(c, n, from, how) : 0; }, deploy, power, kit, swap, upgrade, bring, spend, rescue, leave, order, exit, enter, knock, holds, gate, through, rift, machines, beside, rigs, back, fallen, recallTick, free, zoneTick, rideTo, seat, ground, trail, say, front, outside, left: () => cars.filter(alive).length, sides, snapshot, speedOf, drain: () => ev.splice(0, ev.length), top: (c) => speedOf(c) });
+    return Object.assign(S, { tick, move, hit, hurt: (id, n, from, how) => { const c = by.get(id); return c ? hurt(c, n, from, how) : 0; }, deploy, power, kit, swap, upgrade, bring, spend, rescue, leave, order, exit, enter, knock, holds, gate, through, rift, machines, beside, rigs, back, board, reclaim, fall, stowRig, setCar, fallen, recallTick, free, zoneTick, rideTo, seat, ground, trail, say, front, outside, left: () => cars.filter(alive).length, sides, snapshot, speedOf, drain: () => ev.splice(0, ev.length), top: (c) => speedOf(c) });
   }
   return { create, seatOf, ROWS, SLOW, CARS, POWERS, ZONES, WIDEST, HIT, DRUM, KIT, KITTIME, KITS, BLEED, TOW, DECK, PACE, RECALL, GATE, FOOT, FOOTBLEED, ENTER, RIGS, RIG, reward, points, RANKS, STEP, tier, FEATS, feats, settle };
 });

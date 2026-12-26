@@ -37,7 +37,7 @@ function createApp({ cfg, store, makeClient, db, log = console, metrics = new Me
     req.on('data', d => { s += d; if (s.length > limit) { fail(Object.assign(new Error('body too large'), { status: 413 })); req.destroy(); } });
     req.on('end', () => ok(s)); req.on('error', fail);
   });
-  const json = async (req, max) => { try { return JSON.parse(await readBody(req, max) || '{}'); } catch (e) { throw Object.assign(new Error('bad json'), { status: e.status || 400 }); } };
+  const json = async (req, max) => { try { const b = JSON.parse(await readBody(req, max) || '{}'); return b && typeof b === 'object' ? b : {}; } catch (e) { throw Object.assign(new Error('bad json'), { status: e.status || 400 }); } };
   const baseUrl = req => {
     if (cfg.publicUrl) return cfg.publicUrl;
     const proto = (req.headers['x-forwarded-proto'] || 'http').split(',')[0].trim();
@@ -276,7 +276,7 @@ function createApp({ cfg, store, makeClient, db, log = console, metrics = new Me
 
   // ---- router ---------------------------------------------------------------------------
   const server = http.createServer(async (req, res) => {
-    const url = new URL(req.url, 'http://x');
+    let url; try { url = new URL(req.url, 'http://x'); } catch (e) { return send(res, 400, { error: 'bad address' }); }      // "//" is no address, and must not stop the server
     const p = url.pathname, m = req.method;
     try {
       if ((m === 'GET' || m === 'HEAD') && (p === '/' || p === '/index.html')) return page(req, res);

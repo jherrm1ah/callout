@@ -113,5 +113,7 @@
     at('hiss', .5, last + 1.05); if (kind === 'shield' || kind === 'skill') at('servo', .5, last + .95, 2.6);
     return true;
   }
+  /** Something is bought or put on: the same steel clamp as when a weapon locks. */
+  window.GEAR = { clunk() { try { audio(); GUN.own('clamp', .5); } catch (e) {} } };
   window.GEARKIT = { low, lift, fit, remove, mount, sound, probe, get busy() { return anim.length; } };
 })();

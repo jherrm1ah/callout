@@ -70,7 +70,7 @@
   const inCar = (on) => { if (bodyM) for (const o of bodyM.children) if (o.userData.man) o.visible = on && !bodyM.userData.rin; };                // nobody sits at the wheel meanwhile
   const level = () => { if (A && bodyM) { bodyM.position.y = A.base.y; bodyM.rotation.set(0, 0, 0); } };
   function stop() { if (!A) return; level(); inCar(true); if (A.r.g.parent) A.r.g.parent.remove(A.r.g); A = null; show(); }
-  const thud = (v) => { try { const g = window.GUN; if (g && g.own) { g.own('clamp', .30 * v); } if (window.GEAR && GEAR.clunk) GEAR.clunk(); } catch (e) {} };
+  const thud = (v) => { try { const g = window.GUN; if (g && g.own) { g.own('clamp', .30 * v); } } catch (e) {} };
 
   function tick(dt) {
     const a = A, r = a.r, S = a.S; a.t += dt; const t = a.t, g = r.g, H = HIP(r), [p0, p1] = a.from;

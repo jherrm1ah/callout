@@ -127,7 +127,7 @@
   };
   function follow(b, st, dt) {
     const step = per(), age = Math.min(.6, (performance.now() - st.t) / 1000 + Math.min(.2, M.rtt / 1000) + .05), tp = st.p + st.v * age / step;
-    if (Math.abs(tp - b.p) > 25) b.p = tp; else { b.p += st.v * dt / step; b.p += (tp - b.p) * Math.min(1, dt * 7); } const was = b.off; b.off += (st.o - b.off) * Math.min(1, dt * 7); b.v = st.v; pose(b.g, L0 + b.p, b.off); b.g.rotation.y += Math.max(-.3, Math.min(.3, Math.atan2((b.off - was) / dt, Math.max(8, b.v)))); for (const w of b.ws || []) w.rotation.x += b.v * dt / (w.userData.r || .36);
+    if (Math.abs(tp - b.p) > 25) b.p = tp; else { b.p += st.v * dt / step; b.p += (tp - b.p) * Math.min(1, dt * 7); } const was = b.off; b.off += (st.o - b.off) * Math.min(1, dt * 7); b.v = st.v; pose(b.g, L0 + b.p, b.off); b.g.rotation.y += Math.max(-.3, Math.min(.3, Math.atan2((b.off - was) / Math.max(dt, .001), Math.max(8, b.v)))); for (const w of b.ws || []) w.rotation.x += b.v * dt / (w.userData.r || .36);
     if (b.human) { const dx = x - b.g.position.x, dz = z - b.g.position.z, d = Math.hypot(dx, dz); if (d < 2.8 && d > .01) { x += dx / d * (2.8 - d); z += dz / d * (2.8 - d); v *= 1 - .8 * dt; } }
   }
   function hear(f, d) { if (!f || !Array.isArray(d) || f.gone || f.b.home) return; const n = (k) => Number.isFinite(d[k]) ? d[k] : 0; if (n(4) & 4) return home(f); f.b.st = { p: n(0), o: n(1), v: n(2), t: performance.now() }; GR.unpack(f.key, d); }

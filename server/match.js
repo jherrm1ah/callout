@@ -380,7 +380,7 @@ function attachMatches(server, { store = new MemoryStore(), log = console, metri
   function drain() { closing = true; for (const h of hubs.values()) for (const c of h.conns.values()) raw(c.ws, '{"t":"move"}'); }
 
   server.on('upgrade', (req, socket, head) => {
-    if (new URL(req.url, 'http://x').pathname !== '/race') return;
+    if (String(req.url).split('?')[0] !== '/race') return;
     wss.handleUpgrade(req, socket, head, (ws) => session(ws, req));
   });
 
