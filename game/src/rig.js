@@ -50,12 +50,14 @@
     const chestAt = a3.copy(R.chest).sub(R.hips).applyQuaternion(Qh).add(B.hips.position).clone();
     for (const s of ['L', 'R']) {
       const q = s === 'L' ? 1 : -1;
-      limb(r, 'th' + s, 'sh' + s, 'fo' + s, a1.copy(R['th' + s]).sub(R.hips).applyQuaternion(Qh).add(B.hips.position), Qh, p['fo' + s], p['kn' + s] || [q * .15, .3, 1], len['c' + s], len['d' + s], p['f' + s]);
+      limb(r, 'th' + s, 'sh' + s, 'fo' + s, a1.copy(R['th' + s]).sub(R.hips).applyQuaternion(Qh).add(B.hips.position), Qh, p['fo' + s], p['kn' + s] || [q * .15, .3, 1], len['c' + s], len['d' + s], p['f' + s], p.give);
       limb(r, 'up' + s, 'lo' + s, 'ha' + s, a1.copy(R['up' + s]).sub(R.chest).applyQuaternion(Qc).add(chestAt), Qc, p['ha' + s], p['el' + s] || [q * .6, -.8, -.5], len['a' + s], len['b' + s], p['h' + s]);
     }
   }
-  function limb(r, u, l, h, from, Q0, to, pole, A, C, turn) {
-    const { B, rest: R } = r; d1.set(to[0], to[1], to[2]).sub(from); const d = Math.min(d1.length(), (A + C) * .999); d1.normalize();
+  /** How far a leg of length L goes for a point at d: near its full length it gives way bit by bit, so that a knee never snaps straight. g: how much of that. */
+  const give = (d, L, g) => { const a = L * .93, m = L * .065; return g && d > a ? d + (a + m * (1 - Math.exp((a - d) / m)) - d) * g : d; };
+  function limb(r, u, l, h, from, Q0, to, pole, A, C, turn, g) {
+    const { B, rest: R } = r; d1.set(to[0], to[1], to[2]).sub(from); const d = Math.min(give(d1.length(), A + C, g), (A + C) * .999); d1.normalize();
     // The bend: along the line to the target, and out towards where the joint should point.
     d2.set(pole[0], pole[1], pole[2]); d2.addScaledVector(d1, -d2.dot(d1)); if (d2.lengthSq() < 1e-6) d2.set(0, 0, 1); d2.normalize(); const k = (A * A - C * C + d * d) / (2 * d), o = Math.sqrt(Math.max(0, A * A - k * k));
     a2.copy(d1).multiplyScalar(k).addScaledVector(d2, o); const end = d1.multiplyScalar(d).sub(a2).normalize(); a2.normalize();
@@ -78,5 +80,5 @@
   function sleeves(r) {
     for (const s of ['L', 'R']) { const B = r.B['ha' + s]; for (const o of B.children.slice()) B.remove(o); const G = r.body.geometry, P = G.attributes.position, a = r.rest['lo' + s], b = r.rest['ha' + s], d = b.clone().sub(a), l = d.length(), q = new V3(), c = new V3(); d.divideScalar(l); for (let i = 0; i < P.count; i++) { q.fromBufferAttribute(P, i).sub(a); const t = q.dot(d); if (t < l - .095 || t > l + .1 || q.lengthSq() - t * t > .0064) continue; c.copy(a).addScaledVector(d, Math.min(t, l - .02)); q.add(a).sub(c).addScaledVector(d, -Math.max(0, t - l + .02)).multiplyScalar(1 - .34 * Math.min(1, (t - l + .095) / .03)).add(c); P.setXYZ(i, q.x, q.y, q.z); } }
   }
-  window.RIG = { make, solve, bake, sleeves };
+  window.RIG = { make, solve, bake, sleeves, give };
 })();

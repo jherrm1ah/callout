@@ -9,7 +9,7 @@
   // a moment before the ground, or a moment after the edge, still counts. HARD: a landing that knocks the wind out.
   const LOW = 2.6, SLIDE = 9.4, DRAG = 7, REST = 1.7, EARLY = .14, LATE = .12, HARD = 7.5;
   /** Somebody who stands and looks along `yaw`. */
-  const start = (yaw) => ({ yaw, pitch: 0, by: yaw, vx: 0, vz: 0, vy: 0, air: false, run: 0, ph: 0, land: 0, back: false, hip: 0, dir: 0, turn: 0, rec: 0, held: false, foot: 0, low: false, lowHeld: false, duck: 0, slide: 0, sl: 0, rest: 0, buf: 0, off: 9, fly: 0, heavy: 0, ax: 0, ay: 0, over: null });
+  const start = (yaw) => ({ yaw, pitch: 0, by: yaw, vx: 0, vz: 0, vy: 0, air: false, run: 0, ph: 0, land: 0, back: false, hip: 0, dir: 0, turn: 0, rec: 0, held: false, foot: 0, low: false, lowHeld: false, duck: 0, slide: 0, sl: 0, rest: 0, buf: 0, off: 9, fly: 0, still: 1, idle: 0, up: 0, bend: 0, heavy: 0, ax: 0, ay: 0, over: null });
   /** Turns the look by dx to the right and dy down (radians). */
   function look(s, dx, dy) { s.yaw = ang(s.yaw - dx); s.pitch = clamp(s.pitch - dy, DOWN, UP); }
   const top = (x, y) => { const m = Math.hypot(x, y) || 1, f = y / m, a = x / m; return Math.hypot(a * SIDE, f * (f < 0 ? BACK : JOG)); };
@@ -35,6 +35,7 @@
     } else { s.vx += (wx - s.vx) * k; s.vz += (wz - s.vz) * k; } if (!(s.slide > 0)) s.sl = 0; if (!m && !s.air && Math.hypot(s.vx, s.vz) < .12) s.vx = s.vz = 0;
     if (press && s.air && s.off > LATE) s.buf = EARLY;
     if ((press || s.buf > 0 && !s.air) && (!s.air || s.off <= LATE && s.vy <= 0)) { s.buf = 0; if (s.low && !s.slide) s.low = false; else { s.vy = JUMP; s.air = s.hop = true; s.off = 9; s.slide = 0; s.low = false; } } if (s.air) s.vy -= FALL * dt; s.land *= Math.exp(-dt * 7);
+    if (s.air) s.up = (s.up || 0) + (s.vy - (s.up || 0)) * (1 - Math.exp(-dt * 20)); { const g = .13 * s.land + .12 * s.heavy; s.bend = (s.bend || 0) + (g - (s.bend || 0)) * (1 - Math.exp(-dt * 24)); }      // up or down as the legs show it, kept through the landing; and how far the knees give (m)
     s.fly = (s.fly || 0) + ((s.air ? 1 : 0) - (s.fly || 0)) * (1 - Math.exp(-dt * (s.air ? 16 : 20)));      // how much of the body is in the jump: the legs leave their stride and come back to it
     s.duck += ((s.low ? 1 : 0) - s.duck) * (1 - Math.exp(-dt * 12)); s.lie = (s.lie || 0) + ((s.slide > 0 ? 1 : 0) - (s.lie || 0)) * (1 - Math.exp(-dt * 14));
     // What the speed does shows in the body: ahead of the feet when it picks up, behind them when it stops, into the bend when it turns.
@@ -43,6 +44,8 @@
     const v = Math.hypot(s.vx, s.vz), was = s.by, d = ang(s.yaw - s.by); s.by = ang(s.by + d * (1 - Math.exp(-dt * (busy ? 24 : v > .5 ? 16 : 6)))); s.turn += (ang(s.by - was) / Math.max(dt, 1e-4) - s.turn) * Math.min(1, dt * 12);
     // The hips turn the way it goes; going backwards they turn the other way round and the legs step back.
     if (v > .4) { const a = ang(Math.atan2(s.vx, s.vz) - s.by); s.dir = a; if (Math.abs(a) > 1.95) s.back = true; else if (Math.abs(a) < 1.7) s.back = false; const t = s.back ? ang(a - PI) : a; s.hip += (clamp(t, -1.15, 1.15) - s.hip) * Math.min(1, dt * 11); } else { s.back = false; s.hip += -s.hip * Math.min(1, dt * 9); }
+    // How much of the body has come to rest on both feet, and after a while at ease on them.
+    const rest = v < .35 && !s.air && !(s.slide > 0), calm = rest && !s.low && !busy && Math.abs(s.turn) < .5; s.still = (s.still || 0) + ((rest ? 1 : 0) - (s.still || 0)) * (1 - Math.exp(-dt * (rest ? 9 : 16))); s.idle = (s.idle || 0) + ((calm ? 1 : 0) - (s.idle || 0)) * (1 - Math.exp(-dt * (calm ? 1.4 : 11)));
     const p = s.ph; s.foot = 0; if (!s.air && !(s.slide > 0)) { s.ph += v > .3 ? v * dt / wave(v) : Math.abs(s.turn) > .5 ? dt * clamp(Math.abs(s.turn) * .45, .7, 1.7) : 0; if (Math.floor(p * 2) !== Math.floor(s.ph * 2)) s.foot = v > .8 ? 1 : 0; } if (s.ph > 1e4) s.ph -= 1e4;
     if (s.rec) { const q = s.rec * (1 - Math.exp(-dt * 7)); s.rec -= q; s.pitch = clamp(s.pitch - q, DOWN, UP); if (Math.abs(s.rec) < 1e-4) s.rec = 0; }
     return s;
@@ -66,7 +69,7 @@
   function vault(s, x, y, z, dx, dz, q) { s.over = { x, y, z, dx, dz, d: q.d, h: Math.max(q.h - .25, .35), to: Math.min(q.y, .9), t: 0, T: clamp(.34 + q.d * .075 + q.h * .06, .42, .8), v: clamp(Math.hypot(s.vx, s.vz), 3, JOG) }; s.slide = 0; s.low = false; s.air = true; s.vy = 0; s.off = 9; s.buf = 0; }
   /** One step on over it: where the body is now. */
   function vaulting(s, dt) {
-    const o = s.over; o.t = Math.min(o.T, o.t + dt); const u = o.t / o.T, e = u + .35 * Math.sin(2 * PI * u) / (2 * PI), y = o.y + (o.to > 0 ? o.to * u : 0) + o.h * Math.pow(Math.sin(PI * u), .7), p = [o.x + o.dx * o.d * e, y, o.z + o.dz * o.d * e];
+    const o = s.over; o.t = Math.min(o.T, o.t + dt); s.fly = 1 - (1 - (s.fly || 0)) * Math.exp(-dt * 16); s.still = (s.still || 0) * Math.exp(-dt * 16); s.idle = 0; s.up = (s.up || 0) * Math.exp(-dt * 14); s.lie = (s.lie || 0) * Math.exp(-dt * 14); const u = o.t / o.T, e = u + .35 * Math.sin(2 * PI * u) / (2 * PI), y = o.y + (o.to > 0 ? o.to * u : 0) + o.h * Math.pow(Math.sin(PI * u), .7), p = [o.x + o.dx * o.d * e, y, o.z + o.dz * o.d * e];
     s.vx = o.dx * o.v; s.vz = o.dz * o.v; s.vy = 0; if (u >= 1) { s.over = null; s.vy = -2; s.air = true; } return p;
   }
   /** Out of something the body is in, by (dx, dz): a wall at once, off the top of a rock or a car at a run and not in one leap. Gives how much of it to do now. */

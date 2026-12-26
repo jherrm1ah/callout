@@ -56,3 +56,11 @@ test('the legs go into a jump and come back out of it without a snap', () => {
   const s = F.start(0); let y = 0, was = 0, top = 0, step = 0; for (let k = 0; k < 120; k++) { F.step(s, { x: 0, y: 1, jump: k > 30 && k < 34 }, 1 / 60); y = F.grounded(s, y, 0, 1 / 60); step = Math.max(step, Math.abs(s.fly - was)); was = s.fly; top = Math.max(top, s.fly); }
   assert.ok(top > .95, 'all of the body jumps'); assert.ok(step < .35, String(step)); assert.ok(s.fly < .01, 'and it is running again');
 });
+test('they come to rest on both feet and only then at ease; a step, a crouch or a shot ends that at once', () => {
+  const s = F.start(0); go(s, { y: 1 }, 1); assert.ok(s.still < .01 && s.idle < .01); go(s, {}, .8); assert.ok(s.still > .9 && s.idle < .6); go(s, {}, 4); assert.ok(s.idle > .98);
+  for (const i of [{ y: 1 }, { fire: true }, { low: true }]) { const e = F.start(0); go(e, {}, 5); assert.ok(e.idle > .98); go(e, i, .3); assert.ok(e.idle < .1, JSON.stringify(i)); }
+});
+test('the legs keep reaching for the ground until they stand on it, and the knees give over a few frames', () => {
+  const s = F.start(0); let y = 0, up = 0, bend = 0, a = 0, b = 0; for (let k = 0; k < 120; k++) { F.step(s, { x: 0, y: 0, jump: k > 30 && k < 34 }, 1 / 60); y = F.grounded(s, y, 0, 1 / 60); if (k > 36) a = Math.max(a, Math.abs(s.up - up)); b = Math.max(b, Math.abs(s.bend - bend)); up = s.up; bend = s.bend; }
+  assert.ok(a < 1.2, String(a)); assert.ok(b > .005 && b < .05, String(b)); assert.ok(s.bend < .01);
+});
