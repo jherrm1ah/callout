@@ -15,6 +15,7 @@
       b.gr = S2.fx ? 0 : Math.max(-3, Math.min(8, (-gap - 8) * .09));       // hunts you down when you lead, eases off far ahead: a call can always decide it
       if (calls === 1 && lapN === 2 && S2.first && !S2.active && time - S2.first.at > 14) { calls = 2; CO.fire(1); }
     },
+    info: () => ({ first: !!DEF.first }),
     end() { const b = ALL[0]; delete b.car; b.gr = 0; b.skin = null; reskinBots(); },
     sub: () => `Lap ${Math.min(lapN, LAPS)} of ${LAPS}  ·  KANE is ${bots[0].p > prog ? 'ahead' : 'behind you'}`,
     pay(won, place) { const first = place === 1 && !rec.w; if (place === 1) rec.w++; else rec.l++; save('apex-boss', JSON.stringify(rec)); setTimeout(() => CO.speak(place === 1 ? 'I did not see that coming. Nobody has done that before.' : 'You were good. You were not good enough.', NAME), 900); DEF.first = first; return place === 1 ? (first ? 950 : 700) : 250; },

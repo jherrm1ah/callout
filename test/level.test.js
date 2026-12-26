@@ -8,6 +8,9 @@ test('every event earns something, and doing better earns more', () => {
   const e = (place) => L.earn({ rivals: 5, place }); assert.ok(e(1) > e(2) && e(2) > e(3) && e(3) > e(4) && e(6) > 0);
   assert.ok(L.earn({ rivals: 0 }) > 0 && L.earn({ rivals: 0, escaped: true }) > L.earn({ rivals: 0 })); assert.ok(L.earn({ rivals: 5, place: 1, ko: 1e9 }) <= 120);
 });
+test('beating a rival for the first time is worth double, losing to one is not', () => {
+  assert.equal(L.earn({ rivals: 1, place: 1, won: true, first: true }), 200); assert.equal(L.earn({ rivals: 1, place: 1, won: true }), 100); assert.equal(L.earn({ rivals: 1, place: 2, won: false, first: true }), L.earn({ rivals: 1, place: 2 }));
+});
 test('the rivals only ever get harder, a little at a time', () => {
   let a = L.hard(1); for (let n = 2; n <= L.TOP; n++) { const b = L.hard(n); assert.ok(b.pace >= a.pace && b.harm >= a.harm && b.think <= a.think); assert.ok(b.pace - a.pace < .008 && b.harm - a.harm < .04); a = b; }
 });

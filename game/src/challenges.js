@@ -1,7 +1,7 @@
-// Everything to chase besides the rivals, in one place: the Challenges tab of the Career page. This week's track, today's
-// three missions, and eight challenges with a twist each. Career asks for html() and wire(). Done ones are kept on this device.
+// Everything to chase besides the rivals, on one page of its own: Missions. Today's three missions, this week's track, and eight
+// challenges with a twist each. A button on Home, under the season, opens it. Done ones are kept on this device.
 (() => {
-  if (!window.CAREER || !window.MODES || !window.STUNT || !window.trial) return;
+  if (!window.MODES || !window.STUNT || !window.trial) return;
   const CO = window.callout, G = window.GHOST, FIRST = 900, AGAIN = 250, LOST = 100, ALL5 = [0, 1, 2, 3, 4], GONE = 25;
   const st = (() => { try { const s = JSON.parse(load('apex-chal') || '{}'); return s && typeof s === 'object' ? s : {}; } catch (e) { return {}; } })();
   let T = null;                                                             // the challenge being raced: what has happened so far
@@ -31,18 +31,24 @@
     end() { T = null; }, info: () => ({ chal: c.id, passed: T && T.passed }),
     sub: () => c.n + (c.id === 'last' ? '' : `  ·  Lap ${Math.min(lapN, LAPS)} of ${LAPS}`),
     pay() { const first = !st[c.id]; T.passed = !!c.ok(); if (T.passed) { st[c.id] = 1; save('apex-chal', JSON.stringify(st)); } T.first = first; return T.passed ? (first ? FIRST : AGAIN) : LOST; },
-    result: (p) => ({ title: T && T.passed ? (T.first ? 'Challenge done' : 'Done again') : 'Not this time', sub: c.d, line: `${c.n}: ${T && T.passed ? 'done' : 'I will be back'}`, buttons: [['Challenges', () => { window.polish && polish.leave(); setTimeout(() => CAREER.open(false, 'chal'), 150); }]] }),
+    result: (p) => ({ title: T && T.passed ? (T.first ? 'Challenge done' : 'Done again') : 'Not this time', sub: c.d, line: `${c.n}: ${T && T.passed ? 'done' : 'I will be back'}`, buttons: [['Missions', () => { window.polish && polish.leave(); setTimeout(open, 150); }]] }),
   });
   MODES.ears.push((w) => { if (T && w !== 'finish') T.n[w] = (T.n[w] || 0) + 1; });
   const start = (id) => { const c = LIST.find((q) => q.id === id); return !!c && MODES.start(make(c)); };
 
   function html() {
     const w = G.week(), left = G.weekEnds(w) - Date.now(), d = Math.floor(left / 864e5), h2 = Math.floor(left % 864e5 / 36e5), Q = window.MISSIONS, n = LIST.filter((c) => st[c.id]).length;
-    return `<div class="r hl"><span><b>This week: ${CO.esc(G.TRACKS[G.weekMap(w)].n)}</b><br><i>One track for everyone, fastest lap wins. Ends in ${d ? d + (d > 1 ? ' days ' : ' day ') : ''}${h2} h</i></span><button class="on" data-week>Open</button></div>`
-      + (Q ? `<p style="margin:10px 0 0;font-weight:800;opacity:1">Today's missions</p>` + Q.rows() : '')
+    return (Q ? `<p style="margin:8px 0 0;font-weight:800;opacity:1">Today's missions, ${Q.done} of 3 done <span style="font-weight:500;opacity:.75">· new ones every day</span></p>` + Q.rows() : '')
+      + `<div class="r hl" style="margin-top:10px"><span><b>This week: ${CO.esc(G.TRACKS[G.weekMap(w)].n)}</b><br><i>One track for everyone, fastest lap wins. Ends in ${d ? d + (d > 1 ? ' days ' : ' day ') : ''}${h2} h</i></span><button class="on" data-week>Open</button></div>`
       + `<p style="margin:12px 0 0;font-weight:800;opacity:1">Challenges, ${n} of ${LIST.length} done <span style="font-weight:500;opacity:.75">· ${FIRST} coins the first time</span></p>`
       + LIST.map((c) => `<div class="r"><span><b>${c.n}</b> <i>${CO.esc(G.TRACKS[c.map].n)}</i><br><i>${c.d}</i></span>${st[c.id] ? '<em style="color:#6dff8a">Done</em>' : ''}<button class="${st[c.id] ? '' : 'on'}" data-ch="${c.id}">${st[c.id] ? 'Again' : 'Start'}</button></div>`).join('');
   }
   function wire(el, shut) { el.querySelector('[data-week]').onclick = () => { shut(); trial.openWeek(); }; el.querySelectorAll('[data-go]').forEach((b) => { b.onclick = () => { shut(); setTimeout(() => MODES.go(b.dataset.go), 30); }; }); el.querySelectorAll('[data-ch]').forEach((b) => { b.onclick = () => { shut(); setTimeout(() => start(b.dataset.ch), 30); }; }); }
-  window.CHALLENGES = { LIST, html, wire, start, st, get state() { return T; } };
+  const pg = MODES.page(); function open() { pg.open(`<div class="top"><b>Missions</b><button data-x>Close</button></div>${html()}`); wire(pg.el, pg.shut); }
+
+  // On Home, under the season.
+  const css = document.createElement('style'); css.textContent = `#ms{position:absolute;left:calc(14px + var(--l));top:calc(199px + var(--t));width:min(250px,31%);height:36px;border:0;border-radius:10px;background:#1c1d20e8;color:#fff;text-align:left;padding:0 12px;pointer-events:auto;box-shadow:0 4px 18px #0007;display:flex;align-items:center;gap:5px;font:800 12px Inter,system-ui,sans-serif}#ms span{flex:1}#ms i{width:16px;height:5px;border-radius:3px;background:#ffffff30}#ms i.on{background:#6dff8a}#ms em{font-style:normal;margin-left:4px;opacity:.85}
+@media (max-height:360px){body #stage #bn{height:46px}body #stage #bn .go{bottom:8px;padding:6px 12px}body #stage #bn .t{top:6px}body #stage #bn .t b{font-size:14px;margin-top:1px}body #stage #sn{top:calc(107px + var(--t));height:34px;padding:4px 10px}body #stage #sn i{margin-top:5px}body #stage #ms{top:calc(144px + var(--t));height:32px;padding:0 10px}#hmCar{display:none}}`; document.head.appendChild(css);
+  const g0 = gDraw; gDraw = function () { const r = g0.apply(this, arguments); if (lscr !== 'home' || MODES.fresh() || !window.MISSIONS) return r; const n = MISSIONS.done, b = document.createElement('button'); b.id = 'ms'; b.setAttribute('aria-label', `Missions, ${n} of 3 done today`); b.innerHTML = `<span>MISSIONS</span>${[0, 1, 2].map((i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}<em>${n} / 3</em>`; b.onclick = open; GU.appendChild(b); return r; };
+  window.CHALLENGES = { open, LIST, html, wire, start, st, get state() { return T; } };
 })();

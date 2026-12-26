@@ -212,7 +212,7 @@
     const b = E('button', A + 'flex:none;width:auto;min-width:118px;padding-left:10px;padding-right:10px;', '', row); b.className = 'vbuy'; b.dataset.abuy = id;
     if (V.own(id)) { const on = V.mine() === id; b.textContent = on ? 'YOUR AVATAR' : 'USE IT'; b.disabled = on; b.onclick = () => { V.wear(id); clunk(); msg = 'This is your avatar now.'; gDraw(); }; }
     else { b.className = 'vbuy r'; if (WALLET.have(cur) < p) b.style.background = '#5b5c63'; b.innerHTML = `${sure === id ? 'TAP AGAIN' : 'BUY'} &nbsp;${big(p, cur)}`; b.onclick = () => { try { audio(); } catch (e) {} if (cur === 'gems' && WALLET.gems >= p && sure !== id) { sure = id; return gDraw(); } sure = ''; const lack = V.buy(id); if (lack < 0) return; if (lack) msg = WALLET.short(lack, cur); else { V.wear(id); msg = 'It’s yours, and it’s on.'; clunk(); } gDraw(); }; }
-    say('Unlock more avatars by levelling up, in Career, the season and Riftfall ranks.');
+    say('Unlock more avatars by levelling up, beating the Rivals, in the season and Riftfall ranks.');
   }
 
   // ---- the Market

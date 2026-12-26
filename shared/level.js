@@ -8,11 +8,11 @@
   const from = (n) => { const k = Math.min(TOP, Math.max(1, n)) - 1; return 120 * k + 15 * k * (k - 1); };
   /** {n: level, at: points into it, of: points it takes, max}. */
   function level(xp) { let x = whole(xp), n = 1; while (n < TOP && x >= need(n)) { x -= need(n); n++; } return { n, at: n === TOP ? 0 : x, of: need(n), max: n === TOP }; }
-  /** What an event earns. Finishing always counts; doing well counts more; an event nobody can lose counts a little less. */
+  /** What an event earns. Finishing always counts; doing well counts more; the first time you beat a rival of the road (career.js) or KANE counts double; an event nobody can lose counts a little less. */
   function earn(i) {
     if (!i) return 0; const alone = !(i.rivals > 0), p = whole(i.place);
     if (alone) return i.won || i.escaped ? 90 : 45;
-    return 40 + (p === 1 || i.won ? 60 : p === 2 ? 35 : p === 3 ? 20 : 0) + 4 * Math.min(5, whole(i.ko));
+    return 40 + (p === 1 || i.won ? 60 : p === 2 ? 35 : p === 3 ? 20 : 0) + 4 * Math.min(5, whole(i.ko)) + (i.first && i.won ? 100 : 0);
   }
   /** Somebody who played before there were levels does not start at one. */
   const start = (races, wins) => Math.min(from(12), whole(races) * 40 + whole(wins) * 60);

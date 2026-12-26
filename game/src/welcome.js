@@ -33,7 +33,7 @@
     () => wait() && { k: 'TODAY', t: 'Daily reward', s: 'Waiting for you', go: () => open() },
     () => { const d = SK.deal(), s = SK.of(d.id); return SK.own(d.id) ? null : { k: 'IN THE MARKET', t: s.name, s: `30% off, ${left(night())}`, pic: VAULT.pic(d.id, '-30%'), go: () => VAULT.open(d.id) }; },
     () => G && window.trial && { k: 'RACE OF THE WEEK', t: G.TRACKS[G.weekMap(G.week())].n, s: left(G.weekEnds(G.week()) - Date.now()), go: () => trial.openWeek() },
-    () => { const C = window.CHALLENGES; if (!C) return null; const n = C.LIST.filter((c) => C.st[c.id]).length; return n < C.LIST.length ? { k: 'CHALLENGES', t: `${n} of ${C.LIST.length} done`, s: '900 coins for each new one', go: () => CAREER.open(false, 'chal') } : null; },
+    () => { const C = window.CHALLENGES; if (!C) return null; const n = C.LIST.filter((c) => C.st[c.id]).length; return n < C.LIST.length ? { k: 'CHALLENGES', t: `${n} of ${C.LIST.length} done`, s: '900 coins for each new one', go: () => CHALLENGES.open() } : null; },
   ];
   let now = 0; const list = () => NEWS.map((f) => { try { return f(); } catch (e) { return null; } }).filter(Boolean);
   function fill(b) { const L = list(); if (!L.length) { b.style.display = 'none'; return; } now %= L.length; const q = L[now]; b.innerHTML = `<div class="p${q.pic ? '' : ' c'}">${q.pic || ''}</div><div class="t"><small>${q.k}</small><b>${q.t}</b><span>${q.s}</span></div><div class="go">GO</div><div class="o">${L.map((_, i) => `<i class="${i === now ? 'on' : ''}"></i>`).join('')}</div>`; b.onclick = q.go; }

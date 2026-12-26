@@ -1,4 +1,4 @@
-// Career: the rivals one after the other, each on their home track. First an event to earn the duel, then the duel.
+// The Rivals page (called Career until 26 December 2026; the save and the code keep that name): the rivals one after the other, each on their home track. First an event to earn the duel, then the duel.
 // KANE waits at the end. Every kind of race turns up on the way. Progress is kept on this device.
 (() => {
   if (!window.MODES || !window.boss || !window.DRAG || !window.police || !window.trial || !window.callout) return;
@@ -17,13 +17,13 @@
   const card = () => { const a = window.AVATARDATA && AVATARDATA.LIST.find((c) => c.kind === 'career' && c.from === st.c); if (a) MODES.toast(`New avatar: ${a.name}`, 4000); };
   let live = null, won = false;                       // the step being raced right now, and whether it was just passed
   const duelDef = (r, k) => ({
-    id: 'career', name: `Career: ${r.who}`, laps: 2, map: r.map, train: r.train, traffic: r.traffic, duel: true, bots: [names.indexOf(r.who)], callAt: 11,
+    id: 'career', name: `Rivals: ${r.who}`, laps: 2, map: r.map, train: r.train, traffic: r.traffic, duel: true, bots: [names.indexOf(r.who)], callAt: 11,
     reset() { bots[0].top = r.top; },
     tick() { const b = bots[0], gap = (b.p - prog) * len / N; b.gr = CO.state.fx ? 0 : Math.max(-3, Math.min(8, (-gap - 12) * .06)); },
-    end() { ALL.forEach((b) => { b.gr = 0; }); }, info: () => ({ rival: r.who }),
+    end() { ALL.forEach((b) => { b.gr = 0; }); }, info: (place) => ({ rival: r.who, first: place === 1 && st.c === k && st.s === 1 }),
     sub: () => `${r.who} at ${G.TRACKS[r.map].n}  ·  Lap ${Math.min(lapN, LAPS)} of ${LAPS}`,
     pay: (w, place) => place === 1 ? (st.c === k && st.s === 1 ? PAY[k] : 400) : 150,
-    result: (place) => ({ title: place === 1 ? `${r.who} is beaten` : `${r.who} holds the road`, sub: place === 1 ? (k < 4 ? `Next on the road: ${ROAD[k + 1].who}` : 'Only KANE is left') : 'Try again when you are ready', line: place === 1 ? `Career: I beat ${r.who}` : `${r.who} got me this time` }),
+    result: (place) => ({ title: place === 1 ? `${r.who} is beaten` : `${r.who} holds the road`, sub: place === 1 ? (k < 4 ? `Next on the road: ${ROAD[k + 1].who}` : 'Only KANE is left') : 'Try again when you are ready', line: place === 1 ? `I beat ${r.who}` : `${r.who} got me this time` }),
   });
   function go(c, s) {
     if (c > st.c || c === st.c && s > st.s) return; pg.shut(); won = false; setTimeout(() => {
@@ -32,30 +32,26 @@
   }
   MODES.ears.push((w, i) => {
     if (w !== 'finish' || !live) return; won = false; const { c, s } = live; if (c !== st.c || s !== st.s) return;
-    if (c === 5) { if (i.id === 'boss' && i.won) { st.c = 6; won = true; keep(); MODES.toast('Career complete. The road is yours. New avatar: Shadow Wolf.', 4000); } return; }
-    if (s === 0 ? ROAD[c].goal[1](i) : i.id === 'career' && i.won) { won = true; if (s) { st.c++; st.s = 0; card(); } else { st.s = 1; MODES.money(300); MODES.toast(`Career: ${ROAD[c].who} will race you now  +300`, 4000); } keep(); }
+    if (c === 5) { if (i.id === 'boss' && i.won) { st.c = 6; won = true; keep(); MODES.toast('You beat all six. The road is yours. New avatar: Shadow Wolf.', 4000); } return; }
+    if (s === 0 ? ROAD[c].goal[1](i) : i.id === 'career' && i.won) { won = true; if (s) { st.c++; st.s = 0; card(); } else { st.s = 1; MODES.money(300); MODES.toast(`${ROAD[c].who} will race you now  +300`, 4000); } keep(); }
   });
   (function watch() { if (live && garage && !MODES.on && !MODES.busy()) live = null; setTimeout(watch, 500); })();
 
   // ------------------------------------------------------------------ the road
   const pg = MODES.page(), nm = CO.full;
-  const tabs = (on) => `<div style="display:flex;gap:8px;margin:8px 0">${[['road', 'Rivals'], ['chal', 'Challenges']].map(([k, n]) => `<button data-tab="${k}" class="${k === on ? 'on' : ''}" style="flex:1">${n}</button>`).join('')}</div>`;
-  function open(talk, tab) {
-    const C = window.CHALLENGES, wire = () => pg.el.querySelectorAll('[data-tab]').forEach((b) => { b.onclick = () => open(false, b.dataset.tab); });
-    if (tab === 'chal' && C) { pg.open(`<div class="top"><b>Career</b><button data-x>Close</button></div>${tabs('chal')}${C.html()}`); wire(); C.wire(pg.el, pg.shut); return; }
+  function open(talk) {
     const row = (n, sub, state, btns) => `<div class="r${state === 1 ? ' hl' : ''}" style="${state === 0 ? 'opacity:.5' : ''}">${CO.badge(n, !state)}<span><b>${nm(n)}</b> <i>${sub}</i></span>${btns}</div>`;
-    pg.open(`<div class="top"><b>Career</b><span style="font-size:12px;opacity:.8">${Math.min(st.c, 6)} of 6 beaten</span><button data-x>Close</button></div>${C ? tabs('road') : ''}
+    pg.open(`<div class="top"><b>Rivals</b><span style="font-size:12px;opacity:.8">${Math.min(st.c, 6)} of 6 beaten</span><button data-x>Close</button></div>
       <p>${st.c > 5 ? 'You beat everyone. Race any of them again.' : st.c === 5 ? '“You took your time. Come out to the desert.”' : `“${CO.esc(ROAD[st.c].line)}”`}</p>` + ROAD.map((r, k) => {
       const t = G.TRACKS[r.map].n; if (k > st.c) return row(r.who, `<br>${t}`, 0, '<em>Locked</em>'); if (k < st.c) return row(r.who, `<br>${t}`, 2, `<em style="color:#6dff8a">Beaten</em><button data-c="${k}" data-s="1">Again</button>`);
       return row(r.who, `<br>${st.s ? '✓ ' : '1. '}${r.goal[0]}<br>2. Duel at ${t}, two laps${r.train ? ', over the train' : r.traffic ? ', in traffic' : ''}`, 1, `<button class="on" data-c="${k}" data-s="${st.s}">${st.s ? 'Duel' : 'Start'}</button>`);
     }).join('') + row('KANE', '<br>Mesa Speedway, two laps', st.c < 5 ? 0 : st.c === 5 ? 1 : 2, st.c < 5 ? '<em>Locked</em>' : `<button class="${st.c === 5 ? 'on' : ''}" data-c="5" data-s="0">${st.c === 5 ? 'Race' : 'Again'}</button>`));
-    wire(); pg.el.querySelectorAll('[data-c]').forEach((b) => { b.onclick = () => go(+b.dataset.c, +b.dataset.s); }); const h2 = pg.el.querySelector('.hl'); if (h2) h2.scrollIntoView({ block: 'nearest' });
+    pg.el.querySelectorAll('[data-c]').forEach((b) => { b.onclick = () => go(+b.dataset.c, +b.dataset.s); }); const h2 = pg.el.querySelector('.hl'); if (h2) h2.scrollIntoView({ block: 'nearest' });
     if (talk !== false && st.c < 5 && CO.mode() !== 'off') CO.speak(ROAD[st.c].line, ROAD[st.c].who);
   }
   /** The extra button on the results screen while a career step is being raced. */
-  const after = (home) => live ? [[won ? 'Next' : 'Career', () => { home(); live = null; setTimeout(open, 150); }]] : [];
+  const after = (home) => live ? [[won ? 'Next' : 'Rivals', () => { home(); live = null; setTimeout(() => open(), 150); }]] : [];
   const next = () => st.c > 5 ? 'All six beaten' : st.c === 5 ? 'Next: ' + nm('KANE') : `Next: ${nm(ROAD[st.c].who)}${st.s ? ', duel' : ''}`;
-  MODES.extra.push(() => ['Career', 'Beat the rivals one by one. Challenges, missions and the race of the week are in here too.', `${st.c} OF 6  |  ${next().toUpperCase()}`, () => open()]);
-  const g0 = gDraw; gDraw = function () { const r = g0.apply(this, arguments); if (lscr !== 'home') return r; const cb = [...GU.querySelectorAll('button')].find((b) => b.textContent === 'Call a rival'); if (cb) { const b = cb.cloneNode(false); b.className = ''; b.textContent = 'Career'; b.title = next(); b.style.background = '#fff'; b.style.color = '#121314'; b.style.borderColor = '#fff'; b.onclick = () => open(); cb.after(b); } return r; };
+  MODES.extra.push(() => ['Rivals', 'Beat all six, one by one. Each first win pays coins, double XP and an avatar.', `${st.c} OF 6  |  ${next().toUpperCase()}`, () => open()]);
   window.CAREER = { open, after, go, st, ROAD, beat: (n) => FIVE.indexOf(n) >= 0 && FIVE.indexOf(n) < st.c, get live() { return live; } };
 })();

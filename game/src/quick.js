@@ -64,6 +64,6 @@
       : [E('b', { text: 'WHAT DO YOU WANT TO PLAY?' }), E('p', { text: 'Tick more than one and you get whichever fills first.', style: 'margin:0 0 10px' }), tiles, E('div', { class: 'row', style: 'align-items:center;margin-bottom:14px;gap:10px' }, [E('span', { text: 'Your name', style: 'opacity:.7;font-size:13px' }), name]), E('button', { text: 'Find a match', style: 'font-size:15px;padding:12px 22px', on: { click: look } }), M.err ? E('button', { class: 'ghost', text: 'Play against the rivals', style: 'margin-left:8px', on: { click: rivals } }) : null]);
     box.append(E('h2', { text: 'FIND A MATCH' }), E('button', { class: 'ghost shut', text: 'Close', on: { click: close } }), E('div', { class: 'sub', text: 'Real players around your level. 2 to 4 per match.' }), E('div', { class: 'row' }, [card, right]), err); say();
   }
-  if (window.MODES) { MODES.groups.Rivals.unshift('Find a Match'); MODES.extra.push(() => ['Find a Match', 'Real players, matched by level and car strength.', '2 TO 4 RIFTBORN  |  ONLINE', open]); }
+  if (window.MODES) { MODES.groups.Duels.unshift('Find a Match'); MODES.extra.push(() => ['Find a Match', 'Real players, matched by level and car strength.', '2 TO 4 RIFTBORN  |  ONLINE', open]); }
   window.QUICK = { open, draw, room, next, stop, over, me, rate, get form() { return form; }, get looking() { return looking; } };
 })();

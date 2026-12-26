@@ -45,7 +45,7 @@ const three = (() => {
   return t;
 })();
 // A picture of every mode (made by tools/shots.js modes), by the name its card has.
-const modes = Object.fromEntries(Object.entries({ Riftfall: 'riftfall', 'Gun Race': 'gun', 'Stadium Battle': 'stadium', 'Police Chase': 'police', 'Highway Battle': 'highway', Career: 'career', 'Circuit Race': 'circuit', 'Grand Prix': 'grandprix', 'Time Trial': 'trial', 'Quick Race': 'quick', 'Find a Match': 'match', 'Call a Rival': 'call', 'Drag Race': 'drag', 'Boss: KANE': 'kane' }).map(([n, f]) => [n, emit('mode-' + f, 'jpg', A(`mode-${f}.jpg`))]));
+const modes = Object.fromEntries(Object.entries({ Riftfall: 'riftfall', 'Gun Race': 'gun', 'Stadium Battle': 'stadium', 'Police Chase': 'police', 'Highway Battle': 'highway', Rivals: 'career', 'Circuit Race': 'circuit', 'Grand Prix': 'grandprix', 'Time Trial': 'trial', 'Quick Race': 'quick', 'Find a Match': 'match', 'Call a Rival': 'call', 'Drag Race': 'drag', 'Boss: KANE': 'kane' }).map(([n, f]) => [n, emit('mode-' + f, 'jpg', A(`mode-${f}.jpg`))]));
 const scripts = [
   emit('three', 'js', [three, ...['GLTFLoader.js', 'BufferGeometryUtils.js'].map((f) => src('game/vendor/' + f))].join('\n;\n')),
   emit('main', 'js', main),

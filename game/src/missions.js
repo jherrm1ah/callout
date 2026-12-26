@@ -1,5 +1,5 @@
 // Three small goals a day (shared/daily.js), paid the moment they are done, with a bonus for all three.
-// Shown on the Career page (challenges.js). Kept on this device.
+// Shown on the Missions page (challenges.js). Kept on this device.
 (() => {
   if (!window.MODES || !window.DAILY || !window.callout) return;
   const CO = window.callout, Q = window.DAILY; let day = '', list = [], s = null;
@@ -29,7 +29,7 @@
     if (bots.length > 1) { const r = rank(); if (!rk || r === rk) { if (!rk) rk = r; rkT = 0; } else if (r > rk) rk = r; else if ((rkT += .1) > .8) { for (let k = r; k < rk; k++) MODES.count('pass'); rk = r; rkT = 0; } }       // a pass counts once it has held
   }, 100);
 
-  // The rows for the Challenges tab of the Career page.
+  // The rows for the Missions page (challenges.js).
   function rows() { today(); return list.map((m, i) => { const d = ok(i); return `<div class="r"><span style="${d ? 'opacity:.55;text-decoration:line-through' : ''}">${CO.esc(m[1])}</span><em style="color:${d ? '#6dff8a' : '#fff'}">${d ? 'Done' : m[2] > 1 ? `${Math.floor(s.p[i])}/${m[2]}` : '+' + m[3]}</em>${d ? '' : `<button data-go="${m[5]}" aria-label="Go: ${CO.esc(m[1])}">GO</button>`}</div>`; }).join('') + `<div class="r"><span><i>All three</i></span><em>${s.all ? 'Done' : '+' + Q.BONUS}</em></div>`; }
-  today(); window.MISSIONS = { rows, get list() { return list; }, get state() { return s; }, hear };
+  today(); window.MISSIONS = { rows, get done() { today(); return [0, 1, 2].filter(ok).length; }, get list() { return list; }, get state() { return s; }, hear };
 })();
