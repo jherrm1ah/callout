@@ -549,7 +549,7 @@
       const real = armoured() && ARMOUR.make(SUITS.cur().id, me.sel, gun(), false, !!other); if (real) return real;            // an outfit with a model of its own
       // HELMET: off while we build the character, so the face is visible (flip FOOT_HELMET back to 1 when the look is finished).
       const FOOT_HELMET = 0;
-      const g = new X.Group(), F = D.figure(me.sel, { helm: FOOT_HELMET, dense: 1, gaunt: 1 }), r = RIG.make(F, g);
+      const g = new X.Group(), F = D.figure(me.sel, { helm: FOOT_HELMET, dense: 1, gaunt: 1 }), r = RIG.make(F, g); r.who = me.sel;
       if (FOOT_HELMET) {
         const helm = D.buildHelmet(F.d, me.lvl | 0, D.shell || 0, D.glow || 0, 0);   // full detailed helmet (not the through-glass dome)
         helm.position.set(0, r.J.head.y + .04 - r.rest.head.y, r.J.head.z + .008 - r.rest.head.z); helm.scale.setScalar(.95); r.B.head.add(helm);
@@ -568,6 +568,18 @@
     } catch (e) { console.warn('footDriver', e); return makePerson(); }
   }
   const M0 = new X.Matrix4(), M1 = new X.Matrix4();
+  /** How each of the six carries themselves. Only looks: speed, steps and reach are the same for all (shared/footwork.js), or it would not be fair.
+      wide: between the feet; low: metres deeper in the knees; lean, bob, twist, roll: into the run, up and down, shoulders, hips; knee: how high the feet come up;
+      chest, tip: chest forward and head to the side; ease, pace, eyes: standing, how far the weight shifts, how quickly, how much they look about. */
+  const USUAL = { wide: 1, low: 0, lean: 1, bob: 1, twist: 1, roll: 1, knee: 1, chest: 0, tip: 0, ease: 1, pace: 1, eyes: 1 }, MANNER = {
+    ace: { bob: 1.45, knee: 1.12, lean: 1.08, ease: 1.1, pace: 1.35, eyes: 1.3 },                                                          // the rookie: light, eager, looks at everything
+    nova: { wide: .88, bob: .6, twist: .7, roll: .7, lean: .82, chest: -.03, tip: .07, ease: .45, pace: .7, eyes: .55 },                    // the mind reader: upright and very still
+    blaze: { wide: 1.35, low: .012, bob: .9, twist: 1.45, roll: 1.35, lean: .75, chest: -.05, ease: .7, pace: .85, eyes: .8 },             // the wall: feet apart, chest out, shoulders swinging
+    yuki: { wide: .95, twist: 1.15, roll: 1.8, bob: 1.05, tip: -.10, ease: 1.9, pace: .85 },                                               // the drifter: loose in the hips, always on one leg
+    bear: { wide: 1.4, low: .035, bob: 1.35, twist: .85, roll: 1.6, knee: .72, lean: 1.15, chest: .07, ease: .9, pace: .6, eyes: .7 },     // the veteran: low, heavy, feet close to the ground
+    zuri: { wide: .85, lean: 1.4, bob: .75, knee: 1.35, twist: 1.2, chest: .03, ease: .8, pace: 1.2 },                                      // the launch: a sprinter, far forward, knees high
+  }; for (const k in MANNER) MANNER[k] = Object.assign({}, USUAL, MANNER[k]);
+  const wayOf = (r) => MANNER[r.who] || USUAL;
   /** With a gun: the left side ahead, the stock in the right shoulder, the cheek down to the sight. */
   function square(po, A, mv) {
     const up = A.up, k = A.blade ? 0 : 1, a = k * (.16 + .22 * up), b = k * (.14 + .24 * up), W = A.twist;
@@ -599,10 +611,10 @@
   /** On both feet. At ease they breathe, let one leg carry them and then the other, and look about. Small steps while the body comes round; low, on one knee. */
   const LOOKS = [0, .55, .1, -.5, -.15, .3, 0, -.6, .2];
   function standing(r, F, t) {
-    const s = Math.sin, R = r.rest, H = R.hips.y, fy = R.foL.y, w0 = Math.abs(R.thL.x) || .14, D = F.duck || 0, I = (F.idle || 0) * (1 - D), T = t + F.t0, br = s(T * 1.7), W = Math.tanh(2.6 * s(T * .55)) * I, fL = Math.max(0, -W), fR = Math.max(0, W), po = footPose(r, 0, t, false);
-    const n = Math.floor(T / 2.7), a = LOOKS[(n + 8) % 9], look = (a + (LOOKS[n % 9] - a) * soft((T / 2.7 - n) * 5)) * I, turn = Math.abs(F.turn) > .5 ? clamp(Math.abs(F.turn) / 2, .3, 1) : 0, step = (k) => Math.max(0, s((F.ph + k) % 1 * PI * 2)) * .09 * turn, dn = F.bend + H * .36 * D;
-    return Object.assign(po, { moves: true, look, hips: [W * .042, H - .026 - .010 * Math.abs(W) + br * .003 - dn, -.05 * D], turn: [.025 + .22 * D, .07 * W, .05 * W], chest: [.045 + .016 * br + .06 * D, look * .22 - .05 * W, -.085 * W], head: [.02 - .010 * br - .26 * D, 0, .03 * W],
-      foL: [w0 * (1.12 + .1 * D), fy + step(0) + .012 * fL, .03 + .20 * D + .05 * fL], foR: [-w0 * (1.12 + .1 * D), fy + step(.5) + .05 * D + .012 * fR, -.04 - .26 * D + .05 * fR], fL: [.10 * fL, .20 + .14 * fL, 0], fR: [.75 * D + .10 * fR, -.20 - .14 * fR, 0], knL: [.25 + .2 * fL, .25, 1], knR: [-.25 - .2 * fR, .25, 1], lift: -dn * .95 + br * .004 });
+    const s = Math.sin, R = r.rest, H = R.hips.y, fy = R.foL.y, w0 = Math.abs(R.thL.x) || .14, D = F.duck || 0, Y = wayOf(r), I = (F.idle || 0) * (1 - D), T = (t + F.t0) * Y.pace, br = s(T * 1.7), W = Math.tanh(2.6 * s(T * .55)) * I * Y.ease, fL = Math.max(0, -W), fR = Math.max(0, W), po = footPose(r, 0, t, false);
+    const n = Math.floor(T / 2.7), a = LOOKS[(n + 8) % 9], look = (a + (LOOKS[n % 9] - a) * soft((T / 2.7 - n) * 5)) * I * Y.eyes, turn = Math.abs(F.turn) > .5 ? clamp(Math.abs(F.turn) / 2, .3, 1) : 0, step = (k) => Math.max(0, s((F.ph + k) % 1 * PI * 2)) * .09 * turn, dn = F.bend + H * .36 * D + Y.low * 1.3 * (1 - D), ws = 1.12 * (1 + (Y.wide - 1) * (1 - D)) + .1 * D;
+    return Object.assign(po, { moves: true, look, hips: [W * .042, H - .026 - .010 * Math.abs(W) + br * .003 - dn, -.05 * D], turn: [.025 + .22 * D, .07 * W, .05 * W], chest: [.045 + .016 * br + .06 * D + Y.chest, look * .22 - .05 * W, -.085 * W], head: [.02 - .010 * br - .26 * D - Y.chest * .8, 0, .03 * W + Y.tip],
+      foL: [w0 * ws, fy + step(0) + .012 * fL, .03 + .20 * D + .05 * fL], foR: [-w0 * ws, fy + step(.5) + .05 * D + .012 * fR, -.04 - .26 * D + .05 * fR], fL: [.10 * fL, .20 + .14 * fL, 0], fR: [.75 * D + .10 * fR, -.20 - .14 * fR, 0], knL: [.25 + .2 * fL, .25, 1], knR: [-.25 - .2 * fR, .25, 1], lift: -dn * .95 + br * .004 });
   }
   /** A slide: on one hip, a leg out ahead, the other folded under, the chest up so the gun still points where the eye goes. Fast, they lie back and the ground shakes them; as it runs out they come up over the bent leg. */
   function sliding(r, F, t) {
@@ -658,16 +670,16 @@
   }
   /** On the move and in the air. */
   function going(r, F, t) {
-    const R = r.rest, H = R.hips.y, fy = R.foL.y, w0 = Math.abs(R.thL.x) || .14, s = Math.sin, c = Math.cos, v = hyp(F.vx, F.vz), go = clamp(v / 1.2, 0, 1), ph = F.ph, hy = F.hip, lx = c(hy), lz = -s(hy), dx = s(F.dir), dz = c(F.dir), quick = clamp((v - 2) / 4, 0, 1), run = F.run;
+    const R = r.rest, H = R.hips.y, fy = R.foL.y, w0 = Math.abs(R.thL.x) || .14, s = Math.sin, c = Math.cos, v = hyp(F.vx, F.vz), go = clamp(v / 1.2, 0, 1), ph = F.ph, hy = F.hip, lx = c(hy), lz = -s(hy), dx = s(F.dir), dz = c(F.dir), quick = clamp((v - 2) / 4, 0, 1), run = F.run, Y = wayOf(r);
     const po = footPose(r, 0, t, false), D = F.duck || 0, air = F.fly || 0, rise = air * clamp(F.up / 4.7, 0, 1), fall = air * clamp(-F.up / 4.5, 0, 1), b = c(ph * PI * 4);
     const out = {}; for (const [q, k, sg] of [['L', 0, 1], ['R', .5, -1]]) {
-      const f = FW.foot(v, ph + k), wide = w0 * (.95 - .35 * quick) * sg; let e = f[0] * go, up = f[1] * go, tilt = f[2] * go * (F.back ? -.45 : 1) * Math.max(.35, Math.abs(c(F.dir - hy)));
+      const f = FW.foot(v, ph + k), wide = w0 * (.95 - .35 * quick) * Y.wide * sg; let e = f[0] * go, up = f[1] * go * Y.knee, tilt = f[2] * go * (F.back ? -.45 : 1) * Math.max(.35, Math.abs(c(F.dir - hy)));
       if (air > .01) {      // off the back foot with the other knee up, both legs drawn in at the top, then reaching for the ground
         const g = sg > 0 ? .30 - .16 * fall : -.24 - .20 * rise + .20 * fall, u2 = sg > 0 ? .36 - .26 * fall : .26 - .22 * rise - .20 * fall; e = e * (1 - air) + g * air; up = up * (1 - air) + u2 * air; tilt = tilt * (1 - air) + (sg > 0 ? .15 - .25 * fall : .75 + .25 * rise - .75 * fall) * air; }
       out['fo' + q] = [lx * wide + dx * e, fy + up, lz * wide + dz * e]; out['f' + q] = [tilt, hy, 0]; out['kn' + q] = [s(hy) + lx * .12 * sg, .25, c(hy) + lz * .12 * sg];
     }
-    const lean = (.05 + .05 * quick + .17 * run) * go, bob = (-b * (.018 + .022 * quick)) * go * (F.air ? 0 : 1), sway = s(ph * PI * 2) * .02 * go, roll = s(ph * PI * 2) * .05 * go, tw = s(ph * PI * 2) * (.07 + .08 * quick) * go, low = (.047 + .040 * quick) * go + F.bend + H * .32 * D, la = clamp(F.ax * .012, -.20, .16) * (1 - D), lb = clamp(F.ay * .016, -.20, .20);
-    return Object.assign(po, out, { moves: true, hips: [sway, H - low + bob, 0], turn: [lean * dz * .6 + la + .26 * D + .10 * rise + .05 * fall, hy + tw, -lean * dx * .6 + roll * .5 - lb], chest: [lean * .75 + .04 + la * .5 + .08 * D, -hy - tw * 1.7, -roll - lb * .3], head: [-lean * .9 - la * 1.3 - .32 * D, tw * .7, lb * .9], carry: run * go, lift: -low * .9 + bob * .8, swing: s(ph * PI * 2) * .025 * (quick + run) });
+    const lean = (.05 + .05 * quick + .17 * run) * go * Y.lean, bob = (-b * (.018 + .022 * quick)) * go * (F.air ? 0 : 1) * Y.bob, sway = s(ph * PI * 2) * .02 * go * Y.roll, roll = s(ph * PI * 2) * .05 * go * Y.roll, tw = s(ph * PI * 2) * (.07 + .08 * quick) * go * Y.twist, low = (.047 + .040 * quick) * go + Y.low * go * (1 - D) + F.bend + H * .32 * D, la = clamp(F.ax * .012, -.20, .16) * (1 - D), lb = clamp(F.ay * .016, -.20, .20);
+    return Object.assign(po, out, { moves: true, hips: [sway, H - low + bob, 0], turn: [lean * dz * .6 + la + .26 * D + .10 * rise + .05 * fall, hy + tw, -lean * dx * .6 + roll * .5 - lb], chest: [lean * .75 + .04 + la * .5 + .08 * D + Y.chest * go, -hy - tw * 1.7, -roll - lb * .3], head: [-lean * .9 - la * 1.3 - .32 * D - Y.chest * .8 * go, tw * .7, lb * .9 + Y.tip * go], carry: run * go, lift: -low * .9 + bob * .8, swing: s(ph * PI * 2) * .025 * (quick + run) });
   }
   /** Stand-and-walk pose for the on-foot driver. `ph` grows with distance (so feet plant, no sliding), `t` is time, `mv` whether moving. */
   function footPose(r, ph, t, mv) {

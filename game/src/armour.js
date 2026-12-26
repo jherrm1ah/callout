@@ -93,7 +93,7 @@
     for (const f of feet) f.y = a.setFromMatrixPosition(f.b.matrixWorld).applyMatrix4(inv.copy(body.matrixWorld).invert()).y;            // how high they are when standing
     // On foot in Riftfall the body does what a driver in a race suit does (RIFTFALL.body.moves): run, crouch, slide, jump and climb over things. Those poses
     // are in the figure's own space (x to its left, z ahead, metres); the bones look along +x and are 1 / k as large.
-    const size3 = (n) => a.setFromMatrixPosition(B[n].matrixWorld).applyMatrix4(gi2.copy(g.matrixWorld).invert()), legs = { rest: { hips: { y: size3('hips').y }, foL: { y: size3('foL').y }, thL: { x: Math.abs(size3('thL').x) } } };
+    const size3 = (n) => a.setFromMatrixPosition(B[n].matrixWorld).applyMatrix4(gi2.copy(g.matrixWorld).invert()), legs = { rest: { hips: { y: size3('hips').y }, foL: { y: size3('foL').y }, thL: { x: Math.abs(size3('thL').x) } }, who: sel };
     for (const s of ['L', 'R']) { len['c' + s] = rest['sh' + s].length(); len['d' + s] = rest['fo' + s].length(); } const Tq = turn.quaternion.clone(), Ti = Tq.clone().invert(), qt = new Q4(), HALF = new Q4(), way = (p, o) => o.set(p[2], p[1], -p[0]), swing = (r, o) => o.setFromEuler(E.set(r[0] || 0, r[1] || 0, r[2] || 0, 'YXZ')).premultiply(Ti).multiply(Tq);
     function leg(s, to, knee, tilt) {
       const A = len['c' + s], C = len['d' + s], q = s === 'L' ? 1 : -1; Q.copy(B.hips.quaternion); a.copy(rest['th' + s]).applyQuaternion(Q).add(B.hips.position); way(to, b).multiplyScalar(1 / k); b.x += HIPX; b.y += FLOOR; b.sub(a);
