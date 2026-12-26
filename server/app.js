@@ -7,6 +7,7 @@ const crypto = require('crypto');
 const { Metrics } = require('./metrics');
 const T = require('./twilio');
 const auth = require('./auth');
+const { ipOf } = require('./ip');
 const { Callouts } = require('./callouts');
 const { attachRelay } = require('./relay');
 const { attachMatches } = require('./match');
@@ -43,7 +44,7 @@ function createApp({ cfg, store, makeClient, db, log = console, metrics = new Me
     const proto = (req.headers['x-forwarded-proto'] || 'http').split(',')[0].trim();
     return `${proto}://${req.headers['x-forwarded-host'] || req.headers.host}`;
   };
-  const ip = req => (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress || '?';
+  const ip = req => ipOf(req, cfg.trustProxy) || '?';
   const limit = async (k, max, sec) => (await store.incr('rl:' + k, sec)) <= max;
   const here = new MemoryStore(), limitHere = async (k, max, sec) => (await here.incr(k, sec)) <= max;      // counted by this process alone, for what is asked all the time
 
@@ -63,6 +64,7 @@ function createApp({ cfg, store, makeClient, db, log = console, metrics = new Me
     if (cfg.allowed.length && !cfg.allowed.includes(phone)) return send(res, 403, { error: 'This number is not on the allowed list' });
     if (!await limit('vs:' + phone, cfg.maxVerifyPerHour, 3600) || !await limit('vsip:' + ip(req), cfg.maxVerifyPerHour * 4, 3600))
       return send(res, 429, { error: 'Too many codes requested. Try again later.' });
+    if (!await limit('vhour', cfg.maxVerifyTotalPerHour, 3600)) return send(res, 429, { error: 'The server is at its hourly limit for codes. Try again later.' });
     await T.startVerification(tw, phone);
     metrics.inc('verify_started');
     send(res, 200, { sent: true });
@@ -76,7 +78,7 @@ function createApp({ cfg, store, makeClient, db, log = console, metrics = new Me
     metrics.inc('verify_approved');
     // Record consent: this number asked to receive game calls.
     await store.set('consent:' + phone, { at: Date.now(), ip: ip(req) }, 400 * 24 * 3600);
-    await store.del('revoked:' + phone);
+    // A revocation stays: the token issued now is newer than it, and the ones from before must never work again.
     send(res, 200, { token: auth.issuePlayer(cfg.secret, phone), phone });
   }
   async function forget(req, res) {
@@ -310,7 +312,7 @@ function createApp({ cfg, store, makeClient, db, log = console, metrics = new Me
     }
   });
   attachRelay(server, { cfg, callouts, makeClient, log, metrics });
-  const matches = attachMatches(server, { store, log, metrics, maxSocketMs: cfg.wsMaxSeconds * 1000 });
+  const matches = attachMatches(server, { store, log, metrics, maxSocketMs: cfg.wsMaxSeconds * 1000, trustProxy: cfg.trustProxy });
   return { server, callouts, store, cfg, metrics, matches };
 }
 

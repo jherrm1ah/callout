@@ -191,6 +191,7 @@ The repo ships a `Dockerfile` (Node 22, non-root, health check on `/healthz`). A
 2. Point `PUBLIC_URL` at the service's https address.
 3. Set `REDIS_URL` (Upstash, Redis Cloud, ElastiCache, Memorystore...). With Redis, call state, rate limits and revocations are shared, so you can run as many instances as you like behind a load balancer: a Twilio webhook or the relay websocket can land on any instance. Without Redis, run a single instance.
    For accounts that last, set `SUPABASE_URL` and `SUPABASE_SECRET_KEY` as well, after running the files in `supabase/migrations` on the project. The two have different jobs: Redis holds what is happening right now (match codes, live races, calls), Supabase what has to stay (balances, saves, purchases). Without Supabase the game keeps everything on the device and says so.
+   Set `TRUST_PROXY` to the number of proxies in front of the server (1 by default, 0 when players connect to it directly). The limits per IP depend on it.
 4. The server shuts down gracefully on SIGTERM, letting calls in progress finish for up to 10 seconds.
 5. Set `METRICS_TOKEN` and scrape `/metrics` (Prometheus format, per instance): calls started and failed, outcomes by engine, voicemail hang-ups, model errors, verification codes sent and approved, and how long players wait for the rival's first word (`callout_rival_first_token_ms_*`).
 

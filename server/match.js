@@ -43,6 +43,7 @@
 // the page to send the code), so a phone that loses signal comes back to the same match.
 const { WebSocketServer } = require('ws');
 const crypto = require('crypto');
+const { ipOf } = require('./ip');
 const { MemoryStore } = require('./store');
 const FAIR = require('../shared/fair'), AV = require('../shared/avatars'), SUITS = require('../shared/suits');
 
@@ -292,7 +293,7 @@ const BUNDLE = 45;            // ms that messages to another instance wait for e
 const BEAT = 5000;            // how often an instance looks after the rooms it has players in
 const SILENT = 20000;         // no word from another instance's player for this long: their instance is gone
 
-function attachMatches(server, { store = new MemoryStore(), log = console, metrics, rooms = new Rooms({ store }), maxCreatePerMin = 6, maxCreatePerHour = 5000, maxFindPerMin = 240, maxJoinPerMin = 120, maxSocketMs = 0 } = {}) {
+function attachMatches(server, { store = new MemoryStore(), log = console, metrics, rooms = new Rooms({ store }), maxCreatePerMin = 6, maxCreatePerHour = 5000, maxFindPerMin = 240, maxJoinPerMin = 120, maxSocketMs = 0, trustProxy = 1 } = {}) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
   const inst = crypto.randomBytes(6).toString('hex');
   const hubs = new Map();     // code -> { room, conns: Map(player id -> session), heard: Map(player id -> time) }
@@ -386,7 +387,7 @@ function attachMatches(server, { store = new MemoryStore(), log = console, metri
 
   // ---- one connection ----------------------------------------------------------------------
   function session(ws, req) {
-    const ip = (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress || '';
+    const ip = ipOf(req, trustProxy);
     const rnd = (n) => crypto.randomBytes(n).toString('hex');
     const p = { id: rnd(4), key: rnd(12), sid: rnd(6), inst, name: 'RIFTBORN', car: 'concept', ws, hub: null };
     let budget = 40, last = Date.now(), queue = Promise.resolve(), waiting = 0;
@@ -488,7 +489,9 @@ function attachMatches(server, { store = new MemoryStore(), log = console, metri
     }
     const startMsg = (room) => ({ t: 'start', at: room.race.at, now: Date.now(), round: room.round, runner: room.race.runner, seats: room.race.seats, cars: room.race.cars, seed: room.race.seed, way: room.race.way, room: rooms.view(room) });
 
-    ws.on('message', (buf) => {
+    // Nothing a player sends may stop the server: an error here would otherwise end the process and every match in it.
+    ws.on('message', (buf) => { try { receive(buf); } catch (e) { log.error('[match] bad message:', e.message); } });
+    function receive(buf) {
       // Token bucket: about 30 messages a second, bursts of 40.
       const now = Date.now(), fast = p.hub && p.hub.room && p.hub.room.race && p.hub.room.race.seats ? .05 : .03; budget = Math.min(40, budget + (now - last) * fast); last = now;      // a voice needs a few more
       if (budget < 1) return; budget--;
@@ -498,7 +501,7 @@ function attachMatches(server, { store = new MemoryStore(), log = console, metri
       const h = mine() ? p.hub : null, r = h && h.room;
       if (m.t === 'ping') return send({ t: 'pong', c: m.c, s: now });
       if (m.t === 's' && r && isBig(r)) { if (r.race) flock(h, p, m); return; }
-      if (m.t === 'e' && r && isBig(r) && m.d && m.d.to != null) { if (r.race) tell(h, [{ t: 'e', id: p.id, d: m.d }], { only: [/^b\d+$/.test(m.d.to) ? r.host : String(m.d.to)], soon: true }); return; }
+      if (m.t === 'e' && r && isBig(r) && m.d && m.d.to != null) { if (r.race && typeof m.d.to === 'string') tell(h, [{ t: 'e', id: p.id, d: m.d }], { only: [/^b\d+$/.test(m.d.to) ? r.host : m.d.to], soon: true }); return; }
       if (m.t === 's') { if (r && r.race) tell(h, [{ t: 's', id: p.id, d: m.d, ai: r.host === p.id ? m.ai : undefined }], { except: p.id }); return; }
       if (m.t === 'e') { if (r && racing(r) && m.d && typeof m.d === 'object') tell(h, [{ t: 'e', id: p.id, d: m.d }], { except: p.id }); return; }
       if (m.t === 'r' || m.t === 'q') {                                // Riftfall
@@ -512,7 +515,7 @@ function attachMatches(server, { store = new MemoryStore(), log = console, metri
         if (!e.status) log.error('[match]', e);
         send({ t: 'error', error: e.status ? e.message : 'Something went wrong.' });
       }).finally(() => { waiting--; });
-    });
+    }
     ws.on('close', (code) => {
       clearTimeout(mover);
       // Closing the page is leaving. Anything else (lost signal, a time limit, this instance stopping) keeps the seat for a while.

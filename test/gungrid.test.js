@@ -34,6 +34,7 @@ test('over the wire: positions come together, a hit goes to one phone, a hit on 
     L[1].send({ t: 'go' }); const s = await L[2].next((m) => m.t === 'start'); assert.deepEqual(s.seats, L.map((p) => p.id)); assert.equal(s.room.host, L[0].id);
     L[0].send({ t: 's', d: [1, 2, 3], ai: [[4, 5, 6]] }); L[1].send({ t: 's', d: [7, 8, 9], ai: [[0]] }); L[2].send({ t: 's', d: ['x'] }); const cars = () => Object.fromEntries(L[2].all.filter((m) => m.t === 'S').flatMap((m) => m.l)); await L[2].next(() => Object.keys(cars()).length === 2); assert.deepEqual(cars(), { [L[0].id]: [1, 2, 3], [L[1].id]: [7, 8, 9] }); assert.deepEqual(L[2].all.filter((m) => m.ai).map((m) => m.ai), [[[4, 5, 6]]], 'only the host speaks for the rivals');
     L[2].send({ t: 'e', d: { k: 'gh', to: L[1].id, l: [['', 3]] } }); L[2].send({ t: 'e', d: { k: 'gh', to: 'b4', l: [['', 2]] } }); await L[1].next((m) => m.t === 'e' && m.d.l[0][1] === 3); await L[0].next((m) => m.t === 'e' && m.d.to === 'b4');
+    for (const to of [{ toString: 1, valueOf: 1 }, {}, [], 7, true]) L[2].send({ t: 'e', d: { k: 'gh', to } }); L[2].send({ t: 'ping', c: 5 }); await L[2].next((m) => m.t === 'pong' && m.c === 5);      // nonsense is dropped, and the server lives
     assert.equal(L[0].all.filter((m) => m.t === 'e').length, 1); assert.equal(L[1].all.filter((m) => m.t === 'e').length, 1);
   } finally { FAIR.lines = lines; for (const p of L) p.ws.close(); app.server.close(); }
 });

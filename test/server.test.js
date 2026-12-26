@@ -117,6 +117,16 @@ test('forgetting a number revokes its token', async () => {
   assert.strictEqual((await post('/api/callout', {}, token)).status, 401);
   const again = await signIn('+15551230009');
   assert.strictEqual((await post('/api/callout', {}, again)).status, 200);
+  assert.strictEqual((await post('/api/callout', {}, token)).status, 401, 'verifying again does not bring the old token back');
+});
+
+test('the whole server sends only so many codes an hour, whatever the number or address', async () => {
+  const cfg = Object.assign({}, app.cfg, { maxVerifyTotalPerHour: 2 }), a = createApp({ cfg, store: new MemoryStore(), log: { info() {}, warn() {}, error() {} } }), at = await listen(a.server), sent = twilio.verifications.length;
+  try {
+    const ask = async (n) => (await fetch(at + '/api/verify/start', { method: 'POST', headers: { 'x-forwarded-for': '9.9.9.' + n }, body: JSON.stringify({ phone: '+1555777000' + n }) })).status;
+    assert.deepStrictEqual([await ask(1), await ask(2), await ask(3)], [200, 200, 429]);
+    assert.strictEqual(twilio.verifications.length, sent + 2);
+  } finally { a.server.closeAllConnections(); a.server.close(); a.store.close(); }
 });
 
 test('live call: ConversationRelay TwiML, a conversation with the rival, then the decision', async () => {

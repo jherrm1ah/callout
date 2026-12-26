@@ -59,6 +59,10 @@ function load(env = process.env) {
     maxPerHour: num(env.MAX_CALLS_PER_HOUR, 200),
     maxPerPhonePerDay: num(env.MAX_CALLS_PER_PHONE_PER_DAY, 40),
     maxVerifyPerHour: num(env.MAX_VERIFY_PER_HOUR, 5),
+    // Text messages cost money: the most codes the whole server sends in an hour.
+    maxVerifyTotalPerHour: num(env.MAX_VERIFY_TOTAL_PER_HOUR, 200),
+    // How many proxies stand in front of the server (see ip.js). 0: none, X-Forwarded-For is ignored.
+    trustProxy: num(env.TRUST_PROXY, 1),
     // Hang up on voicemail instead of talking to it (Twilio answering machine detection).
     machineDetection: env.MACHINE_DETECTION !== '0',
     // /metrics is served only with this bearer token.
