@@ -41,5 +41,6 @@
     when(e, () => { const G = shape(q, e), hood = q.id === HOOD, rim = (hood ? 86 : 25) * u, k = (F.J.neck.y + (hood ? -.03 : .012)) / ((393 - (hood ? 86 : 25)) * u), a = new X.Mesh(G, mat(1, X.DoubleSide)), b = new X.Mesh(G, mat(.45, X.DoubleSide)); for (const o of [a, b]) { o.scale.setScalar(k); o.position.set(F.J.neck.x - (hood ? 192 : 190) * u * k, F.J.neck.y + (hood ? -.03 : .012) + rim * k, F.J.neck.z - .01); o.castShadow = o.receiveShadow = true; g.add(o); } b.scale.z = -k * .5; b.castShadow = false; });
     return g;
   }
-  window.SUITS = { D, st, mine, own, give, wear, buy, css, pic, when, uv, relief, cur, get key() { const q = cur(); return q ? q.id : ''; }, try(id) { shown = id; }, get shown() { return shown; }, nth: (n) => D.of(mine()[Math.max(1, Math.min(D.FIVE, n | 0)) - 1]) };
+  window.SUITS = { D, st, mine, own, give, wear, buy, css, pic, when, uv, relief, cur, get key() { const q = cur(); return q ? q.id : ''; }, try(id) { shown = id; }, as(id, fn) { const was = shown; shown = id || ''; try { return fn(); } finally { shown = was; } },      // does something as if that suit were on: for the bodies of other players
+    get shown() { return shown; }, nth: (n) => D.of(mine()[Math.max(1, Math.min(D.FIVE, n | 0)) - 1]) };
 })();

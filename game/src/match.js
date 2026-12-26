@@ -53,7 +53,7 @@
   const who = (id) => ((M.room && M.room.players.find((p) => p.id === id)) || {}).name || 'Your friend';
   const carName = (id) => (typeof CN !== 'undefined' && CN[id]) || id;
   const mapName = (i) => (typeof MAPS !== 'undefined' && MAPS[i] && MAPS[i].n) || 'Coastline';
-  const myName = () => store.get('apex-name') || 'RIFTBORN', face = () => window.AVATAR ? AVATAR.mine() : undefined;
+  const myName = () => store.get('apex-name') || 'RIFTBORN', face = () => window.AVATAR ? AVATAR.mine() : undefined, wears = () => window.SUITS && window.DRIVERS ? SUITS.D.look(`${DRIVERS.me.sel}.${SUITS.st.on}`) : undefined;      // lk: what the others see on foot
   const currentMap = () => +(store.get('apex-map') || 0);
   const arenas = () => (window.ARENAS && window.ARENAS.LIST) || [{ n: 'Apex Arena', d: '' }], arenaOf = (i) => arenas()[(i | 0) % arenas().length];
   const isBattle = (m) => m === 'battle' || m === 'teambattle';
@@ -74,7 +74,7 @@
     if (M.ws && M.ws.readyState <= 1) return Promise.resolve();
     return new Promise((ok, no) => {
       const ws = dial(); M.ws = ws; listen(ws);
-      ws.onopen = () => { write(ws, { t: 'hello', name: myName(), car: g('curCar', 'concept'), rep: REP.v, av: face() }); sync(ws); look(); ok(); };
+      ws.onopen = () => { write(ws, { t: 'hello', name: myName(), car: g('curCar', 'concept'), rep: REP.v, av: face(), lk: wears() }); sync(ws); look(); ok(); };
       ws.onerror = () => { M.err = 'Could not reach the match server.'; draw(); no(); };
     });
   }
@@ -128,7 +128,7 @@
   const nearE = E('div', { class: 'card', style: 'margin-bottom:14px;border-color:#ffffff55' }); let nearL = [];
   function drawNear() {
     nearE.innerHTML = ''; nearE.append(E('b', { text: 'ON YOUR WIFI' }),
-      ...(nearL.length ? nearL.map((r) => E('div', { class: 'pl' }, [E('b', { text: r.name, style: 'margin:0' }), E('small', { text: `${modeName(r.mode)}, ${placeName(r)}, ${r.n}/4` }), E('button', { text: 'Join', style: 'margin-left:auto', on: { click: () => { M.err = r.ip ? 'Connecting…' : ''; if (r.ip) { redial(true, r); draw(); } connect().then(() => { send({ t: 'hello', name: myName(), car: g('curCar', 'concept'), rep: REP.v, av: face() }); send({ t: 'join', code: r.code, v: GHOST.V }); }).catch(() => { if (r.ip) { redial(true); M.err = 'Could not reach that phone. Check that you are both on the same WiFi or hotspot.'; draw(); connect().catch(() => {}); } }); } } })]))
+      ...(nearL.length ? nearL.map((r) => E('div', { class: 'pl' }, [E('b', { text: r.name, style: 'margin:0' }), E('small', { text: `${modeName(r.mode)}, ${placeName(r)}, ${r.n}/4` }), E('button', { text: 'Join', style: 'margin-left:auto', on: { click: () => { M.err = r.ip ? 'Connecting…' : ''; if (r.ip) { redial(true, r); draw(); } connect().then(() => { send({ t: 'hello', name: myName(), car: g('curCar', 'concept'), rep: REP.v, av: face(), lk: wears() }); send({ t: 'join', code: r.code, v: GHOST.V }); }).catch(() => { if (r.ip) { redial(true); M.err = 'Could not reach that phone. Check that you are both on the same WiFi or hotspot.'; draw(); connect().catch(() => {}); } }); } } })]))
         : [E('p', { text: 'Nobody yet. Be on the same WiFi or hotspot as your friend. ' + (LAN() ? 'One of you creates a match and it shows up here by itself. No internet needed.' : 'One of you creates a match and turns on Same WiFi, and it shows up here.'), style: 'margin:0' })]));
   }
   const look = () => { if (pm.style.display !== 'none' && !M.room) { if (LAN()) APP.scan(); else if (M.ws && M.ws.readyState === 1) send({ t: 'nearby' }); } };
@@ -172,10 +172,10 @@
     if (M.screen === 'home' || !M.room) {
       drawNear();
       const name = E('input', { value: myName(), maxlength: 12, style: 'width:180px', 'aria-label': 'Your name' });
-      name.addEventListener('change', () => { store.set('apex-name', name.value.toUpperCase().slice(0, 12)); send({ t: 'hello', name: name.value, car: g('curCar', 'concept'), rep: REP.v, av: face() }); });
-      const mk = (mode) => () => { store.set('apex-name', name.value.toUpperCase().slice(0, 12)); connect().then(() => { send({ t: 'hello', name: name.value, car: g('curCar', 'concept'), rep: REP.v, av: face() }); send({ t: 'create', v: GHOST.V, mode, map: isBattle(mode) ? Math.max(0, arenas().findIndex((m) => m.id === store.get('apex-arena'))) : currentMap() }); }).catch(() => {}); };
+      name.addEventListener('change', () => { store.set('apex-name', name.value.toUpperCase().slice(0, 12)); send({ t: 'hello', name: name.value, car: g('curCar', 'concept'), rep: REP.v, av: face(), lk: wears() }); });
+      const mk = (mode) => () => { store.set('apex-name', name.value.toUpperCase().slice(0, 12)); connect().then(() => { send({ t: 'hello', name: name.value, car: g('curCar', 'concept'), rep: REP.v, av: face(), lk: wears() }); send({ t: 'create', v: GHOST.V, mode, map: isBattle(mode) ? Math.max(0, arenas().findIndex((m) => m.id === store.get('apex-arena'))) : currentMap() }); }).catch(() => {}); };
       const code = E('input', { placeholder: 'CODE', maxlength: 6, 'aria-label': 'Match code' });
-      const join = () => { const c = code.value.trim(); if (c.length < 6) { M.err = 'Codes are six characters.'; draw(); return; } store.set('apex-name', name.value.toUpperCase().slice(0, 12)); connect().then(() => { send({ t: 'hello', name: name.value, car: g('curCar', 'concept'), rep: REP.v, av: face() }); send({ t: 'join', code: c, v: GHOST.V }); }).catch(() => {}); };
+      const join = () => { const c = code.value.trim(); if (c.length < 6) { M.err = 'Codes are six characters.'; draw(); return; } store.set('apex-name', name.value.toUpperCase().slice(0, 12)); connect().then(() => { send({ t: 'hello', name: name.value, car: g('curCar', 'concept'), rep: REP.v, av: face(), lk: wears() }); send({ t: 'join', code: c, v: GHOST.V }); }).catch(() => {}); };
       code.addEventListener('keydown', (e) => { if (e.key === 'Enter') join(); e.stopPropagation(); });
       name.addEventListener('keydown', (e) => e.stopPropagation());
       box.append(
@@ -406,7 +406,7 @@
 
   // ---------------------------------------------------------------- results
   const alone = () => M.net.size > 0 && [...M.net.values()].every((n) => n.gone);
-  const repSync = () => send({ t: 'hello', name: myName(), car: g('curCar', 'concept'), rep: REP.v, av: face() });
+  const repSync = () => send({ t: 'hello', name: myName(), car: g('curCar', 'concept'), rep: REP.v, av: face(), lk: wears() });
   function checkOutcome(final) {
     if (!M.room) return; if (isChase()) return chased(final);
     const team = M.room.mode === 'team';
@@ -474,5 +474,5 @@
   if (q) { const go = () => open(q.toUpperCase()); if (document.readyState === 'complete') setTimeout(go, 300); else addEventListener('load', () => setTimeout(go, 300)); }
 
   window.privateMatch = { open, close, state: M, send, connect, draw, E, esc, name: myName, car: carName, place: placeName, lan: LAN, redial,
-    me: () => ({ name: myName(), car: g('curCar', 'concept'), rep: REP.v, av: face() }), site: HOME, hello: () => send({ t: 'hello', name: myName(), car: g('curCar', 'concept'), rep: REP.v, av: face() }), pill: (n) => REP.pill(n) };
+    me: () => ({ name: myName(), car: g('curCar', 'concept'), rep: REP.v, av: face(), lk: wears() }), site: HOME, hello: () => send({ t: 'hello', name: myName(), car: g('curCar', 'concept'), rep: REP.v, av: face(), lk: wears() }), pill: (n) => REP.pill(n) };
 })();

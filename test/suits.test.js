@@ -20,3 +20,8 @@ test('every outfit has gloves of its own, and the race suits keep theirs', () =>
   const seen = new Set(); for (const q of D.OUTFITS) { const g = q.glove; assert.ok(g && ['plate', 'shell', 'pad', 'neon'].includes(g.k), q.id); for (const c of [g.c, g.p, g.t]) assert.ok(Number.isInteger(c) && c >= 0 && c <= 0xffffff, q.id); seen.add([g.c, g.p, g.t].join()); }
   assert.equal(seen.size, 25); assert.ok(D.RACE.every((q) => !q.glove));
 });
+
+test('what the others see on foot: a real driver and a real suit, or nothing', () => {
+  const S = require('../shared/suits'), src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../game/src/drivers.js'), 'utf8'); const cast = [...src.slice(0, src.indexOf('const HELM')).matchAll(/\{ id: '(\w+)', name:/g)].map((m) => m[1]); assert.deepEqual(S.DRIVERS, cast);
+  assert.equal(S.look('nova.sunking'), 'nova.sunking'); assert.equal(S.look('bear.'), 'bear'); assert.equal(S.look('bear.nonsense'), 'bear'); assert.equal(S.look('yuki.redline'), 'yuki.redline'); for (const q of [null, undefined, 7, {}, '', 'x.sunking', 'ace.sunking.<b>', 'ace.'.padEnd(99, 'a')]) assert.equal(S.look(q), undefined);
+});

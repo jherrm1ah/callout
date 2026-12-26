@@ -32,7 +32,7 @@
   /** Everybody in this match: the real players first, in the order the server gave them, and AI rivals in every other place. cars: [[name, car, avatar], ...], me: which of them this is. */
   function field(seed, cars, me) {
     const D = WD.dice(seed), L = RIVALS.slice(); for (let i = L.length - 1; i > 0; i--) { const j = D() * (i + 1) | 0; [L[i], L[j]] = [L[j], L[i]]; } let bot = 0;
-    return Array.from({ length: MANY }, (_, i) => { const real = !!cars[i], [name, car, av] = real ? cars[i] : L[bot++]; return { id: i, av: window.AVATAR ? i === me ? AVATAR.mine() : AVATAR.who(name, av) : '', name: i === me ? 'YOU' : String(name || 'RIFTBORN').slice(0, 12), car: SM.CARS[car] ? car : 'vanta', team: Math.floor(i / squad), human: real }; });
+    return Array.from({ length: MANY }, (_, i) => { const real = !!cars[i], [name, car, av, lk] = real ? cars[i] : L[bot++]; return { id: i, av: window.AVATAR ? i === me ? AVATAR.mine() : AVATAR.who(name, av) : '', name: i === me ? 'YOU' : String(name || 'RIFTBORN').slice(0, 12), car: SM.CARS[car] ? car : 'vanta', team: Math.floor(i / squad), human: real, look: real && window.SUITDATA && SUITDATA.look(lk) || '' }; });
   }
   const WHY = { offline: 'Can’t reach the server, so you’re up against bots', old: 'Your game needs an update to play online. This one is against bots' };
   /** mates: this is a squad of friends that set out together, and whether this player leads it. */
@@ -50,7 +50,7 @@
     MP.staged = g; const ship = window.RIFTCARRIER.make(), stop = () => { ship.dispose(); out(); }; P(1); let m = await got; if (J.stop) return stop(); const many = m ? m.seats.filter(Boolean).length : 1; if (m && many < 2) { out(); m = null; J.alone = true; }
     const seed = m ? m.seed : (D() * 1e9) | 0, way = m ? m.way : D(), route = way * world.routes.length | 0, id = m ? m.seats.indexOf(privateMatch.state.id) : 0, list = field(seed, m ? m.cars : [['YOU', curCar]], id), n = many; if (id < 0) return stop();
     const hard = m || !window.LEVEL ? { harm: 1, think: 1 } : Object.assign({}, LEVEL.hard()); if (!m && ranked) { const t = SM.tier(RK.pts).i; hard.harm *= 1 + .06 * t; hard.think *= 1 - .05 * t; } const sim = SM.create({ seed, squad, route, cars: list, hard, world });
-    list.forEach((c, i) => { sim.cars[i].av = c.av; });
+    list.forEach((c, i) => { sim.cars[i].av = c.av; sim.cars[i].look = c.look; });
     tell({ sim, route: world.routes[route], waiting: false, real: n, list: list.map((c, i) => ({ name: c.name, av: c.av, human: c.human, me: i === id, al: squad > 1 && c.team === list[id].team })), text2: !m && LN && LN.why ? WHY[LN.why] || '' : 'The white line is the carrier’s route' });
     const net = m ? LN.start(sim, m, { gone: left, lead() {}, alone }) : null; for (let s = m ? clamp(Math.ceil((m.at - privateMatch.state.offset - Date.now()) / 1000), 0, 4) : 4; s > 0; s--) { tell({ text: `Boarding in ${s}` }); GU.own('ping', .4); await wait(900); if (J.stop) return stop(); }
     tell({ text: 'Loading up' }); await next(); await next(); if (J.stop) return stop(); job = null;
@@ -69,7 +69,7 @@
     window.loadMap(MP.TRACK); hemi.intensity = .74; R.toneMappingExposure = 1.2; S.add(root); root.add(ship.g); bots.splice(0, bots.length, ...ALL.slice(0, 5), ...GRANDPRIX.cars); for (const b of GRANDPRIX.cars) S.add(b.g);
     G.slots = bots.map((b, i) => ({ b, car: idOf(b, names[i]), c: null, rig: null, px: 0, rz: 0, hot: 0, to: null, smoke: 0 })); for (const s of G.slots) { s.b.g.rotation.order = 'YXZ'; s.b.g.visible = false; if (window.CRASH) CRASH.repair(s.b.g); }
     if (window.RIFTGATE) RIFTGATE.build(root, sim); G.sys = GU.system(root); G.imp = IMPACT.system(root, G.sys, () => G && G.view && { x: G.view.x, z: G.view.z, w: G.sim.w }); if (window.SHOCK) { G.ring = new X.Group(); root.add(G.ring); G.wave = SHOCK.system(G.ring); } G.rig = GU.fit(car, curCar, null, me.weapon); G.rig.up = -9; chutes();
-    G.walkers = []; if (net) { for (let i = 0; i < 2; i++) walker(); } G.rigMeshes = (sim.rigs || []).map(() => { const r = makeRig(); r.visible = false; root.add(r); return r; }); G.foot = makeFootDriver(); G.foot.visible = false; root.add(G.foot); G.foot2 = HANDS.two() ? HANDS.second(makeFootDriver) : null; if (G.foot2) { G.foot2.visible = false; root.add(G.foot2); } { const sh = new X.Mesh(new X.CircleGeometry(.62, 20), new X.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .32, depthWrite: false })); sh.rotation.x = -PI / 2; sh.visible = false; sh.material.opacity = .2; root.add(sh); G.footShadow = sh; const it = HANDS.cur(), hue = it.hue; if (it.kind === 'blade') { G.trail = HANDS.trail(hue); root.add(G.trail); } }
+    G.walkers = []; G.rigMeshes = (sim.rigs || []).map(() => { const r = makeRig(); r.visible = false; root.add(r); return r; }); G.foot = makeFootDriver(); G.foot.visible = false; root.add(G.foot); G.foot2 = HANDS.two() ? HANDS.second(makeFootDriver) : null; if (G.foot2) { G.foot2.visible = false; root.add(G.foot2); } { const sh = new X.Mesh(new X.CircleGeometry(.62, 20), new X.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .32, depthWrite: false })); sh.rotation.x = -PI / 2; sh.visible = false; sh.material.opacity = .2; root.add(sh); G.footShadow = sh; const it = HANDS.cur(), hue = it.hue; if (it.kind === 'blade') { G.trail = HANDS.trail(hue); root.add(G.trail); } }
     garage = false; ui(); $('m').style.display = 'none'; for (const e of [hud, map2, board2]) e.style.visibility = 'hidden'; vb.style.display = 'none'; tags.forEach((e) => { e.style.display = 'none'; });
     document.body.classList.add('arena-on'); const t = typeof touch !== 'undefined' && !!touch; document.body.classList.toggle('arena-tch', t); S.fog.near = 260; S.fog.far = [1050, 1350, 1600][gfx] || 1350; count = 0; time = 0; v = 0; nitro = 1; first = true; window._cy = me.h; run = true; car.visible = true;
     H.show({ aim: () => press('aim'), reload: () => press('reload'), low: (v) => v && press('low'), power: () => press('power'), kit: () => press('kit'), swap: () => press('swap'), swapHands: () => press('swapHands'), take, upgrade, deploy: () => press('deploy'), watch, leave, ping, mine() { if (G) { G.view = G.me; G.blend = 1; seenAt.clear(); } }, voice, foot: footAct }); assign(true); H.tick(G); place(0); camera(1); MP.frame(0); if (window.FINISH) FINISH.warm([...MYTHIC.fitted.keys()]); try { R.compile(S, cam); } catch (e) {}
@@ -351,17 +351,29 @@
     for (const s of G.slots) if (s.c && !want.includes(s.c)) drop(s); let n = all ? 99 : 2; for (const c of want) { if (n <= 0) break; if (G.slots.some((s) => s.c === c)) continue; const s = G.slots.find((q) => !q.c && q.car === c.car) || G.slots.find((q) => !q.c && !M.cars.some((o) => o !== c && o.car === q.car && o.state !== 'out' && !slotOf(o))) || G.slots.find((q) => !q.c); if (!s) break; s.c = c; s.px = s.rz = 0; s.hot = 0; s.rig = GU.fit(s.b.g, s.car, null, c.weapon); n--; }
   }
   // Somebody else who is out of their car. Two of them wait from the start of a match with real players; it makes one more when it has to.
-  function walker() { const L = window.DRIVERS ? DRIVERS.CAST.map((q) => q.id) : [''], g = makeFootDriver(L[(G.walkers.length + 1) % L.length] || undefined); g.visible = false; G.root.add(g); const w = { g, c: null, F: null, x: 0, y: 0, z: 0 }; G.walkers.push(w); return w; }
+  // The bodies of other players on foot, each in what its player wears. Making one takes a moment, so it is done in the carrier or while they are still in the car, one at a time.
+  const BODIES = 6, looks = (c) => c.look || (c.look = window.DRIVERS ? DRIVERS.CAST[c.i % DRIVERS.CAST.length].id : 'ace'), suitOf = (c) => looks(c).split('.')[1] || '';
+  /** What the body of that player is right now. While the model of an outfit is on its way there is a simpler one, with ~ behind its name. */
+  const dress = (c) => { const s = suitOf(c); return looks(c) + (s && window.ARMOUR && ARMOUR.has(s) && !ARMOUR.ready(s) ? '~' : ''); };
+  function shed(w) { G.walkers.splice(G.walkers.indexOf(w), 1); G.root.remove(w.g); w.g.traverse((o) => { if (o.isSkinnedMesh) o.skeleton.dispose(); else if (o.isMesh) o.geometry.dispose(); }); }
+  function walker(key) { if (G.walkers.length >= BODIES) { const old = G.walkers.filter((w) => !w.c).sort((a, b) => a.t - b.t)[0]; if (!old) return null; shed(old); } const g = makeFootDriver(key.replace('~', '')); g.visible = false; G.root.add(g); const w = { g, key, t: G.t, c: null, F: null, x: 0, y: 0, z: 0 }; G.walkers.push(w); return w; }
   /** Walks a figure the way that player moves: how fast and where to is read off the places they have been. */
   function step2(w, dt) {
     const c = w.c, g = w.g, F = w.F, ud = g.userData, y = ground(c.x, c.z, c.y + 1); if (dt > 0) { const vx = (c.x - w.x) / dt, vz = (c.z - w.z) / dt, k = Math.min(1, dt * 9), ok = hyp(vx, vz) < 14; F.vx += ((ok ? vx : 0) - F.vx) * k; F.vz += ((ok ? vz : 0) - F.vz) * k; }
     w.x = c.x; w.z = c.z; F.yaw = c.h; const v = hyp(F.vx, F.vz), n = { x: 0, y: 0, run: false, jump: false }, vx = F.vx, vz = F.vz; F.low = !!c.low; F.slide = c.low && v > 4.4 ? 1 : 0; F.sl = F.slide; if (dt > 0) { FW.step(F, n, dt); F.vx = vx; F.vz = vz; F.vy = 0; F.sl = 0; FW.shown(F, vx, vz, dt); F.run += ((v > FW.JOG + .5 ? 1 : 0) - F.run) * Math.min(1, dt * 14); } F.air = c.air && c.y > y + .25;
-    g.position.set(c.x, F.air ? c.y : y, c.z); g.rotation.set(0, F.by, 0); if (ud.rig) { try { stance(ud, dt, 0, G.t || 0, v > 1, ang(c.h - F.by), 0, F); } catch (e) {} } else if (ud.legL) { const q = v > 1 ? Math.sin(F.ph * PI * 2) * .5 : 0; ud.legL.rotation.x = q; ud.legR.rotation.x = -q; }
+    g.position.set(c.x, F.air ? c.y : y, c.z); g.rotation.set(0, F.by, 0); if (ud.tick) ud.tick(dt, v, 0, ang(c.h - F.by), 0, F); else if (ud.rig) { try { stance(ud, dt, 0, G.t || 0, v > 1, ang(c.h - F.by), 0, F); } catch (e) {} } else if (ud.legL) { const q = v > 1 ? Math.sin(F.ph * PI * 2) * .5 : 0; ud.legL.rotation.x = q; ud.legR.rotation.x = -q; }
   }
   function walkers(dt) {
-    const out = (c) => c !== G.me && c.state === 'live' && c.foot > 0 && hyp(c.x - eye4.x, c.z - eye4.z) < 260; for (const w of G.walkers) if (w.c && !out(w.c)) { w.c = null; w.g.visible = false; }
-    for (const c of G.sim.cars) { if (!c.human || !out(c) || G.walkers.some((w) => w.c === c)) continue; let w = G.walkers.find((q) => !q.c); if (!w) { if (G.walkers.length >= 6) break; w = walker(); } w.c = c; w.x = c.x; w.z = c.z; w.F = FW.start(c.h); w.g.visible = true; }
+    if (!G.net) return; const far = (c) => hyp(c.x - eye4.x, c.z - eye4.z), out = (c) => c !== G.me && c.state === 'live' && c.foot > 0 && far(c) < 260; for (const w of G.walkers) if (w.c && !out(w.c)) { w.c = null; w.t = G.t; w.g.visible = false; }
+    for (const c of G.sim.cars) { if (!c.human || !out(c) || G.walkers.some((w) => w.c === c)) continue; const key = dress(c), w = G.walkers.find((q) => !q.c && q.key === key) || walker(key); if (!w) break; w.c = c; w.x = c.x; w.z = c.z; w.F = FW.start(c.h); w.g.visible = true; }
     for (const w of G.walkers) if (w.c) step2(w, dt);
+    // Whoever comes near gets a body before they need it.
+    if (dt > 0 && G.t > (G.bodyT || 0)) {
+      G.bodyT = G.t + 1.2; const mate = (c) => c.team === G.me.team ? 0 : 1, near = G.sim.cars.filter((c) => c.human && c !== G.me && (c.state === 'truck' || c.state === 'live' && far(c) < 420)).sort((a, b) => mate(a) - mate(b) || far(a) - far(b)).slice(0, BODIES), need = near.map(dress);
+      for (const c of near) { const s = suitOf(c); if (s && window.ARMOUR && ARMOUR.has(s)) ARMOUR.get(s); }
+      const late = G.walkers.find((w) => w.c && w.key.endsWith('~') && dress(w.c) !== w.key); if (late) { shed(late); return; }      // the real one has come: the next picture puts it there
+      const key = need.find((k) => !k.endsWith('~') && !G.walkers.some((w) => w.key === k)); if (key && (G.walkers.length < BODIES || G.walkers.some((w) => !w.c && !need.includes(w.key)))) { for (const w of G.walkers.filter((q) => !q.c && !need.includes(q.key))) shed(w); walker(key); }
+    }
   }
   const P0 = new X.Vector3(), aim3 = new X.Vector3(), eye3 = new X.Vector3(), eye4 = new X.Vector3();       // eye4: where our camera was last
   function place(dt) {
@@ -522,11 +534,12 @@
   }
 
   const armoured = () => !!(window.ARMOUR && window.SUITS && SUITS.cur() && ARMOUR.has(SUITS.cur().id));
-  /** other: which driver somebody else is, in the clothes they come with and with the first gun of all. Without it, you. */
-  function makeFootDriver(other) {
+  /** other: 'driver.suit' of somebody else, who has the first gun of all. Without it, you. */
+  const makeFootDriver = (other) => { if (!other) return body1(); const [d, s] = other.split('.'); return window.SUITS ? SUITS.as(s, () => body1(d)) : body1(d); };
+  function body1(other) {
     if (!window.RIG || !window.DRIVERS) return makePerson(); const D = DRIVERS, me = other ? { sel: other, lvl: 0 } : D.me, item = other ? HANDS.D.of('sentry') : HANDS.cur(), gun = () => other ? HANDS.make(item.id, 0xff5a3a, false, {}) : HANDS.make(item.id, D.glow || 0xff5a3a);
     try {
-      const real = !other && armoured() && ARMOUR.make(SUITS.cur().id, me.sel, HANDS.make(HANDS.cur().id, D.glow || 0xff5a3a)); if (real) return real;            // an outfit with a model of its own
+      const real = armoured() && ARMOUR.make(SUITS.cur().id, me.sel, gun(), false, !!other); if (real) return real;            // an outfit with a model of its own
       // HELMET: off while we build the character, so the face is visible (flip FOOT_HELMET back to 1 when the look is finished).
       const FOOT_HELMET = 0;
       const g = new X.Group(), F = D.figure(me.sel, { helm: FOOT_HELMET, dense: 1, gaunt: 1 }), r = RIG.make(F, g);
@@ -536,7 +549,7 @@
         const neck = new X.Mesh(new X.CylinderGeometry(.056, .07, .16, 14), new X.MeshStandardMaterial({ color: 0x0c0d0f, roughness: .9 })); neck.position.set(0, -.02, .012); r.B.head.add(neck);
       }
       // The body sculpt gives the muscular base; real dragon-scale plates (gold-edged pauldrons, chest emblem, tassets, bracers, leg guards) are bolted onto the rig bones over it, matching the reference armour.
-      try { const q = !other && window.SUITS && SUITS.cur(); if (q && q.kind === 'outfit') footArmor(r, { a: q.a, b: q.b, c: q.c, glow: q.glow, rank: q.rank }); } catch (e) { console.warn('footArmor', e); }
+      try { const q = window.SUITS && SUITS.cur(); if (q && q.kind === 'outfit' && !(other && window.ARMOUR && ARMOUR.has(q.id))) footArmor(r, { a: q.a, b: q.b, c: q.c, glow: q.glow, rank: q.rank }); } catch (e) { console.warn('footArmor', e); }
       // The weapon rides the driver, sized to their build so a taller racer carries a bigger carbine; both hands reach it in the pose.
       const H = r.rest.hips.y, hipx = Math.abs(r.rest.thL.x) || .14, wide = clamp(H / .82, .82, 1.25), rifle = gun(), holder = new X.Group(), blade = item.kind === 'blade', sc = blade ? wide : clamp(H / .98, .8, 1.06), size = r.J.wristR.distanceTo(r.J.fingR) / D.palm(me.sel, 'R').size;
       holder.scale.setScalar(sc); holder.position.set(0, H + .30 * wide, 0); holder.add(rifle); g.add(holder);

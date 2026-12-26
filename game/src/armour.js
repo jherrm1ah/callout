@@ -6,7 +6,7 @@
 // Exposes window.ARMOUR {has(id), get(id), make(id, driver, rifle)}.
 (() => {
   if (typeof THREE === 'undefined' || !THREE.GLTFLoader || !window.DRIVERS || !window.PICS || !PICS.armour) return;
-  const X = THREE, V3 = X.Vector3, Q4 = X.Quaternion, PI = Math.PI, got = {}, ready = {}, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const X = THREE, V3 = X.Vector3, Q4 = X.Quaternion, PI = Math.PI, got = {}, ready = {}, pure = {}, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   // hips, spine, chest, neck, head; then for L and R: collar bone, upper arm, forearm, hand, thigh, shin, foot
   const BONE = { hips: 0, sp1: 1, sp2: 2, chest: 3, neck: 4, head: 5, clL: 6, upL: 7, loL: 8, haL: 9, clR: 19, upR: 20, loR: 21, haR: 22 };
   const HIPX = .084, FLOOR = -.5, NECK = .386, STRIDE = { walk: 2.2, run: 4.2 };                 // where the hips stand, the soles, the collar; metres per turn of a clip
@@ -29,9 +29,12 @@
   function get(id) {
     if (!has(id)) return Promise.resolve(null);
     return got[id] = got[id] || fetch(PICS.armour[id]).then((r) => { if (!r.ok) throw new Error('armour ' + r.status); return r.arrayBuffer(); }).then((b) => new Promise((ok, no) => new X.GLTFLoader().parse(b, '', ok, no)))
-      .then((g) => { g.scene.traverse((o) => { if (!o.isMesh) return; const m = o.material; o.frustumCulled = false; const glow = m.userData.glow; if (glow == null) { m.color.setRGB(.74, .62, .56); m.metalness = .3; m.roughness = .9; m.normalScale.multiplyScalar(.6); m.onBeforeCompile = (q) => fine(q); } else { m.color.setScalar(.8); m.onBeforeCompile = (q) => { fine(q, m.userData.grain); q.fragmentShader = q.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n if (!gl_FrontFacing) diffuseColor.rgb *= .3;').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n if (!gl_FrontFacing) { metalnessFactor = 0.; roughnessFactor = 1.; }').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n if (!gl_FrontFacing) totalEmissiveRadiance *= .2;').replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', 'if (!gl_FrontFacing) outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;\n gl_FragColor = vec4( outgoingLight, diffuseColor.a );'); }; } m.emissive.setScalar(1); m.emissiveMap = m.map; m.emissiveIntensity = glow == null ? .2 : glow; m.envMapIntensity = .55; m.side = X.DoubleSide; m.map.anisotropy = 4; }); return ready[id] = g; })
+      .then((g) => { g.scene.traverse((o) => { if (!o.isMesh) return; const m = o.material; o.frustumCulled = false; const glow = m.userData.glow; if (glow == null) { m.color.setRGB(.74, .62, .56); m.metalness = .3; m.roughness = .9; m.normalScale.multiplyScalar(.6); m.onBeforeCompile = (q) => fine(q); } else { m.color.setScalar(.8); m.onBeforeCompile = (q) => { fine(q, m.userData.grain); q.fragmentShader = q.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n if (!gl_FrontFacing) diffuseColor.rgb *= .3;').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n if (!gl_FrontFacing) { metalnessFactor = 0.; roughnessFactor = 1.; }').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n if (!gl_FrontFacing) totalEmissiveRadiance *= .2;').replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', 'if (!gl_FrontFacing) outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;\n gl_FragColor = vec4( outgoingLight, diffuseColor.a );'); }; } m.emissive.setScalar(1); m.emissiveMap = m.map; m.emissiveIntensity = glow == null ? .2 : glow; m.envMapIntensity = .55; m.side = X.DoubleSide; m.map.anisotropy = 4; }); return (pure[id] = twin(g.scene), ready[id] = g); })
       .catch((e) => { console.warn('armour', e); delete got[id]; return null; });
   }
+
+  /** Another body like it, with bones of its own; shapes and surfaces are shared. */
+  function twin(o) { const c = o.clone(true), of = new Map(), A = [], B = []; o.traverse((q) => A.push(q)); c.traverse((q) => B.push(q)); A.forEach((q, i) => of.set(q, B[i])); A.forEach((q, i) => { if (q.isSkinnedMesh) B[i].bind(new X.Skeleton(q.skeleton.bones.map((b) => of.get(b)), q.skeleton.boneInverses), q.bindMatrix); }); return c; }
 
   /** The head's mesh runs down to the shoulders, which would show through the collar: only the neck stays. */
   function trim(head, J) {
@@ -46,11 +49,11 @@
     for (const o of skin) { const G = o.geometry; if (G.userData.cut || !G.index) continue; G.userData.cut = 1; const n = o.skeleton.bones.map((b) => { const m = /^bone_(\d+)$/.exec(b.name), i = m ? +m[1] : -1; return i >= 9 && i <= 18 || i >= 22 && i <= 31; }), I = G.index.array, J = G.attributes.skinIndex, W = G.attributes.skinWeight, hand = (i) => { let t = 0; for (const c of ['X', 'Y', 'Z', 'W']) if (n[J['get' + c](i)]) t += W['get' + c](i); return t / (W.normalized && W.array instanceof Uint8Array && W.getX(i) > 1 ? 255 : 1); }, out = []; const all = new Float32Array(J.count); let top = 0; for (let i = 0; i < J.count; i++) top = Math.max(top, all[i] = hand(i)); for (let i = 0; i < I.length; i += 3) if (all[I[i]] + all[I[i + 1]] + all[I[i + 2]] < top * 1.8) out.push(I[i], I[i + 1], I[i + 2]); G.setIndex(out); }
   }
 
-  /** The driver `sel` in the armour, holding `rifle`, or nothing; null while the model is not there. hero: in the stance and with the weapon of HERO, for the Drivers screen. Gives a group: soles at y 0, looking along +z. userData.tick(dt, v) moves it; mine() is false once another one has taken the model. */
-  function make(id, sel, rifle, hero) {
+  /** The driver `sel` in the armour, holding `rifle`, or nothing; null while the model is not there. hero: in the stance and with the weapon of HERO, for the Drivers screen. Gives a group: soles at y 0, looking along +z. userData.tick(dt, v) moves it; mine() is false once another one has taken the model. extra: a body beside the player's own, for somebody else. */
+  function make(id, sel, rifle, hero, extra) {
     const src = ready[id]; if (!src) return null;
-    // One of them is out at a time, so the model itself is used, not a copy.
-    const g = new X.Group(), F = DRIVERS.figure(sel, {}), J = F.J.neck, k = J.y / (NECK - FLOOR), body = src.scene, B = {}, mix = new X.AnimationMixer(body), act = {}; if (body.parent) body.parent.remove(body);
+    // The player's own is the model itself, and out once at a time. Everybody else gets a copy.
+    const g = new X.Group(), F = DRIVERS.figure(sel, {}), J = F.J.neck, k = J.y / (NECK - FLOOR), body = extra ? twin(pure[id]) : src.scene, B = {}, mix = new X.AnimationMixer(body), act = {}; if (body.parent) body.parent.remove(body);
     const skin = []; body.traverse((o) => { if (!o.isSkinnedMesh) return; skin.push(o); const m = o.material, w = m.userData.day = m.userData.day || [m.envMapIntensity, m.emissiveIntensity]; m.envMapIntensity = w[0] * (rifle ? 1 : 2.6); m.emissiveIntensity = w[1] + (rifle ? 0 : .10); /* the garage is dark: more of its light there */ }); for (const o of skin) o.skeleton.pose(); const bone = (i) => skin[0].skeleton.bones.find((b) => b.name === 'bone_' + i); for (const n in BONE) B[n] = bone(BONE[n]); const cape = [0, 1].map((i) => body.getObjectByName('cape_' + i)).filter(Boolean); const old = B.head.getObjectByName('driver-head'); if (old) B.head.remove(old); for (const s of ['L', 'R']) { const o = B['lo' + s].getObjectByName('driver-cuff'); if (o) B['lo' + s].remove(o); }
     if (hero && window.HERO) HERO.stern(F.g, F.J, HERO.STERN[id]); const turn = new X.Group(); turn.rotation.y = -PI / 2; turn.scale.setScalar(k); turn.position.set(0, -FLOOR * k, -HIPX * k); turn.add(body); g.add(turn); g.updateMatrixWorld(true);
     const rest = {}; for (const n in B) rest[n] = B[n].position.clone();
@@ -110,5 +113,5 @@
     }
     g.traverse((o) => { o.frustumCulled = false; if (o.isMesh) { o.castShadow = true; o.receiveShadow = !!o.isSkinnedMesh; } }); g.rotation.order = 'YXZ'; g.userData = { tick, rifle, arms, grip, armour: id, y: F.y, hold: () => own, mine: () => body.parent === turn }; tick(0, 0); return g;
   }
-  window.ARMOUR = { trim, has, get, make };
+  window.ARMOUR = { trim, has, get, make, ready: (id) => !!ready[id] };
 })();

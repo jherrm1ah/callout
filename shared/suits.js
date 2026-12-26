@@ -29,7 +29,9 @@
   }
   /** Whatever was saved, made safe: {seed, got, on}. roll gives a new player their number. */
   function clean(s, roll) { s = s && typeof s === 'object' && !Array.isArray(s) ? s : {}; const seed = Number.isInteger(s.seed) && s.seed >= 0 && s.seed < 4294967296 ? s.seed : Math.floor(roll() * 4294967296), mine = five(seed), got = (Array.isArray(s.got) ? s.got : []).filter((id, i, L) => { const q = typeof id === 'string' && of(id); return q && L.indexOf(id) === i && (q.kind === 'outfit' || mine.includes(id)); }); return { seed, got, on: got.includes(s.on) ? s.on : '' }; }
+  /** How a player looks to the others on foot: 'driver.suit', the suit left out when it is the team's own. Whatever is no real driver or suit is dropped. */
+  const DRIVERS = ['ace', 'nova', 'blaze', 'yuki', 'bear', 'zuri'], look = (s) => { const [d, q, more] = typeof s === 'string' && s.length < 40 ? s.split('.') : []; return DRIVERS.includes(d) && more == null ? of(q) ? d + '.' + q : d : undefined; };
   /** Where it lies on its menu picture, as CSS. */
   const place = (q) => `${q.place[0] * 25}% ${q.place[1] * 25}%/500% 500% no-repeat`;
-  return { RACE, OUTFITS, LIST, FIVE, of, five, clean, place };
+  return { DRIVERS, look, RACE, OUTFITS, LIST, FIVE, of, five, clean, place };
 });
