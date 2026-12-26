@@ -15,10 +15,12 @@ const cruise = (p, dt) => { const c = p.me; if (c.state !== 'live') return; cons
 
 test('everybody sees the same match: cars, zone, crates and who is out', () => {
   const T = table(3); T.run(6); assert.ok(T.P[1].sim.truck.open, 'the doors open on every phone'); for (const p of T.P) assert.ok(p.sim.deploy(p.i)); T.run(1); for (const p of T.P) for (const q of T.P) assert.strictEqual(p.sim.by.get(q.i).state, 'live');
-  T.run(70, cruise); const A = T.P[0].sim; for (const p of T.P.slice(1)) {
-    const S = p.sim; assert.ok(Math.abs(S.t - A.t) < .5); assert.strictEqual(S.zone.i, A.zone.i); assert.ok(Math.abs(S.zone.nx - A.zone.nx) < .2); let far = 0; for (const c of A.cars) { const o = S.by.get(c.id); assert.strictEqual(o.state, c.state, `car ${c.id}`); if (c.state === 'live' && Math.hypot(o.x - c.x, o.z - c.z) > 12) far++; } assert.ok(far <= 2, `${far} cars far from where they are`);
-    const op = (m) => m.crates.filter((b) => b.open).length; assert.ok(Math.abs(op(S) - op(A)) <= 3); assert.ok(A.cars.every((c) => c.state !== 'out' || S.by.get(c.id).place === c.place));
+  T.run(70, cruise); const A = T.P[0].sim, late = []; for (const p of T.P.slice(1)) {
+    const S = p.sim; assert.ok(Math.abs(S.t - A.t) < .5); assert.strictEqual(S.zone.i, A.zone.i); assert.ok(Math.abs(S.zone.nx - A.zone.nx) < .2); let far = 0; for (const c of A.cars) { const o = S.by.get(c.id); if (o.state !== c.state) { late.push([S, c.id, c.state]); continue; } assert.strictEqual(o.state, c.state, `car ${c.id}`); if (c.state === 'live' && Math.hypot(o.x - c.x, o.z - c.z) > 12) far++; } assert.ok(far <= 2, `${far} cars far from where they are`);
+    const op = (m) => m.crates.filter((b) => b.open).length; assert.ok(Math.abs(op(S) - op(A)) <= 3); assert.ok(A.cars.every((c) => c.state !== 'out' || S.by.get(c.id).place === c.place || late.some((l) => l[0] === S && l[1] === c.id)));
   }
+  // Who went out this very moment is news still on its way: it must be there half a second later, and it can only be a car or two.
+  assert.ok(late.length <= 4); T.run(.5, cruise); for (const [S, id, was] of late) { assert.strictEqual(was, 'out'); assert.strictEqual(S.by.get(id).state, 'out', `car ${id}`); assert.strictEqual(S.by.get(id).place, A.by.get(id).place); }
   assert.ok(T.most < 9000, `the biggest message: ${T.most}`);
 });
 test('a shot, an ability and a repair of somebody who does not lead count, and only for themselves', () => {
