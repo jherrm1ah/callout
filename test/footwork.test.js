@@ -64,3 +64,15 @@ test('the legs keep reaching for the ground until they stand on it, and the knee
   const s = F.start(0); let y = 0, up = 0, bend = 0, a = 0, b = 0; for (let k = 0; k < 120; k++) { F.step(s, { x: 0, y: 0, jump: k > 30 && k < 34 }, 1 / 60); y = F.grounded(s, y, 0, 1 / 60); if (k > 36) a = Math.max(a, Math.abs(s.up - up)); b = Math.max(b, Math.abs(s.bend - bend)); up = s.up; bend = s.bend; }
   assert.ok(a < 1.2, String(a)); assert.ok(b > .005 && b < .05, String(b)); assert.ok(s.bend < .01);
 });
+test('a shot rocks the body and lets go of it again, the same at any frame rate, and never moves the driver or the look', () => {
+  const run = (n, k = .7) => { const s = F.start(0); go(s, { y: 1 }, 1, 1 / n); F.struck(s, 0, -1, k); let top = 0; for (let i = 0; i < n; i++) { F.step(s, { x: 0, y: 1 }, 1 / n); if (s.jolt) top = Math.max(top, -s.jolt.z); } return [top, s]; };
+  const [a, s] = run(120), [b] = run(30); assert.ok(a > .2 && a < .8, String(a)); assert.ok(Math.abs(a - b) < .12, `${a} ${b}`); assert.equal(s.jolt, null); assert.equal(s.yaw, 0); assert.equal(s.pitch, 0); assert.ok(Math.abs(s.vz - F.JOG) < .05);
+  const m = F.start(0); for (let i = 0; i < 40; i++) F.struck(m, 1, 0, 1); assert.ok(Math.hypot(m.jolt.vx, m.jolt.vz) <= 24.01, 'a burst does not fold them'); F.struck(m, 0, 0, 1); F.struck(m, NaN, 1, 1); assert.ok(Number.isFinite(m.jolt.vx));
+});
+test('knocked out they go down away from the shot, on the back or the side, land once and stay down', () => {
+  for (const by of [0, 2.5]) for (const a of [0, 1, PI, -2]) for (const n of [20, 60, 120]) {
+    const s = F.start(by); let hits = 0, last = 0; F.fell(s, a); for (let i = 0; i < 2 * n; i++) { const o = F.falling(s, 1 / n); if (o.down) hits++; last = o.over; assert.ok(o.over >= 0 && o.over <= PI / 2 + 1e-6); }
+    assert.equal(hits, 1); assert.ok(last > 1.55); assert.ok(Math.abs(F.ang(a - s.by)) > 1.85, 'never flat on the face');
+  }
+  const h = F.start(0); F.fell(h, 0); for (let i = 0; i < 120; i++) F.falling(h, 1 / 60, 1.2); assert.ok(h.dead.over < 1.21, 'a slope holds them sooner');
+});

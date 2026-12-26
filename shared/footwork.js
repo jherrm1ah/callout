@@ -44,6 +44,7 @@
     const v = Math.hypot(s.vx, s.vz), was = s.by, d = ang(s.yaw - s.by); s.by = ang(s.by + d * (1 - Math.exp(-dt * (busy ? 24 : v > .5 ? 16 : 6)))); s.turn += (ang(s.by - was) / Math.max(dt, 1e-4) - s.turn) * Math.min(1, dt * 12);
     // The hips turn the way it goes; going backwards they turn the other way round and the legs step back.
     if (v > .4) { const a = ang(Math.atan2(s.vx, s.vz) - s.by); s.dir = a; if (Math.abs(a) > 1.95) s.back = true; else if (Math.abs(a) < 1.7) s.back = false; const t = s.back ? ang(a - PI) : a; s.hip += (clamp(t, -1.15, 1.15) - s.hip) * Math.min(1, dt * 11); } else { s.back = false; s.hip += -s.hip * Math.min(1, dt * 9); }
+    if (s.jolt) jolted(s, dt);
     // How much of the body has come to rest on both feet, and after a while at ease on them.
     const rest = v < .35 && !s.air && !(s.slide > 0), calm = rest && !s.low && !busy && Math.abs(s.turn) < .5; s.still = (s.still || 0) + ((rest ? 1 : 0) - (s.still || 0)) * (1 - Math.exp(-dt * (rest ? 9 : 16))); s.idle = (s.idle || 0) + ((calm ? 1 : 0) - (s.idle || 0)) * (1 - Math.exp(-dt * (calm ? 1.4 : 11)));
     const p = s.ph; s.foot = 0; if (!s.air && !(s.slide > 0)) { s.ph += v > .3 ? v * dt / wave(v) : Math.abs(s.turn) > .5 ? dt * clamp(Math.abs(s.turn) * .45, .7, 1.7) : 0; if (Math.floor(p * 2) !== Math.floor(s.ph * 2)) s.foot = v > .8 ? 1 : 0; } if (s.ph > 1e4) s.ph -= 1e4;
@@ -67,6 +68,20 @@
   }
   /** Over it, from (x, y, z). */
   function vault(s, x, y, z, dx, dz, q) { s.over = { x, y, z, dx, dz, d: q.d, h: Math.max(q.h - .25, .35), to: Math.min(q.y, .9), t: 0, T: clamp(.34 + q.d * .075 + q.h * .06, .42, .8), v: clamp(Math.hypot(s.vx, s.vz), 3, JOG) }; s.slide = 0; s.low = false; s.air = true; s.vy = 0; s.off = 9; s.buf = 0; }
+  // Shot: the body gives way to the blow and springs back (x, z: how far, in the world; a push of 1 is about a hand's breadth at the shoulders).
+  const SPRING = 21, LOSS = 20, MOST = 24;
+  /** A blow along (dx, dz), k: how hard, 0 to 1. It never takes the aim or the way they go from the driver: only the body shows it. */
+  function struck(s, dx, dz, k) { const l = Math.hypot(dx, dz); if (!(l > 0) || !(k > 0)) return; const j = s.jolt || (s.jolt = { x: 0, z: 0, vx: 0, vz: 0, w: 1 }), p = 8 + 14 * clamp(k, 0, 1); j.vx += dx / l * p; j.vz += dz / l * p; const n = Math.hypot(j.vx, j.vz); if (n > MOST) { j.vx *= MOST / n; j.vz *= MOST / n; } j.w = -j.w; }
+  function jolted(s, dt) { const j = s.jolt; for (let t = Math.min(dt, .25); t > 1e-6; t -= 1 / 240) { const h = Math.min(t, 1 / 240); j.vx -= (j.x * SPRING * SPRING + j.vx * LOSS) * h; j.vz -= (j.z * SPRING * SPRING + j.vz * LOSS) * h; j.x += j.vx * h; j.z += j.vz * h; } if (Math.hypot(j.x, j.z) < 1e-3 && Math.hypot(j.vx, j.vz) < .02) s.jolt = null; }
+  // Knocked out: the knees give, then the body goes over like a felled tree, turning so that it comes down on its back or side, and settles.
+  const GIVE = .10, FELL = .56, soft = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+  /** They go down along the heading a (world). */
+  function fell(s, a) { const d = ang(a - s.by), n = Math.abs(d) < 1.9 ? d - (d < 0 ? -1 : 1) * 1.9 : 0; s.dead = { t: 0, a, from: s.by, turn: n, over: 0, give: 0, rest: 0 }; s.over = null; s.slide = 0; s.low = false; return s.dead; }
+  /** One step on; flat: how far over the ground lets them go (a quarter turn where it is level). Gives how far over they are, true in .down when they land. */
+  function falling(s, dt, flat = PI / 2) {
+    const o = s.dead; o.t += dt; const t = o.t - GIVE, q = t - FELL, e = 1 - Math.exp(-dt * 10); o.over = t <= 0 ? 0 : q < 0 ? flat * (t / FELL) * (t / FELL) : flat - .13 * Math.abs(Math.sin(q * 11)) * Math.exp(-7 * q); o.down = q >= 0 && !o.hit; if (o.down) o.hit = true;
+    o.give = soft(o.t / .16) * (1 - soft((o.t - .34) / .3)); o.rest = soft((o.t - .2) / .45); s.by = ang(o.from + o.turn * soft(o.t / .55)); s.vx *= Math.exp(-dt * 5); s.vz *= Math.exp(-dt * 5); s.duck += -s.duck * e; s.lie = (s.lie || 0) * (1 - e); s.idle = 0; s.still = (s.still || 0) + (1 - (s.still || 0)) * e; s.fly = (s.fly || 0) * (1 - e); s.turn = 0; if (s.jolt) jolted(s, dt); return o;
+  }
   /** One step on over it: where the body is now. */
   function vaulting(s, dt) {
     const o = s.over; o.t = Math.min(o.T, o.t + dt); s.fly = 1 - (1 - (s.fly || 0)) * Math.exp(-dt * 16); s.still = (s.still || 0) * Math.exp(-dt * 16); s.idle = 0; s.up = (s.up || 0) * Math.exp(-dt * 14); s.lie = (s.lie || 0) * Math.exp(-dt * 14); const u = o.t / o.T, e = u + .35 * Math.sin(2 * PI * u) / (2 * PI), y = o.y + (o.to > 0 ? o.to * u : 0) + o.h * Math.pow(Math.sin(PI * u), .7), p = [o.x + o.dx * o.d * e, y, o.z + o.dz * o.d * e];
@@ -85,5 +100,5 @@
     p -= Math.floor(p); const A = reach(v), d = duty(v), q = clamp((v - 2) / 4, 0, 1); if (p < d) { const u = p / d; return [A * (1 - 2 * u), .11 * u * u * u * u, u < .2 ? -.28 * (1 - u / .2) : u > .55 ? .75 * (u - .55) / .45 : 0]; }
     const u = (p - d) / (1 - d), e = u * u * (3 - 2 * u); return [-A + 2 * A * e, .11 * (1 - u) + (.12 + .24 * q) * Math.pow(Math.sin(PI * Math.pow(u, .8)), 1.2), .75 + .35 * q * Math.sin(PI * u) - (1.03 + .1 * q) * e];
   }
-  return { JOG, SPRINT, BACK, SIDE, JUMP, FALL, LOW, SLIDE, HIGH, hurdle, vault, vaulting, off, shown, start, look, step, grounded, kick, foot, wave, duty, reach, ang };
+  return { struck, fell, falling, JOG, SPRINT, BACK, SIDE, JUMP, FALL, LOW, SLIDE, HIGH, hurdle, vault, vaulting, off, shown, start, look, step, grounded, kick, foot, wave, duty, reach, ang };
 });

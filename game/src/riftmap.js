@@ -256,7 +256,7 @@
   /** Shows the unopened crates near the camera, and their lights from further away. One that is opened sends its light up and goes dark. */
   function crates(list, x, z, t, ours) {
     if (litOf !== list) { litOf = list; lit = []; } let n = 0, k = 0; for (const b of list) {
-      if (b.fall > 0) continue; const d = Math.hypot(b.x - x, b.z - z), T = b.own ? 0 : b.tier, far = SEEN[T]; if (d > far) { lit[b.i] = 0; continue; } let up = 0; if (b.open) { if (!lit[b.i]) continue; if (lit[b.i] === 1) lit[b.i] = 2 + t; up = (t + 2 - lit[b.i]) / .55; if (!(up < 1)) { lit[b.i] = 0; continue; } } else lit[b.i] = 1;
+      if (b.fall > 0 || b.wait) continue; const d = Math.hypot(b.x - x, b.z - z), T = b.own ? 0 : b.tier, far = SEEN[T]; if (d > far) { lit[b.i] = 0; continue; } let up = 0; if (b.open) { if (!lit[b.i]) continue; if (lit[b.i] === 1) lit[b.i] = 2 + t; up = (t + 2 - lit[b.i]) / .55; if (!(up < 1)) { lit[b.i] = 0; continue; } } else lit[b.i] = 1;
       const s = T > 3 ? 1.9 : 1, col = b.own ? ours && ours(b) ? '#2dff70' : '#2f9dff' : GLOW[T];
       if (!b.open && d < 270 && k < BOXES) { q0.position.set(b.x, b.y + .12 + Math.sin(t * 2 + b.i) * .06, b.z); q0.rotation.set(0, b.i * 1.3 + (T > 3 ? 0 : t * .5), 0); q0.scale.set(s, s, s); q0.updateMatrix(); live.box.setMatrixAt(k, q0.matrix); live.box.setColorAt(k++, c0.set(col).lerp(WHITE, .25)); }
       if (n >= RAYS) continue; const w1 = s * (1 + clamp((d - 25) / 48, 0, T > 1 ? 5 : 2.4)) * (1 - up), dim = Math.min(1, (1 - d / far) * 4) * (1 - up * up); c0.set(col).multiplyScalar(dim); q0.rotation.set(0, 0, 0); q0.position.set(b.x, b.y, b.z); q0.scale.set(w1, TALL[T] * (1 + up * 1.6), w1); q0.updateMatrix(); live.ray.setMatrixAt(n, q0.matrix); live.ray.setColorAt(n, c0);
