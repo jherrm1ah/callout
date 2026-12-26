@@ -95,3 +95,16 @@ test('assists, boxes with a name on them, and mates who go where a player points
   m.hurt(x.id, 900, 0, 'gun'); const b = m.crates[m.crates.length - 1]; assert.strictEqual(b.own.who, 4); m.drain(); Object.assign(me, { x: b.x, y: b.y, z: b.z, v: 0 }); m.tick(1 / 30); assert.strictEqual(m.drain().find((e) => e.t === 'loot').of, 4);
   assert.ok(!m.order(0, 'constructor', 0, 0)); assert.ok(!m.order(0, 'go', 1e9, 0)); const to = world.recalls.slice().sort((p, q) => Math.hypot(p.x - a.x, p.z - a.z) - Math.hypot(q.x - a.x, q.z - a.z))[0]; for (const c of m.cars) if (c.team) { c.state = 'out'; } m.cars[8].state = 'live'; m.cars[8].human = true; const d0 = Math.hypot(a.x - to.x, a.z - to.z); Object.assign(me, { x: to.x + 30, z: to.z, moved: m.t }); Object.assign(m.zone, { i: -1, t: 999, r: R.WIDEST, nr: R.WIDEST }); assert.ok(m.order(0, 'go', to.x, to.z)); assert.ok(!m.order(0, 'go', to.x, to.z), 'not twice at once'); let near = d0; for (let i = 0; i < 400; i++) { m.tick(1 / 30); near = Math.min(near, Math.hypot(a.x - to.x, a.z - to.z)); } assert.ok(near < d0 * .75 || d0 < 40, 'on the way');
 });
+test('the empty warehouses: nothing in the way, a jump clears the gap, the roof stops a car from below and holds one from above', () => {
+  const W = require('../shared/riftworld'); assert.strictEqual(world.sheds.length, 3);
+  for (const q of world.sheds) {
+    const at = (u, v) => [q.x + u * q.c + v * q.s, q.z - u * q.s + v * q.c]; assert.ok(!world.solids.some((s) => s.k !== 'shed' && s.k !== 'lip' && W.shed(world, s.x, s.z, 2)), 'clear inside');
+    for (let v = -60; v <= 60; v += 4) assert.ok(Math.abs(world.height(...at(0, v)) - q.y) < .35, 'flat from door to door');
+    const c = { y: q.y, vy: 0, air: false }; let bumps = 0, high = 0; for (let v = -58; v < 58; v += .5) { const [x, z] = at(0, v); c.x = x; c.z = z; W.push(world, x, z, c.y, 1.4, () => bumps++); R.settle(c, W.floor(world, x, z, c.y).y, 1 / 60); W.lid(world, c); high = Math.max(high, c.y - q.y); }
+    assert.strictEqual(bumps, 0); assert.ok(high > 3.5 && high < q.top - q.y - 2.5, `it flies: ${high}`);
+    const up = { x: q.x, z: q.z, y: q.top - 2, vy: 9, air: true }; W.lid(world, up); assert.ok(up.vy === 0 && up.y < q.top - 2.5); assert.strictEqual(W.floor(world, q.x, q.z, q.top + 5).y, q.top);
+  }
+});
+test('every fuel tanker stands in the open, one in each of its six places', () => {
+  for (let seed = 1; seed <= 20; seed++) { const m = R.create({ seed, cars: field(2), world }); assert.strictEqual(m.rigs.length, 6); for (const r of m.rigs) assert.ok(!world.solids.some((s) => W.dist(s, r.x, r.z) < 4.9), `seed ${seed}, tanker ${r.i}`); }
+});
