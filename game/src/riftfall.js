@@ -199,6 +199,8 @@
   /** On foot: a new magazine, if there is anything to put in it. */
   function reload() { const w = HANDS.cur(), c = G.me, a = G.foot && G.foot.userData.arms; if (!a || !a.load || w.kind === 'blade' || !(c.foot > 0) || G.load || G.mag >= G.kit.mag) return; if (c.ammo < w.use * (G.mag + 1)) return GU.own('empty', .4); G.load = G.kit.load; a.load(G.kit.load); }
   /** Nobody shoots in the first second out of a gate. */
+  /** Every shot and every swing of ours, for the phones of the others (RIFTNET sends it). */
+  function tell(yaw, up, quiet) { const c = G.me; c.gun = [yaw, up, c.gun ? (c.gun[2] + 1) % 100 : 0, quiet ? 1 : 0]; c.gunAt = G.sim.t; }
   function guns(dt) { const f = K.fire; if (G.me.safe > G.sim.t) K.fire = false; try { guns1(dt); } finally { K.fire = f; } }
   function guns1(dt) {
     aiming(dt); const c = G.me, r = G.rig, S = G.kit; if (c.foot > 0) { GU.aim(r, 0, 0, dt, false); return onFoot(dt); } G.aimYaw = G.aimPit = 0; if (c.weapon !== r.arm.id && c.state !== 'out') { GU.remove(car); G.rig = GU.fit(car, curCar, null, c.weapon); G.rig.up = .2; GU.own('clamp', .6); return; }
@@ -206,7 +208,7 @@
     const w = r.arm, o = G.lock, ok = c.state === 'live' && c.emp <= 0 && c.kitT <= 0 && r.up >= 1, vx = Math.sin(va) * v, vz = Math.cos(va) * v; let yaw = 0, pit = -G.px * .6; if (o) { const p = GU.lead(c.x, c.z, o.x, o.z, Math.sin(o.h) * o.v - vx, Math.cos(o.h) * o.v - vz, SPEED * w.speed); yaw = ang(Math.atan2(p[0] - c.x, p[1] - c.z) - h); pit = Math.atan2(o.y + .75 - c.y - r.y - .37, Math.max(4, hyp(o.x - c.x, o.z - c.z) - 1)) + G.px * Math.cos(yaw) - G.rz * Math.sin(yaw); }
     const near = window.SCOPE && SCOPE.view > .6, fire = ok && !!K.fire && c.ammo >= w.use; GU.aim(r, yaw, pit, dt, fire); r.cd -= dt; if (K.fire && ok && c.ammo < w.use && G.t - G.at > .6) { G.at = G.t; GU.own('empty', .7); H.msg('OUT OF AMMO', 'Open a crate', '#ff7a6a', 1200); }
     if (!fire || r.cd > 0 || o && Math.abs(ang(yaw - r.yaw)) > (w.kind === 'rail' ? .04 : .35)) return; r.cd = w.cd; if (!G.sim.spend(G.id, w.use)) return;
-    const real = r.pitch; r.pitch = real - (o ? G.px * Math.cos(yaw) - G.rz * Math.sin(yaw) : 0); G.sys.shoot(r, { x: c.x, y: c.y, z: c.z, h, vx, vz }, c, { speed: SPEED, spread: (.008 + Math.min(.02, Math.abs(v) * .0003) * S.walk) * (near ? .6 : 1), at: o, far: more(w) / w.reach * (near ? S.far : 1) }); r.pitch = real; GU.own(w.snd, w.kind === 'beam' ? .32 : .48); if (w.kind !== 'beam' && w.kind !== 'flame') { G.imp.lit(c.x + Math.sin(h) * 3, ground(c.x, c.z, c.y + 1), c.z + Math.cos(h) * 3, w.cd > .3 ? 17 : 13); G.imp.fired(.36, w.cd > .3 ? .75 : .95); } shake = Math.max(shake, w.kind === 'beam' || w.kind === 'flame' ? .015 : w.cd > .5 ? .13 * S.kick : .04 * S.kick); if (near) SCOPE.kick(w.cd > .5 ? 1 : .22);
+    const real = r.pitch; r.pitch = real - (o ? G.px * Math.cos(yaw) - G.rz * Math.sin(yaw) : 0); G.sys.shoot(r, { x: c.x, y: c.y, z: c.z, h, vx, vz }, c, { speed: SPEED, spread: (.008 + Math.min(.02, Math.abs(v) * .0003) * S.walk) * (near ? .6 : 1), at: o, far: more(w) / w.reach * (near ? S.far : 1) }); tell(r.yaw, r.pitch, 0); r.pitch = real; GU.own(w.snd, w.kind === 'beam' ? .32 : .48); if (w.kind !== 'beam' && w.kind !== 'flame') { G.imp.lit(c.x + Math.sin(h) * 3, ground(c.x, c.z, c.y + 1), c.z + Math.cos(h) * 3, w.cd > .3 ? 17 : 13); G.imp.fired(.36, w.cd > .3 ? .75 : .95); } shake = Math.max(shake, w.kind === 'beam' || w.kind === 'flame' ? .015 : w.cd > .5 ? .13 * S.kick : .04 * S.kick); if (near) SCOPE.kick(w.cd > .5 ? 1 : .22);
   }
   /** The driver's own weapon (HANDS), out of the car. A gun takes its bullets from the car's drum; a blade reaches whoever is near when it passes through. */
   const muz = new X.Vector3(), HR = { side: 0, bars: [], fl: { position: {}, scale: { setScalar() {} }, material: {} }, y: -.37, z: 0, muz: 0, mx: 0 };
@@ -216,7 +218,7 @@
     const o = G.lock, d = o ? hyp(o.x - c.x, o.z - c.z) : 0; const F = G.fw, up0 = F ? F.pitch : 0; let yaw = 0, pit = up0; if (o) { const p = cutting ? [o.x, o.z] : GU.lead(c.x, c.z, o.x, o.z, Math.sin(o.h) * o.v, Math.cos(o.h) * o.v, SPEED * w.speed); yaw = ang(Math.atan2(p[0] - c.x, p[1] - c.z) - h); pit = Math.atan2(o.y + .8 - c.y - 1.35, Math.max(2, d)); } const near = !cutting || d < 8; G.aimYaw = o && near && Math.abs(yaw) < 1.6 ? yaw : 0; G.aimPit = o && near ? pit : up0; if (G.eye) arms.hot = Math.max(arms.hot, .2);
     G.handCd = Math.max(0, (G.handCd || 0) - dt); const fire = ok && !!K.fire;
     if (cutting) {
-      if (fire && !G.handCd) { G.handCd = w.cd; arms.slash(); G.struck = []; GU.own('swish', .6, clamp(Math.sqrt(.62 / w.cd), .74, 1.2) * (.92 + Math.random() * .16)); }
+      if (fire && !G.handCd) { G.handCd = w.cd; arms.slash(); tell(G.aimYaw, G.aimPit, 0); G.struck = []; GU.own('swish', .6, clamp(Math.sqrt(.62 / w.cd), .74, 1.2) * (.92 + Math.random() * .16)); }
       if (arms.live && G.struck) for (const q of G.sim.cars) { if (q === c || q.team === c.team || q.state !== 'live' && q.state !== 'down' || G.struck.includes(q) || hyp(q.x - c.x, q.z - c.z) > w.reach + 1.3 || Math.abs(q.y - c.y) > 2.4 || Math.abs(ang(Math.atan2(q.x - c.x, q.z - c.z) - h)) > 1.35 || !sight(c, q)) continue; G.struck.push(q); strike( q.id, w.hit); const k = Math.min(1.6, d || 1.6) / Math.max(.1, hyp(q.x - c.x, q.z - c.z)); for (let i = 0; i < 3; i++) G.sys.spark(c.x + (q.x - c.x) * k + (Math.random() - .5) * .5, c.y + .7 + Math.random() * .6, c.z + (q.z - c.z) * k + (Math.random() - .5) * .5, .7 + Math.random() * .5); GU.own('crunch', .5, 1.2); GU.own('ping', .5, .8); shake = Math.max(shake, .11); }
       return;
     }
@@ -224,7 +226,7 @@
     if (S.mag && G.mag <= 0 && !G.load) reload(); if (G.load) return;
     if (!fire || G.handCd > 0) { if (fire) arms.hot = Math.max(arms.hot, .3); return; } if (!(G.sim.spend(G.id, w.use))) return; G.handCd = w.cd; G.mag--; arms.fire(); { const f = (w.cd > .5 ? 1 : .55) * (S.quiet < 1 ? .35 : 1); G.imp.lit(c.x + Math.sin(h) * 1.1, ground(c.x, c.z, c.y + 1), c.z + Math.cos(h) * 1.1, 6.5 * f); G.imp.fired(.34 * S.quiet, w.cd > .5 ? .8 : 1.05); } if (F) FW.kick(F, (w.cd > .5 ? .02 : .0042) * S.kick);
     ud.rifle.updateWorldMatrix(true, false); muz.fromArray(ud.rifle.userData.hold.muz).applyMatrix4(ud.rifle.matrixWorld); let vy = up0, a = h + G.aimYaw; if (!o && F) { const far = looksAt(F.yaw, up0), u = Math.cos(up0) * far, tx = eye4.x + Math.sin(F.yaw) * u - muz.x, tz = eye4.z + Math.cos(F.yaw) * u - muz.z; a = Math.atan2(tx, tz); vy = Math.atan2(eye4.y + Math.sin(up0) * far - muz.y, hyp(tx, tz)); } if (o) { a = Math.atan2(o.x - muz.x, o.z - muz.z); if (Math.abs(ang(a - h)) > 1.6) a = h; else { const p = GU.lead(muz.x, muz.z, o.x, o.z, Math.sin(o.h) * o.v, Math.cos(o.h) * o.v, SPEED * w.speed); a = Math.atan2(p[0] - muz.x, p[1] - muz.z); vy = Math.atan2(o.y + .8 - muz.y, Math.max(2, d - 1)); } }
-    HR.arm = w; HR.yaw = 0; HR.pitch = vy; G.sys.shoot(HR, { x: muz.x, y: muz.y, z: muz.z, h: a }, c, { speed: SPEED, spread: (.004 + Math.min(.012, Math.abs(v) * .0015) * S.walk) * S.steady * (sees ? .55 : 1), at: o, far: S.reach * (sees ? S.far : 1), later: 1 }); { const f = (w.cd > .5 ? 1.5 : 1) * (S.quiet < 1 ? .3 : 1) * (sees ? .45 : 1); G.sys.puff('blast', muz.x + Math.sin(a) * .1, muz.y, muz.z + Math.cos(a) * .1, 0, 0, 0, .55 * f, 1.25 * f, .06); } G.out = w.brass ? w.cd > .5 ? .38 : .001 : 0; if (w.cd > .3 || Math.random() < .45) { const f = 1.2 + Math.random(); G.sys.puff('smoke', muz.x + Math.sin(a) * .06, muz.y, muz.z + Math.cos(a) * .06, Math.sin(a) * f, .5, Math.cos(a) * f, .04, w.cd > .3 ? .6 : .26, w.cd > .3 ? .7 : .4); } GU.own(w.snd, (w.cd > .5 ? .5 : .36) * S.quiet, (w.pitch || 1.1) * (S.quiet < 1 ? .82 : 1)); if (sees) SCOPE.kick((w.cd > .5 ? 1 : .24) * S.kick); if (w.pump) setTimeout(() => GU.own('clamp', .35, 1.5), 330); shake = Math.max(shake, (w.cd > .5 ? .10 : .025) * S.kick);
+    tell(ang(a - h), vy, S.quiet < 1); HR.arm = w; HR.yaw = 0; HR.pitch = vy; G.sys.shoot(HR, { x: muz.x, y: muz.y, z: muz.z, h: a }, c, { speed: SPEED, spread: (.004 + Math.min(.012, Math.abs(v) * .0015) * S.walk) * S.steady * (sees ? .55 : 1), at: o, far: S.reach * (sees ? S.far : 1), later: 1 }); { const f = (w.cd > .5 ? 1.5 : 1) * (S.quiet < 1 ? .3 : 1) * (sees ? .45 : 1); G.sys.puff('blast', muz.x + Math.sin(a) * .1, muz.y, muz.z + Math.cos(a) * .1, 0, 0, 0, .55 * f, 1.25 * f, .06); } G.out = w.brass ? w.cd > .5 ? .38 : .001 : 0; if (w.cd > .3 || Math.random() < .45) { const f = 1.2 + Math.random(); G.sys.puff('smoke', muz.x + Math.sin(a) * .06, muz.y, muz.z + Math.cos(a) * .06, Math.sin(a) * f, .5, Math.cos(a) * f, .04, w.cd > .3 ? .6 : .26, w.cd > .3 ? .7 : .4); } GU.own(w.snd, (w.cd > .5 ? .5 : .36) * S.quiet, (w.pitch || 1.1) * (S.quiet < 1 ? .82 : 1)); if (sees) SCOPE.kick((w.cd > .5 ? 1 : .24) * S.kick); if (w.pump) setTimeout(() => GU.own('clamp', .35, 1.5), 330); shake = Math.max(shake, (w.cd > .5 ? .10 : .025) * S.kick);
   }
   /** A hit of ours. On foot the levels of the driver's weapon count, in the car the match adds those of the roof weapon. */
   const strike = (to, n, how) => G.sim.hit(G.id, to, G.me.foot > 0 ? n * RC.lift(HANDS.cur().id, G.me.lv[HANDS.cur().id]) : n, how);
@@ -355,24 +357,47 @@
   const BODIES = 6, looks = (c) => c.look || (c.look = window.DRIVERS ? DRIVERS.CAST[c.i % DRIVERS.CAST.length].id : 'ace'), suitOf = (c) => looks(c).split('.')[1] || '';
   /** What the body of that player is right now. While the model of an outfit is on its way there is a simpler one, with ~ behind its name. */
   const dress = (c) => { const s = suitOf(c); return looks(c) + (s && window.ARMOUR && ARMOUR.has(s) && !ARMOUR.ready(s) ? '~' : ''); };
-  function shed(w) { G.walkers.splice(G.walkers.indexOf(w), 1); G.root.remove(w.g); w.g.traverse((o) => { if (o.isSkinnedMesh) o.skeleton.dispose(); else if (o.isMesh) o.geometry.dispose(); }); }
-  function walker(key) { if (G.walkers.length >= BODIES) { const old = G.walkers.filter((w) => !w.c).sort((a, b) => a.t - b.t)[0]; if (!old) return null; shed(old); } const g = makeFootDriver(key.replace('~', '')); g.visible = false; G.root.add(g); const w = { g, key, t: G.t, c: null, F: null, x: 0, y: 0, z: 0 }; G.walkers.push(w); return w; }
+  const freed = (g) => g.traverse((o) => { if (o.isSkinnedMesh) o.skeleton.dispose(); else if (o.isMesh) o.geometry.dispose(); });
+  function shed(w) { G.walkers.splice(G.walkers.indexOf(w), 1); G.root.remove(w.g); if (w.trail) { G.root.remove(w.trail); freed(w.trail); } freed(w.g); }
+  /** What that player holds, with ~ behind it while its model is on the way and something like it stands in. */
+  const held = (c) => HANDS.D.of(c.hand).id, holding = (id) => id + (window.IRONS && IRONS.has(id) && !IRONS.ready(id) ? '~' : ''), fetch1 = (id) => { if (window.IRONS && IRONS.has(id) && !IRONS.ready(id)) IRONS.warm(id); };
+  /** The weapon in the hands of a body becomes the one its player holds. */
+  function rearm(w, id) { const ud = w.g.userData, now = holding(id); fetch1(id); if (w.arm === now) return; w.arm = now; if (!ud.rearm) return; const m = HANDS.make(id, 0xff5a3a, false, {}); m.traverse((o) => { if (o.isMesh) o.castShadow = true; }); for (const o of ud.rearm(m)) freed(o); w.g.traverse((o) => { o.frustumCulled = false; }); sweep1(w, id); }
+  function sweep1(w, id) { if (w.trail) { G.root.remove(w.trail); freed(w.trail); w.trail = null; } const q = HANDS.D.of(id); if (q.kind === 'blade') { w.trail = HANDS.trail(q.hue); G.root.add(w.trail); } }
+  function walker(key, id) { if (G.walkers.length >= BODIES) { const old = G.walkers.filter((w) => !w.c).sort((a, b) => a.t - b.t)[0]; if (!old) return null; shed(old); } const g = makeFootDriver(key.replace('~', ''), id); g.visible = false; G.root.add(g); const w = { g, key, arm: holding(id), trail: null, t: G.t, c: null, F: null, x: 0, y: 0, z: 0 }; G.walkers.push(w); sweep1(w, id); return w; }
   /** Walks a figure the way that player moves: how fast and where to is read off the places they have been. */
   function step2(w, dt) {
-    const c = w.c, g = w.g, F = w.F, ud = g.userData, y = ground(c.x, c.z, c.y + 1); if (dt > 0) { const vx = (c.x - w.x) / dt, vz = (c.z - w.z) / dt, k = Math.min(1, dt * 9), ok = hyp(vx, vz) < 14; F.vx += ((ok ? vx : 0) - F.vx) * k; F.vz += ((ok ? vz : 0) - F.vz) * k; }
+    const c = w.c, g = w.g, F = w.F, ud = g.userData, y = ground(c.x, c.z, c.y + 1); const aims = !!c.gun && G.sim.t - c.gunAt < .5, ay = aims ? c.gun[0] : 0, ap = aims ? c.gun[1] : 0; if (aims && ud.arms && !ud.arms.blade) ud.arms.hot = Math.max(ud.arms.hot, .3); if (dt > 0) { const vx = (c.x - w.x) / dt, vz = (c.z - w.z) / dt, k = Math.min(1, dt * 9), ok = hyp(vx, vz) < 14; F.vx += ((ok ? vx : 0) - F.vx) * k; F.vz += ((ok ? vz : 0) - F.vz) * k; }
     w.x = c.x; w.z = c.z; F.yaw = c.h; const v = hyp(F.vx, F.vz), n = { x: 0, y: 0, run: false, jump: false }, vx = F.vx, vz = F.vz; F.low = !!c.low; F.slide = c.low && v > 4.4 ? 1 : 0; F.sl = F.slide; if (dt > 0) { FW.step(F, n, dt); F.vx = vx; F.vz = vz; F.vy = 0; F.sl = 0; FW.shown(F, vx, vz, dt); F.run += ((v > FW.JOG + .5 ? 1 : 0) - F.run) * Math.min(1, dt * 14); } F.air = c.air && c.y > y + .25;
-    g.position.set(c.x, F.air ? c.y : y, c.z); g.rotation.set(0, F.by, 0); if (ud.tick) ud.tick(dt, v, 0, ang(c.h - F.by), 0, F); else if (ud.rig) { try { stance(ud, dt, 0, G.t || 0, v > 1, ang(c.h - F.by), 0, F); } catch (e) {} } else if (ud.legL) { const q = v > 1 ? Math.sin(F.ph * PI * 2) * .5 : 0; ud.legL.rotation.x = q; ud.legR.rotation.x = -q; }
+    g.position.set(c.x, F.air ? c.y : y, c.z); g.rotation.set(0, F.by, 0); if (ud.tick) ud.tick(dt, v, 0, ang(c.h + ay - F.by), ap, F); else if (ud.rig) { try { stance(ud, dt, 0, G.t || 0, v > 1, ang(c.h + ay - F.by), ap, F); } catch (e) {} } else if (ud.legL) { const q = v > 1 ? Math.sin(F.ph * PI * 2) * .5 : 0; ud.legL.rotation.x = q; ud.legR.rotation.x = -q; }
+  }
+  /** What the other players shoot with, from the car and on foot: how many shots there were came over the line, and they go off here one after the other. */
+  const HW = Object.assign({}, HR, { bars: [] }), muzW = new X.Vector3();
+  function volley(dt) {
+    const M = G.sim; for (const c of M.cars) {
+      if (!c.human || c === G.me || !c.gun) continue; const [a, up, n, quiet] = c.gun, k = c.seen || (c.seen = { n: -1, todo: 0, cd: 0 }); k.cd = Math.max(0, k.cd - dt); if (c.state !== 'live' || M.t - c.gunAt > 1) { k.n = n; k.todo = 0; continue; }
+      if (n !== k.n) { k.todo = Math.min(5, k.todo + (k.n < 0 ? 1 : (n - k.n + 100) % 100)); k.n = n; } if (!k.todo || k.cd > 0 || !(dt > 0)) continue; k.todo--; const d = hyp(c.x - eye4.x, c.z - eye4.z), foot = c.foot > 0, vx = Math.sin(c.h) * c.v, vz = Math.cos(c.h) * c.v;
+      if (foot) {
+        const w = G.walkers.find((q) => q.c === c), q = HANDS.D.of(c.hand), ud = w && w.g.userData, blade = q.kind === 'blade'; k.cd = q.cd * .85; if (!blade && !quiet) G.loud.set(c.id, M.t); if (!w || !ud.arms) continue;
+        if (blade) { ud.arms.slash(); if (d < 45) GU.own('swish', Math.min(.5, 3 / Math.max(3, d)), clamp(Math.sqrt(.62 / q.cd), .74, 1.2)); continue; }
+        ud.arms.quiet = quiet ? .3 : 1; ud.arms.fire(); ud.rifle.updateWorldMatrix(true, false); muzW.fromArray(ud.rifle.userData.hold.muz).applyMatrix4(ud.rifle.matrixWorld); HW.arm = q; HW.yaw = 0; HW.pitch = up; const was = G.sys.bullets.length; G.sys.shoot(HW, { x: muzW.x, y: muzW.y, z: muzW.z, h: c.h + a }, c, { speed: SPEED, spread: .006, far: 1, later: 1 }); for (const b of G.sys.bullets.slice(was)) b.show = true;
+        const f = quiet ? .3 : 1; if (d < 90) { G.imp.lit(c.x + Math.sin(c.h) * 1.1, ground(c.x, c.z, c.y + 1), c.z + Math.cos(c.h) * 1.1, (q.cd > .5 ? 6.5 : 3.6) * f); G.sys.puff('blast', muzW.x, muzW.y, muzW.z, 0, 0, 0, .55 * f, 1.25 * f, .06); } if (!quiet || d < 30) far2(c, q);
+      } else {
+        const s = slotOf(c), r = s && s.rig, q = r && r.arm; if (!r || q.id !== c.weapon) { G.loud.set(c.id, M.t); k.todo = 0; continue; } k.cd = q.cd * .85; G.loud.set(c.id, M.t); if (!s.b.g.visible || c.inRig >= 0) continue; s.hot = .5; s.to = null; r.yaw = a; r.pitch = up; const was = G.sys.bullets.length; G.sys.shoot(r, { x: c.x, y: c.y, z: c.z, h: c.h, vx, vz }, c, { speed: SPEED, spread: .012, far: more(q) / q.reach }); for (const b of G.sys.bullets.slice(was)) b.show = true; far2(c, q);
+      }
+    }
   }
   function walkers(dt) {
-    if (!G.net) return; const far = (c) => hyp(c.x - eye4.x, c.z - eye4.z), out = (c) => c !== G.me && c.state === 'live' && c.foot > 0 && far(c) < 260; for (const w of G.walkers) if (w.c && !out(w.c)) { w.c = null; w.t = G.t; w.g.visible = false; }
-    for (const c of G.sim.cars) { if (!c.human || !out(c) || G.walkers.some((w) => w.c === c)) continue; const key = dress(c), w = G.walkers.find((q) => !q.c && q.key === key) || walker(key); if (!w) break; w.c = c; w.x = c.x; w.z = c.z; w.F = FW.start(c.h); w.g.visible = true; }
-    for (const w of G.walkers) if (w.c) step2(w, dt);
+    G.me.hand = HANDS.cur().id; if (!G.net) return; const far = (c) => hyp(c.x - eye4.x, c.z - eye4.z), out = (c) => c !== G.me && c.state === 'live' && c.foot > 0 && far(c) < 260; for (const w of G.walkers) if (w.c && !out(w.c)) { w.c = null; w.t = G.t; w.g.visible = false; }
+    for (const c of G.sim.cars) { if (!c.human || !out(c) || G.walkers.some((w) => w.c === c)) continue; const key = dress(c), w = G.walkers.find((q) => !q.c && q.key === key && q.arm === holding(held(c))) || G.walkers.find((q) => !q.c && q.key === key) || walker(key, held(c)); if (!w) break; w.c = c; w.x = c.x; w.z = c.z; w.F = FW.start(c.h); w.g.visible = true; }
+    for (const w of G.walkers) if (w.c) { rearm(w, held(w.c)); step2(w, dt); const ud = w.g.userData; if (w.trail && ud.arms) w.trail.userData.tick(dt, ud.rifle, !!ud.arms.live); } else if (w.trail) w.trail.visible = false;
+    volley(dt);
     // Whoever comes near gets a body before they need it.
     if (dt > 0 && G.t > (G.bodyT || 0)) {
       G.bodyT = G.t + 1.2; const mate = (c) => c.team === G.me.team ? 0 : 1, near = G.sim.cars.filter((c) => c.human && c !== G.me && (c.state === 'truck' || c.state === 'live' && far(c) < 420)).sort((a, b) => mate(a) - mate(b) || far(a) - far(b)).slice(0, BODIES), need = near.map(dress);
-      for (const c of near) { const s = suitOf(c); if (s && window.ARMOUR && ARMOUR.has(s)) ARMOUR.get(s); }
+      for (const c of near) { fetch1(held(c)); const s = suitOf(c); if (s && window.ARMOUR && ARMOUR.has(s)) ARMOUR.get(s); }
       const late = G.walkers.find((w) => w.c && w.key.endsWith('~') && dress(w.c) !== w.key); if (late) { shed(late); return; }      // the real one has come: the next picture puts it there
-      const key = need.find((k) => !k.endsWith('~') && !G.walkers.some((w) => w.key === k)); if (key && (G.walkers.length < BODIES || G.walkers.some((w) => !w.c && !need.includes(w.key)))) { for (const w of G.walkers.filter((q) => !q.c && !need.includes(q.key))) shed(w); walker(key); }
+      const key = need.find((k) => !k.endsWith('~') && !G.walkers.some((w) => w.key === k)); if (key && (G.walkers.length < BODIES || G.walkers.some((w) => !w.c && !need.includes(w.key)))) { for (const w of G.walkers.filter((q) => !q.c && !need.includes(q.key))) shed(w); walker(key, held(near[need.indexOf(key)])); }
     }
   }
   const P0 = new X.Vector3(), aim3 = new X.Vector3(), eye3 = new X.Vector3(), eye4 = new X.Vector3();       // eye4: where our camera was last
@@ -387,7 +412,7 @@
       const d = hyp(c.x - eye4.x, c.z - eye4.z); g.visible = d < SEEN || c === G.view; s.b.v = c.state === 'truck' ? 0 : c.v;
       if (c.state === 'truck') { seat(c, g); g.visible = SM.seatOf(c.i, M.cars.length, G.id)[2] < 5 && (seen0 || inBay()); continue; } if (d < 170) lie(s, c, dt); else { s.px *= .9; s.rz *= .9; } g.position.set(c.x, c.y + .02 + (d < 170 && s.bd ? s.bd.hy : 0), c.z); if (d < 60) roll4(s, s.b.ws, c.air, dt); g.rotation.set(s.px, c.h, s.rz); if (c.tk && !trick(c.tk, g, dt)) c.tk = null;
       for (const w of s.b.ws || []) w.rotation.x += c.v * dt / (w.userData.r || .36); if (s.rig && s.rig.arm.id !== c.weapon && c.state !== 'out') { GU.remove(g); s.rig = GU.fit(g, s.car, null, c.weapon); }
-      if (s.rig) { s.hot -= dt; const o = s.to; let yaw = 0, pit = 0; if (s.hot > 0 && o) { yaw = ang(Math.atan2(o.x - c.x, o.z - c.z) - c.h); pit = s.rig.pitch; } GU.aim(s.rig, yaw, pit, dt, s.hot > .3); s.rig.cd -= dt; }
+      if (s.rig) { s.hot -= dt; const o = s.to; let yaw = 0, pit = 0; if (s.hot > 0 && o) { yaw = ang(Math.atan2(o.x - c.x, o.z - c.z) - c.h); pit = s.rig.pitch; } else if (s.hot > 0 && c.human && c.gun) [yaw, pit] = c.gun; GU.aim(s.rig, yaw, pit, dt, s.hot > .3); s.rig.cd -= dt; }
       if (d < 150) { if (!c.onRoad && c.v > 9 && !c.air && Math.random() < dt * 11) dust(c, 1); wear2(c, dt); }
     }
     if (G.rigMeshes) for (let i = 0; i < G.rigMeshes.length; i++) { const g = G.rigMeshes[i], r = M.rigs[i]; if (!g || !r) continue; const occ = M.cars.find((c) => c.inRig === r.i && c.state !== 'out'); if (occ) { g.position.set(occ.x, occ.y + .02, occ.z); g.rotation.set(0, occ.h, 0); g.visible = true; } else { g.position.set(r.x, ground(r.x, r.z, r.y + 1) + .02, r.z); g.rotation.set(0, r.h, 0); g.visible = hyp(r.x - eye4.x, r.z - eye4.z) < SEEN; } }
@@ -534,12 +559,12 @@
   }
 
   const armoured = () => !!(window.ARMOUR && window.SUITS && SUITS.cur() && ARMOUR.has(SUITS.cur().id));
-  /** other: 'driver.suit' of somebody else, who has the first gun of all. Without it, you. */
-  const makeFootDriver = (other) => { if (!other) return body1(); const [d, s] = other.split('.'); return window.SUITS ? SUITS.as(s, () => body1(d)) : body1(d); };
-  function body1(other) {
-    if (!window.RIG || !window.DRIVERS) return makePerson(); const D = DRIVERS, me = other ? { sel: other, lvl: 0 } : D.me, item = other ? HANDS.D.of('sentry') : HANDS.cur(), gun = () => other ? HANDS.make(item.id, 0xff5a3a, false, {}) : HANDS.make(item.id, D.glow || 0xff5a3a);
+  /** other: 'driver.suit' of somebody else, hand: the weapon they hold. Without it, you. */
+  const makeFootDriver = (other, hand) => { if (!other) return body1(); const [d, s] = other.split('.'); return window.SUITS ? SUITS.as(s, () => body1(d, hand)) : body1(d, hand); };
+  function body1(other, hand) {
+    if (!window.RIG || !window.DRIVERS) return makePerson(); const D = DRIVERS, me = other ? { sel: other, lvl: 0 } : D.me, item = other ? HANDS.D.of(hand) : HANDS.cur(), gun = () => other ? HANDS.make(item.id, 0xff5a3a, false, {}) : HANDS.make(item.id, D.glow || 0xff5a3a);
     try {
-      const real = armoured() && ARMOUR.make(SUITS.cur().id, me.sel, gun(), false, !!other); if (real) return real;            // an outfit with a model of its own
+      const real = armoured() && ARMOUR.make(SUITS.cur().id, me.sel, gun(), false, other ? 'other' : 'mine'); if (real) return real;            // an outfit with a model of its own
       // HELMET: off while we build the character, so the face is visible (flip FOOT_HELMET back to 1 when the look is finished).
       const FOOT_HELMET = 0;
       const g = new X.Group(), F = D.figure(me.sel, { helm: FOOT_HELMET, dense: 1, gaunt: 1 }), r = RIG.make(F, g);
@@ -556,8 +581,10 @@
       // Hands that close (GRIP) in place of the stiff ones, and a cuff over the end of each sleeve.
       RIG.sleeves(r); for (const s of ['L', 'R']) r.B['lo' + s].add(GRIP.cuff(me.sel, r.rest['ha' + s].clone().sub(r.rest['lo' + s]), size));
       if (window.ARMOUR && !FOOT_HELMET) ARMOUR.trim(r.B.head, r.J.neck.clone().sub(r.rest.head));
-      const grip = GRIP.pair(g, rifle, { id: me.sel, size, scale: sc, span: .29 * size / sc }), arms = HANDS.carry(rifle);
-      g.rotation.order = 'YXZ'; g.scale.set(1.06, 1, 1.06); g.traverse((o) => { o.frustumCulled = false; if (o.isMesh) o.castShadow = true; }); g.userData = { rig: r, rifle, arms, holder, grip, at: holder.position.clone(), arm: { R: { at: new X.Vector3(), l: r.len.aR + r.len.bR }, L: { at: new X.Vector3(), l: r.len.aL + r.len.bL } } }; return g;
+      const pair = (gun, k) => GRIP.pair(g, gun, { id: me.sel, size, scale: k, span: .29 * size / k, bare: !!other }), grip = pair(rifle, sc), arms = HANDS.carry(rifle);
+      g.rotation.order = 'YXZ'; g.scale.set(1.06, 1, 1.06); g.traverse((o) => { o.frustumCulled = false; if (o.isMesh) o.castShadow = true; }); g.userData = { rig: r, rifle, arms, holder, grip, at: holder.position.clone(), arm: { R: { at: new X.Vector3(), l: r.len.aR + r.len.bR }, L: { at: new X.Vector3(), l: r.len.aL + r.len.bL } } };
+      const ud = g.userData; ud.rearm = (now) => { const old = [ud.rifle, ud.grip.hands.R.g, ud.grip.hands.L.g], k = HANDS.D.of(now.userData.id).kind === 'blade' ? wide : clamp(H / .98, .8, 1.06); holder.remove(ud.rifle); g.remove(old[1], old[2]); holder.scale.setScalar(k); holder.add(now); ud.rifle = now; ud.grip = pair(now, k); ud.arms = HANDS.carry(now); return old; };
+      return g;
     } catch (e) { console.warn('footDriver', e); return makePerson(); }
   }
   const M0 = new X.Matrix4(), M1 = new X.Matrix4();
