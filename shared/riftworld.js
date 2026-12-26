@@ -120,7 +120,7 @@
     for (const d of T) if (d.y0 == null) { const c = [(d.x0 + d.x1) / 2, (d.z0 + d.z1) / 2]; const R = roads.find((r) => r.id === (d.id === 'coast bridge' ? 'main' : d.id === 'north bridge' ? 'north' : d.id === 'mill bridge' ? 'ring' : 'gap')), yAt = (x, z) => { let b = 1e9, y = 0; for (const q of R.p) { const e = Math.hypot(q.x - x, q.z - z); if (e < b) { b = e; y = q.y; } } return y; }; d.y0 = d.ax === 'x' ? yAt(d.x0, c[1]) : yAt(c[0], d.z0); d.y1 = d.ax === 'x' ? yAt(d.x1, c[1]) : yAt(c[0], d.z1); }
     for (const r of roads) for (const q of r.p) for (const d of T) if (d.k === 'bridge' && inDeck(d, q.x, q.z)) { q.y = deckY(d, q.x, q.z); q.on = true; }
     for (const r of roads) for (const q of r.p) if (!q.on && !q.in) q.y = height(q.x, q.z);       // from here on a road lies exactly on the ground
-    W = { off, HALF, CELL, NV, Y, wet, roads, decks: T, hole, height, roadAt, places: PLACES, river, solids: [], props: {}, buildings: [], crates: [], stations: [], recalls: [], ramps: [], sheds: [], routes: [] };
+    W = { off, HALF, CELL, NV, Y, wet, roads, decks: T, hole, height, roadAt, places: PLACES, river, solids: [], props: {}, buildings: [], crates: [], stations: [], recalls: [], ramps: [], sheds: [], vaults: [], lifts: [], gates: [], routes: [] };
     const hs = {}; for (const id of ['main', 'north', 'ring']) hs[id] = roads.find((r) => r.id === id).p; W.routes = [hs.main, hs.main.slice().reverse(), hs.north, hs.north.slice().reverse()];
     yield .72; yield* fill(W); yield .92; nav(W); yield 1; return W;
   }
@@ -160,7 +160,7 @@
 
     // The airport: a runway, hangars you can drive into, the terminal, the tower and what is left of three planes.
     for (const [x, half] of [[960, 120]]) bld('terminal', x, -905, half, 17, 0, 15); bld('control', 1140, -900, 4.5, 4.5, 0, 36);
-    for (let k = 0; k < 4; k++) { const x = 1235 + k * 85, z = -905; w.buildings.push({ kind: 'hangar', x, z, a: 34, b: 27, ry: 0, h: 17, v: k, y: w.height(x, z) }); solid('hangar', x - 34, z, .6, 27, 0, 12); solid('hangar', x + 34, z, .6, 27, 0, 12); solid('hangar', x, z + 27, 34, .6, 0, 16); crate(x - 12, z + 10, 3); if (k % 2) crate(x + 14, z + 4, 3); }
+    for (let k = 0; k < 4; k++) { const x = 1235 + k * 85, z = -905; w.buildings.push({ kind: 'hangar', x, z, a: 34, b: 27, ry: 0, h: 17, v: k, y: w.height(x, z) }); solid('hangar', x - 34, z, .6, 27, 0, 4.5); solid('hangar', x + 34, z, .6, 27, 0, 4.5); solid('hangar', x, z + 27, 34, .6, 0, 12); w.vaults.push({ x, z, a: 34, b: 27.3, h: 17, y: w.height(x, z) }); crate(x - 12, z + 10, 3); if (k % 2) crate(x + 14, z + 4, 3); }
     for (const [x, z, ry] of [[840, -1010, .35], [1180, -1020, -.5], [1430, -1045, 1.2]]) { w.buildings.push({ kind: 'plane', x, z, a: 3, b: 21, ry, h: 8, v: 0, y: w.height(x, z) }); solid('plane', x, z, 2.1, 19, ry, 6); crate(x + Math.cos(ry) * 11, z - Math.sin(ry) * 11, 3); }
     for (const [x, z] of [[600, -1190], [900, -1200], [1250, -1190], [1490, -1200], [760, -930], [1180, -960]]) crate(x, z, 3); station(800, -905 + 60, 0);
 
@@ -230,7 +230,22 @@
       w.sheds.push({ x: X, z: Z, y, a, b, c, s, ry, top: y + h }); w.buildings.push({ kind: 'shed', x: X, z: Z, a, b, ry, h, v: w.sheds.length - 1, y });
       for (const k in w.props) w.props[k] = w.props[k].filter((q) => { const dx = q.x - X, dz = q.z - Z; return Math.abs(dx * c - dz * s) > a + 2 || Math.abs(dx * s + dz * c) > b + 14; });
     }
+    // Lifts to the roofs: one on the side of each warehouse, one behind each hangar. ry: the way onto the roof.
+    { const lift = (x, z, ry, y, top) => { const c = Math.cos(ry), s = Math.sin(ry), { a, b } = LIFT; w.lifts.push({ x, z, ry, c, s, base: y + .14, y: y + .14, top }); for (const e of [-1, 1]) solid('post', x + e * (a + .35) * c + (b - .5) * s, z - e * (a + .35) * s + (b - .5) * c, 0, 0, 0, top - y + 2.2, .28);
+        for (const k of ['bush', 'rock']) if (w.props[k]) w.props[k] = w.props[k].filter((q) => Math.hypot(q.x - x, q.z - z) > 9); };
+      for (const q of w.sheds) { const u = q.a + LIFT.b - .3, v = -9; lift(q.x + u * q.c + v * q.s, q.z - u * q.s + v * q.c, Math.atan2(-q.c, q.s), q.y, q.top); }
+      for (const q of w.vaults) lift(q.x, q.z + q.b + LIFT.b - .3, Math.PI, q.y, q.y + q.h); }
+    // Rift Gates, in pairs (0-1, 2-3, 4-5): each goes to the best spot near where it should be, with a clear run in front of it.
+    for (const [ax, az] of [[760, -760], [-800, 860], [1020, 640], [-700, -420], [300, -900], [330, 1000]]) {
+      let b = null, bd = 1e9; for (let r = 0; r < 330; r += 15) for (let k = 0, m = Math.max(1, Math.round(r / 12)); k < m; k++) {
+        const t = k / m * 6.283, x = ax + Math.sin(t) * r, z = az + Math.cos(t) * r, y = w.height(x, z); if (r > bd || y < 4 || !free(x, z, 8, 3) || w.crates.some((c) => Math.hypot(c.x - x, c.z - z) < 14) || w.stations.concat(w.recalls).some((c) => Math.hypot(c.x - x, c.z - z) < 45) || w.gates.some((c) => Math.hypot(c.x - x, c.z - z) < 200) || shed(w, x, z, 40)) continue;
+        for (let j = 0; j < 8; j++) { const ry = j * .7854, s = Math.sin(ry), c = Math.cos(ry); let e = 0, ok = true; for (let d = -24; d <= 60 && ok; d += 6) { const px = x + s * d, pz = z + c * d, h = w.height(px, pz); e = Math.max(e, Math.abs(h - y) / (3 + Math.abs(d) * .12)); if (h < 3 || e > 1) ok = false; else cellsOf(px, pz, 6, (q) => { for (const o of cells[q]) if (ok && dist(o, px, pz) < 4.6) ok = false; }); } const cost = r + e * 60 + j * .1; if (ok && cost < bd) { bd = cost; b = [x, z, ry, y]; } }
+      }
+      if (!b) continue; const [x, z, ry, y] = b, c = Math.cos(ry), s = Math.sin(ry), i = w.gates.length; w.gates.push({ i, x, z, ry, y, c, s, to: i ^ 1 }); for (const e of [-1, 1]) solid('post', x + e * 6.1 * c, z - e * 6.1 * s, 0, 0, 0, 5, .7);
+      if (w.props.bush) w.props.bush = w.props.bush.filter((q) => Math.hypot(q.x - x, q.z - z) > 9);
+    }
   }
+  const LIFT = { a: 3.9, b: 4.4 };
   /** The warehouse a point is in, or null. */
   function shed(w, x, z, m = 0) { for (const q of w.sheds) { const dx = x - q.x, dz = z - q.z; if (Math.abs(dx * q.c - dz * q.s) < q.a + m && Math.abs(dx * q.s + dz * q.c) < q.b + m) return q; } return null; }
   /** A roof stops what jumps up against it from below. */
@@ -262,12 +277,14 @@
   }
 
   // ------------------------------------------------------------------ what a car stands on and runs into
-  const U = { y: 0, d: null };
+  const U = { y: 0, d: null }, onLift = (q, x, z) => { const dx = x - q.x, dz = z - q.z; return Math.abs(dx * q.c - dz * q.s) < LIFT.a && Math.abs(dx * q.s + dz * q.c) < LIFT.b; };
   /** The ground under a car that is at height y just now: {y, d}. d is the bridge or tunnel it is on, if any. */
   function floor(w, x, z, y) {
     let h = w.height(x, z), d0 = null; for (const d of w.decks) { if (x < d.x0 || x > d.x1 || z < d.z0 || z > d.z1) continue; const f = deckY(d, x, z); if (d.k === 'bridge') { if (y > f - 2.6 && f > h - .6) { h = Math.max(h, f); d0 = d; } } else if (d.k === 'cut' || y < f + 7) { h = f; d0 = d; } }
     if (!d0) for (const r of w.ramps) { const dx = x - r.x, dz = z - r.z; if (dx * dx + dz * dz > 200) continue; const u = dx * r.s + dz * r.c, o = dx * r.c - dz * r.s; if (Math.abs(o) < r.w && Math.abs(u) < r.l / 2) { const t = u / r.l + .5, f = r.base + t * t * r.h; if (f > h && y > f - 1.3) { h = f; d0 = r; } } }
     { const q = shed(w, x, z); if (q && y > q.top - 1) h = q.top; }                              // the roof of a warehouse holds a car
+    for (const q of w.vaults) { const u = (x - q.x) / q.a; if (u > -.99 && u < .99 && Math.abs(z - q.z) < q.b) { const f = q.y + q.h * Math.sqrt(1 - u * u); if (y > f - 1 && f > h) h = f; } }      // so does the round one of a hangar
+    for (const q of w.lifts) if (y > q.y - 1.3 && q.y > h && onLift(q, x, z)) h = q.y;
     U.y = h; U.d = d0; return U;
   }
   /** Pushes a round thing of radius r at height y out of whatever it is in. Calls hit(nx, nz, depth, solid) for each. Returns [x, z]. */
@@ -296,5 +313,5 @@
   }
   /** The name of the place somebody is in, or the nearest road. */
   const placeAt = (x, z) => { let b = null, bd = 1e9; for (const p of PLACES) { const d = Math.hypot(x - p.x, z - p.z) - p.r; if (d < bd && d < 60) { bd = d; b = p; } } return b; };
-  return { shed, lid, HALF, CELL, NV, HC, HN, PLACES, RIVER, WIDE, DECKS, CITY, STREET, FLOORS, paved, clamp, sm, mix, hash, vn, fbm, dice, make, build, floor, push, blocked, ahead, cut, dist, path, deckY, inDeck, placeAt, get ready() { return !!W; }, get world() { return W; } };
+  return { shed, lid, onLift, LIFT, HALF, CELL, NV, HC, HN, PLACES, RIVER, WIDE, DECKS, CITY, STREET, FLOORS, paved, clamp, sm, mix, hash, vn, fbm, dice, make, build, floor, push, blocked, ahead, cut, dist, path, deckY, inDeck, placeAt, get ready() { return !!W; }, get world() { return W; } };
 });

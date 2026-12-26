@@ -98,7 +98,7 @@ test('assists, boxes with a name on them, and mates who go where a player points
 test('the empty warehouses: nothing in the way, a jump clears the gap, the roof stops a car from below and holds one from above', () => {
   const W = require('../shared/riftworld'); assert.strictEqual(world.sheds.length, 3);
   for (const q of world.sheds) {
-    const at = (u, v) => [q.x + u * q.c + v * q.s, q.z - u * q.s + v * q.c]; assert.ok(!world.solids.some((s) => s.k !== 'shed' && s.k !== 'lip' && W.shed(world, s.x, s.z, 2)), 'clear inside');
+    const at = (u, v) => [q.x + u * q.c + v * q.s, q.z - u * q.s + v * q.c]; assert.ok(!world.solids.some((s) => s.k !== 'shed' && s.k !== 'lip' && W.shed(world, s.x, s.z)), 'clear inside');
     for (let v = -60; v <= 60; v += 4) assert.ok(Math.abs(world.height(...at(0, v)) - q.y) < .35, 'flat from door to door');
     const c = { y: q.y, vy: 0, air: false }; let bumps = 0, high = 0; for (let v = -58; v < 58; v += .5) { const [x, z] = at(0, v); c.x = x; c.z = z; W.push(world, x, z, c.y, 1.4, () => bumps++); R.settle(c, W.floor(world, x, z, c.y).y, 1 / 60); W.lid(world, c); high = Math.max(high, c.y - q.y); }
     assert.strictEqual(bumps, 0); assert.ok(high > 3.5 && high < q.top - q.y - 2.5, `it flies: ${high}`);
@@ -107,4 +107,19 @@ test('the empty warehouses: nothing in the way, a jump clears the gap, the roof 
 });
 test('every fuel tanker stands in the open, one in each of its six places', () => {
   for (let seed = 1; seed <= 20; seed++) { const m = R.create({ seed, cars: field(2), world }); assert.strictEqual(m.rigs.length, 6); for (const r of m.rigs) assert.ok(!world.solids.some((s) => W.dist(s, r.x, r.z) < 4.9), `seed ${seed}, tanker ${r.i}`); }
+});
+test('Rift Gates: three pairs; in at one end, out at the other as fast, then a rest, and shut for good outside the zone', () => {
+  assert.strictEqual(world.gates.length, 6); for (const g of world.gates) { assert.strictEqual(world.gates[g.to].to, g.i); const o = world.gates[g.to]; assert.ok(Math.hypot(g.x - o.x, g.z - o.z) > 1000, 'worth the trip'); assert.ok(!world.solids.some((s) => { const dx = s.x - g.x, dz = s.z - g.z, d = dx * g.s + dz * g.c; return d > 1 && d < 50 && Math.abs(dx * g.c - dz * g.s) - s.r < 2.5 && !s.a; }), 'a clear run out'); }
+  for (const back of [1, -1]) for (const g of world.gates) {
+    const m = R.create({ seed: 4, cars: field(4, 1, 0), world }), c = m.cars[0], o = world.gates[g.to]; Object.assign(c, { state: 'live', x: g.x + g.s * 2 * back, z: g.z + g.c * 2 * back, y: g.y, h: g.ry + (back > 0 ? Math.PI : 0), v: 40 }); const [x, z] = [g.x - g.s * back, g.z - g.c * back];
+    assert.strictEqual(m.through(c.x, c.z, x, z, c.y), g.i); assert.strictEqual(m.through(c.x + g.c * 8, c.z - g.s * 8, x + g.c * 8, z - g.s * 8, c.y), -1, 'past it is not through it'); assert.ok(m.gate(0, g.i)); assert.ok(Math.hypot(c.x - o.x, c.z - o.z) < 5); assert.strictEqual(c.v, 40); assert.ok(Math.abs(Math.sin(c.h - o.ry)) < .01 && Math.cos(c.h - o.ry) > .99, 'facing out'); assert.strictEqual(m.rift(g.i), 'open'); assert.strictEqual(m.rift(g.to), 'open'); assert.strictEqual(m.rift((g.i + 2) % 6), 'ready');
+    for (let i = 0; i < 160; i++) m.machines(1 / 30); assert.strictEqual(m.rift(g.to), 'rest'); assert.ok(!m.gate(0, g.to)); for (let i = 0; i < 30 * 31; i++) m.machines(1 / 30); assert.strictEqual(m.rift(g.i), 'ready'); assert.ok(!m.gate(0, g.i), 'not from across the island'); Object.assign(m.zone, { i: 2, x: g.x, z: g.z, r: 300 }); assert.strictEqual(m.rift(g.i), 'shut'); assert.ok(!m.gate(0, g.to));
+  }
+});
+test('lifts: drive on, go up, drive onto the roof; it comes back down, and one match does not move the lifts of another', () => {
+  assert.strictEqual(world.lifts.length, 7); const other = R.create({ seed: 1, cars: field(2), world });
+  world.lifts.forEach((q0, i) => {
+    const m = R.create({ seed: 4, cars: field(2, 1, 0), world }), c = m.cars[0], w = m.w, q = w.lifts[i], go = (n, v, f) => { for (let k = 0; k < n * 60; k++) { const p = W.push(w, c.x + q.s * v / 60, c.z + q.c * v / 60, c.y, 1.4); c.x = p[0]; c.z = p[1]; R.settle(c, W.floor(w, c.x, c.z, c.y).y, 1 / 60); W.lid(w, c); m.machines(1 / 60); if (f && f()) return; } };
+    Object.assign(c, { state: 'live', x: q.x - q.s * 12, z: q.z - q.c * 12, y: q.base, h: q.ry, vy: 0, air: false }); go(4, 7, () => (c.x - q.x) * q.s + (c.z - q.z) * q.c > -.5); go(9, 0, () => q.up === 1 && !q.go); assert.ok(Math.abs(c.y - q.top) < .1, `up there: ${c.y - q.top}`); go(2, 7); assert.ok(Math.abs(c.y - q.top) < 1 && !c.air, 'on the roof'); go(11, 0); assert.strictEqual(q.up, 0, 'back down'); assert.strictEqual(q0.y, q0.base); assert.strictEqual(other.w.lifts[i].up, 0);
+  });
 });
