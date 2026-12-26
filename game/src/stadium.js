@@ -988,10 +988,10 @@
 #arh .top{position:absolute;top:calc(8px + var(--t,0px));left:50%;transform:translateX(-50%);text-align:center}
 #arh .clock{font:900 34px/1 Inter,system-ui,sans-serif;letter-spacing:1px;text-shadow:0 2px 8px #000a}
 #arh .lbl{font-size:11px;letter-spacing:3px;opacity:.75}
-#arh .board{position:absolute;top:calc(8px + var(--t,0px));right:calc(10px + var(--r,0px));background:#121314cc;border:1px solid #fff2;border-radius:10px;padding:6px 8px;min-width:190px;font-size:12px}
+#arh .board{position:absolute;top:calc(8px + var(--t,0px));right:calc(10px + var(--r,0px));background:rgba(var(--cr),var(--ca));color:var(--ct);border:1px solid var(--cl);border-radius:10px;padding:6px 8px;min-width:190px;font-size:12px}
 #arh .board div{display:flex;justify-content:space-between;gap:10px;padding:2px 4px;border-radius:5px}
-#arh .board .score{font-size:14px;letter-spacing:1px;padding:2px 4px 6px;border-bottom:1px solid #fff2;margin-bottom:4px}
-#arh .board .me{background:#fff;color:#121314}
+#arh .board .score{font-size:14px;letter-spacing:1px;padding:2px 4px 6px;border-bottom:1px solid var(--cl);margin-bottom:4px}
+#arh .board .me{background:var(--ct);color:rgb(var(--cr))}
 body.arena-on #coCard{top:calc(290px + var(--t,0px))!important}
 /* Phones: a small score card, and during a call only its score line, so the call fits above the buttons. */
 #arh.tch .board{min-width:0;width:176px;box-sizing:border-box;padding:4px 6px;font-size:10px;line-height:1.25;border-radius:8px}#arh.tch .board div{padding:1px 4px}#arh.tch .board .hd{display:none!important}
@@ -1005,8 +1005,8 @@ body.arena-on.arena-tch #coCard .ch{margin-top:6px}body.arena-on.arena-tch #coCa
 #arh .hp{height:14px;background:#0008;border-radius:7px;overflow:hidden;border:1px solid #fff3}
 #arh .hp i{display:block;height:100%;background:linear-gradient(90deg,#ff3a3a,#ffcf3a 50%,#4dff88);transition:width .15s}
 #arh .slot{display:flex;gap:8px;margin-top:8px}
-#arh .card{flex:1;background:#121314d9;border:1px solid #fff3;border-radius:10px;padding:7px 9px;font-size:11px;position:relative;overflow:hidden}
-#arh .card b{display:block;font-size:14px;letter-spacing:.5px}
+#arh .card{flex:1;background:rgba(var(--cr),var(--ca));border:1px solid var(--cl);border-radius:10px;padding:7px 9px;font-size:11px;position:relative;overflow:hidden}
+#arh .skl b,#arh .card span{color:var(--ct)}#arh .card b{display:block;font-size:14px;letter-spacing:.5px}
 #arh .card .fill{position:absolute;left:0;bottom:0;height:4px;background:currentColor}
 #arh .card.ready{box-shadow:0 0 0 2px currentColor,0 0 14px currentColor;animation:arp 1s infinite alternate}
 @keyframes arp{to{opacity:.72}}
@@ -1017,7 +1017,7 @@ body.arena-on.arena-tch #coCard .ch{margin-top:6px}body.arena-on.arena-tch #coCa
 #arh canvas{position:absolute;left:calc(14px + var(--l,0px));bottom:calc(132px + var(--b,0px));width:140px;height:140px}
 #arh .tb{position:absolute;right:calc(240px + var(--r,0px));bottom:calc(30px + var(--b,0px));display:flex;gap:12px;pointer-events:auto}
 #arh .tb button{width:74px;height:74px;border-radius:50%;border:2px solid #fff6;background:#121314aa;color:#fff;font-weight:800;font-size:13px}
-#arh .tags>div{position:absolute;left:0;top:0;will-change:transform}#arh .tag>div{transform:translate(-50%,-100%)}#arh .tag small{font-weight:600;opacity:.75;font-size:9px}#arh .tag.al{color:#7dff9a}#arh .tag.en{color:#ffb39f}#arh .tag.sm>div{font-size:9.5px}#arh .tag.sm i{width:36px;height:4px}
+#arh .tags>div{position:absolute;left:0;top:0;will-change:transform}#arh .tag>div{transform:translate(-50%,-100%) scale(var(--nz));transform-origin:50% 100%}#arh .tag small{font-weight:600;opacity:.75;font-size:9px}#arh .tag.al{color:#7dff9a}#arh .tag.en{color:#ffb39f}#arh .tag.sm>div{font-size:9.5px}#arh .tag.sm i{width:36px;height:4px}
 #arh .arw b{position:absolute;left:-11px;top:-11px;width:0;height:0;border:11px solid #0000;border-top:0;border-bottom:18px solid #ff4a3a;filter:drop-shadow(0 0 2px #000)}#arh .arw.hot b{border-bottom-color:#ff2a1a;animation:arw .35s infinite alternate}@keyframes arw{to{opacity:.35}}
 #arh .tag{background:none;padding:0;border-radius:0;font-size:11px;font-weight:700;text-align:center;text-shadow:0 1px 3px #000;white-space:nowrap}
 #arh .tag i{display:block;width:54px;height:5px;margin:2px auto 0;background:#0009;border-radius:3px;overflow:hidden}
@@ -1075,13 +1075,13 @@ body.arena-on.arena-tch #coCard .ch{margin-top:6px}body.arena-on.arena-tch #coCa
     if (performance.now() > banT) css1(H$('.ban'), 'opacity', '0');
     text(H$('.clock'), fmt(AR.t)); css1(H$('.clock'), 'color', AR.t < 30 && AR.count <= 0 ? '#ff5a3a' : '#fff');
     css1(H$('.hp i'), 'width', Math.max(0, Math.ceil(me.hp)) + '%'); text(H$('.hpn'), me.alive ? Math.ceil(me.hp) + ' HP' : me.revBy ? `${me.revBy.name} IS REVIVING YOU` : 'WRECKED ' + Math.max(0, me.rt).toFixed(1));
-    const wc = H$('.wpn'), w = me.w ? WP[me.w] : null; text(H$('.wpn b'), me.emp > 0 ? 'JAMMED' : me.w === 'gun' ? `${ARMS.weapon(me.gun).name.toUpperCase()} ${left(me)}` : w ? w.n + (me.ammo > 1 ? ' x' + me.ammo : '') : 'NO BULLETS'); css1(wc, 'color', me.w === 'gun' ? me.rds <= 15 ? '#ff6a5a' : '#fff' : w ? w.col : '#ff6a5a');
+    const wc = H$('.wpn'), w = me.w ? WP[me.w] : null; text(H$('.wpn b'), me.emp > 0 ? 'JAMMED' : me.w === 'gun' ? `${ARMS.weapon(me.gun).name.toUpperCase()} ${left(me)}` : w ? w.n + (me.ammo > 1 ? ' x' + me.ammo : '') : 'NO BULLETS'); css1(wc, 'color', me.w === 'gun' ? me.rds <= 15 ? '#d8372a' : 'var(--ct)' : w ? 'var(--ct)' : '#d8372a');
     const sk = SK[me.skl], sc = H$('.skl'); css1(sc, 'color', sk.col); css1(H$('.skl .fill'), 'width', Math.round(me.sk * 100) + '%'); sc.classList.toggle('ready', me.sk >= 1 && me.emp <= 0);
-    const cm = AR.team && me.alive && me.sk >= 1 && me.emp <= 0 ? comboMate(me) : null; html(H$('.skl span'), cm ? `<b style="color:#4dff88;font-size:11px;animation:arp .4s infinite alternate">COMBO NOW <kbd>${window.CONTROLS ? window.CONTROLS.label('skill') : 'E'}</kbd></b>` : `SKILL <kbd>${window.CONTROLS ? window.CONTROLS.label('skill') : 'E'}</kbd>`); text(H$('.skl .sn'), cm ? comboName(me.skl, cm.skl) : sk.n);
+    const cm = AR.team && me.alive && me.sk >= 1 && me.emp <= 0 ? comboMate(me) : null; html(H$('.skl span'), cm ? `<b style="color:var(--cg);font-size:11px;animation:arp .4s infinite alternate">COMBO NOW <kbd>${window.CONTROLS ? window.CONTROLS.label('skill') : 'E'}</kbd></b>` : `SKILL <kbd>${window.CONTROLS ? window.CONTROLS.label('skill') : 'E'}</kbd>`); text(H$('.skl .sn'), cm ? comboName(me.skl, cm.skl) : sk.n);
     if ((hudN++ % 6) === 0) {
       const cc = document.getElementById('coCard'); document.body.classList.toggle('arena-call', !!cc && cc.style.display !== 'none' && cc.style.display !== ''); H$('.board').classList.toggle('tm', !!AR.team);
       html(H$('.board'), AR.team
-        ? `<div class="score"><b style="color:#7dff9a">YOUR TEAM</b><b><span style="color:#7dff9a">${teamKO('H')}</span> – <span style="color:#ff6a4a">${teamKO('R')}</span></b><b style="color:#ff6a4a">RIVALS</b></div><div class="hd" style="opacity:.6;font-size:10px;letter-spacing:2px"><span>RIFTBORN</span><span>KO · WRECKED</span></div>` + ['H', 'R'].map((sd) => standings().filter((f) => f.side === sd).map((f) => `<div class="${f.me ? 'me' : ''}"><span><i style="display:inline-block;width:7px;height:7px;border-radius:2px;margin-right:6px;background:${sd === 'H' ? '#7dff9a' : '#ff6a4a'}"></i>${f.name}${f.ally ? ' <small style="opacity:.55">BOT</small>' : ''}</span><span><b>${f.ko}</b> · ${f.deaths}</span></div>`).join('')).join('<div style="height:4px"></div>')
+        ? `<div class="score"><b style="color:var(--cg)">YOUR TEAM</b><b><span style="color:var(--cg)">${teamKO('H')}</span> – <span style="color:#d8372a">${teamKO('R')}</span></b><b style="color:#d8372a">RIVALS</b></div><div class="hd" style="opacity:.6;font-size:10px;letter-spacing:2px"><span>RIFTBORN</span><span>KO · WRECKED</span></div>` + ['H', 'R'].map((sd) => standings().filter((f) => f.side === sd).map((f) => `<div class="${f.me ? 'me' : ''}"><span><i style="display:inline-block;width:7px;height:7px;border-radius:2px;margin-right:6px;background:${sd === 'H' ? 'var(--cg)' : '#d8372a'}"></i>${f.name}${f.ally ? ' <small style="opacity:.55">BOT</small>' : ''}</span><span><b>${f.ko}</b> · ${f.deaths}</span></div>`).join('')).join('<div style="height:4px"></div>')
         : '<div class="hd" style="opacity:.6;font-size:10px;letter-spacing:2px"><span>RIFTBORN</span><span>KO · WRECKED</span></div>' + standings().map((f, i) => `<div class="${f.me ? 'me' : ''}"><span>${i + 1}. ${f.name}</span><span><b>${f.ko}</b> · ${f.deaths}</span></div>`).join(''));
       html(H$('.feed'), AR.feed.filter((e) => performance.now() - e.at < 6000).map((e) => `<div style="color:${e.col}">${e.t}</div>`).join(''));
       jumbotron();
