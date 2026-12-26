@@ -333,7 +333,7 @@
   /** Walks a figure the way that player moves: how fast and where to is read off the places they have been. */
   function step2(w, dt) {
     const c = w.c, g = w.g, F = w.F, ud = g.userData, y = ground(c.x, c.z, c.y + 1); if (dt > 0) { const vx = (c.x - w.x) / dt, vz = (c.z - w.z) / dt, k = Math.min(1, dt * 9), ok = hyp(vx, vz) < 14; F.vx += ((ok ? vx : 0) - F.vx) * k; F.vz += ((ok ? vz : 0) - F.vz) * k; }
-    w.x = c.x; w.z = c.z; F.yaw = c.h; const v = hyp(F.vx, F.vz), n = { x: 0, y: 0, run: false, jump: false }, vx = F.vx, vz = F.vz; F.low = !!c.low; F.slide = c.low && v > 4.4 ? 1 : 0; F.sl = F.slide; if (dt > 0) { FW.step(F, n, dt); F.vx = vx; F.vz = vz; F.vy = 0; F.sl = 0; F.run += ((v > FW.JOG + .5 ? 1 : 0) - F.run) * Math.min(1, dt * 14); } F.air = c.air && c.y > y + .25;
+    w.x = c.x; w.z = c.z; F.yaw = c.h; const v = hyp(F.vx, F.vz), n = { x: 0, y: 0, run: false, jump: false }, vx = F.vx, vz = F.vz; F.low = !!c.low; F.slide = c.low && v > 4.4 ? 1 : 0; F.sl = F.slide; if (dt > 0) { FW.step(F, n, dt); F.vx = vx; F.vz = vz; F.vy = 0; F.sl = 0; FW.shown(F, vx, vz, dt); F.run += ((v > FW.JOG + .5 ? 1 : 0) - F.run) * Math.min(1, dt * 14); } F.air = c.air && c.y > y + .25;
     g.position.set(c.x, F.air ? c.y : y, c.z); g.rotation.set(0, F.by, 0); if (ud.rig) { try { stance(ud, dt, 0, G.t || 0, v > 1, ang(c.h - F.by), 0, F); } catch (e) {} } else if (ud.legL) { const q = v > 1 ? Math.sin(F.ph * PI * 2) * .5 : 0; ud.legL.rotation.x = q; ud.legR.rotation.x = -q; }
   }
   function walkers(dt) {
@@ -573,18 +573,18 @@
     if (!m) { const k = (1 - zv * (1 - 1 / Math.max(1, SCOPE.zoom || 1))) * (o && !cut && touch ? .72 : 1); FW.look(F, L[0] * k, L[1] * k); if (o && K.fire) { const d = ang(Math.atan2(o.x - c.x, o.z - c.z) - F.yaw), far = hyp(o.x - c.x, o.z - c.z); if (cut ? far < 7 : touch && Math.abs(d) < .14) F.yaw = ang(F.yaw + d * Math.min(1, dt * (cut ? 9 : 2.6))); } }
     if (F.over) { const p = FW.vaulting(F, dt), f = WD.floor(w, p[0], p[2], p[1] + .4).y; h = va = F.yaw; steer = 0; v = hyp(F.vx, F.vz); G.sim.move(G.id, p[0], Math.max(p[1], f), p[2], h, v, true, false); x = c.x; y = c.y; z = c.z; F.duck *= Math.exp(-dt * 12); if (F.over) return; }
     const i = m || !n ? IDLE : n.move(), a = Math.atan2(F.vx, F.vz), v0 = hyp(F.vx, F.vz), rise = v0 > .5 && !F.air ? (ground(c.x + Math.sin(a) * .7, c.z + Math.cos(a) * .7, c.y + 1) - c.y) / .7 : 0;
-    FW.step(F, { x: i.x, y: i.y, run: i.run, jump: !m && K.drift, low: !m && G.low, aim: G.eye, fire: !m && K.fire }, dt, rise); G.low = false; if (F.hop && climb(c, F, i)) return; if (F.slid) { GU.own('swish', .5, .62); GU.own('step', .4, .7); } h = va = F.yaw; steer = 0;
-    let nx = c.x + F.vx * dt, nz = c.z + F.vz * dt; const p = WD.push(w, nx, nz, c.y, .45, () => {}), q = G.sim.beside(c, p[0], p[1]); if (WD.floor(w, q[0], q[1], c.y + 1).y < -.9) { q[0] = c.x; q[1] = c.z; F.vx = F.vz = 0; }                  // nobody walks into the sea
+    FW.step(F, { x: i.x, y: i.y, run: i.run, jump: !m && K.drift, low: !m && G.low, aim: G.eye, fire: !m && K.fire }, dt, rise); G.low = false; if ((G.overT = (G.overT || 0) - dt) <= 0) { G.overT = .15; G.over1 = !F.air && climb(c, F, hyp(i.x, i.y) < .3 ? { x: 0, y: 1 } : i, true); } if (F.hop && climb(c, F, i)) return; if (F.slid) { GU.own('swish', .5, .62); GU.own('step', .4, .7); } h = va = F.yaw; steer = 0;
+    let nx = c.x + F.vx * dt, nz = c.z + F.vz * dt; const p = WD.push(w, nx, nz, c.y, .45, () => {}), q = G.sim.beside(c, p[0], p[1]), oo = FW.off(hyp(q[0] - nx, q[1] - nz), v0, dt); q[0] = nx + (q[0] - nx) * oo; q[1] = nz + (q[1] - nz) * oo; if (WD.floor(w, q[0], q[1], c.y + 1).y < -.9) { q[0] = c.x; q[1] = c.z; F.vx = F.vz = 0; }                  // nobody walks into the sea
     if (hyp(q[0] - nx, q[1] - nz) > 1e-4 && dt > 0) { F.vx = clamp((q[0] - c.x) / dt, -9, 9); F.vz = clamp((q[1] - c.z) / dt, -9, 9); const e = hyp(F.vx, F.vz); if (e > v0 + .5) { F.vx *= v0 / e; F.vz *= v0 / e; } } [nx, nz] = q;      // along a wall, not through it
     const ny = FW.grounded(F, c.y, WD.floor(w, nx, nz, c.y + 1).y, dt); if (F.hop) GU.own('step', .3, 1.25); if (F.slide > 0 && !F.air && Math.random() < dt * 26) puffs(c, .8); if (F.hit) { GU.own('step', .5, .8); if (F.heavy > .3) GU.own('slam', .22, 1.7); shake = Math.max(shake, Math.min(.2, F.hit * .012 + F.heavy * .06)); for (let k = 0; k < 3; k++) puffs(c, .6); }
     v = hyp(F.vx, F.vz); { const bx = c.x, bz = c.z; G.sim.move(G.id, nx, ny, nz, h, v, F.air, F.low); rift(bx, bz); } x = c.x; y = c.y; z = c.z; nitro = 1; RPM += (900 - RPM) * Math.min(1, dt * 4); if (F.foot && !G.auto) { GU.own('step', .13 + .17 * F.run + v * .01, .92 + Math.random() * .16 + F.run * .08); if (!c.onRoad) puffs(c, .3 + F.run * .4); }
   }
   /** A jump at something low: over the bonnet, the wreck, the rock or the rail, if there is room behind it. */
   const TOPS = { tanker: 9 }; let topS = 0;
-  function climb(c, F, i) {
+  function climb(c, F, i, ask) {
     const w = G.sim.w, m = hyp(i.x, i.y), v0 = hyp(F.vx, F.vz); if (m < .3 || i.y < -.3) return false; const a = v0 > 1.5 ? Math.atan2(F.vx, F.vz) : F.yaw - Math.atan2(i.x, i.y), dx = Math.sin(a), dz = Math.cos(a), cars = G.sim.parked(c);
     const at = (px, pz) => { topS = 0; WD.push(w, px, pz, c.y, .3, (nx, nz, e, s) => { topS = Math.max(topS, s.top - c.y); }); for (const o of cars) { const [p, q] = G.sim.sizeOf(o.car), s = Math.sin(o.h), k = Math.cos(o.h), ex = px - o.x, ez = pz - o.z; if (Math.abs(ex * k - ez * s) < p + .43 && Math.abs(ex * s + ez * k) < q + .43) topS = Math.max(topS, Math.abs(o.v || 0) > 3 ? 9 : TOPS[o.car] || 1.25); } return topS; };
-    const q = FW.hurdle(c.x, c.z, dx, dz, at, (px, pz) => { const f = WD.floor(w, px, pz, c.y + 1).y; return f < -.9 ? -9 : f - c.y; }); if (!q) return false;
+    const q = FW.hurdle(c.x, c.z, dx, dz, at, (px, pz) => { const f = WD.floor(w, px, pz, c.y + 1).y; return f < -.9 ? -9 : f - c.y; }); if (!q || ask) return !!q;
     FW.vault(F, c.x, c.y, c.z, dx, dz, q); GU.own('swish', .4, .9); GU.own('step', .35, .85); return true;
   }
   function puffs(c, k) { try { G.sys.puff('dust', c.x + (Math.random() - .5) * .4, c.y + .1, c.z + (Math.random() - .5) * .4, (Math.random() - .5) * .8, .35, (Math.random() - .5) * .8, .2 * k + .1, .9, .5); } catch (e) {} }

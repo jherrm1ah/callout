@@ -48,7 +48,8 @@
   }
   /** The ground is at `f`, the body at `y`: gives the new height, and s.hit how hard it came down (0: it did not). */
   function grounded(s, y, f, dt) {
-    s.hit = 0; if (s.air) { const n = y + s.vy * dt; if (s.vy <= 0 && n <= f) { s.hit = -s.vy; s.air = false; s.vy = 0; s.land = clamp(s.hit / 9, .25, 1); s.off = 0; if (s.hit > HARD) { s.heavy = clamp((s.hit - HARD) / 6 + .4, 0, 1); s.vx *= 1 - .5 * s.heavy; s.vz *= 1 - .5 * s.heavy; } return f; } return n < f && s.vy > 0 ? f : n; }
+    s.hit = 0; if (s.air) { const n = y + s.vy * dt; if (s.vy <= 0 && n <= f) { s.hit = -s.vy; s.air = false; s.vy = 0; s.land = clamp(s.hit / 9, .25, 1); s.off = 0; if (s.hit > HARD && s.slide >= 0) {   // whoever asked for a slide in the air takes the landing with it
+      s.heavy = clamp((s.hit - HARD) / 6 + .4, 0, 1); s.vx *= 1 - .5 * s.heavy; s.vz *= 1 - .5 * s.heavy; } return f; } return n < f && s.vy > 0 ? f : n; }
     if (y - f > .5) { s.air = true; s.vy = 0; s.off = 0; return y; } return f;
   }
   /**
@@ -67,6 +68,10 @@
     const o = s.over; o.t = Math.min(o.T, o.t + dt); const u = o.t / o.T, e = u + .35 * Math.sin(2 * PI * u) / (2 * PI), y = o.y + (o.to > 0 ? o.to * u : 0) + o.h * Math.pow(Math.sin(PI * u), .7), p = [o.x + o.dx * o.d * e, y, o.z + o.dz * o.d * e];
     s.vx = o.dx * o.v; s.vz = o.dz * o.v; s.vy = 0; if (u >= 1) { s.over = null; s.vy = -2; s.air = true; } return p;
   }
+  /** Out of something the body is in, by (dx, dz): a wall at once, off the top of a rock or a car at a run and not in one leap. Gives how much of it to do now. */
+  const off = (d, v, dt) => d < 1e-6 ? 1 : Math.min(1, Math.max(v * dt * 1.3 + .06, 7 * dt) / d);
+  /** Somebody else, whose speed is only read off their places: (vx, vz) is what it is now. The body leans by that. */
+  function shown(s, vx, vz, dt) { if (dt > 0) { const S = Math.sin(s.yaw), C = Math.cos(s.yaw), e = 1 - Math.exp(-dt * 5), ax = clamp((vx - s.ox || 0) / dt, -30, 30), az = clamp((vz - s.oz || 0) / dt, -30, 30), q = s.air || s.slide > 0 ? 0 : 1; s.ax = s.ex = (s.ex || 0) + ((ax * S + az * C) * q - (s.ex || 0)) * e; s.ay = s.ey = (s.ey || 0) + ((ax * C - az * S) * q - (s.ey || 0)) * e; } s.ox = vx; s.oz = vz; }
   /** The gun pushes the look up; most of it comes back by itself. */
   function kick(s, n) { s.pitch = clamp(s.pitch + n, DOWN, UP); s.yaw = ang(s.yaw + n * (Math.random() - .5) * .7); s.rec += n * .7; }
   /** How far one whole stride (both feet) carries at v, the part of it a foot is on the ground, and how far that foot then goes from ahead to behind. */
@@ -76,5 +81,5 @@
     p -= Math.floor(p); const A = reach(v), d = duty(v), q = clamp((v - 2) / 4, 0, 1); if (p < d) { const u = p / d; return [A * (1 - 2 * u), .11 * u * u * u * u, u < .2 ? -.28 * (1 - u / .2) : u > .55 ? .75 * (u - .55) / .45 : 0]; }
     const u = (p - d) / (1 - d), e = u * u * (3 - 2 * u); return [-A + 2 * A * e, .11 * (1 - u) + (.12 + .24 * q) * Math.pow(Math.sin(PI * Math.pow(u, .8)), 1.2), .75 + .35 * q * Math.sin(PI * u) - (1.03 + .1 * q) * e];
   }
-  return { JOG, SPRINT, BACK, SIDE, JUMP, FALL, LOW, SLIDE, HIGH, hurdle, vault, vaulting, start, look, step, grounded, kick, foot, wave, duty, reach, ang };
+  return { JOG, SPRINT, BACK, SIDE, JUMP, FALL, LOW, SLIDE, HIGH, hurdle, vault, vaulting, off, shown, start, look, step, grounded, kick, foot, wave, duty, reach, ang };
 });

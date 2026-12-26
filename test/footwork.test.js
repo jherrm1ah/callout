@@ -48,3 +48,7 @@ test('over a car, but not over a wall, a wide thing or into the sea', () => {
   assert.ok(H(box(1.25, .8, 3.8))); for (const q of [H(box(3, .8, 1)), H(box(1, .8, 9)), H(box(.2, .5, 1)), H(box(1, 3, 4)), H(box(1, .8, 2), () => -9)]) assert.equal(q, null);
   const s = F.start(0), q = H(box(1.25, .8, 3)); go(s, { y: 1 }, 1); F.vault(s, 0, 2, 0, 0, 1, q); let p, n = 0, hi = 0, z = 0; while (s.over && n++ < 200) { p = F.vaulting(s, 1 / 60); assert.ok(p[2] >= z); z = p[2]; hi = Math.max(hi, p[1]); } assert.ok(n < 60 && hi > 2.9 && p[2] > 3 && Math.abs(p[1] - 2) < .01 && s.vz > 3);
 });
+test('a slide asked for in the air takes a hard landing; out of a wall at once, off a rock not in one leap', () => {
+  const f = F.start(0); go(f, { y: 1, run: 1 }, 1.5); f.air = true; f.vy = -9; f.off = 1; F.step(f, { x: 0, y: 1, low: true }, 1 / 60); F.grounded(f, .05, 0, 1 / 60); assert.equal(f.heavy, 0); F.step(f, { x: 0, y: 1 }, 1 / 60); assert.ok(f.slide > 0 && f.vz > 9);
+  assert.equal(F.off(7.6 / 60, 7.6, 1 / 60), 1); assert.ok(2 * F.off(2, 5, 1 / 60) < .2); assert.equal(F.off(0, 0, 0), 1);
+});
