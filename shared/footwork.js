@@ -5,33 +5,67 @@
   const PI = Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ang = (a) => { a = (a + PI) % (2 * PI); return a < 0 ? a + PI : a - PI; };
   // Metres a second: at a jog, sprinting, backwards, sideways, and the share that is left with the eye at the sight.
   const JOG = 5.4, SPRINT = 7.6, BACK = 4, SIDE = 4.9, SIGHT = .5, JUMP = 4.7, FALL = 13, UP = 1.15, DOWN = -1.05;
+  // Crouched, and a slide: how fast it starts, what the ground takes off it a second, how long before the next one is worth it. EARLY, LATE: a jump pressed
+  // a moment before the ground, or a moment after the edge, still counts. HARD: a landing that knocks the wind out.
+  const LOW = 2.6, SLIDE = 9.4, DRAG = 7, REST = 1.7, EARLY = .14, LATE = .12, HARD = 7.5;
   /** Somebody who stands and looks along `yaw`. */
-  const start = (yaw) => ({ yaw, pitch: 0, by: yaw, vx: 0, vz: 0, vy: 0, air: false, run: 0, ph: 0, land: 0, back: false, hip: 0, dir: 0, turn: 0, rec: 0, held: false, foot: 0 });
+  const start = (yaw) => ({ yaw, pitch: 0, by: yaw, vx: 0, vz: 0, vy: 0, air: false, run: 0, ph: 0, land: 0, back: false, hip: 0, dir: 0, turn: 0, rec: 0, held: false, foot: 0, low: false, lowHeld: false, duck: 0, slide: 0, sl: 0, rest: 0, buf: 0, off: 9, heavy: 0, ax: 0, ay: 0, over: null });
   /** Turns the look by dx to the right and dy down (radians). */
   function look(s, dx, dy) { s.yaw = ang(s.yaw - dx); s.pitch = clamp(s.pitch - dy, DOWN, UP); }
   const top = (x, y) => { const m = Math.hypot(x, y) || 1, f = y / m, a = x / m; return Math.hypot(a * SIDE, f * (f < 0 ? BACK : JOG)); };
   /**
-   * One step on. i: {x: right, y: ahead, both -1 to 1, run, jump (held), aim, fire}; slope: how steeply it goes up that way. Works out the speed
+   * One step on. i: {x: right, y: ahead, both -1 to 1, run, jump (held), low (held), aim, fire}; slope: how steeply it goes up that way. Works out the speed
    * (vx, vz, vy) and the body; whoever calls moves it and says where the ground is (`grounded`).
    */
   function step(s, i, dt, slope = 0) {
     let m = Math.hypot(i.x, i.y); const x = m > 1 ? i.x / m : i.x, y = m > 1 ? i.y / m : i.y; m = Math.min(1, m);
-    const busy = !!(i.aim || i.fire), sprint = !!i.run && !busy && m > .6 && y > m * .6, want = m < .05 ? 0 : (sprint ? SPRINT : top(x, y) * m) * (i.aim ? SIGHT : 1) * clamp(1.25 - Math.max(0, slope) * .75, .3, 1);
-    s.run += ((sprint ? 1 : 0) - s.run) * Math.min(1, dt * 7); const f = m ? y / m : 0, r = m ? x / m : 0, S = Math.sin(s.yaw), C = Math.cos(s.yaw), wx = (S * f - C * r) * want, wz = (C * f + S * r) * want, k = 1 - Math.exp(-dt * (s.air ? 1.8 : m ? 11 : 15));
-    s.vx += (wx - s.vx) * k; s.vz += (wz - s.vz) * k; if (!m && !s.air && Math.hypot(s.vx, s.vz) < .12) s.vx = s.vz = 0;
-    const press = !!i.jump && !s.held; s.held = !!i.jump; s.hop = false; if (press && !s.air) { s.vy = JUMP; s.air = true; s.hop = true; } if (s.air) s.vy -= FALL * dt; s.land *= Math.exp(-dt * 7);
+    const busy = !!(i.aim || i.fire), v0 = Math.hypot(s.vx, s.vz), px = s.vx, pz = s.vz, press = !!i.jump && !s.held, duck = !!i.low && !s.lowHeld; s.held = !!i.jump; s.lowHeld = !!i.low; s.hop = s.slid = false;
+    s.rest = Math.max(0, s.rest - dt); s.buf = Math.max(0, s.buf - dt); s.heavy *= Math.exp(-dt * 3.2); s.off = s.air ? s.off + dt : 0;
+    // Down: out of a sprint it is a slide, otherwise a crouch. The same button, a sprint or a jump gets the driver up again.
+    if (duck) { if (s.slide) s.slide = 0; else if (!s.low && v0 > 6 && !s.rest && !s.over) s.slide = s.air ? -1 : 1; s.low = s.slide ? true : !s.low; }
+    if (s.slide < 0 && !s.air) s.slide = 1; if (s.slide > 0 && !s.sl && v0 > .5) { const n = Math.max(SLIDE, v0) / v0; s.vx *= n; s.vz *= n; s.sl = 1e-3; s.slid = true; s.rest = REST; }
+    if (s.low && !s.slide && i.run && !busy && m > .6 && y > m * .6 && !duck) s.low = false;
+    const sprint = !!i.run && !busy && !s.low && m > .6 && y > m * .6, want = m < .05 ? 0 : (sprint ? SPRINT : s.low ? Math.min(LOW, top(x, y)) * m : top(x, y) * m) * (i.aim ? s.low ? .75 : SIGHT : 1) * clamp(1.25 - Math.max(0, slope) * .75, .3, 1) * (1 - .6 * s.heavy);
+    s.run += ((sprint ? 1 : 0) - s.run) * Math.min(1, dt * 7); const f = m ? y / m : 0, r = m ? x / m : 0, S = Math.sin(s.yaw), C = Math.cos(s.yaw), wx = (S * f - C * r) * want, wz = (C * f + S * r) * want, // A body has weight: the first steps are quick, the last bit up to a sprint takes longer, and out of a sprint it takes a step more to stop or turn round.
+      k = 1 - Math.exp(-dt * (s.air ? 1.8 : m ? sprint && v0 > JOG - .6 ? 4.5 : 11 - 3.5 * s.run : 15 - 6 * s.run));
+    if (s.slide > 0) {
+      // Sliding: the legs do nothing, the ground slows it, a hill helps or stops it, and it can only be bent a little.
+      const v1 = Math.hypot(s.vx, s.vz), a = Math.atan2(s.vx, s.vz) + (m ? clamp(ang(Math.atan2(wx, wz) - Math.atan2(s.vx, s.vz)), -1, 1) * dt * .9 : 0), n = s.air ? v1 : clamp(v1 - (DRAG + 9 * slope) * dt, 0, 13); s.sl += dt; s.vx = Math.sin(a) * n; s.vz = Math.cos(a) * n;
+      if (n < LOW + .5 || s.sl > 2.2) s.slide = 0;
+    } else { s.vx += (wx - s.vx) * k; s.vz += (wz - s.vz) * k; } if (!(s.slide > 0)) s.sl = 0; if (!m && !s.air && Math.hypot(s.vx, s.vz) < .12) s.vx = s.vz = 0;
+    if (press && s.air && s.off > LATE) s.buf = EARLY;
+    if ((press || s.buf > 0 && !s.air) && (!s.air || s.off <= LATE && s.vy <= 0)) { s.buf = 0; if (s.low && !s.slide) s.low = false; else { s.vy = JUMP; s.air = s.hop = true; s.off = 9; s.slide = 0; s.low = false; } } if (s.air) s.vy -= FALL * dt; s.land *= Math.exp(-dt * 7);
+    s.duck += ((s.low ? 1 : 0) - s.duck) * (1 - Math.exp(-dt * 12)); s.lie = (s.lie || 0) + ((s.slide > 0 ? 1 : 0) - (s.lie || 0)) * (1 - Math.exp(-dt * 14));
+    // What the speed does shows in the body: ahead of the feet when it picks up, behind them when it stops, into the bend when it turns.
+    if (dt > 0) { const e = 1 - Math.exp(-dt * 9), ax = clamp((s.vx - px) / dt, -30, 30), az = clamp((s.vz - pz) / dt, -30, 30), q = s.air || s.slide > 0 ? 0 : 1; s.ax += ((ax * S + az * C) * q - s.ax) * e; s.ay += ((ax * C - az * S) * q - s.ay) * e; }
     // The body: it faces what the driver looks at. Standing still it comes round a little later, with small steps.
     const v = Math.hypot(s.vx, s.vz), was = s.by, d = ang(s.yaw - s.by); s.by = ang(s.by + d * (1 - Math.exp(-dt * (busy ? 24 : v > .5 ? 16 : 6)))); s.turn += (ang(s.by - was) / Math.max(dt, 1e-4) - s.turn) * Math.min(1, dt * 12);
     // The hips turn the way it goes; going backwards they turn the other way round and the legs step back.
     if (v > .4) { const a = ang(Math.atan2(s.vx, s.vz) - s.by); s.dir = a; if (Math.abs(a) > 1.95) s.back = true; else if (Math.abs(a) < 1.7) s.back = false; const t = s.back ? ang(a - PI) : a; s.hip += (clamp(t, -1.15, 1.15) - s.hip) * Math.min(1, dt * 11); } else { s.back = false; s.hip += -s.hip * Math.min(1, dt * 9); }
-    const p = s.ph; s.foot = 0; if (!s.air) { s.ph += v > .3 ? v * dt / wave(v) : Math.abs(s.turn) > .5 ? dt * clamp(Math.abs(s.turn) * .45, .7, 1.7) : 0; if (Math.floor(p * 2) !== Math.floor(s.ph * 2)) s.foot = v > .8 ? 1 : 0; } if (s.ph > 1e4) s.ph -= 1e4;
+    const p = s.ph; s.foot = 0; if (!s.air && !(s.slide > 0)) { s.ph += v > .3 ? v * dt / wave(v) : Math.abs(s.turn) > .5 ? dt * clamp(Math.abs(s.turn) * .45, .7, 1.7) : 0; if (Math.floor(p * 2) !== Math.floor(s.ph * 2)) s.foot = v > .8 ? 1 : 0; } if (s.ph > 1e4) s.ph -= 1e4;
     if (s.rec) { const q = s.rec * (1 - Math.exp(-dt * 7)); s.rec -= q; s.pitch = clamp(s.pitch - q, DOWN, UP); if (Math.abs(s.rec) < 1e-4) s.rec = 0; }
     return s;
   }
   /** The ground is at `f`, the body at `y`: gives the new height, and s.hit how hard it came down (0: it did not). */
   function grounded(s, y, f, dt) {
-    s.hit = 0; if (s.air) { const n = y + s.vy * dt; if (s.vy <= 0 && n <= f) { s.hit = -s.vy; s.air = false; s.vy = 0; s.land = clamp(s.hit / 9, .25, 1); return f; } return n < f && s.vy > 0 ? f : n; }
-    if (y - f > .5) { s.air = true; s.vy = 0; return y; } return f;
+    s.hit = 0; if (s.air) { const n = y + s.vy * dt; if (s.vy <= 0 && n <= f) { s.hit = -s.vy; s.air = false; s.vy = 0; s.land = clamp(s.hit / 9, .25, 1); s.off = 0; if (s.hit > HARD) { s.heavy = clamp((s.hit - HARD) / 6 + .4, 0, 1); s.vx *= 1 - .5 * s.heavy; s.vz *= 1 - .5 * s.heavy; } return f; } return n < f && s.vy > 0 ? f : n; }
+    if (y - f > .5) { s.air = true; s.vy = 0; s.off = 0; return y; } return f;
+  }
+  /**
+   * What stands in the way of somebody who jumps along (dx, dz), and is it low and thin enough to go over? at(x, z): how high the thing is that stands
+   * there (0: nothing), measured from the feet; ground(x, z): the ground there, from the feet too. Gives {d: how far over, h: how high, y: the ground there} or null.
+   */
+  const REACH = 1.25, HIGH = 1.95, WIDE = 3.4;
+  function hurdle(x, z, dx, dz, at, ground) {
+    let from = 0, h = 0; for (let d = .15; d <= REACH && !from; d += .1) if ((h = at(x + dx * d, z + dz * d)) > .45) from = d; if (!from) return null;
+    for (let d = from; d <= from + WIDE; d += .15) { const t = at(x + dx * d, z + dz * d); if (t > HIGH) return null; if (t > 0) { h = Math.max(h, t); continue; } const y = ground(x + dx * (d + .1), z + dz * (d + .1)); return at(x + dx * (d + .15), z + dz * (d + .15)) > 0 || y > 1 || y < -3 ? null : { d: d + .1, h, y }; } return null;
+  }
+  /** Over it, from (x, y, z). */
+  function vault(s, x, y, z, dx, dz, q) { s.over = { x, y, z, dx, dz, d: q.d, h: Math.max(q.h - .25, .35), to: Math.min(q.y, .9), t: 0, T: clamp(.34 + q.d * .075 + q.h * .06, .42, .8), v: clamp(Math.hypot(s.vx, s.vz), 3, JOG) }; s.slide = 0; s.low = false; s.air = true; s.vy = 0; s.off = 9; s.buf = 0; }
+  /** One step on over it: where the body is now. */
+  function vaulting(s, dt) {
+    const o = s.over; o.t = Math.min(o.T, o.t + dt); const u = o.t / o.T, e = u + .35 * Math.sin(2 * PI * u) / (2 * PI), y = o.y + (o.to > 0 ? o.to * u : 0) + o.h * Math.pow(Math.sin(PI * u), .7), p = [o.x + o.dx * o.d * e, y, o.z + o.dz * o.d * e];
+    s.vx = o.dx * o.v; s.vz = o.dz * o.v; s.vy = 0; if (u >= 1) { s.over = null; s.vy = -2; s.air = true; } return p;
   }
   /** The gun pushes the look up; most of it comes back by itself. */
   function kick(s, n) { s.pitch = clamp(s.pitch + n, DOWN, UP); s.yaw = ang(s.yaw + n * (Math.random() - .5) * .7); s.rec += n * .7; }
@@ -42,5 +76,5 @@
     p -= Math.floor(p); const A = reach(v), d = duty(v), q = clamp((v - 2) / 4, 0, 1); if (p < d) { const u = p / d; return [A * (1 - 2 * u), .11 * u * u * u * u, u < .2 ? -.28 * (1 - u / .2) : u > .55 ? .75 * (u - .55) / .45 : 0]; }
     const u = (p - d) / (1 - d), e = u * u * (3 - 2 * u); return [-A + 2 * A * e, .11 * (1 - u) + (.12 + .24 * q) * Math.pow(Math.sin(PI * Math.pow(u, .8)), 1.2), .75 + .35 * q * Math.sin(PI * u) - (1.03 + .1 * q) * e];
   }
-  return { JOG, SPRINT, BACK, SIDE, JUMP, FALL, start, look, step, grounded, kick, foot, wave, duty, reach, ang };
+  return { JOG, SPRINT, BACK, SIDE, JUMP, FALL, LOW, SLIDE, HIGH, hurdle, vault, vaulting, start, look, step, grounded, kick, foot, wave, duty, reach, ang };
 });

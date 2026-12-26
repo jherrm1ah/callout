@@ -28,6 +28,8 @@
     nitro: '<g transform="rotate(-32 24 24) translate(2.600 1.300) scale(.9)"><path d="M20 0H28V3.500H26V6H22V3.500H20ZM24 7C30 7 33 10.500 33 15V17H15V15C15 10.500 18 7 24 7ZM15 19.500H33V29H15ZM15 31.500H33V33H15Z"/><path d="M16 35.500H32C34 41 29 43 28.500 49 26.500 47.500 25.800 46 25.500 44 24.500 47 23.500 49.500 21 52 21 46 14 42 16 35.500Z"/></g>',
     // somebody in the air, knees up, over an arrow
     jump: '<circle cx="27" cy="7" r="4.800"/>' + line(5.200, '<path d="M25 15 21 26 30 30 27 39M21 26 13 30 11 38M25 16 34 21 39 15M25 16 15 19 12 25"/>') + line(3.400, '<path d="M15 45H33"/>'),
+    // somebody down on one knee
+    crouch: '<circle cx="27" cy="11" r="4.800"/>' + line(5.200, '<path d="M24 19 18 32 30 31 31 42M18 32 21 42 9 42M25 21 33 26 40 23"/>'),
     swarm: `<g transform="translate(24 16)">${dart}</g><g transform="translate(11 32) scale(.86)">${dart}</g><g transform="translate(37 32) scale(.86)">${dart}</g>`,
   };
   window.ICONS = (n, size = 30) => `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true" style="display:block;margin:0 auto">${S[n] || ''}</svg>`; window.ICONS.names = Object.keys(S);

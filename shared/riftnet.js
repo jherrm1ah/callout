@@ -31,7 +31,7 @@
     // ---- what the leader says
     function pack(full) {
       const P = S.cars.filter((c) => c.human && c.state !== 'out'), d = (x, z) => P.reduce((a, c) => Math.min(a, hyp(c.x - x, c.z - z)), 1e9), c1 = []; turn++;
-      for (const c of S.cars) { if (c.state !== 'live' && c.state !== 'down' || !full && turn % 3 && !c.human && d(c.x, c.z) > FAR) continue; c1.push(c.i, c.x, c.y, c.z, c.h, c.v, Math.ceil(c.hp), Math.round(c.armour), (c.air ? 1 : 0) + (c.onRoad ? 2 : 0) + (c.on > 0 ? 4 : 0) + (c.emp > 0 ? 8 : 0)); }
+      for (const c of S.cars) { if (c.state !== 'live' && c.state !== 'down' || !full && turn % 3 && !c.human && d(c.x, c.z) > FAR) continue; c1.push(c.i, c.x, c.y, c.z, c.h, c.v, Math.ceil(c.hp), Math.round(c.armour), (c.air ? 1 : 0) + ((c.foot > 0 ? c.low : c.onRoad) ? 2 : 0) + (c.on > 0 ? 4 : 0) + (c.emp > 0 ? 8 : 0)); }
       const e = []; let n = 0; for (const q of out) { if (SMALL[q.t]) { const c = S.by.get(q.id == null ? q.a : q.id), o = S.by.get(q.to != null ? q.to : q.by != null ? q.by : q.b); if (!(c.human || o && o.human) && (n > 30 || Math.min(d(c.x, c.z), o ? d(o.x, o.z) : 1e9) > NEAR) || n > 80) continue; n++; } const p = Object.assign({}, q); for (const k in p) if (typeof p[k] === 'number') p[k] = r2(p[k]); e.push(p); } out = [];
       const T = S.truck, m = { t: r2(S.t), k: T.gone ? -1 : r1(T.s), o: T.open ? 1 : 0, c: squeeze(c1) }; if (e.length) m.e = e; const q = S.recalls.filter((b) => b.t > 0).map((b) => [b.i, r1(b.t), b.team, b.held ? 1 : 0]); if (q.length) m.r = q; if (full) m.f = whole(); return m;
     }
@@ -50,7 +50,7 @@
       for (const e of m.e || []) news(e);
       for (let j = 0; j + 8 < m.c.length; j += 9) {
         const c = S.cars[m.c[j]]; if (!c || c.state === 'out') continue; const [, x, y, z, h, v, hp, ar, f] = m.c.slice(j, j + 9); c.hp = hp; c.armour = ar; if (!(f & 4)) c.on = 0; else if (!(c.on > 0)) c.on = .5; if (!(f & 8)) c.emp = 0; else if (!(c.emp > 0)) c.emp = .5;
-        if (c === own) { if ((!own.moved || N.stale) && own.state !== 'truck') { Object.assign(own, { x, y, z, h, v, air: false }); own.moved = S.t; N.stale = false; astray = null; } else if (own.state === 'live' && hyp(own.x - x, own.z - z) > 150) { if (astray == null) astray = S.t; else if (S.t - astray > 2.5) { astray = null; Object.assign(own, { x, y, z, h, v, air: false, vy: 0 }); own.moved = S.t; inbox.push({ t: 'placed', id: me }); } } else astray = null; continue; } c.air = !!(f & 1); c.onRoad = !!(f & 2); if (c.state === 'truck') continue; c.aim = [x, y, z, h, v]; c.moved = S.t;
+        if (c === own) { if ((!own.moved || N.stale) && own.state !== 'truck') { Object.assign(own, { x, y, z, h, v, air: false }); own.moved = S.t; N.stale = false; astray = null; } else if (own.state === 'live' && hyp(own.x - x, own.z - z) > 150) { if (astray == null) astray = S.t; else if (S.t - astray > 2.5) { astray = null; Object.assign(own, { x, y, z, h, v, air: false, vy: 0 }); own.moved = S.t; inbox.push({ t: 'placed', id: me }); } } else astray = null; continue; } c.air = !!(f & 1); c.onRoad = !!(f & 2); c.low = c.foot > 0 && c.onRoad; if (c.state === 'truck') continue; c.aim = [x, y, z, h, v]; c.moved = S.t;
       }
       if (m.f) { m0 = m; all(m.f); }
     }
@@ -102,7 +102,7 @@
 
     // ---- what the leader is asked to do. Nobody can act for anybody else, and the match checks every one of these itself.
     const DO = { deploy: (id) => real.deploy(id), power: (id) => real.power(id), kit: (id) => real.kit(id), rescue: (id) => real.rescue(id), leave: (id) => real.leave(id), exit: (id, x, y, z, h) => { const c = S.by.get(id); if (![x, y, z, h].every(good) || hyp(c.x - x, c.z - z) > 14) return false; Object.assign(c, { x, y, z, h, v: 0, air: false }); return real.exit(id); }, enter: (id, want) => { const c = S.by.get(id), A = c.aim; if (A) [c.x, c.y, c.z] = A; return real.enter(id, Number.isInteger(want) ? want : -1); }, gate: (id, i) => real.gate(id, i), knock: (id, i, a) => Number.isInteger(i) && real.knock(id, i, a), swap: (id) => real.swap(id), upgrade: (id, w) => real.upgrade(id, w), bring: (id, n) => good(n) && real.bring(id, n), order: (id, k, x, z, to) => real.order(id, k, x, z, to), spend: (id, n) => good(n) && n > 0 && real.spend(id, n), hit: (id, to, n, how) => good(n) && real.hit(id, to, n, how === 'gun' ? how : undefined), hurt: (id, n, how) => good(n) && n > 0 && real.hurt(id, Math.min(n, 200), null, how === 'water' ? how : 'crash') };
-    function asked(id, d) { const c = S.by.get(id); if (!c || !c.human || !c.far || !d || typeof d !== 'object') return; if (Array.isArray(d.m)) real.move(id, ...d.m.slice(0, 6)); if (Array.isArray(d.a)) for (const a of d.a.slice(0, 60)) if (Array.isArray(a) && Object.prototype.hasOwnProperty.call(DO, a[0])) DO[a[0]](id, ...a.slice(1, 5)); }
+    function asked(id, d) { const c = S.by.get(id); if (!c || !c.human || !c.far || !d || typeof d !== 'object') return; if (Array.isArray(d.m)) real.move(id, ...d.m.slice(0, 7)); if (Array.isArray(d.a)) for (const a of d.a.slice(0, 60)) if (Array.isArray(a) && Object.prototype.hasOwnProperty.call(DO, a[0])) DO[a[0]](id, ...a.slice(1, 5)); }
     /** Something came over the line from car number id. lead: did it come from the leader? */
     function hear(id, d, lead) { if (!d) return; if (N.host) { if (!d.p) asked(id, d); } else if (d.p && lead) put(d.p); }
 
@@ -138,7 +138,7 @@
     /** Sends what there is to send. */
     function flush() {
       sendT = 0; if (N.off) return; if (N.host) { if (!others()) { out = []; return; } const full = wholeT >= WHOLE; if (full) wholeT = 0; send({ p: pack(full) }); return; }
-      if (used) { ask('spend', r1(used)); used = 0; } const d = {}; if (!N.stale) if (own.state === 'live' || own.state === 'down') d.m = [r2(own.x), r2(own.y), r2(own.z), r2(own.h), r2(own.v), own.air ? 1 : 0]; if (acts.length) d.a = acts.splice(0, 60); if (d.m || d.a) send(d);
+      if (used) { ask('spend', r1(used)); used = 0; } const d = {}; if (!N.stale) if (own.state === 'live' || own.state === 'down') d.m = [r2(own.x), r2(own.y), r2(own.z), r2(own.h), r2(own.v), own.air ? 1 : 0, own.low ? 1 : 0]; if (acts.length) d.a = acts.splice(0, 60); if (d.m || d.a) send(d);
     }
 
     // ---- the lead goes from one phone to another

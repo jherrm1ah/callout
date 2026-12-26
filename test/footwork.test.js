@@ -25,3 +25,26 @@ test('a foot on the ground stays where it is', () => {
   for (const v of [1.5, 3, F.JOG, F.SPRINT]) { const w = F.wave(v), d = F.duty(v), a = F.foot(v, d * .1), b = F.foot(v, d * .8); assert.ok(Math.abs((a[0] - b[0]) - w * d * .7) < 1e-9, 'it goes back as fast as the body goes ahead'); assert.ok(F.reach(v) < .56); let was = F.foot(v, 0); for (let p = 0; p <= 1.001; p += .01) { const q = F.foot(v, p); assert.ok(q[1] >= 0 && Math.hypot(q[0] - was[0], q[1] - was[1]) < .06 && Math.abs(q[2] - was[2]) < .2, `${v} ${p}`); was = q; } }
 });
 test('the hips follow the way it goes and never fold over', () => { for (let a = 0; a < 6.3; a += .2) { const s = F.start(.4); go(s, { x: Math.sin(a), y: Math.cos(a) }, 1); assert.ok(Math.abs(s.hip) <= 1.16); if (Math.cos(a) < -.5) assert.ok(s.back); if (Math.cos(a) > .1) assert.ok(!s.back); } });
+test('crouch is a slow walk; the button, a sprint or a jump gets up again', () => {
+  const s = F.start(0), tap = (i = {}) => { F.step(s, { x: 0, y: 0, ...i, low: true }, 1 / 60); F.step(s, { x: 0, y: 0, ...i }, 1 / 60); }; tap(); assert.ok(s.low); go(s, { y: 1 }, 1); assert.ok(Math.abs(Math.hypot(s.vx, s.vz) - F.LOW) < .05 && s.duck > .95); tap(); assert.ok(!s.low);
+  tap(); go(s, { y: 1, run: 1 }, .1); assert.ok(!s.low); go(s, {}, 1); tap(); F.step(s, { x: 0, y: 0, jump: true }, 1 / 60); assert.ok(!s.low && !s.air, 'a jump only stands up');
+});
+test('crouch in a sprint is a slide: fast, short, the same at any frame rate, not again at once, and a jump comes out of it', () => {
+  const slide = (n, slope = 0) => { const s = F.start(0); go(s, { y: 1, run: 1 }, 1.5, 1 / n); let d = 0, t = 0; F.step(s, { x: 0, y: 1, low: true }, 1 / n, slope); assert.ok(s.slid && s.low); while (s.slide > 0) { F.step(s, { x: 0, y: 1 }, 1 / n, slope); d += s.vz / n; t += 1 / n; } return [d, t, s]; };
+  const a = [30, 60, 120].map((n) => slide(n)); for (const [d, t] of a) assert.ok(d > 4 && d < 7 && t < 1.2, `${d} ${t}`); assert.ok(Math.abs(a[0][0] - a[2][0]) < .35); assert.ok(slide(60, .4)[0] < a[1][0] && slide(60, -.4)[0] > a[1][0], 'up a hill it is short, down a hill long');
+  const s = a[1][2]; assert.ok(s.low, 'it ends in a crouch'); go(s, { y: 1, run: 1 }, .3); F.step(s, { x: 0, y: 1, low: true }, 1 / 60); assert.ok(!(s.slide > 0));
+  const j = F.start(0); go(j, { y: 1, run: 1 }, 1.5); F.step(j, { x: 0, y: 1, low: true }, 1 / 60); F.step(j, { x: 0, y: 1, jump: true }, 1 / 60); assert.ok(j.hop && !j.low && j.vz > F.SPRINT);
+});
+test('a sprint has weight: longer to reach, longer to stop, and a hard landing slows', () => {
+  const s = F.start(0); go(s, { y: 1, run: 1 }, .35); assert.ok(s.vz < 6.8); go(s, { y: 1, run: 1 }, 1.2); assert.ok(s.vz > 7.4); const b = go(s, {}, .8)[1]; assert.ok(b > .55 && b < 1.2, String(b));
+  const f = F.start(0); go(f, { y: 1, run: 1 }, 1.5); f.air = true; f.vy = -11; F.grounded(f, .05, 0, 1 / 60); assert.ok(f.heavy > .7 && f.vz < 5); go(f, { y: 1, run: 1 }, 2); assert.ok(f.vz > 7.2, 'and it passes');
+});
+test('a jump a moment early or just past the edge still counts, a late one does not', () => {
+  const e = F.start(0); e.air = true; e.off = 1; e.vy = -3; F.step(e, { x: 0, y: 0, jump: true }, 1 / 60); assert.ok(!e.hop); F.grounded(e, .01, 0, 1 / 60); F.step(e, { x: 0, y: 0, jump: true }, 1 / 60); assert.ok(e.hop);
+  const c = F.start(0); F.grounded(c, 5, 0, 1 / 60); go(c, {}, .08); F.step(c, { x: 0, y: 0, jump: true }, 1 / 60); assert.ok(c.hop); const l = F.start(0); F.grounded(l, 5, 0, 1 / 60); go(l, {}, .3); F.step(l, { x: 0, y: 0, jump: true }, 1 / 60); assert.ok(!l.hop);
+});
+test('over a car, but not over a wall, a wide thing or into the sea', () => {
+  const box = (h, a, b) => (x, z) => z > a && z < b ? h : 0, flat = () => 0, H = (at, g = flat) => F.hurdle(0, 0, 0, 1, at, g);
+  assert.ok(H(box(1.25, .8, 3.8))); for (const q of [H(box(3, .8, 1)), H(box(1, .8, 9)), H(box(.2, .5, 1)), H(box(1, 3, 4)), H(box(1, .8, 2), () => -9)]) assert.equal(q, null);
+  const s = F.start(0), q = H(box(1.25, .8, 3)); go(s, { y: 1 }, 1); F.vault(s, 0, 2, 0, 0, 1, q); let p, n = 0, hi = 0, z = 0; while (s.over && n++ < 200) { p = F.vaulting(s, 1 / 60); assert.ok(p[2] >= z); z = p[2]; hi = Math.max(hi, p[1]); } assert.ok(n < 60 && hi > 2.9 && p[2] > 3 && Math.abs(p[1] - 2) < .01 && s.vz > 3);
+});
