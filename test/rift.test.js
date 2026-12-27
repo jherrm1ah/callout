@@ -130,3 +130,7 @@ test('lifts: drive on, go up, drive onto the roof; it comes back down, and one m
 test('nobody sees the island half built, and there is only one of it', () => {
   const f = require.resolve('../shared/riftworld'), was = require.cache[f]; delete require.cache[f]; const N = require(f); require.cache[f] = was; const a = N.make(), b = N.make(); let q; while (!(q = a.next()).done) { assert.strictEqual(N.ready, false); assert.strictEqual(N.world, null); } assert.strictEqual(N.world, q.value); assert.ok(q.value.crates.length > 100 && q.value.gates.length === 6 && q.value.lifts.length === 7); let r; while (!(r = b.next()).done); assert.strictEqual(r.value, q.value);
 });
+test('a player whose phone was put aside for a moment is worn down to a third at most, and is fair game again after', () => {
+  const m = R.create({ seed: 3, cars: field(6, 1, 0), world }), c = m.cars[0]; Object.assign(c, { state: 'live', armour: 0, away: true }); for (const how of ['gun', 'zone', 'gun']) m.hurt(0, 999, how === 'gun' ? 3 : null, how);
+  assert.strictEqual(c.state, 'live'); assert.ok(Math.abs(c.hp - c.max * .3) < 1e-6, `${c.hp} of ${c.max}`); c.hp = 5; m.hurt(0, 50, 3, 'gun'); assert.strictEqual(c.hp, 5, 'and one who was lower than that gains nothing'); c.away = false; m.hurt(0, 50, 3, 'gun'); assert.strictEqual(c.state, 'out');
+});

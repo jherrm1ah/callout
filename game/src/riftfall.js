@@ -806,16 +806,17 @@
     return ['MATCH IS LIVE', s === 'down' ? 'You’re down, but your squad can still save you.' : 'You can still get hit while you’re in here.', on ? REP.free ? 'Leave early (free once a day)' : 'Leave (you lose Track Rep)' : 'Leave the match'];
   }
   // With the app out of sight the browser draws nothing, so the match has to be brought up to date on the way back.
-  let gone = 0; const AWAY = 900;
+  // No more than AWAY seconds of it, and no longer than WAIT ms on a slow phone: a call or a screenshot must not cost the match.
+  let gone = 0, back = 0; const AWAY = 20, WAIT = 1500;
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { gone = G && run && !G.hold ? performance.now() : 0; if (gone && LN && LN.others) { LN.pass(); G.net.away(); } if (gone && A) A.suspend(); return; }
-    if (gone && G && LN && LN.playing && LN.others && !G.net.host) { G.blend = 1; first = true; seenAt.clear(); G.fresh = true; } else if (gone && G) { G.late = Math.min(AWAY, (G.late || 0) + (performance.now() - gone) / 1000); H.cover('The match carried on without you'); } gone = 0; if (G && A) A.resume();
+    if (gone && G && LN && LN.playing && LN.others && !G.net.host) { G.blend = 1; first = true; seenAt.clear(); G.fresh = true; } else if (gone && G) { G.late = Math.min(AWAY, (G.late || 0) + (performance.now() - gone) / 1000); back = performance.now(); H.cover('Back to the match', true); } gone = 0; if (G && A) A.resume();
   });
   const TELL = { deploy: 1, shove: 1, down: 1, ko: 1, up: 1, end: 1 };
-  /** The missed time, a slice of it for every picture so that the phone stays responsive. */
+  /** The missed time, a slice of it for every picture so that the phone stays responsive. Its player may get hurt, but is not knocked out while they cannot look. */
   function catchUp() {
-    const M = G.sim, stop = performance.now() + 24; while (G.late > 0 && !M.over && performance.now() < stop) { const d = Math.min(.05, G.late); G.late -= d; mine(d); M.tick(d); for (const e of M.drain()) if (TELL[e.t] && (e.t === 'end' || e.id === G.id || M.by.get(e.id).team === G.me.team)) hear(e); if (!G) return; }
-    G.acc = 0; if (G.late > 0 && !M.over) return; G.late = 0; if (M.truck.gone) { G.ride = false; G.door = 0; } G.blend = 1; first = true; seenAt.clear(); assign(true); H.cover('');
+    const M = G.sim, stop = performance.now() + 24; while (G.late > 0 && !M.over && performance.now() < stop) { const d = Math.min(.05, G.late); G.late -= d; G.me.away = true; mine(d); M.tick(d); G.me.away = false; for (const e of M.drain()) if (TELL[e.t] && (e.t === 'end' || e.id === G.id || M.by.get(e.id).team === G.me.team)) hear(e); if (!G) return; }
+    if (performance.now() - back > WAIT) G.late = 0; G.acc = 0; if (G.late > 0 && !M.over) return; G.late = 0; if (M.truck.gone) { G.ride = false; G.door = 0; } G.blend = 1; first = true; seenAt.clear(); assign(true); H.cover('');
   }
 
   // ------------------------------------------------------------------ every picture
