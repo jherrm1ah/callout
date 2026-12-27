@@ -48,6 +48,8 @@
     { ...G, id: 'bulwark', name: 'Bulwark', what: 'Heavy pump shotgun', kind: 'pellet', price: 6800, line: 'A wall with a trigger. Pump it and take one step forward.', cd: .8, n: 8, hit: .9, use: 7.2, speed: .85, reach: 31, fan: .05, push: .4, casing: .5, unit: 'shells', snd: 'scatter', pitch: .92, pump: 1 },
     { ...G, id: 'solstice', name: 'Solstice', what: 'Gold marksman rifle', kind: 'bullet', price: 190, cur: 'gems', line: 'Gold over black, made for the longest day of the year.', cd: .2, hit: 1.35, use: 1.35, speed: 1.4, reach: 108, fan: .004, push: .1, snd: 'cannon', pitch: 1.75 },
   ];
+  /** The four cuts of a two-handed blade, one after the other: [how hard against `hit`, how long against `cd`]. */
+  const COMBO = [[1, .88], [1, .88], [1, .92], [1.4, 1.5]];
   const FREE = 'sentry', is = (id) => ITEMS.some((w) => w.id === id), of = (id) => ITEMS.find((w) => w.id === id) || ITEMS[0], cur = (id) => of(id).cur || 'coins';
   /** Harm in a second with the trigger held, everything hitting. */
   const pace = (w) => (w.n || 1) * w.hit / w.cd;
@@ -55,5 +57,5 @@
   const bars = (w) => ({ Power: Math.min(1, .15 + (w.n || 1) * w.hit / 9.5), Speed: Math.min(1, .12 + .06 / w.cd), Reach: Math.max(.05, w.reach / 140) });
   /** Whatever was saved, made safe: {got, on}, {two} for the second one a driver takes along (two and no more). */
   function clean(s) { s = s && typeof s === 'object' && !Array.isArray(s) ? s : {}; const got = [...new Set([FREE, ...(Array.isArray(s.got) ? s.got : []).filter((i) => typeof i === 'string' && is(i))])]; const on = got.includes(s.on) ? s.on : FREE, two = got.includes(s.two) && s.two !== on ? s.two : got.filter((i) => i !== on).pop(); return Object.assign({ got, on }, two ? { two } : null); }
-  return { ITEMS, FREE, is, of, cur, pace, bars, clean };
+  return { ITEMS, COMBO, FREE, is, of, cur, pace, bars, clean };
 });

@@ -6,7 +6,7 @@
   'use strict';
   const EVERY = .11, WHOLE = 1, NEAR = 280, FAR = 700, hyp = Math.hypot, ang = (a) => Math.atan2(Math.sin(a), Math.cos(a)), r1 = (n) => Math.round(n * 10) / 10, r2 = (n) => Math.round(n * 100) / 100;
   const GUNS = ['rattler', 'breaker', 'hammer', 'furnace', 'cutter', 'hornets', 'needle'], PARTS = ['engine', 'armour', 'tyres', 'gun'], STATES = ['truck', 'live', 'down', 'out'], WAY = ['gun', 'ram', 'shock', 'emp', 'swarm', 'zone', 'water', 'crash', 'left', 'bleed'], KINDS = Object.keys(SIM.CARS);
-  const SMALL = { shot: 1, hurt: 1, bump: 1, power: 1, emp: 1, swarm: 1, shove: 1, knock: 1, fixed: 1, loot: 1 };        // only matters to people close by
+  const SMALL = { swing: 1, shot: 1, hurt: 1, bump: 1, power: 1, emp: 1, swarm: 1, shove: 1, knock: 1, fixed: 1, loot: 1 };        // only matters to people close by
   const good = (n) => Number.isFinite(n);
 
   // Where the cars are, 13 bytes each, as text: number, x, y, z in tenths, heading and flags, speed in tenths, health, armour (never over 127: the bit above it is the 256 of a tank's health).
@@ -22,7 +22,7 @@
 
   /** sim: this phone's copy. me: the number of this player's car. host: does this phone lead? send(d): to the leader, or to everybody when leading. */
   function join(sim, { me, host, send }) {
-    const S = sim, own = S.by.get(me), base = S.w.crates.length, real = {}; for (const k of ['tick', 'drain', 'move', 'hit', 'hurt', 'deploy', 'power', 'kit', 'spend', 'rescue', 'leave', 'order', 'exit', 'enter', 'gate', 'knock', 'swap', 'upgrade', 'bring']) real[k] = S[k];
+    const S = sim, own = S.by.get(me), base = S.w.crates.length, real = {}; for (const k of ['tick', 'drain', 'move', 'hit', 'hurt', 'deploy', 'power', 'kit', 'spend', 'rescue', 'leave', 'order', 'exit', 'enter', 'gate', 'knock', 'swap', 'upgrade', 'bring', 'hand', 'swing']) real[k] = S[k];
     let inbox = [], out = [], acts = [], used = 0, sendT = 0, wholeT = 0, turn = 0, told = 0; const left = new Set();
     const N = { host: !!host, off: false, get quiet() { return told; }, stale: false, away() { if (!N.host) N.stale = true; }, hear, lead, follow, gone, alone, flush, whole };
     for (const c of S.cars) c.far = c.human && c.id !== me;
@@ -40,7 +40,7 @@
       const Z = S.zone; let bits = ''; for (let i = 0; i < base; i += 4) { let n = 0; for (let k = 0; k < 4; k++) if (S.crates[i + k] && i + k < base && S.crates[i + k].open) n |= 1 << k; bits += n.toString(16); }
       return { z: [Z.i, r2(Math.min(Z.t, 9999)), Z.still ? 1 : 0, r1(Z.x), r1(Z.z), r1(Z.r), r1(Z.nx), r1(Z.nz), Z.nr, r1(Z.fx), r1(Z.fz), r1(Z.fr), Z.hurt], d: S.dropped, b: bits, w: S.over ? S.winner == null ? -1 : S.winner : undefined,
         x: S.crates.slice(base).map((b) => b.open ? 0 : [r1(b.x), r1(b.y), r1(b.z), b.tier, b.fall > 0 ? r1(b.fall) : 0, b.own ? [GUNS.indexOf(b.own.weapon), b.own.kits, b.own.parts.map((p) => PARTS.indexOf(p)).join(''), b.own.who, b.own.cards || 0, b.own.coins || 0] : 0]), s: S.stations.map((s) => Math.round(s.left)), q: S.recalls.map((b) => Math.round(b.cool)), g: S.rifts.map((b) => [r1(b.open), r1(b.cool)]), n: [...S.w.fallen], l: S.w.lifts.map((q) => [Math.round(q.up * 100) / 100, q.go, q.off ? 1 : 0]), v: Object.entries(S.sweeps).filter((e) => e[1] > S.t).map((e) => [e[0], r1(e[1])]),
-        u: S.rigs.map((q) => [r1(q.x), r1(q.y), r1(q.z), r2(q.h)]), j: S.cars.filter((c) => c.human && c.state === 'live' && (c.foot > 0 || c.inRig >= 0)).map((c) => { const H = c.husk; return [c.i, r1(c.foot), c.inRig, H ? [r1(H.x), r1(H.y), r1(H.z), r2(H.h), KINDS.indexOf(H.car)] : 0]; }),
+        u: S.rigs.map((q) => [r1(q.x), r1(q.y), r1(q.z), r2(q.h)]), j: S.cars.filter((c) => c.human && c.state === 'live' && (c.foot > 0 || c.inRig >= 0)).map((c) => { const H = c.husk; return [c.i, r1(c.foot), c.inRig, H ? [r1(H.x), r1(H.y), r1(H.z), r2(H.h), KINDS.indexOf(H.car)] : 0, c.hand || 0]; }),
         c: S.cars.map((c) => c.state === 'out' ? [3, c.kos, c.place, c.killer == null ? -1 : c.killer, WAY.indexOf(c.how), Math.round(c.out), Math.round(c.dmg), c.assists, c.revives, c.objectives, Math.round(c.at || 0)] : [STATES.indexOf(c.state), c.kos, GUNS.indexOf(c.weapon), Math.round(c.ammo), +PARTS.map((p) => c.up[p]).join(''), c.kits, r1(c.cd), r1(c.on), r1(c.emp), Math.round(c.dmg), Math.round(c.dist), r1(c.at || 0), r1(c.bleed), r1(c.tow), c.assists, c.revives, c.objectives, GUNS.indexOf(c.spare), ...(c.human ? [c.cards, c.coins, c.lv] : [])]) };
     }
 
@@ -61,6 +61,7 @@
         case 'open': S.truck.open = true; break; case 'gone': S.truck.gone = true; break;
         case 'deploy': if (!c || c.state !== 'truck') return; S.truck.open = true; { const g = S.truck.gone; S.truck.gone = false; real.deploy(e.id); S.truck.gone = g; real.drain(); } break;
         case 'loot': if (S.crates[e.i]) S.crates[e.i].open = true; if (c && good(e.cards)) { c.cards = e.cards; c.coins = e.coins; } break;
+        case 'hand': if (c && typeof e.w === 'string') c.hand = e.w; break;
         case 'upgrade': if (c) { c.lv[e.w] = e.n; c.cards = e.cards; } break;
         case 'exit': if (!c || c === own) break; if (c.inRig >= 0) S.stowRig(c); else c.husk = e.at ? { x: e.at[0], y: e.at[1], z: e.at[2], h: e.at[3], car: c.car } : { x: c.x, y: c.y, z: c.z, h: c.h, car: c.car }; c.foot = SIM.FOOT; c.v = 0; c.aim = null; break;
         case 'board': if (c && c !== own && S.rigs[e.rig]) { S.board(c, S.rigs[e.rig]); real.drain(); } break;
@@ -95,13 +96,13 @@
       if (Array.isArray(f.u)) { const J = f.j || []; for (const c of S.cars) {
         if (!c.human || c.state !== 'live' || c === own && S.t - (own.footT || -9) < 1.5) continue; const q = J.find((e) => e[0] === c.i), foot = q ? q[1] : 0, rig = q && S.rigs[q[2]] ? q[2] : -1, H = q && q[3], was = c.foot > 0 !== foot > 0 || c.inRig !== rig;
         if (was) { S.stowRig(c); S.setCar(c, rig >= 0 ? 'tank' : c.base); if (rig >= 0) { S.rigs[rig].who = c.id; c.inRig = rig; } const p = m0 && near(m0.c, c.i); if (p) [c.x, c.y, c.z, c.h] = p; c.v = 0; c.aim = null; c.moved = S.t; if (c === own) inbox.push({ t: 'placed', id: me }); }
-        c.foot = foot; c.husk = H ? { x: H[0], y: H[1], z: H[2], h: H[3], car: KINDS[H[4]] || c.base } : null;
+        if (q && typeof q[4] === 'string' && c !== own) c.hand = q[4]; c.foot = foot; c.husk = H ? { x: H[0], y: H[1], z: H[2], h: H[3], car: KINDS[H[4]] || c.base } : null;
       } f.u.forEach((q, i) => { const r = S.rigs[i]; if (r && r.who == null) [r.x, r.y, r.z, r.h] = q; }); }
       if (f.w !== undefined && !S.over) news({ t: 'end', team: f.w < 0 ? null : f.w });
     }
 
     // ---- what the leader is asked to do. Nobody can act for anybody else, and the match checks every one of these itself.
-    const DO = { deploy: (id) => real.deploy(id), power: (id) => real.power(id), kit: (id) => real.kit(id), rescue: (id) => real.rescue(id), leave: (id) => real.leave(id), exit: (id, x, y, z, h) => { const c = S.by.get(id); if (![x, y, z, h].every(good) || hyp(c.x - x, c.z - z) > 14) return false; Object.assign(c, { x, y, z, h, v: 0, air: false }); return real.exit(id); }, enter: (id, want) => { const c = S.by.get(id), A = c.aim; if (A) [c.x, c.y, c.z] = A; return real.enter(id, Number.isInteger(want) ? want : -1); }, gate: (id, i) => real.gate(id, i), knock: (id, i, a) => Number.isInteger(i) && real.knock(id, i, a), swap: (id) => real.swap(id), upgrade: (id, w) => real.upgrade(id, w), bring: (id, n) => good(n) && real.bring(id, n), order: (id, k, x, z, to) => real.order(id, k, x, z, to), spend: (id, n) => good(n) && n > 0 && real.spend(id, n), hit: (id, to, n, how) => good(n) && real.hit(id, to, n, how === 'gun' ? how : undefined), hurt: (id, n, how) => good(n) && n > 0 && real.hurt(id, Math.min(n, 200), null, how === 'water' ? how : 'crash') };
+    const DO = { deploy: (id) => real.deploy(id), power: (id) => real.power(id), kit: (id) => real.kit(id), rescue: (id) => real.rescue(id), leave: (id) => real.leave(id), exit: (id, x, y, z, h) => { const c = S.by.get(id); if (![x, y, z, h].every(good) || hyp(c.x - x, c.z - z) > 14) return false; Object.assign(c, { x, y, z, h, v: 0, air: false }); return real.exit(id); }, enter: (id, want) => { const c = S.by.get(id), A = c.aim; if (A) [c.x, c.y, c.z] = A; return real.enter(id, Number.isInteger(want) ? want : -1); }, gate: (id, i) => real.gate(id, i), knock: (id, i, a) => Number.isInteger(i) && real.knock(id, i, a), swap: (id) => real.swap(id), hand: (id, w) => real.hand(id, w), swing: (id, n) => real.swing(id, n), upgrade: (id, w) => real.upgrade(id, w), bring: (id, n) => good(n) && real.bring(id, n), order: (id, k, x, z, to) => real.order(id, k, x, z, to), spend: (id, n) => good(n) && n > 0 && real.spend(id, n), hit: (id, to, n, how) => good(n) && real.hit(id, to, n, how === 'gun' ? how : undefined), hurt: (id, n, how) => good(n) && n > 0 && real.hurt(id, Math.min(n, 200), null, how === 'water' ? how : 'crash') };
     function asked(id, d) { const c = S.by.get(id); if (!c || !c.human || !c.far || !d || typeof d !== 'object') return; if (Array.isArray(d.m)) real.move(id, ...d.m.slice(0, 7)); if (Array.isArray(d.a)) for (const a of d.a.slice(0, 60)) if (Array.isArray(a) && Object.prototype.hasOwnProperty.call(DO, a[0])) DO[a[0]](id, ...a.slice(1, 5)); }
     /** Something came over the line from car number id. lead: did it come from the leader? */
     function hear(id, d, lead) { if (!d) return; if (N.host) { if (!d.p) asked(id, d); } else if (d.p && lead) put(d.p); }
@@ -120,6 +121,8 @@
     S.drain = () => { if (!N.host) { real.drain(); return inbox.splice(0, inbox.length); } const e = [...inbox.splice(0, inbox.length), ...real.drain()]; if (!N.off && out.length < 900) out.push(...e); return e; };
     const mine = (id) => !N.host && id === me;
     S.hit = (id, to, n, how) => mine(id) ? (ask('hit', to, r2(n), how || 'gun'), 0) : N.host ? real.hit(id, to, n, how) : 0;
+    S.hand = (id, w) => { if (!mine(id)) return real.hand(id, w); if (own.hand === w) return false; own.hand = w; ask('hand', w); return true; };
+    S.swing = (id, n) => mine(id) ? (ask('swing', n), true) : real.swing(id, n);
     S.hurt = (id, n, from, how) => mine(id) ? (ask('hurt', r2(n), how), 0) : N.host ? real.hurt(id, n, from, how) : 0;
     S.deploy = (id) => mine(id) ? own.state === 'truck' && S.truck.open && !S.truck.gone && (ask('deploy'), true) : real.deploy(id);
     S.power = (id) => { if (!mine(id)) return real.power(id); if (own.state !== 'live' || own.cd > 0 || own.emp > 0) return false; own.cd = SIM.POWERS[own.K.kind].cd; own.askT = S.t; ask('power'); return true; };

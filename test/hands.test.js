@@ -9,6 +9,11 @@ test('money buys another feel, not a stronger gun, and no gun on foot beats the 
   for (const w of H.ITEMS) { const p = H.pace(w); assert.ok(p < car, w.id); if (w.kind === 'blade') { assert.ok(p / base < 1.75 && w.reach < 5, w.id); continue; } assert.ok(p / base > .85 && p / base < 1.5, `${w.id} ${p / base}`); if (p / base > 1.2) assert.ok(w.reach < 40, w.id); const per = w.n * w.hit / w.use; assert.ok(per > .8 && per < 1.1, w.id); }
   for (const w of H.ITEMS) assert.ok(w.hit <= 40 && w.hit > 0);
 });
+test('four cuts, the last the hardest and the slowest; together a little better than one over and over', () => {
+  assert.equal(H.COMBO.length, 4); const [hit, time] = [0, 1].map((k) => H.COMBO.reduce((n, c) => n + c[k], 0)); assert.ok(hit / time > 1 && hit / time < 1.15, `${hit / time}`);
+  const last = H.COMBO[3]; for (const c of H.COMBO.slice(0, 3)) assert.ok(c[0] < last[0] && c[1] < last[1]);
+  const base = H.pace(H.of(H.FREE)); for (const w of H.ITEMS) if (w.kind === 'blade') { assert.ok(H.pace(w) * hit / time / base < 1.76, w.id); assert.ok(w.hit * last[0] <= 40); }
+});
 test('saved things are cleaned', () => {
   assert.deepEqual(H.clean(null), { got: ['sentry'], on: 'sentry' }); assert.deepEqual(H.clean({ got: ['redvow', 'redvow', 'nuke', 4], on: 'redvow' }), { got: ['sentry', 'redvow'], on: 'redvow', two: 'sentry' });
   assert.equal(H.clean({ got: ['redvow', 'wasp'], on: 'wasp', two: 'redvow' }).two, 'redvow'); for (const two of ['wasp', 'nuke', 'goldmane', 7]) assert.equal(H.clean({ got: ['redvow', 'wasp'], on: 'wasp', two }).two, 'redvow', 'never the same twice, never one that is not owned');

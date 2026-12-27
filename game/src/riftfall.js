@@ -70,7 +70,7 @@
     window.loadMap(MP.TRACK); hemi.intensity = .74; R.toneMappingExposure = 1.2; S.add(root); root.add(ship.g); bots.splice(0, bots.length, ...ALL.slice(0, 5), ...GRANDPRIX.cars); for (const b of GRANDPRIX.cars) S.add(b.g);
     G.slots = bots.map((b, i) => ({ b, car: idOf(b, names[i]), c: null, rig: null, px: 0, rz: 0, hot: 0, to: null, smoke: 0 })); for (const s of G.slots) { s.b.g.rotation.order = 'YXZ'; s.b.g.visible = false; if (window.CRASH) CRASH.repair(s.b.g); }
     if (window.RIFTGATE) RIFTGATE.build(root, sim); G.sys = GU.system(root); G.imp = IMPACT.system(root, G.sys, () => G && G.view && { x: G.view.x, z: G.view.z, w: G.sim.w }); if (window.SHOCK) { G.ring = new X.Group(); root.add(G.ring); G.wave = SHOCK.system(G.ring); } G.rig = GU.fit(car, curCar, null, me.weapon); G.rig.up = -9; chutes();
-    G.walkers = []; G.falls = []; G.rigMeshes = (sim.rigs || []).map(() => { const r = makeRig(); r.visible = false; root.add(r); return r; }); G.foot = makeFootDriver(); G.foot.visible = false; root.add(G.foot); G.foot2 = HANDS.two() ? HANDS.second(makeFootDriver) : null; if (G.foot2) { G.foot2.visible = false; root.add(G.foot2); } { const sh = new X.Mesh(new X.CircleGeometry(.62, 20), new X.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .32, depthWrite: false })); sh.rotation.x = -PI / 2; sh.visible = false; sh.material.opacity = .2; root.add(sh); G.footShadow = sh; const it = HANDS.cur(), hue = it.hue; if (it.kind === 'blade') { G.trail = HANDS.trail(hue); root.add(G.trail); } }
+    G.walkers = []; G.falls = []; G.rigMeshes = (sim.rigs || []).map(() => { const r = makeRig(); r.visible = false; root.add(r); return r; }); G.foot = makeFootDriver(); G.foot.visible = false; root.add(G.foot); G.foot2 = HANDS.two() ? HANDS.second(makeFootDriver) : null; if (G.foot2) { G.foot2.visible = false; root.add(G.foot2); } { const sh = new X.Mesh(new X.CircleGeometry(.62, 20), new X.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .32, depthWrite: false })); sh.rotation.x = -PI / 2; sh.visible = false; sh.material.opacity = .2; root.add(sh); G.footShadow = sh; const it = HANDS.cur(), hue = it.hue; if (it.kind === 'blade') { G.trail = HANDS.trail(hue); G.nick = HANDS.nick(hue); root.add(G.trail, G.nick); } }
     garage = false; ui(); $('m').style.display = 'none'; for (const e of [hud, map2, board2]) e.style.visibility = 'hidden'; vb.style.display = 'none'; tags.forEach((e) => { e.style.display = 'none'; });
     document.body.classList.add('arena-on'); const t = typeof touch !== 'undefined' && !!touch; document.body.classList.toggle('arena-tch', t); S.fog.near = 260; S.fog.far = [1050, 1350, 1600][gfx] || 1350; count = 0; time = 0; v = 0; nitro = 1; first = true; window._cy = me.h; run = true; car.visible = true;
     H.show({ aim: () => press('aim'), reload: () => press('reload'), low: (v) => v && press('low'), power: () => press('power'), kit: () => press('kit'), swap: () => press('swap'), swapHands: () => press('swapHands'), take, upgrade, deploy: () => press('deploy'), watch, leave, ping, mine() { if (G) { G.view = G.me; G.blend = 1; seenAt.clear(); } }, voice, foot: footAct }); assign(true); H.tick(G); place(0); camera(1); MP.frame(0); if (window.FINISH) FINISH.warm([...MYTHIC.fitted.keys()]); try { R.compile(S, cam); } catch (e) {}
@@ -188,7 +188,7 @@
     const g = G, q = first ? HANDS.cur() : HANDS.two(); if (g.mags) delete g.mags[q.id]; if (first) { g.kitOf = ''; g.eyeFoot = null; g.load = 0; }
     const go = () => {
       if (G !== g) return; const now = HANDS.cur().id === q.id ? 'foot' : HANDS.two() && HANDS.two().id === q.id ? 'foot2' : ''; if (!now) return; const old = g[now], b = now === 'foot' ? makeFootDriver() : HANDS.second(makeFootDriver); b.visible = false; if (old) { b.position.copy(old.position); b.rotation.copy(old.rotation); b.visible = old.visible; g.root.remove(old); old.traverse((o) => { if (o.isMesh) o.geometry.dispose(); }); } g[now] = b; g.root.add(b);
-      if (q.kind === 'blade') { if (g.trail) { g.root.remove(g.trail); } g.trail = HANDS.trail(q.hue); g.root.add(g.trail); }
+      if (q.kind === 'blade') { if (g.trail) { g.root.remove(g.trail); } g.trail = HANDS.trail(q.hue); g.root.add(g.trail); if (g.nick) g.root.remove(g.nick); g.nick = HANDS.nick(q.hue); g.root.add(g.nick); }
     };
     if (window.IRONS && IRONS.has(q.id)) IRONS.get(q.id).then(go, go); else setTimeout(go, 0);
   }
@@ -230,8 +230,12 @@
     const o = G.lock, d = o ? hyp(o.x - c.x, o.z - c.z) : 0; const F = G.fw, up0 = F ? F.pitch : 0; let yaw = 0, pit = up0; if (o) { const p = cutting ? [o.x, o.z] : GU.lead(c.x, c.z, o.x, o.z, Math.sin(o.h) * o.v, Math.cos(o.h) * o.v, SPEED * w.speed); yaw = ang(Math.atan2(p[0] - c.x, p[1] - c.z) - h); pit = Math.atan2(o.y + .8 - c.y - 1.35, Math.max(2, d)); } const near = !cutting || d < 8; G.aimYaw = o && near && Math.abs(yaw) < 1.6 ? yaw : 0; G.aimPit = o && near ? pit : up0; if (G.eye) arms.hot = Math.max(arms.hot, .2);
     G.handCd = Math.max(0, (G.handCd || 0) - dt); const fire = ok && !!K.fire;
     if (cutting) {
-      if (fire && !G.handCd) { G.handCd = w.cd; arms.slash(); G.struck = []; GU.own('swish', .6, clamp(Math.sqrt(.62 / w.cd), .74, 1.2) * (.92 + Math.random() * .16)); }
-      if (arms.live && G.struck) for (const q of G.sim.cars) { if (q === c || q.team === c.team || q.state !== 'live' && q.state !== 'down' || G.struck.includes(q) || hyp(q.x - c.x, q.z - c.z) > w.reach + 1.3 || Math.abs(q.y - c.y) > 2.4 || Math.abs(ang(Math.atan2(q.x - c.x, q.z - c.z) - h)) > 1.35 || !sight(c, q)) continue; G.struck.push(q); strike( q.id, w.hit); const k = Math.min(1.6, d || 1.6) / Math.max(.1, hyp(q.x - c.x, q.z - c.z)); for (let i = 0; i < 3; i++) G.sys.spark(c.x + (q.x - c.x) * k + (Math.random() - .5) * .5, c.y + .7 + Math.random() * .6, c.z + (q.z - c.z) * k + (Math.random() - .5) * .5, .7 + Math.random() * .5); GU.own('crunch', .5, 1.2); GU.own('ping', .5, .8); shake = Math.max(shake, .11); }
+      if (fire && !G.handCd) {
+        arms.slash(); const last = arms.step === 3; G.handCd = w.cd * (arms.beat || 1); G.struck = []; G.sim.swing(G.id, arms.step || 0); GU.own('swish', last ? .8 : .6, clamp(Math.sqrt(.62 / w.cd), .74, 1.2) * (last ? .78 : [.96, 1.08, 1, 1][arms.step || 0]) * (.95 + Math.random() * .1)); if (last) GU.own('swish', .4, .55);
+        // A step in: whoever is a little too far away is reached all the same.
+        G.dash = null; const F = G.fw; if (o && F && !F.air && !F.over && !(F.slide > 0)) { const stop = o.foot > 0 ? 1.35 : 2.5, go = d - stop, off = Math.abs(ang(Math.atan2(o.x - c.x, o.z - c.z) - h)); if (go > .1 && go < (last ? 3.6 : 2.8) && off < 1 && Math.abs(o.y - c.y) < 1.6) G.dash = { o, stop, t: 0, T: last ? .30 : .22 }; }
+      }
+      if (arms.bite && G.struck) for (const q of G.sim.cars) { if (q === c || q.team === c.team || q.state !== 'live' && q.state !== 'down' || G.struck.includes(q) || hyp(q.x - c.x, q.z - c.z) > w.reach + 1.3 || Math.abs(q.y - c.y) > 2.4 || Math.abs(ang(Math.atan2(q.x - c.x, q.z - c.z) - h)) > 1.35 || !sight(c, q)) continue; G.struck.push(q); strike( q.id, w.hit * (arms.power || 1)); const last = arms.step === 3, dd = hyp(q.x - c.x, q.z - c.z), n = Math.max(.6, dd - (q.foot > 0 ? .3 : 1.2)), sx = c.x + (q.x - c.x) / dd * n, sz = c.z + (q.z - c.z) / dd * n, sy = q.y + (q.foot > 0 ? 1.15 : .85); if (arms.step != null) { arms.stop = last ? .11 : .06; if (G.nick) G.nick.userData.at(sx, sy, sz, [.85, .75, .06, 1.5][arms.step] + (Math.random() - .5) * .2, last ? 1.9 : 1.35); } if (last) { G.sys.puff('blast', sx, sy, sz, 0, 0, 0, .5, 1.7, .08); GU.own('slam', .45, 1.35); } if (q.foot > 0) GU.own('whack', .5, last ? .8 : 1); const k = Math.min(1.6, d || 1.6) / Math.max(.1, hyp(q.x - c.x, q.z - c.z)); for (let i = 0; i < 3; i++) G.sys.spark(c.x + (q.x - c.x) * k + (Math.random() - .5) * .5, c.y + .7 + Math.random() * .6, c.z + (q.z - c.z) * k + (Math.random() - .5) * .5, .7 + Math.random() * .5); GU.own('crunch', .5, 1.2); GU.own('ping', q.foot > 0 ? .2 : .5, .8); shake = Math.max(shake, last ? .24 : .12); }
       return;
     }
     if (fire && c.ammo < w.use) { if (G.t - G.at > .6) { G.at = G.t; GU.own('empty', .7); H.msg('OUT OF AMMO', 'Get back in and find a crate', '#ff7a6a', 1200); } return; }
@@ -287,6 +291,7 @@
       case 'zone': if (e.k === 'soon') { const p = WD.placeAt(M.zone.nx, M.zone.nz); H.msg(e.i ? 'NEW ZONE' : 'THE ZONE IS SET', p ? `Around ${p.n}` : 'White ring on the map', '#fff', 2400); } else { H.msg('THE ZONE IS CLOSING', 'Get inside the ring', '#ff6a5a', 2400); GU.own('hall', .7, .7); } break;
       case 'drop': H.feed('SKYDROP inbound'); H.msg('SKYDROP INBOUND', 'A loadout is falling — top weapon, armour and medkits. The whole map can see it', '#ff5a4a', 2800); break;
       case 'landed': { const b = M.crates[e.i]; for (let i = 0; i < 14; i++) dust({ x: b.x, y: b.y, z: b.z, h: 0, v: 0 }, 1.8, 2.4); for (let i = 0; i < 8; i++) G.sys.spark(b.x + Math.random() * 2.4 - 1.2, b.y + .3, b.z + Math.random() * 2.4 - 1.2, 1.6); H.feed('SKYDROP has landed'); if (near(b, 1400)) H.msg('SKYDROP DOWN', 'Violet light in the sky — get there first', '#c58bff', 2200); break; }
+      case 'swing': if (!mineE && c) swung(c, e.n); break;
       case 'upgrade': if (mineE) { const w = ARMDATA.isWeapon(e.w) ? ARMDATA.weapon(e.w) : HANDS.D.of(e.w); GU.own('ratchet', .6, 1.3); GU.own('servo', .5); H.msg(`${H.esc(w.name).toUpperCase()} LEVEL ${e.n}`, `Hits ${Math.round(100 * (RC.lift(e.w, e.n) - 1))}% harder`, '#ffd23a', 1500); } break;
       case 'loot': if (mineE) { if (window.RIFTCOACH) RIFTCOACH.crate(); const hand = e.hand && window.HANDS ? found(e.hand) : ''; H.msg(e.of != null && by.get(e.of) ? e.of === G.id ? 'YOUR BOX' : `${H.esc(by.get(e.of).name)}'S BOX` : e.got[0] ? e.got[0].toUpperCase() : 'CRATE', [...(hand ? [`<b>ON FOOT: ${H.esc(hand)}</b>`] : []), ...e.got.slice(e.of != null ? 0 : 1)].map((t) => `<span style="white-space:nowrap">${t}</span>`).join(' · '), e.of != null ? '#8fc8ff' : ['#fff', '#fff', '#ffd23a', '#ffd23a', '#c58bff'][(M.crates[e.i] || {}).tier] || '#fff', 1900); GU.own('clamp', .7); if (window.MODES) MODES.count('crate'); } else if (near(c, 60)) GU.own('clamp', .2); break;
       case 'shot': { const o = by.get(e.to), s = slotOf(c); G.loud.set(c.id, M.t); if (!s || !s.rig || !s.b.g.visible || !o) break; const r = s.rig, w = r.arm; s.hot = .5; s.to = o; if (w.id !== e.w) break; const p = GU.lead(c.x, c.z, o.x, o.z, Math.sin(o.h) * o.v - Math.sin(c.h) * c.v, Math.cos(o.h) * o.v - Math.cos(c.h) * c.v, SPEED * w.speed); r.yaw = ang(Math.atan2(p[0] - c.x, p[1] - c.z) - c.h); r.pitch = Math.atan2(o.y + .75 - c.y - r.y - .37, Math.max(4, hyp(o.x - c.x, o.z - c.z) - 1)); const was = G.sys.bullets.length; G.sys.shoot(r, { x: c.x, y: c.y, z: c.z, h: c.h, vx: Math.sin(c.h) * c.v, vz: Math.cos(c.h) * c.v }, c, { speed: SPEED, spread: e.hit ? .012 : .05, at: e.hit ? o : null, far: 1.3 }); for (const b of G.sys.bullets.slice(was)) b.show = true; far2(c, w); break; }
@@ -369,24 +374,30 @@
   // The bodies of other players on foot, each in what its player wears. Making one takes a moment, so it is done in the carrier or while they are still in the car, one at a time.
   const BODIES = 6, looks = (c) => c.look || (c.look = window.DRIVERS ? DRIVERS.CAST[c.i % DRIVERS.CAST.length].id : 'ace'), suitOf = (c) => looks(c).split('.')[1] || '';
   /** What the body of that player is right now. While the model of an outfit is on its way there is a simpler one, with ~ behind its name. */
-  const dress = (c) => { const s = suitOf(c); return looks(c) + (s && window.ARMOUR && ARMOUR.has(s) && !ARMOUR.ready(s) ? '~' : ''); };
-  function shed(w) { G.walkers.splice(G.walkers.indexOf(w), 1); G.root.remove(w.g); w.g.traverse((o) => { if (o.isSkinnedMesh) o.skeleton.dispose(); else if (o.isMesh) o.geometry.dispose(); }); }
+  const armed = (c) => { const w = c.hand && window.HANDS && HANDS.D.of(c.hand); return w && w.kind === 'blade' ? (suitOf(c) ? '.' : '..') + w.id : ''; };       // a blade is seen in their hands; every gun looks like the Sentry
+  const dress = (c) => { const s = suitOf(c); return looks(c) + armed(c) + (s && window.ARMOUR && ARMOUR.has(s) && !ARMOUR.ready(s) ? '~' : ''); };
+  function shed(w) { G.walkers.splice(G.walkers.indexOf(w), 1); if (w.trail) { G.root.remove(w.trail); w.trail.geometry.dispose(); } G.root.remove(w.g); w.g.traverse((o) => { if (o.isSkinnedMesh) o.skeleton.dispose(); else if (o.isMesh) o.geometry.dispose(); }); }
   function walker(key) { if (G.walkers.length >= BODIES) { const old = G.walkers.filter((w) => !w.c).sort((a, b) => a.t - b.t)[0]; if (!old) return null; shed(old); } const g = makeFootDriver(key.replace('~', '')); g.visible = false; G.root.add(g); const w = { g, key, t: G.t, c: null, F: null, x: 0, y: 0, z: 0 }; G.walkers.push(w); return w; }
   /** Walks a figure the way that player moves: how fast and where to is read off the places they have been. */
   function step2(w, dt) {
     const c = w.c, g = w.g, F = w.F, ud = g.userData, y = ground(c.x, c.z, c.y + 1); if (dt > 0) { const vx = (c.x - w.x) / dt, vz = (c.z - w.z) / dt, k = Math.min(1, dt * 9), ok = hyp(vx, vz) < 14; F.vx += ((ok ? vx : 0) - F.vx) * k; F.vz += ((ok ? vz : 0) - F.vz) * k; }
     w.x = c.x; w.z = c.z; F.yaw = c.h; const v = hyp(F.vx, F.vz), n = { x: 0, y: 0, run: false, jump: false }, vx = F.vx, vz = F.vz; F.low = !!c.low; F.slide = c.low && v > 4.4 ? 1 : 0; F.sl = F.slide; if (dt > 0) { FW.step(F, n, dt); F.vx = vx; F.vz = vz; F.vy = c.air ? clamp((c.y - w.y) / dt, -9, 6) : 0; F.sl = 0; FW.shown(F, vx, vz, dt); F.run += ((v > FW.JOG + .5 ? 1 : 0) - F.run) * Math.min(1, dt * 14); } F.air = c.air && c.y > y + .25;
     w.y = c.y; g.position.set(c.x, F.air ? c.y : y, c.z); g.rotation.set(0, F.by, 0); if (ud.tick) ud.tick(dt, v, 0, ang(c.h - F.by), 0, F); else if (ud.rig) { try { stance(ud, dt, 0, G.t || 0, v > 1, ang(c.h - F.by), 0, F); } catch (e) {} } else if (ud.legL) { const q = v > 1 ? Math.sin(F.ph * PI * 2) * .5 : 0; ud.legL.rotation.x = q; ud.legR.rotation.x = -q; }
+    if (w.trail) w.trail.userData.tick(dt, ud.rifle, !!(ud.arms && ud.arms.live));
+  }
+  /** Somebody else swings what they hold. */
+  function swung(c, n) {
+    const w = G.walkers.find((q) => q.c === c), a = w && w.g.userData.arms, d = hyp(G.view.x - c.x, G.view.z - c.z); if (d < 40) GU.own('swish', Math.min(.5, 3 / Math.max(5, d)), n === 3 ? .78 : 1); if (!a || !a.blade) return; if (a.step != null || a.n % 4 === n) { a.n = n; a.t = 0; } a.slash(); if (!w.trail) { w.trail = HANDS.trail(a.w.hue); G.root.add(w.trail); }
   }
   function walkers(dt) {
-    if (!G.net) return; const far = (c) => hyp(c.x - eye4.x, c.z - eye4.z), out = (c) => c !== G.me && c.state === 'live' && c.foot > 0 && far(c) < 260; for (const w of G.walkers) if (w.c && !out(w.c)) { w.was = w.c; w.c = null; w.t = G.t; w.g.visible = false; }
+    if (!G.net) return; if (window.HANDS) G.sim.hand(G.id, HANDS.cur().id); const far = (c) => hyp(c.x - eye4.x, c.z - eye4.z), out = (c) => c !== G.me && c.state === 'live' && c.foot > 0 && far(c) < 260; for (const w of G.walkers) if (w.c && !out(w.c)) { w.was = w.c; w.c = null; w.t = G.t; w.g.visible = false; if (w.trail) w.trail.visible = false; }
     for (const c of G.sim.cars) { if (!c.human || !out(c) || G.walkers.some((w) => w.c === c)) continue; const key = dress(c), w = G.walkers.find((q) => !q.c && q.key === key) || walker(key); if (!w) break; w.c = c; w.x = c.x; w.z = c.z; w.F = FW.start(c.h); w.g.visible = true; }
     for (const w of G.walkers) if (w.c) step2(w, dt);
     // Whoever comes near gets a body before they need it.
     if (dt > 0 && G.t > (G.bodyT || 0)) {
       G.bodyT = G.t + 1.2; const mate = (c) => c.team === G.me.team ? 0 : 1, near = G.sim.cars.filter((c) => c.human && c !== G.me && (c.state === 'truck' || c.state === 'live' && far(c) < 420)).sort((a, b) => mate(a) - mate(b) || far(a) - far(b)).slice(0, BODIES), need = near.map(dress);
       for (const c of near) { const s = suitOf(c); if (s && window.ARMOUR && ARMOUR.has(s)) ARMOUR.get(s); }
-      const late = G.walkers.find((w) => w.c && w.key.endsWith('~') && dress(w.c) !== w.key); if (late) { shed(late); return; }      // the real one has come: the next picture puts it there
+      const late = G.walkers.find((w) => w.c && dress(w.c) !== w.key); if (late) { shed(late); return; }      // the real one has come: the next picture puts it there
       const key = need.find((k) => !k.endsWith('~') && !G.walkers.some((w) => w.key === k)); if (key && (G.walkers.length < BODIES || G.walkers.some((w) => !w.c && !need.includes(w.key)))) { for (const w of G.walkers.filter((q) => !q.c && !need.includes(q.key))) shed(w); walker(key); }
     }
   }
@@ -555,9 +566,9 @@
 
   const armoured = () => !!(window.ARMOUR && window.SUITS && SUITS.cur() && ARMOUR.has(SUITS.cur().id));
   /** other: 'driver.suit' of somebody else, who has the first gun of all. Without it, you. */
-  const makeFootDriver = (other) => { if (!other) return body1(); const [d, s] = other.split('.'); return window.SUITS ? SUITS.as(s, () => body1(d)) : body1(d); };
-  function body1(other) {
-    if (!window.RIG || !window.DRIVERS) return makePerson(); const D = DRIVERS, me = other ? { sel: other, lvl: 0 } : D.me, item = other ? HANDS.D.of('sentry') : HANDS.cur(), gun = () => other ? HANDS.make(item.id, 0xff5a3a, false, {}) : HANDS.make(item.id, D.glow || 0xff5a3a);
+  const makeFootDriver = (other) => { if (!other) return body1(); const [d, s, w] = other.split('.'); return window.SUITS ? SUITS.as(s || '', () => body1(d, w)) : body1(d, w); };
+  function body1(other, held) {
+    if (!window.RIG || !window.DRIVERS) return makePerson(); const D = DRIVERS, me = other ? { sel: other, lvl: 0 } : D.me, item = other ? HANDS.D.of(held || 'sentry') : HANDS.cur(), gun = () => other ? HANDS.make(item.id, 0xff5a3a, false, {}) : HANDS.make(item.id, D.glow || 0xff5a3a);
     try {
       const real = armoured() && ARMOUR.make(SUITS.cur().id, me.sel, gun(), false, !!other); if (real) return real;            // an outfit with a model of its own
       // HELMET: off while we build the character, so the face is visible (flip FOOT_HELMET back to 1 when the look is finished).
@@ -593,10 +604,17 @@
     zuri: { wide: .85, lean: 1.4, bob: .75, knee: 1.35, twist: 1.2, chest: .03, ease: .8, pace: 1.2 },                                      // the launch: a sprinter, far forward, knees high
   }; for (const k in MANNER) MANNER[k] = Object.assign({}, USUAL, MANNER[k]);
   const wayOf = (r) => MANNER[r.who] || USUAL;
+  /** A cut comes out of the whole body: wound up it sits back over the rear leg, then hips and shoulders come round, a foot goes ahead and the weight lands on it. */
+  function cutting(po, A) {
+    const { on, k, w } = A.body, back = on * (1 - k), hit = on * k, st = po.settle == null ? po.moves ? 1 : 0 : po.settle, add = (n, x, y, z) => { const p = po[n] || NONE; po[n] = [p[0] + x, p[1] + y, (p[2] || 0) + z]; }, t = A.lean;
+    add('hips', 0, -w.sink * (.45 * back + hit), (-.06 * back + w.reach * hit) * (.4 + .6 * st)); add('turn', .06 * hit, t * .45, 0); add('chest', w.bow * hit - .10 * back, 0, -t * .16); add('head', -w.bow * .8 * hit + .06 * back, -t * .95, 0); po.lift = (po.lift || 0) - w.sink * (.45 * back + hit) * .9;
+    if (st > .01) { const f = 'fo' + w.foot, o = w.foot === 'R' ? 'foL' : 'foR', up = Math.sin(PI * clamp(k * 1.25, 0, 1)) * on; add(f, 0, .09 * up * st, (.34 * hit - .05 * back) * st); add(o, 0, 0, -.20 * hit * st); const q = 'f' + (w.foot === 'R' ? 'L' : 'R'); add(q, .38 * hit * st, 0, 0); }
+  }
   /** With a gun: the left side ahead, the stock in the right shoulder, the cheek down to the sight. */
   function square(po, A, mv) {
     const up = A.up, k = A.blade ? 0 : 1, a = k * (.16 + .22 * up), b = k * (.14 + .24 * up), W = A.twist;
     po.turn = [po.turn[0], po.turn[1] - a, po.turn[2]]; po.chest = [po.chest[0] + .07 * up * k, po.chest[1] + W - b, po.chest[2]]; po.head = [po.head[0] + .15 * up * k, po.head[1] + (a + b) * .95, (po.head[2] || 0) + .13 * up * k]; const q = po.settle != null ? po.settle * k : k && !mv && !po.moves ? 1 : 0; if (q) { po.foL = [po.foL[0], po.foL[1], po.foL[2] + (.09 + .05 * up) * q]; po.foR = [po.foR[0] * (1 + .1 * q), po.foR[1], po.foR[2] - (.08 + .06 * up) * q]; } if (po.look) po.head[1] += po.look * .75 * (1 - up);
+    if (A.body) cutting(po, A);
     return po;
   }
   /** The same moves for a suit of armour (game/src/armour.js), whose own skeleton is posed there. */
@@ -713,6 +731,7 @@
     if (F.over) { const p = FW.vaulting(F, dt), f = WD.floor(w, p[0], p[2], p[1] + .4).y; h = va = F.yaw; steer = 0; v = hyp(F.vx, F.vz); G.sim.move(G.id, p[0], Math.max(p[1], f), p[2], h, v, true, false); x = c.x; y = c.y; z = c.z; F.duck *= Math.exp(-dt * 12); if (F.over) return; }
     const i = m || !n ? IDLE : n.move(), a = Math.atan2(F.vx, F.vz), v0 = hyp(F.vx, F.vz), rise = v0 > .5 && !F.air ? (ground(c.x + Math.sin(a) * .7, c.z + Math.cos(a) * .7, c.y + 1) - c.y) / .7 : 0;
     FW.step(F, { x: i.x, y: i.y, run: i.run, jump: !m && K.drift, low: !m && G.low, aim: G.eye, fire: !m && K.fire }, dt, rise); G.low = false; if ((G.overT = (G.overT || 0) - dt) <= 0) { G.overT = .15; G.over1 = !F.air && climb(c, F, hyp(i.x, i.y) < .3 ? { x: 0, y: 1 } : i, true); } if (F.hop && climb(c, F, i)) return; if (F.slid) { GU.own('swish', .5, .62); GU.own('step', .4, .7); } h = va = F.yaw; steer = 0;
+    if (G.dash) { const q = G.dash, dx = q.o.x - c.x, dz = q.o.z - c.z, e = hyp(dx, dz), left = q.T - q.t; if ((q.t += dt) >= q.T + dt || F.air || c.state !== 'live' || e <= q.stop + .05) { G.dash = null; F.vx *= .4; F.vz *= .4; } else { const n = Math.min(12, (e - q.stop) / Math.max(dt, left)); F.vx = dx / e * n; F.vz = dz / e * n; } }
     let nx = c.x + F.vx * dt, nz = c.z + F.vz * dt; const p = WD.push(w, nx, nz, c.y, .45, () => {}), q = G.sim.beside(c, p[0], p[1]), oo = FW.off(hyp(q[0] - nx, q[1] - nz), v0, dt); q[0] = nx + (q[0] - nx) * oo; q[1] = nz + (q[1] - nz) * oo; if (WD.floor(w, q[0], q[1], c.y + 1).y < -.9) { q[0] = c.x; q[1] = c.z; F.vx = F.vz = 0; }                  // nobody walks into the sea
     if (hyp(q[0] - nx, q[1] - nz) > 1e-4 && dt > 0) { F.vx = clamp((q[0] - c.x) / dt, -9, 9); F.vz = clamp((q[1] - c.z) / dt, -9, 9); const e = hyp(F.vx, F.vz); if (e > v0 + .5) { F.vx *= v0 / e; F.vz *= v0 / e; } } [nx, nz] = q;      // along a wall, not through it
     const ny = FW.grounded(F, c.y, WD.floor(w, nx, nz, c.y + 1).y, dt); if (F.hop) GU.own('step', .3, 1.25); if (F.slide > 0 && !F.air && Math.random() < dt * 26) puffs(c, .8); if (F.hit) { GU.own('step', .5, .8); if (F.heavy > .3) GU.own('slam', .22, 1.7); shake = Math.max(shake, Math.min(.2, F.hit * .012 + F.heavy * .06)); for (let k = 0; k < 3; k++) puffs(c, .6); }
@@ -799,7 +818,7 @@
     if (G.late > 0) { catchUp(); if (!G || G.late > 0) return; }
     const on = run && !G.hold, M = G.sim; dt = Math.min(dt, .1); if (on) {
       G.t += dt; if (G.go) { G.go.t += dt; if (G.me.state !== 'truck') G.go = null; else if (G.go.t >= OUT && G.t - (G.asked || -9) > .4) { G.asked = G.t; if (!G.sim.deploy(G.id)) G.go = null; } } let left = G.acc; G.acc = 0; while (left > 1e-4 && !M.over) { const d = Math.min(left, .05); M.tick(d); left -= d; } for (const e of M.drain()) try { hear(e); } catch (q) { if (!G.err) { G.err = q; console.warn('riftfall event', e.t, q); } } if (!G) return; if (M.truck.gone) G.ride = false; if (M.over && !G.over) over(M.winner); if (G.fresh && G.net && !G.net.stale) { G.fresh = false; G.bd = null; x = G.me.x; y = G.me.y; z = G.me.z; h = va = G.me.h; v = G.me.v; G.kx = G.kz = 0; assign(true); } if (G.over) G.over += dt;
-      G.seeT -= dt; if (G.seeT <= 0) { G.seeT = .3; assign(false); } place(dt); guns(dt); G.sys.tick(dt, meets, boom); G.imp.tick(dt); if (G.wave) G.wave.tick(dt); falling();
+      G.seeT -= dt; if (G.seeT <= 0) { G.seeT = .3; assign(false); } place(dt); guns(dt); G.sys.tick(dt, meets, boom); G.imp.tick(dt); if (G.wave) G.wave.tick(dt); if (G.nick) G.nick.userData.tick(dt, cam); falling();
       if (G.later && (G.later.t -= dt) <= 0) { const o = G.later.to; G.later = null; if (G.view.state === 'out') { if (o && o.state !== 'out') { G.view = o; G.blend = 1; seenAt.clear(); } else watch(1); } } else if (!G.later && G.view.state === 'out' && !M.over && G.view !== G.me) G.later = { t: 1.6, to: null };
       if (G.show && (G.show -= dt) <= 0) { G.show = 0; results(); }
     } else { G.acc = 0; if (G.warm) { assign(true); place(0); } }
