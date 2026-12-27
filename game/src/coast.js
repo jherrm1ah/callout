@@ -4,7 +4,7 @@
 (() => {
   if (typeof MAPS === 'undefined' || !window.VALLEY || !window.MAPKIT) return;
   const X = THREE, K = VALLEY.kit, { rnd, vary, clamp, sm, mix, vn, fbm, ridge, hash, pic, many, cross, tuft, rows, beam, road, near: q0, uOf } = K, TAU = Math.PI * 2;
-  const SEA = -4.6, BRIDGE = [1432, 1618], U = { uTime: { value: 0 } };       // metres from the first point of the road
+  const SEA = -4.6, BRIDGE = [1432, 1618], U = { uTime: { value: 0 }, uZen: { value: new X.Vector3(.25, .43, .72) } };       // metres from the first point of the road
   let skin = null, again = null, lamp = null;
 
   // ------------------------------------------------------------------ paint
@@ -57,13 +57,13 @@
     const wt = new X.TextureLoader().load(PICS.water); wt.wrapS = wt.wrapT = X.RepeatWrapping; const m = new X.MeshStandardMaterial({ color: 0xffffff, roughness: .22, metalness: 0, normalMap: wt, envMapIntensity: shine });
     m.customProgramCacheKey = () => 'water' + cols + foam + haze + rim; m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, U, { uM: { value: map }, uL: { value: L } }); sh.vertexShader = 'varying vec3 vW;\n' + sh.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;');
-      sh.fragmentShader = K.PLACE + 'uniform sampler2D uM;uniform float uTime;varying vec3 vW;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
+      sh.fragmentShader = K.PLACE + 'uniform sampler2D uM;uniform float uTime;uniform vec3 uZen;varying vec3 vW;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
         vec2 at=vec2(pl(vW.x-uL.x),pl(vW.z-uL.y)),ed=abs(at-.5);float dep=mix(texture2D(uM,at).a*24.,24.,smoothstep(${rim},${rim + .005},max(ed.x,ed.y)));vec2 rp=texture2D(normalMap,vW.xz*.05+uTime*.01).xy;
         vec3 wc=mix(vec3(${cols[0]}),vec3(${cols[1]}),smoothstep(.1,5.,dep));wc=mix(wc,vec3(${cols[2]}),smoothstep(4.,15.,dep));
         float br=sin(dep*2.6+uTime*.8+rp.x*5.),fo=smoothstep(.72,1.,br)*(1.-smoothstep(.5,2.4,dep))+(1.-smoothstep(.0,.35,dep));fo*=smoothstep(.42,.62,rp.y+.08)*${foam.toFixed(2)};
         diffuseColor.rgb=mix(wc,vec3(.82,.86,.86),clamp(fo,0.,1.)*.85)*diffuse;`).replace('#include <normal_fragment_maps>', `
         vec2 w1=texture2D(normalMap,vW.xz*.043+uTime*vec2(.012,.007)).xy+texture2D(normalMap,vW.zx*.0117-uTime*vec2(.004,.006)).xy-1.;w1*=.62*(1.-.65*smoothstep(120.,900.,length(vViewPosition)));
-        normal=normalize((viewMatrix*vec4(w1.x,1.,w1.y,0.)).xyz);`).replace('#include <fog_fragment>', (rim < .492 && gfx ? 'vec3 vE=normalize(cameraPosition-vW),vN2=normalize(vec3(w1.x,1.,w1.y)),vR2=reflect(-vE,vN2);gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(vec3(.77,.83,.88),vec3(.25,.43,.72),sqrt(clamp(vR2.y,0.,1.)))*diffuse,(.03+.8*pow(1.-clamp(dot(vE,vN2),0.,1.),4.)));\n' : '') + K.HAZE.replace('.9:1.', haze + ':1.').replace('fogFar*2.5', rim < .492 ? 'fogFar*1.6' : 'fogFar*2.5'));
+        normal=normalize((viewMatrix*vec4(w1.x,1.,w1.y,0.)).xyz);`).replace('#include <fog_fragment>', (rim < .492 && gfx ? 'vec3 vE=normalize(cameraPosition-vW),vN2=normalize(vec3(w1.x,1.,w1.y)),vR2=reflect(-vE,vN2);gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(fogColor,uZen,sqrt(clamp(vR2.y,0.,1.))),(.03+.8*pow(1.-clamp(dot(vE,vN2),0.,1.),4.)));\n' : '') + K.HAZE.replace('.9:1.', haze + ':1.').replace('fogFar*2.5', rim < .492 ? 'fogFar*1.6' : 'fogFar*2.5'));
     };
     const o = new X.Mesh(new X.PlaneGeometry(5200, 5200).rotateX(-Math.PI / 2), m); o.position.set(cx, y, cz); o.renderOrder = 1; o.raycast = () => {}; S.add(o);
     o.onBeforeRender = () => { U.uTime.value = performance.now() / 1000 % 3600; m.color.setScalar(tm === 2 ? .3 : tm === 1 ? .62 : 1); if (each) each(); }; return o;

@@ -3,6 +3,7 @@
 //    the triangles in the bodywork. Parts hidden inside a car no longer cast shadows.
 //  - Quality steps down one notch at a time when frames run late, and stays down: a level that was
 //    too slow is not tried again for a while, so the picture never flickers between two settings.
+//    On Riftfall's island each notch also thins the grass, the undergrowth and the tree shadows (RIFTMAP.ease).
 //    If no notch reaches 60, the game holds an even 30 instead of jumping about between the two.
 //  - Cars in the distance are drawn as their paint and one simple piece instead of some forty parts.
 //  - Close cars look exactly the same, but parts of one material are drawn together.
@@ -31,6 +32,7 @@
   function apply() {
     const [q, f, sh] = list[at]; if (window.fx && list === HIGH) window.fx.slow = !f;
     if (typeof sun !== 'undefined' && sun.castShadow !== !!(sh && gfx === 2)) sun.castShadow = !!(sh && gfx === 2);
+    if (window.RIFTMAP && RIFTMAP.ease) RIFTMAP.ease((list === HIGH ? [0, 0, 1, 1, 2, 2, 2] : [0, 1, 2, 2])[at] || 0);          // the island thins out its grass, bushes and tree shadows as well
     res = Math.max(Math.min(cap, .6), cap * q); if (Math.abs(R.getPixelRatio() - res) > .01) R.setPixelRatio(res);
   }
   function go(k) { at = Math.max(0, Math.min(end(), k)); apply(); put('apex-smooth', kind() + ':' + at); hold = now() + 700; clear(); }

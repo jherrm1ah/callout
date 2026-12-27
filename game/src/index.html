@@ -497,7 +497,7 @@ curve=new X.CatmullRomCurve3(d.pts.map(p=>new X.Vector3(...p)),true);if(!own)cur
 objs=cap(()=>d.build());let a=1e9,b=-1e9,c=1e9,e=-1e9;for(const p of P){a=Math.min(a,p.x);b=Math.max(b,p.x);c=Math.min(c,p.z);e=Math.max(e,p.z)}const sc=Math.min(185/(b-a),185/(e-c));MM.x0=(a+b)/2;MM.z0=(c+e)/2;MM.sx=MM.sz=sc;window.MAPTH=d;sign(d.n.toUpperCase());
 track=null;if(d.tm!=null){tm=d.tm;tb.textContent='Time: '+TM[tm]}
 setTime();reset();if(own)return;if(btnM)btnM.textContent='Map: '+d.n;try{localStorage.setItem('apex-map',i)}catch(e){}};
-const _st=setTime;setTime=function(){_st();const t=window.MAPTH;sky.material.uniforms.hz.value.set(...(t&&t.hor||[.72,.81,.9,.55]));if(t&&t.fog)S.fog.color.set(t.fog[tm]).lerp(GREY,WX[wx].g);};sky.onBeforeRender=()=>{const c=S.fog.color;/* rain and fog close the sky as well */sky.material.uniforms.ov.value.set(c.r,c.g,c.b,garage||(window.arena&&arena.on)?0:[0,.72,.96][wx]||0)};
+const _st=setTime;setTime=function(){_st();const t=window.MAPTH;sky.material.uniforms.hz.value.set(...(t&&t.hor||[.72,.81,.9,.55]));if(t&&t.fog)S.fog.color.set(t.fog[tm]).lerp(GREY,WX[wx].g);};sky.onBeforeRender=()=>{const c=S.fog.color;/* rain and fog close the sky as well */sky.material.uniforms.ov.value.set(c.r,c.g,c.b,garage||(window.arena&&arena.on)?garage?0:window.RIFTVEIL||0:[0,.72,.96][wx]||0)};
 btnM=btn('Map: Coastline',$('m'),()=>{loadMap((cur+1)%DEFS.length)});btnM.classList.add('gbk');
 window.MAPS=DEFS;window.MAPKIT={common};window.mapInit=()=>{let s=0;try{s=+localStorage.getItem('apex-map')||0}catch(e){}loadMap(DEFS[s]?s:0)};
 })();
