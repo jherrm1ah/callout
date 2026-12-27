@@ -49,6 +49,10 @@ test('on the carrier: ten rows on deck, nobody inside anybody else, and whoever 
   for (const me of [-1, 0, 7, 58, 99]) { const L = Array.from({ length: 100 }, (_, i) => R.seatOf(i, 100, me)).filter((q) => q[2] < R.ROWS); assert.strictEqual(L.length, 40); assert.strictEqual(new Set(L.map((q) => q[0] + ' ' + q[1])).size, 40); if (me >= 0) { const q = R.seatOf(me, 100, me); assert.strictEqual(q[0], -3.7); assert.strictEqual(q[2], 2); } }
 });
 test('cars are a little slower than on a race track, and no challenge asks for more than they can do', () => { for (const k of ids) { const t = R.CARS[k].top * 3.6; assert.ok(t > 130 && t < 205, k); } assert.ok(R.CARS.vanta.top * 1.2 * 3.6 > R.FEATS.find((f) => f.k === 'fast').of); });
+test('no person is left in peace: rivals come for them within a minute, a few and never a crowd', () => {
+  for (const seed of [1, 6]) { const m = R.create({ seed, cars: field(100, 1, 0), world }), h = m.cars[0]; let at = 0, most = 0; while (m.t < 150 && h.state !== 'out') { m.tick(1 / 20); m.drain(); if (h.state === 'truck' && m.truck.open && m.truck.s > 900) m.deploy(0); if (h.state !== 'live') continue; const n = m.cars.filter((c) => c !== h && c.state === 'live' && c.ai.prey === h && Math.hypot(c.x - h.x, c.z - h.z) < 900).length; if (n && !at) at = m.t - h.at; most = Math.max(most, n); }
+    assert.ok(at > 0 && at < 60, `after ${at} s`); assert.ok(most >= 2 && most <= 5, `${most} at once`); }
+});
 test('the same seed is the same match', () => { const run = () => { const m = R.create({ seed: 5, cars: field(20), world }); for (let i = 0; i < 3600; i++) m.tick(1 / 30); return JSON.stringify(m.snapshot()); }; assert.strictEqual(run(), run()); });
 test('squads: a driver who falls can be brought back by a mate, and a squad places as one', () => {
   const m = R.create({ seed: 3, squad: 4, cars: field(20, 4, 0), world }); while (!m.truck.open) m.tick(1 / 30); assert.ok(m.deploy(0)); for (let i = 0; i < 200; i++) m.tick(1 / 30); const me = m.by.get(0), mate = m.by.get(1); if (mate.state === 'truck') m.deploy(1);

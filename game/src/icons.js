@@ -26,10 +26,10 @@
     drift: line(4.600, '<circle cx="24" cy="26" r="13.500"/>') + '<circle cx="24" cy="26" r="4.600"/><g fill="none" stroke="currentColor"><path d="M12 24.500 24 26 36 24.500M24 27V38" stroke-width="4"/><path d="M5 17A21 21 0 0 1 18 5.500M43 17A21 21 0 0 0 30 5.500" stroke-width="3.600"/></g><path d="M1 14.500 10.500 17.500 3 24.500ZM47 14.500 37.500 17.500 45 24.500Z"/>',
     // a nitro bottle with its valve and two bands, fire coming out of it; it leans away from the bullet, which sits beside it
     nitro: '<g transform="rotate(-32 24 24) translate(2.600 1.300) scale(.9)"><path d="M20 0H28V3.500H26V6H22V3.500H20ZM24 7C30 7 33 10.500 33 15V17H15V15C15 10.500 18 7 24 7ZM15 19.500H33V29H15ZM15 31.500H33V33H15Z"/><path d="M16 35.500H32C34 41 29 43 28.500 49 26.500 47.500 25.800 46 25.500 44 24.500 47 23.500 49.500 21 52 21 46 14 42 16 35.500Z"/></g>',
-    // somebody in the air, knees up, over an arrow
-    jump: '<circle cx="27" cy="7" r="4.800"/>' + line(5.200, '<path d="M25 15 21 26 30 30 27 39M21 26 13 30 11 38M25 16 34 21 39 15M25 16 15 19 12 25"/>') + line(3.400, '<path d="M15 45H33"/>'),
+    // somebody in the air, one knee up
+    jump: '<circle cx="21" cy="6.500" r="5"/><path d="M17 12.500 27 11.500C30 12 31 14 30.500 17L29 27 18.500 27.500 17.500 20Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>' + line(4.600, '<path d="M28.500 13.500 36 18.500 38.500 11.500M18.500 14.500 11.500 20.500 15.500 26"/>') + line(6, '<path d="M21 27 13.500 31 19.500 36.500"/>') + line(4.800, '<path d="M19.500 36.500 17.500 38.500M27 28 30.500 35.500 28.500 43.500 30 45.500"/>'),
     // somebody down on one knee
-    crouch: '<circle cx="27" cy="11" r="4.800"/>' + line(5.200, '<path d="M24 19 18 32 30 31 31 42M18 32 21 42 9 42M25 21 33 26 40 23"/>'),
+    crouch: '<circle cx="28.500" cy="9.500" r="5"/><path d="M24 15.500 33.500 15.500 37.500 29 27 31Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M1.500 14.500H12V12.500H22.500L29 15V20L22.500 19.500 20.500 24.500H17L17.500 19H12V17.500H1.500Z"/>' + line(4.200, '<path d="M32 18.500 27 24 20 21"/>') + line(5.600, '<path d="M29 30.500 17.500 29.500 16 42M35 30 40 38.500"/>') + line(4.800, '<path d="M16 43.500H10.500M40 39 30 43.500H42"/>'),
     swarm: `<g transform="translate(24 16)">${dart}</g><g transform="translate(11 32) scale(.86)">${dart}</g><g transform="translate(37 32) scale(.86)">${dart}</g>`,
   };
   window.ICONS = (n, size = 30) => `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true" style="display:block;margin:0 auto">${S[n] || ''}</svg>`; window.ICONS.names = Object.keys(S);
