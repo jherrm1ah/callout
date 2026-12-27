@@ -9,7 +9,13 @@
   let shown = null;                                                                  // tried on in the menu: an id, or '' for the team's suit
   const mine = () => D.five(st.seed), own = (id) => st.got.includes(id), cur = () => D.of(shown == null ? st.on : shown);
   function give(id) { const q = D.of(id); if (!q || own(id) || q.kind === 'race' && !mine().includes(id)) return false; st.got.push(id); save(); return true; }
-  function wear(id) { if (id && !own(id)) return false; st.on = id || ''; shown = null; save(); return true; }
+  // The free try: `left` is what is still to come of it in ms, `offer` whether it was never begun.
+  const left = (id) => id === D.TRIAL.id && !own(id) ? Math.max(0, (st.free || 0) - Date.now()) : 0, has = (id) => own(id) || left(id) > 0, offer = (id) => id === D.TRIAL.id && !own(id) && st.free == null;
+  function borrow(id) { if (!offer(id)) return false; st.free = Date.now() + D.TRIAL.ms; return wear(id); }
+  const spell = (id) => { const m = Math.ceil(left(id) / 60e3); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`; };
+  // It is taken off in the menu only, never in the middle of a match.
+  setInterval(() => { if (typeof garage !== 'undefined' && garage && st.on && !has(st.on)) { st.on = ''; save(); } }, 5000);
+  function wear(id) { if (id && !has(id)) return false; st.on = id || ''; shown = null; save(); return true; }
   /** Buys an outfit. Returns 0, how much is missing, or -1 when there is nothing to buy. */
   function buy(id) { const q = D.of(id); if (!q || !q.price || own(id)) return -1; const lack = q.price - WALLET.have(q.cur); if (lack > 0) return lack; if (!WALLET.take(q.cur, q.price, 'outfit-' + id)) return -1; give(id); return 0; }
   const file = (q) => PICS.suits[q.kind][q.i], css = (id) => { const q = D.of(id); return `background:#2b2d31 url(${PICS.suits[q.kind + 'Menu']}) ${D.place(q)}`; };
@@ -41,6 +47,6 @@
     when(e, () => { const G = shape(q, e), hood = q.id === HOOD, rim = (hood ? 86 : 25) * u, k = (F.J.neck.y + (hood ? -.03 : .012)) / ((393 - (hood ? 86 : 25)) * u), a = new X.Mesh(G, mat(1, X.DoubleSide)), b = new X.Mesh(G, mat(.45, X.DoubleSide)); for (const o of [a, b]) { o.scale.setScalar(k); o.position.set(F.J.neck.x - (hood ? 192 : 190) * u * k, F.J.neck.y + (hood ? -.03 : .012) + rim * k, F.J.neck.z - .01); o.castShadow = o.receiveShadow = true; g.add(o); } b.scale.z = -k * .5; b.castShadow = false; });
     return g;
   }
-  window.SUITS = { D, st, mine, own, give, wear, buy, css, pic, when, uv, relief, cur, get key() { const q = cur(); return q ? q.id : ''; }, try(id) { shown = id; }, as(id, fn) { const was = shown; shown = id || ''; try { return fn(); } finally { shown = was; } },      // does something as if that suit were on: for the bodies of other players
+  window.SUITS = { D, st, mine, own, has, left, offer, borrow, spell, give, wear, buy, css, pic, when, uv, relief, cur, get key() { const q = cur(); return q ? q.id : ''; }, try(id) { shown = id; }, as(id, fn) { const was = shown; shown = id || ''; try { return fn(); } finally { shown = was; } },      // does something as if that suit were on: for the bodies of other players
     get shown() { return shown; }, nth: (n) => D.of(mine()[Math.max(1, Math.min(D.FIVE, n | 0)) - 1]) };
 })();

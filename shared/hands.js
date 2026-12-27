@@ -48,8 +48,8 @@
     { ...G, id: 'bulwark', name: 'Bulwark', what: 'Heavy pump shotgun', kind: 'pellet', price: 6800, line: 'A wall with a trigger. Pump it and take one step forward.', cd: .8, n: 8, hit: .9, use: 7.2, speed: .85, reach: 31, fan: .05, push: .4, casing: .5, unit: 'shells', snd: 'scatter', pitch: .92, pump: 1 },
     { ...G, id: 'solstice', name: 'Solstice', what: 'Gold marksman rifle', kind: 'bullet', price: 190, cur: 'gems', line: 'Gold over black, made for the longest day of the year.', cd: .2, hit: 1.35, use: 1.35, speed: 1.4, reach: 108, fan: .004, push: .1, snd: 'cannon', pitch: 1.75 },
   ];
-  /** The four cuts of a two-handed blade, one after the other: [how hard against `hit`, how long against `cd`]. */
-  const COMBO = [[1, .88], [1, .88], [1, .92], [1.4, 1.5]];
+  /** One tap with a two-handed blade is three cuts; a second tap right after it three others: [how hard against `hit`, how long against `cd`]. */
+  const COMBO = [[.6, .5], [.6, .5], [.95, 1.1], [.6, .5], [.6, .5], [1.2, 1.3]];
   const FREE = 'sentry', is = (id) => ITEMS.some((w) => w.id === id), of = (id) => ITEMS.find((w) => w.id === id) || ITEMS[0], cur = (id) => of(id).cur || 'coins';
   /** Harm in a second with the trigger held, everything hitting. */
   const pace = (w) => (w.n || 1) * w.hit / w.cd;

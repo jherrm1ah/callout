@@ -25,3 +25,9 @@ test('what the others see on foot: a real driver and a real suit, or nothing', (
   const S = require('../shared/suits'), src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../game/src/drivers.js'), 'utf8'); const cast = [...src.slice(0, src.indexOf('const HELM')).matchAll(/\{ id: '(\w+)', name:/g)].map((m) => m[1]); assert.deepEqual(S.DRIVERS, cast);
   assert.equal(S.look('nova.sunking'), 'nova.sunking'); assert.equal(S.look('bear.'), 'bear'); assert.equal(S.look('bear.nonsense'), 'bear'); assert.equal(S.look('yuki.redline'), 'yuki.redline'); for (const q of [null, undefined, 7, {}, '', 'x.sunking', 'ace.sunking.<b>', 'ace.'.padEnd(99, 'a')]) assert.equal(S.look(q), undefined);
 });
+
+test('one outfit can be tried for nothing, once, and only for its hours', () => {
+  const r = () => .5, T = D.TRIAL, now = 1e12, c = (s) => D.clean({ seed: 7, ...s }, r, now); assert.equal(D.of(T.id).kind, 'outfit'); assert.equal(T.ms, T.hours * 3600e3);
+  assert.deepEqual(c({ on: T.id }), { seed: 7, got: [], on: '' }, 'not begun'); assert.deepEqual(c({ on: T.id, free: now + 1e6 }), { seed: 7, got: [], on: T.id, free: now + 1e6 });
+  assert.deepEqual(c({ on: T.id, free: now - 1 }), { seed: 7, got: [], on: '', free: now - 1 }, 'over, and remembered'); assert.equal(c({ on: 'sunking', free: now + 1e6 }).on, '', 'no other outfit'); assert.deepEqual(c({ on: T.id, free: now + T.ms * 2 }), { seed: 7, got: [], on: '', free: 0 }, 'a longer one than there is'); assert.equal(c({ on: T.id, got: [T.id], free: 0 }).on, T.id, 'bought');
+});

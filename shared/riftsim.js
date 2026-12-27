@@ -339,9 +339,9 @@
     function move(id, x, y, z, h, v, air, low) { const c = by.get(id); if (!c || !c.human || c.state !== 'live' && c.state !== 'down' || ![x, y, z, h, v].every(Number.isFinite)) return false; const A = c.far && c.aim, d = A ? hyp(x - A[0], z - A[2]) : hyp(x - c.x, z - c.z), was = c.moved == null ? S.t - .1 : c.moved; if (d > 14 + 110 * (S.t - was)) return false; c.moved = S.t; c.dist += d; c.onRoad = roadY(c); c.air = !!air; c.low = c.foot > 0 && !!low; if (c.far) { c.aim = [x, y, z, h, v]; return true; } c.x = x; c.y = y; c.z = z; c.h = h; c.v = v; return true; }
     /** A person's bullet that found somebody: n bullets' worth. */
     function hit(id, to, n, how) { const c = by.get(id), o = by.get(to); if (!c || !o || c.state !== 'live' || !(n > 0) || n > 40) return 0; if (hyp(c.x - o.x, c.z - o.z) > 220) return 0; return hurt(o, n * HIT * (1 + .12 * c.up.gun) * (c.foot > 0 ? 1 : CARDS.lift(c.weapon, c.lv[c.weapon])), id, how || 'gun'); }
-    /** What somebody on foot has in their hands, and a swing of it (which of the four): only to be seen by the others. */
+    /** What somebody on foot has in their hands, and a swing of it (which of the six): only to be seen by the others. */
     function hand(id, w) { const c = by.get(id); if (!c || typeof w !== 'string' || !/^[a-z]{2,20}$/.test(w) || c.hand === w) return false; c.hand = w; say('hand', { id, w }); return true; }
-    function swing(id, n) { const c = by.get(id); if (!c || c.state !== 'live' || !(c.foot > 0) || ![0, 1, 2, 3].includes(n) || S.t - (c.swung == null ? -9 : c.swung) < .15) return false; c.swung = S.t; say('swing', { id, n }); return true; }
+    function swing(id, n) { const c = by.get(id); if (!c || c.state !== 'live' || !(c.foot > 0) || ![0, 1, 2, 3, 4, 5].includes(n) || S.t - (c.swung == null ? -9 : c.swung) < .15) return false; c.swung = S.t; say('swing', { id, n }); return true; }
     /** What a shot of theirs uses up. False: the drum is empty. */
     function spend(id, n) { const c = by.get(id); if (!c || c.state !== 'live' || c.ammo < n) return false; c.ammo -= n; return true; }
     /** Somebody in the water: puts the car back on land, and it costs something. */

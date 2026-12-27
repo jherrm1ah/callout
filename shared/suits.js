@@ -21,17 +21,19 @@
     hotwire: ['neon', 0x17141a, 0x6e2450, 0xf0299a], ultraviolet: ['neon', 0x1a1236, 0x5a3da0, 0xb23cff], whiteclaw: ['shell', 0x1b1b1e, 0xdedee0, 0xb0161c], darkclaw: ['plate', 0x18181a, 0x77787d, 0xa9abb0], redcount: ['shell', 0x1b1214, 0x761b20, 0x8d8f94], royalguard: ['plate', 0x1b2850, 0x7183ae, 0xaab4cc], tideguard: ['plate', 0x10282d, 0x2b7780, 0x74b4ba],
     livewire: ['neon', 0x0c1417, 0x1f6d7a, 0x2ff0f5], frostking: ['shell', 0x5c93b4, 0xdcecf6, 0x9fcbe2], stormlord: ['plate', 0x0f1a35, 0x2b3f6c, 0xc2953c], firebird: ['shell', 0x261510, 0xc65a1c, 0xf0a040], dragonborn: ['shell', 0x2a0c0a, 0x8c281a, 0xc89a48], prism: ['shell', 0x9d97c9, 0xe2e0f6, 0xb9e4f2], sunking: ['plate', 0x4a3008, 0xb27f26, 0xeac05c] };
   for (const q of OUTFITS) { const [k, c, p, t] = GLOVES[q.id]; q.glove = { k, c, p, t }; }
+  /** The outfit anybody may wear for nothing, once, for so many hours from the moment they ask for it. */
+  const TRIAL = { id: 'reaper', hours: 10, ms: 10 * 3600e3 };
   const LIST = RACE.concat(OUTFITS), of = (id) => LIST.find((q) => q.id === id) || null, FIVE = 5;
   /** The five race suits of a player, by the number they were given: always the same five, in the same order. */
   function five(seed) {
     let s = Math.floor(Number(seed) || 0) >>> 0; const rnd = () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
     const L = RACE.map((q) => q.id); for (let i = 0; i < FIVE; i++) { const k = i + Math.floor(rnd() * (L.length - i)); [L[i], L[k]] = [L[k], L[i]]; } return L.slice(0, FIVE);
   }
-  /** Whatever was saved, made safe: {seed, got, on}. roll gives a new player their number. */
-  function clean(s, roll) { s = s && typeof s === 'object' && !Array.isArray(s) ? s : {}; const seed = Number.isInteger(s.seed) && s.seed >= 0 && s.seed < 4294967296 ? s.seed : Math.floor(roll() * 4294967296), mine = five(seed), got = (Array.isArray(s.got) ? s.got : []).filter((id, i, L) => { const q = typeof id === 'string' && of(id); return q && L.indexOf(id) === i && (q.kind === 'outfit' || mine.includes(id)); }); return { seed, got, on: got.includes(s.on) ? s.on : '' }; }
+  /** Whatever was saved, made safe: {seed, got, on}, and {free}: when the free try ends or ended (ms). roll gives a new player their number. */
+  function clean(s, roll, now = Date.now()) { s = s && typeof s === 'object' && !Array.isArray(s) ? s : {}; const seed = Number.isInteger(s.seed) && s.seed >= 0 && s.seed < 4294967296 ? s.seed : Math.floor(roll() * 4294967296), mine = five(seed), got = (Array.isArray(s.got) ? s.got : []).filter((id, i, L) => { const q = typeof id === 'string' && of(id); return q && L.indexOf(id) === i && (q.kind === 'outfit' || mine.includes(id)); }); const free = Number.isFinite(s.free) ? s.free > now + TRIAL.ms ? 0 : s.free : null, on = got.includes(s.on) || free > now && s.on === TRIAL.id ? s.on : ''; return Object.assign({ seed, got, on }, free == null ? null : { free }); }
   /** How a player looks to the others on foot: 'driver.suit', the suit left out when it is the team's own. Whatever is no real driver or suit is dropped. */
   const DRIVERS = ['ace', 'nova', 'blaze', 'yuki', 'bear', 'zuri'], look = (s) => { const [d, q, more] = typeof s === 'string' && s.length < 40 ? s.split('.') : []; return DRIVERS.includes(d) && more == null ? of(q) ? d + '.' + q : d : undefined; };
   /** Where it lies on its menu picture, as CSS. */
   const place = (q) => `${q.place[0] * 25}% ${q.place[1] * 25}%/500% 500% no-repeat`;
-  return { DRIVERS, look, RACE, OUTFITS, LIST, FIVE, of, five, clean, place };
+  return { DRIVERS, look, TRIAL, RACE, OUTFITS, LIST, FIVE, of, five, clean, place };
 });
