@@ -1,6 +1,6 @@
 // The Riftfall loading picture: cars twisting off the carrier with their guns up, taken in a real match.
 // Run it alone: two photo runs at once give black pictures.
-//   node build.js && node tools/shots.js drop [out folder]      drop-0.jpg and on; the best one is game/assets/load-riftfall.jpg
+//   node build.js && node tools/shots.js drop [out folder]      drop-0.jpg and on; the best one is game/assets/load-riftfall.webp
 const fs = require('fs'), path = require('path'), W = 1280, H = 592, SS = 2, N = 3;
 module.exports = async ({ br, pg, out, arg }) => {
   const u = pg.url().split('?')[0]; await pg.close(); const p = await (await br.newContext({ viewport: { width: 240, height: 111 } })).newPage(); p.on('pageerror', (e) => console.log('page:', e.message));

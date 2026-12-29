@@ -1,6 +1,6 @@
 // A loading picture: cars fall through the clouds onto the Old City, under the torn sky. Taken in a real match with the game's own cars and island.
 // Run it alone: two photo runs at once give black pictures.
-//   node build.js && node tools/shots.js plunge [out folder] [sky,fast]      plunge-0.jpg is game/assets/load-sky.jpg; fast: small, for trying things
+//   node build.js && node tools/shots.js plunge [out folder] [sky,fast]      plunge-0.jpg is game/assets/load-sky.webp; fast: small, for trying things
 const fs = require('fs'), path = require('path');
 module.exports = async ({ br, pg, out, arg }) => {
   const fast = arg[1] === 'fast', W = fast ? 800 : 1280, H = fast ? 370 : 592, SS = fast ? 1 : 2, u = pg.url().split('?')[0]; await pg.close(); const p = await (await br.newContext({ viewport: { width: 240, height: 111 } })).newPage(); p.on('pageerror', (e) => console.log('page:', e.message)); p.on('console', (m) => { if (m.text().startsWith('plunge')) console.log(m.text()); });
