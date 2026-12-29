@@ -2,7 +2,7 @@
 // Run it alone: two photo runs at once give black pictures. (The truck drop is tools/drop.js, the sky drop tools/plunge.js.)
 //   node build.js && node tools/shots.js stills [out folder] chase|gate|cargo|duel[,fast]      still-chase-0.jpg and on, one for each camera; the first of each is game/assets/load-*.webp; fast: small, for trying things
 const fs = require('fs'), path = require('path');
-const SKY = { chase: 'sunset', gate: 'rain', cargo: 'sunset', duel: 'sunset' };
+const SKY = { chase: 'sunset', gate: 'rain', cargo: 'sunset', duel: 'rain' };
 module.exports = async ({ br, pg, out, arg }) => {
   const what = arg[0] || 'chase', fast = arg[1] === 'fast', W = fast ? 800 : 1280, H = fast ? 370 : 592, SS = fast ? 1 : 2, u = pg.url().split('?')[0]; await pg.close();
   const p = await (await br.newContext({ viewport: { width: 240, height: 111 } })).newPage(); p.on('pageerror', (e) => console.log('page:', e.message)); p.on('console', (m) => { if (m.text().startsWith('still')) console.log(m.text()); });
@@ -73,13 +73,11 @@ module.exports = async ({ br, pg, out, arg }) => {
       },
       duel() {
         car.visible = false; const y0 = w.height(16, 390), B = P.body, ud = B.userData, F = FOOTWORK.start(PI), tr = HANDS.trail(0xff7a2a); S.add(tr); F.t0 = 0; B.visible = true;
-        const t = G.rigMeshes[0]; put(t, 13.6, 386, .02, .22); t.userData.point(.06, .03); const o = slot(P.crew[1]); if (o) put(o.b.g, 22.4, 384, .1, 2.2, 0, .3);
-        fire(22.4, y0 + .3, 382.4, 2.6, 60); fire(7.4, y0, 374, 2.6, 40); for (const e of [-1.32, 1.32]) { const q = t.localToWorld(new V3(e, 1.51, 3.5)); card(GLOW, q.x, q.y, q.z, 2.6, .7, 1, 0xfff0d0, 6); card(GLOW, q.x, q.y, q.z, .9, 1, 1, 0xffffff, 6); }
-        const go = (n) => { for (let i = 0; i < n; i++) { if (ud.tick) ud.tick(1 / 60, 0, 0, 0, 0, F); RIFTFALL.body.whirl(B); B.updateMatrixWorld(true); if (tr.userData.tick) tr.userData.tick(1 / 60, ud.rifle, !!(ud.arms && ud.arms.live)); } }; const o2 = { grade: 'contrast(1.08) brightness(1.12) saturate(1.12)', edge: .35 };
-        // The edge of the blade burns, so that the eye finds it at once.
-        const edge = () => { const g = ud.rifle, h = g.userData.hold; g.updateWorldMatrix(true, false); const a = g.localToWorld(new V3(...h.base)), b = g.localToWorld(new V3(...h.muz)), L = [a, b]; bar(a.x, a.y, a.z, b, .02, 0xff9a3a, .55); for (let i = 0; i <= 8; i++) { const q = a.clone().lerp(b, i / 8); card(GLOW, q.x, q.y, q.z, .3, .3, 1, 0xff7a20, 9); } return L; };
-        const pose = (n, a, b, yaw, q) => { F.yaw = F.by = yaw; B.position.set(a, y0, b); B.rotation.set(0, yaw, 0); ud.arms.t = 9; if (n >= 0) { ud.arms.n = n; ud.arms.slash(); } go(q); const m = FX.children.length; edge(); return () => { while (FX.children.length > m) FX.remove(FX.children[m]); }; };
-        tr.visible = false; const off = pose(-1, 17.3, 396, .12, 70); card(GLOW, 17.3, y0 + 1.3, 394.6, 5.5, .42, 1, 0xff7a2a, 5); lens(16.5, 399, .6, 16.2, 392, 1.75, 52, .03); shoot(o2); lens(16.2, 398.7, .45, 16.3, 392, 1.95, 56, -.04); shoot(o2); off();
+        const t = G.rigMeshes[0]; put(t, 14.6, 385.6, .02, .16); t.userData.point(-.06, .03); const o = slot(P.crew[1]); if (o) put(o.b.g, 8.6, 384, .1, 1.9, 0, .45);
+        fire(8.4, y0 + .3, 383.4, 2.2, 50); fire(24.4, y0, 374, 2.4, 40); for (const e of [-1.32, 1.32]) { const q = t.localToWorld(new V3(e, 1.51, 3.5)); card(GLOW, q.x, q.y, q.z, 3.6, .8, 1, 0xfff0d0, 9); card(GLOW, q.x, q.y, q.z, 1, 1, 1, 0xffffff, 9); pool(q.x, q.z + 5, 9, 0xffe6c0, .38); } for (let i = 0; i < 16; i++) card(MIST, 8 + rnd() * 16, y0 + .4 + rnd() * .4, 376 + rnd() * 12, 3 + rnd() * 3, .14, 0, 0xffe0c8, 5);
+        const go = (n) => { for (let i = 0; i < n; i++) { if (ud.tick) ud.tick(1 / 60, 0, 0, 0, 0, F); RIFTFALL.body.whirl(B); B.updateMatrixWorld(true); if (tr.userData.tick) tr.userData.tick(1 / 60, ud.rifle, !!(ud.arms && ud.arms.live)); } }; go(70); const o2 = { grade: 'contrast(1.12) brightness(1) saturate(1.15)', edge: .5 };
+        const cutAt = (n, a, b, yaw, q) => { B.position.set(a, y0, b); B.rotation.set(0, yaw, 0); ud.arms.n = n; ud.arms.t = 9; ud.arms.slash(); go(q); };
+        cutAt(0, 16.9, 396.4, PI + .15, 13); lens(15.4, 399, .5, 15.7, 386, 2.3, 56, -.04); shoot(o2); cutAt(1, 16.9, 396.4, PI + .1, 14); lens(15.1, 398.8, .5, 15.8, 386, 2.3, 56, -.04); shoot(o2);
       },
     };
     let busy = 0; R.render = (s, c) => {
