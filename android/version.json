@@ -1,12 +1,12 @@
 {
-  "n": 20,
-  "name": "2.9",
+  "n": 21,
+  "name": "2.9.1",
   "native": 14,
   "news": [
+    "A new loading picture: cars jumping off the Riftfall carrier",
     "Riftfall's island looks real: new city, houses, roads, trees and water",
     "Rain, mist and sunset, and the sounds of wind, birds and waves",
     "A gear button in Riftfall: change your settings while the match goes on",
-    "Three katana cuts in one tap, an armoured tank, jump and crouch buttons",
-    "Far fewer freezes while you play"
+    "Three katana cuts in one tap, an armoured tank, jump and crouch buttons"
   ]
 }
