@@ -1,6 +1,12 @@
 {
-  "n": 19,
-  "name": "2.8",
+  "n": 20,
+  "name": "2.9",
   "native": 14,
-  "news": ["Three combat cars: Grudge, Anvil and the eight-wheeled Mastodon", "Riftfall: forty cars on one open map, squads, Recall Stations and Ranked", "Find a Match puts you with players of your strength", "Longer maps with two laps, military skins and two combat Mythics", "New car fronts with real headlights, and a car shop in the Market"]
+  "news": [
+    "Riftfall's island looks real: new city, houses, roads, trees and water",
+    "Rain, mist and sunset, and the sounds of wind, birds and waves",
+    "A gear button in Riftfall: change your settings while the match goes on",
+    "Three katana cuts in one tap, an armoured tank, jump and crouch buttons",
+    "Far fewer freezes while you play"
+  ]
 }

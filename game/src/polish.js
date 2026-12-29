@@ -23,6 +23,8 @@ body.res-on #stage>:not(.gl):not(#rs):not(#coCard):not(.keep){visibility:hidden}
 #hProg{background:rgba(var(--cr),var(--ca))!important;color:var(--ct)!important;border-radius:2px!important}#hProg:has(.rh){padding:0!important;border:1px solid var(--cl);border-radius:2px!important;background:rgba(var(--cr),var(--ca))!important;color:var(--ct)!important;overflow:hidden}#hProg .rh{display:flex}#hProg .rh>div{padding:4px 14px 3px;border-left:1px solid var(--cl)}#hProg .rh>div:first-child{border:0}#hProg .rh b{display:block;font:italic 900 18px/1.05 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}#hProg .rh b i{font-size:11px;opacity:.6;margin-left:1px}#hProg .rh .t{min-width:58px}#hProg .rh small{display:block;position:static;margin:1px 0 0;max-width:none;font:700 8px/1.2 Inter,system-ui,sans-serif;letter-spacing:1.2px;opacity:.65}#hProg .rp{display:block;height:3px;background:var(--cl)}#hProg .rp i{display:block;height:100%;background:var(--ct)}
 #hPos>div{display:flex;align-items:center;gap:7px;height:22px;padding:0 8px 0 0;margin-bottom:2px;background:rgba(var(--cr),var(--ca));color:var(--ct);border-radius:2px;overflow:hidden}#hPos b{width:20px;line-height:22px;text-align:center;font-weight:900;font-style:italic;background:var(--cl)}#hPos span{flex:1;font-weight:700;letter-spacing:.3px}#hPos i{font-style:normal;font-size:10px;opacity:.75;font-variant-numeric:tabular-nums}#hPos .me{background:var(--ac);color:#121314}#hPos .me b{background:#121314;color:var(--ac)}
 #pz::before{content:"";display:block;margin:auto;width:5px;height:16px;border:solid #fff;border-width:0 5px}body.arena-on #pz{top:calc(14px + var(--t))}body.visor{--pzt:142px}body.arena-on{--pzt:14px}
+#pz svg{display:none;margin:auto}body.rift-on #pz{background:#16181bd9;border-color:#fff8;border-radius:10px;z-index:6}body.rift-on #pz::before{display:none}body.rift-on #pz svg{display:block}
+#m .pzx.lv{display:none!important}#m.set.pz.live>.pzx{grid-column:auto/span 2}#m.set.pz.live>.pzx.lv{display:flex!important}#m.set.pz.live>.pzx:not(.lv){background:#222325;color:#fff;border:1px solid #fff4}
 #m .pzb,#m .gh,#m .sld{display:none}#m.set>.sld{display:flex;grid-column:1/-1;align-items:center;gap:16px;background:#222325;border:1px solid #fff2;border-radius:10px;padding:9px 14px;font-size:13px;text-align:left}#m .sld input{flex:1;height:26px;accent-color:#fff;touch-action:pan-y}#m .sld b{width:48px;text-align:right}#m.pz:not(.set){flex-direction:column!important;flex-wrap:nowrap;justify-content:center;gap:8px;background:#0c0d0ed0!important}
 #m.pz.live:not(.set){background:#121314!important}#m.pz:not(.set)>*{display:none!important}#m.pz:not(.set)>h1,#m.pz:not(.set)>.pzs,#m.pz:not(.set)>#go,#m.pz:not(.set)>.pzb:not(.no):not(.pzx){display:block!important;width:min(270px,70%);box-sizing:border-box;margin:0!important;flex:none}
 #m.pz:not(.set)>h1{font-size:28px;font-weight:900;font-style:italic;letter-spacing:1px}#m .pzs{display:none;font-size:12px;opacity:.8;margin-bottom:4px!important}
@@ -79,13 +81,15 @@ body.res-on #stage>:not(.gl):not(#rs):not(#coCard):not(.keep){visibility:hidden}
   add('Settings', () => { $m.classList.add('set'); $m.scrollTop = 0; });
   const quit = add('Leave to garage', () => { $m.classList.remove('pz'); if (battle()) { if (online() && !window.arena.over) { privateMatch.send({ t: 'leave' }); privateMatch.state.room = null; } return window.arena.leave(); }      // out of the battle is out of the room, or the rivals would wait for a lead that is gone
     if (online()) privateMatch.send({ t: 'leave' }); garage = true; lscr = 'home'; ui(); });
-  add('Back to pause menu', () => { $m.classList.remove('set'); }, 'pzx');
-  const pz = el('button', '', stage); pz.id = 'pz'; pz.setAttribute('aria-label', 'Pause'); pz.onclick = (e) => { e.stopPropagation(); pz.blur(); if (run) pause(); };
+  add('Back to the match', () => { document.getElementById('go').click(); }, 'pzx lv'); const toMenu = add('Back to pause menu', () => { $m.classList.remove('set'); }, 'pzx');
+  const pz = el('button', '', stage); pz.id = 'pz'; pz.setAttribute('aria-label', 'Pause'); pz.innerHTML = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.200"/><path d="M19.400 15a1.650 1.650 0 0 0 .33 1.820l.06.06a2 2 0 1 1-2.830 2.830l-.06-.06a1.650 1.650 0 0 0-2.800 1.170V21a2 2 0 0 1-4 0v-.09a1.650 1.650 0 0 0-2.900-1.180l-.06.06a2 2 0 1 1-2.830-2.830l.06-.06A1.650 1.650 0 0 0 3.090 14H3a2 2 0 0 1 0-4h.09a1.650 1.650 0 0 0 1.180-2.900l-.06-.06a2 2 0 1 1 2.830-2.830l.06.06A1.650 1.650 0 0 0 10 3.090V3a2 2 0 0 1 4 0v.09a1.650 1.650 0 0 0 2.900 1.180l.06-.06a2 2 0 1 1 2.830 2.830l-.06.06A1.650 1.650 0 0 0 20.910 10H21a2 2 0 0 1 0 4h-.09a1.650 1.650 0 0 0-1.510 1z"/></svg>';
+  // Riftfall cannot be paused, so there the button is a gear and goes straight to the settings while the match runs on.
+  pz.onclick = (e) => { e.stopPropagation(); pz.blur(); if (!run) return; const r = rift(); pause(); if (r) { menu(); $m.classList.add('set'); $m.scrollTop = 0; } };
   const rift = () => !!(window.RIFTFALL && RIFTFALL.on), put = (e, t) => { if (e.textContent !== t) e.textContent = t; };
   function menu() {                                            // #m is showing over a race
-    if (rift()) { const [a, b, c] = RIFTFALL.words; $m.classList.add('live'); if (!$m.classList.contains('pz')) $m.classList.remove('set'); $m.classList.add('pz'); again.classList.add('no'); put(h1, a); put(sub, b); put(quit, c); return; }      // nothing stands still behind this one
+    if (rift()) { const [a, b, c] = RIFTFALL.words; $m.classList.add('live'); if (!$m.classList.contains('pz')) $m.classList.remove('set'); $m.classList.add('pz'); again.classList.add('no'); put(h1, a); put(sub, b); put(quit, c); put(toMenu, 'Leave the match'); return; }      // nothing stands still behind this one
     if (!$m.classList.contains('pz')) {
-      $m.classList.add('pz'); $m.classList.remove('set'); h1.textContent = 'PAUSED';
+      $m.classList.add('pz'); $m.classList.remove('set'); h1.textContent = 'PAUSED'; toMenu.textContent = 'Back to pause menu';
       again.classList.toggle('no', battle() || online()); quit.textContent = battle() ? 'Leave the arena' : 'Leave to garage';
       sub.textContent = online() ? 'Your friends are still driving.' : battle() ? 'Stadium Battle' : window.MODES && MODES.on ? MODES.sub() : `Lap ${Math.min(lapN, LAPS)} of ${LAPS}  ·  Position ${rank()} of ${bots.length + 1}`;
     }
@@ -132,8 +136,9 @@ body.res-on #stage>:not(.gl):not(#rs):not(#coCard):not(.keep){visibility:hidden}
         const p = rs.pay; if (p && p.D && p.D.won && !settled) { settled = 1; p.say.textContent = `coins, and +${p.D.win.toLocaleString()} for the challenge`; }
       }
     }
-    const show2 = run && !garage && !done && $m.style.display !== 'flex' ? 'block' : 'none'; if (pz.style.display !== show2) pz.style.display = show2;
+    const show2 = run && !garage && (!done || rift()) && $m.style.display !== 'flex' ? 'block' : 'none'; if (pz.style.display !== show2) pz.style.display = show2;
     if (!garage && !on && $m.style.display === 'flex' && !done) menu(); else if ($m.classList.contains('pz') && (garage || $m.style.display === 'none')) { $m.classList.remove('pz', 'live'); if (!garage) $m.classList.remove('set'); }
+    if (pz.dataset.r !== String(rift())) { pz.dataset.r = rift(); pz.setAttribute('aria-label', rift() ? 'Settings' : 'Pause'); }
     if ($m.classList.contains('set')) { sort(); slid.forEach((s, k) => slider(k)); }
   }
   // ---- the phone's back button: one step back, wherever the player is. False when there is nowhere left to go.
