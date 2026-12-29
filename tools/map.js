@@ -1,0 +1,11 @@
+// Pictures of the round map and the big map: in the carrier, in the car and on foot looking to the side. Run it alone.
+//   node build.js && node tools/shots.js map [out folder]
+const path = require('path');
+module.exports = async ({ br, pg, out }) => {
+  const u = pg.url().split('?')[0]; await pg.close(); const p = await (await br.newContext({ viewport: { width: 1000, height: 462 }, hasTouch: true })).newPage(); p.on('pageerror', (e) => console.log('page:', e.message)); p.on('console', (m) => { if (/riftfall /.test(m.text())) console.log('con:', m.text().slice(0, 400)); });
+  await p.addInitScript(() => { localStorage.setItem('apex-skip', '1'); localStorage.setItem('apex-show', '0'); localStorage.setItem('apex-gfx', '0'); }); await p.goto(u + '?sky=clear'); await p.waitForFunction(() => !document.getElementById('ld'), null, { timeout: 60000 });
+  await p.evaluate(() => { RIFTFALL.open(); document.querySelector('#rfl .go .a').click(); }); await p.waitForFunction(() => { const b = document.querySelector('#rfb .ai'); if (b) b.click(); return !!(RIFTFALL.on && RIFTFALL.state && !RIFTFALL.state.hold && !(RIFTFALL.state.late > 0)); }, null, { timeout: 40000, polling: 250 });
+  const shot = async (n) => { await p.waitForTimeout(1500); await p.screenshot({ path: path.join(out, `map-${n}.png`) }); console.log(n, await p.evaluate(() => { const e = cam.matrixWorld.elements, c = RIFTFALL.state.view; return JSON.stringify({ state: c.state, foot: c.foot > 0, car: +c.h.toFixed(2), look: +Math.atan2(-e[8], -e[10]).toFixed(2) }); })); };
+  await shot('truck'); await p.evaluate(() => { const G = RIFTFALL.state, M = G.sim, me = G.me; for (let i = 0; i < 2000 && me.state !== 'live'; i++) { M.tick(.05); if (M.truck.open) M.deploy(G.id); } M.cars.forEach((c) => { if (c !== me) c.hp = 1e6; }); x = me.x = 250; z = me.z = -900; y = me.y = M.w.height(250, -900); h = va = me.h = .6; v = me.v = 0; }); await shot('car');
+  await p.evaluate(() => { dispatchEvent(new KeyboardEvent('keydown', { key: 'c' })); }); await p.waitForTimeout(1500); await p.evaluate(() => { const F = RIFTFALL.state.fw; if (F) F.yaw += .9; else console.log('riftfall not on foot'); }); await shot('foot'); await p.evaluate(() => RIFTHUD.map(true)); await shot('big');
+};
