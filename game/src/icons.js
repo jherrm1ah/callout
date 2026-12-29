@@ -3,6 +3,13 @@
   const turn = (s) => s + `<g transform="rotate(180 24 24)">${s}</g>`, both = (s) => s + `<g transform="matrix(-1 0 0 1 48 0)">${s}</g>`, line = (w, s) => `<g fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${s}</g>`;
   const box = '<path d="M33 14.500V14a6 6 0 0 0-6-6H13a6 6 0 0 0-6 6v20a6 6 0 0 0 6 6h14a6 6 0 0 0 6-6v-.500" fill="none" stroke="currentColor" stroke-width="4.500"/>', dart = '<path d="M0-12 4-4V7L8 12H-8L-4 7V-4Z"/>';
   const S = {
+    // the drivers' own skills
+    dash: '<path d="M30 7a5 5 0 1 1 0 .010ZM20 17l11-1 5 7 7 1-1 4-9-1-3-4-4 8 6 6-3 11-4-1 1-8-7-6-5 7-10 2-1-4 8-2 8-14-4 1-3 5-4-2 4-7Z"/>' + line(3, '<path d="M3 14h10M1 22h8M3 30h6"/>'),
+    pulse: line(3.4, '<path d="M24 24 35 11"/><path d="M14.500 33.500a13.500 13.500 0 1 1 19 0M8 40a22 22 0 1 1 32 0"/>') + '<circle cx="24" cy="24" r="4.500"/><circle cx="33" cy="29" r="2.600"/>',
+    wall: line(3.4, '<path d="M8 6h32v28c-5 5-11 7-16 9-5-2-11-4-16-9Z"/>') + '<path d="M24 11l6 3.500v7L24 25l-6-3.500v-7ZM16 25.500l6 3.500v7l-1 .500c-3-1.200-6-2.500-9-5v-4ZM32 25.500l-6 3.500v7l1 .500c3-1.200 6-2.500 9-5v-4Z"/>',
+    smoke: '<path d="M13 36a9 9 0 0 1-1-17.900A12 12 0 0 1 35 15a10.500 10.500 0 0 1 1 21Z"/>' + line(3.4, '<path d="M9 42h20M34 42h6"/>'),
+    slam: '<path d="M17 3h14v14h7L24 31 10 17h7Z"/>' + line(3.6, '<path d="M4 34l8 2 4 8M44 34l-8 2-4 8M24 36v9"/>'),
+    rush: '<path d="M27 2 9 27h12l-4 19 22-27H26Z"/>',
     // a horned helmet: brow, horns and nose guard in one, and two cheek plates
     bulwark: '<path d="M24 12 17 14C12 14 8 11 7 3 1 11 3 19 11 22L20 26 22 31V38L24 42 26 38V31L28 26 37 22C45 19 47 11 41 3 40 11 36 14 31 14Z"/>' + both('<path d="M9 25 16 28.500V33L21 46 12 40 9 34Z"/>'),
     aim: `<g fill="none" stroke="currentColor" stroke-width="3.400"><circle cx="24" cy="24" r="16" stroke-dasharray="20.130 5" stroke-dashoffset="-2.500"/><circle cx="24" cy="24" r="9.500" stroke-dasharray="9.920 5" stroke-dashoffset="-2.500"/><path d="M24 2v14M24 32v14M2 24h14M32 24h14"/></g><circle cx="24" cy="24" r="2.800"/>`,

@@ -25,7 +25,7 @@
     if (duck) { if (s.slide) s.slide = 0; else if (!s.low && v0 > 6 && !s.rest && !s.over) s.slide = s.air ? -1 : 1; s.low = s.slide ? true : !s.low; }
     if (s.slide < 0 && !s.air) s.slide = 1; if (s.slide > 0 && !s.sl && v0 > .5) { const n = Math.max(SLIDE, v0) / v0; s.vx *= n; s.vz *= n; s.sl = 1e-3; s.slid = true; s.rest = REST; }
     if (s.low && !s.slide && i.run && !busy && m > .6 && y > m * .6 && !duck) s.low = false;
-    const sprint = !!i.run && !busy && !s.low && m > .6 && y > m * .6, want = m < .05 ? 0 : (sprint ? SPRINT : s.low ? Math.min(LOW, top(x, y)) * m : top(x, y) * m) * (i.aim ? s.low ? .75 : SIGHT : 1) * clamp(1.25 - Math.max(0, slope) * .75, .3, 1) * (1 - .6 * s.heavy);
+    const sprint = !!i.run && !busy && !s.low && m > .6 && y > m * .6, want = m < .05 ? 0 : (sprint ? SPRINT : s.low ? Math.min(LOW, top(x, y)) * m : top(x, y) * m) * (i.aim ? s.low ? .75 : SIGHT : 1) * (i.fast || 1) * clamp(1.25 - Math.max(0, slope) * .75, .3, 1) * (1 - .6 * s.heavy);
     s.run += ((sprint ? 1 : 0) - s.run) * Math.min(1, dt * 7); const f = m ? y / m : 0, r = m ? x / m : 0, S = Math.sin(s.yaw), C = Math.cos(s.yaw), wx = (S * f - C * r) * want, wz = (C * f + S * r) * want, // A body has weight: the first steps are quick, the last bit up to a sprint takes longer, and out of a sprint it takes a step more to stop or turn round.
       k = 1 - Math.exp(-dt * (s.air ? 1.8 : m ? sprint && v0 > JOG - .6 ? 4.5 : 11 - 3.5 * s.run : 15 - 6 * s.run));
     if (s.slide > 0) {
@@ -33,6 +33,7 @@
       const v1 = Math.hypot(s.vx, s.vz), a = Math.atan2(s.vx, s.vz) + (m ? clamp(ang(Math.atan2(wx, wz) - Math.atan2(s.vx, s.vz)), -1, 1) * dt * .9 : 0), n = s.air ? v1 : clamp(v1 - (DRAG + 9 * slope) * dt, 0, 13); s.sl += dt; s.vx = Math.sin(a) * n; s.vz = Math.cos(a) * n;
       if (n < LOW + .5 || s.sl > 2.2) s.slide = 0;
     } else { s.vx += (wx - s.vx) * k; s.vz += (wz - s.vz) * k; } if (!(s.slide > 0)) s.sl = 0; if (!m && !s.air && Math.hypot(s.vx, s.vz) < .12) s.vx = s.vz = 0;
+    if (s.burst) { const b = s.burst; s.vx = b.vx; s.vz = b.vz; s.slide = 0; if ((b.t -= dt) <= 0) { s.burst = null; const n = Math.min(1, SPRINT / (Math.hypot(b.vx, b.vz) || 1)); s.vx *= n; s.vz *= n; } }
     if (press && s.air && s.off > LATE) s.buf = EARLY;
     if ((press || s.buf > 0 && !s.air) && (!s.air || s.off <= LATE && s.vy <= 0)) { s.buf = 0; if (s.low && !s.slide) s.low = false; else { s.vy = JUMP; s.air = s.hop = true; s.off = 9; s.slide = 0; s.low = false; } } if (s.air) s.vy -= FALL * dt; s.land *= Math.exp(-dt * 7);
     if (s.air) s.up = (s.up || 0) + (s.vy - (s.up || 0)) * (1 - Math.exp(-dt * 20)); { const g = .13 * s.land + .12 * s.heavy; s.bend = (s.bend || 0) + (g - (s.bend || 0)) * (1 - Math.exp(-dt * 24)); }      // up or down as the legs show it, kept through the landing; and how far the knees give (m)
@@ -51,6 +52,8 @@
     if (s.rec) { const q = s.rec * (1 - Math.exp(-dt * 7)); s.rec -= q; s.pitch = clamp(s.pitch - q, DOWN, UP); if (Math.abs(s.rec) < 1e-4) s.rec = 0; }
     return s;
   }
+  /** A dash of d metres along the heading a, over in a moment. */
+  function dash(s, a, d) { const v = Math.max(0, d) / .26; s.burst = { t: .26, vx: Math.sin(a) * v, vz: Math.cos(a) * v }; s.slide = 0; s.low = false; }
   /** The ground is at `f`, the body at `y`: gives the new height, and s.hit how hard it came down (0: it did not). */
   function grounded(s, y, f, dt) {
     s.hit = 0; if (s.air) { const n = y + s.vy * dt; if (s.vy <= 0 && n <= f) { s.hit = -s.vy; s.air = false; s.vy = 0; s.land = clamp(s.hit / 9, .25, 1); s.off = 0; if (s.hit > HARD && s.slide >= 0) {   // whoever asked for a slide in the air takes the landing with it
@@ -100,5 +103,5 @@
     p -= Math.floor(p); const A = reach(v), d = duty(v), q = clamp((v - 2) / 4, 0, 1); if (p < d) { const u = p / d; return [A * (1 - 2 * u), .11 * u * u * u * u, u < .2 ? -.28 * (1 - u / .2) : u > .55 ? .75 * (u - .55) / .45 : 0]; }
     const u = (p - d) / (1 - d), e = u * u * (3 - 2 * u); return [-A + 2 * A * e, .11 * (1 - u) + (.12 + .24 * q) * Math.pow(Math.sin(PI * Math.pow(u, .8)), 1.2), .75 + .35 * q * Math.sin(PI * u) - (1.03 + .1 * q) * e];
   }
-  return { struck, fell, falling, JOG, SPRINT, BACK, SIDE, JUMP, FALL, LOW, SLIDE, HIGH, hurdle, vault, vaulting, off, shown, start, look, step, grounded, kick, foot, wave, duty, reach, ang };
+  return { struck, fell, falling, JOG, SPRINT, BACK, SIDE, JUMP, FALL, LOW, SLIDE, HIGH, hurdle, vault, vaulting, dash, off, shown, start, look, step, grounded, kick, foot, wave, duty, reach, ang };
 });
