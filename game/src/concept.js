@@ -113,7 +113,7 @@
   const who = () => ({ id: D.me.sel, lvl: D.me.lvl, shell: D.shell, glow: D.glow }), key = () => [D.dressed, D.me.lvl, D.me.shell, D.me.glow].join(); let had = '', mine = null;
 
   /** Once, when the scan has just been read: `m` hangs in the car, which stands at the origin. */
-  function fit(m) {
+  function fit(m) { try { CARLAB.slitLamps(m); } catch (e) { console.warn('lamps', e); }
     try { m.updateMatrixWorld(true); const inv = m.parent.matrixWorld.clone().invert(), g = tail(m, inv); g.applyMatrix4(m.matrix.clone().invert()); m.add(g); if (typeof brakeM !== 'undefined') brakeM.push(M.led); } catch (e) { console.warn('tail', e); }
     try { mine = sit(who()); man(m, mine); had = key(); } catch (e) { console.warn('driver', e); }
   }

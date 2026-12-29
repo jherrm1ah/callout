@@ -176,3 +176,12 @@ test('a pyramid is solid only where its stone is, and nobody who comes down on o
     }
   }
 });
+
+test('the wrecked airliners stop a car at the body and at the wing that is still on, and no crate is inside one', () => {
+  const w = world, planes = w.buildings.filter((b) => b.kind === 'plane'); assert.equal(planes.length, 3); assert.equal(w.solids.filter((s) => s.k === 'plane').length, 9);
+  for (const b of planes) {
+    const at = (x, z) => [b.x + x * Math.cos(b.ry) + z * Math.sin(b.ry), b.z - x * Math.sin(b.ry) + z * Math.cos(b.ry)], shot = (p, q) => W.blocked(w, p[0], b.y + 1.2, p[1], q[0], b.y + 1.2, q[1]);
+    assert.ok(shot(at(8, 12), at(-8, 12)), 'through the nose'); assert.ok(shot(at(-6, 8), at(-6, -8)), 'through the wing'); assert.ok(!shot(at(6, 12), at(6, -12)), 'the side where the wing is gone is free');
+  }
+  for (const c of w.crates) for (const s of w.solids) if (s.k === 'plane') { const x = c.x - s.x, z = c.z - s.z; assert.ok(Math.abs(x * s.c - z * s.s) > s.a || Math.abs(x * s.s + z * s.c) > s.b, 'a crate inside a plane'); }
+});

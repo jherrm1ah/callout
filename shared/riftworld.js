@@ -161,7 +161,8 @@
     // The airport: a runway, hangars you can drive into, the terminal, the tower and what is left of three planes.
     for (const [x, half] of [[960, 120]]) bld('terminal', x, -905, half, 17, 0, 15); bld('control', 1140, -900, 4.5, 4.5, 0, 36);
     for (let k = 0; k < 4; k++) { const x = 1235 + k * 85, z = -905; w.buildings.push({ kind: 'hangar', x, z, a: 34, b: 27, ry: 0, h: 17, v: k, y: w.height(x, z) }); solid('hangar', x - 34, z, .6, 27, 0, 4.5); solid('hangar', x + 34, z, .6, 27, 0, 4.5); solid('hangar', x, z + 27, 34, .6, 0, 12); w.vaults.push({ x, z, a: 34, b: 27.3, h: 17, y: w.height(x, z) }); crate(x - 12, z + 10, 3); if (k % 2) crate(x + 14, z + 4, 3); }
-    for (const [x, z, ry] of [[840, -1010, .35], [1180, -1020, -.5], [1430, -1045, 1.2]]) { w.buildings.push({ kind: 'plane', x, z, a: 3, b: 21, ry, h: 8, v: 0, y: w.height(x, z) }); solid('plane', x, z, 2.1, 19, ry, 6); crate(x + Math.cos(ry) * 11, z - Math.sin(ry) * 11, 3); }
+    for (const [x, z, ry] of [[840, -1010, .35], [1180, -1020, -.5], [1430, -1045, 1.2]]) { w.buildings.push({ kind: 'plane', x, z, a: 3, b: 21, ry, h: 8, v: 0, y: w.height(x, z) }); solid('plane', x, z, 2.1, 19, ry, 6); { const at = (a, b) => [x + a * Math.cos(ry) + b * Math.sin(ry), z - a * Math.sin(ry) + b * Math.cos(ry)]; solid('plane', ...at(-5.4, .4), 3.6, 1.9, ry - .3, 2.2); solid('plane', ...at(-11.6, -2.9), 3.8, 1.1, ry - .48, 2.8); }  // and the wing that is still on it
+      crate(x + Math.cos(ry) * 11, z - Math.sin(ry) * 11, 3); }
     for (const [x, z] of [[600, -1190], [900, -1200], [1250, -1190], [1490, -1200], [760, -930], [1180, -960]]) crate(x, z, 3); station(800, -905 + 60, 0);
 
     // The ironworks: halls, tanks, chimneys and rows of containers on a loose grid.

@@ -8,7 +8,7 @@
   const high = (b) => b.fall > 0 ? Math.min(b.fall, SKY.free) * SKY.sink : 0, way = (b) => (b.x * .013 + b.z * .017) % TAU;
   /** Metres above the ground of the top of all there is to see, for somebody d metres away. */
   const size = (d, y) => 1 + clamp((d - 140) / 330, 0, 2.2) * sm(y / 40), top = (b, d) => { const y = high(b); return b.fall > 0 ? y + 19 * size(d, y) : 3; };
-  let made = null, D = null;
+  let made = null, D = null; const spin = new X.Matrix4();
 
   /** Cloth sewn from strips: each bulges between its seams, there is a hole at the top and the hem is drawn in where the lines hold it. */
   function canopy(heap) {
@@ -26,26 +26,16 @@
     for (const s of [-1, 1]) { for (const e of [-1, 1]) F.box(.2, 1.7, .2, s * 1.18, 1.26, e * 1.18, DK).rod(.07, .2, s * 1.1, 2.22, e * 1.1, ST); for (const y of [.86, 1.58]) F.box(2.06, .1, .06, 0, y, s * 1.22, '#3b3e2e').box(.06, .1, 2.06, s * 1.22, y, 0, '#3b3e2e'); for (const x of [-.62, .62]) { F.box(.13, 1.74, .05, x, 1.24, s * 1.25, '#5d5847').box(.05, 1.74, .13, s * 1.25, 1.24, x, '#5d5847').box(.2, .16, .08, x, 1.36, s * 1.28, ST).box(.13, .05, 2.52, x, 2.16, 0, '#5d5847'); } for (let k = 0; k < 6; k++) F.box(.2, .1, .02, -1 + k * .4, 2.08, s * 1.26, YL); }
     return F.geo();
   }
-  /** Four engines, a high wing, a tail swept up over an open ramp. Its nose is at +z. */
-  function planeGeo() {
-    const F = plates(), GR = '#50544f', DK = '#262826', LO = '#6a6e69', ring = (r, y, sq = 1) => Array.from({ length: 7 }, (_, k) => { const a = k / 6 * PI; return [Math.sin(a) * r, y - Math.cos(a) * r * sq]; });
-    const S = [[-17, .5, 2.6], [-13, 1.1, 1.9], [-8, 1.95, .6], [-5, 2.15, .1], [8, 2.15, 0], [11, 1.9, -.05], [13, 1.3, -.35], [14.2, .35, -.7]]; for (let k = 0; k < S.length - 1; k++) { const [z0, r0, y0] = S[k], [z1, r1, y1] = S[k + 1]; F.loft(ring(r0, y0), z0, ring(r1, y1), z1, [LO, LO, GR, GR, GR, GR, GR]); } F.cap(ring(.35, -.7), 14.2, DK, 1);
-    F.box(1.9, .7, .5, 0, .75, 12, '#0a0d10', 0).box(2.6, .12, 3.6, 0, -1.5, -8.8, DK);
-    const slab = (x0, x1, y0, y1, z0, c0, z1, c1, t, col) => { for (const s of [-1, 1]) { const p = (x, y, z) => [s * x, y, z], m = [s * (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2]; F.face(p(x0, y0 + t, z0 - c0 * .1), p(x1, y1 + t * .5, z1 - c1 * .1), p(x1, y1, z1 - c1 / 2), p(x0, y0, z0 - c0 / 2), col, m).face(p(x0, y0 + t, z0 - c0 * .1), p(x1, y1 + t * .5, z1 - c1 * .1), p(x1, y1, z1 + c1 / 2), p(x0, y0, z0 + c0 / 2), col, m).face(p(x0, y0, z0 + c0 / 2), p(x1, y1, z1 + c1 / 2), p(x1, y1, z1 - c1 / 2), p(x0, y0, z0 - c0 / 2), LO, [m[0], m[1] + 1, m[2]]); } };
-    slab(0, 19.5, 2.1, 2.5, 2.2, 5, 1.6, 2.4, .55, GR); slab(0, 7.6, 3.1, 3.4, -15.6, 3.6, -16.2, 1.9, .3, GR);
-    for (const e of [-1, 1]) F.face([0, 2.6, -11.6], [0, 8.6, -15.4], [0, 8.6, -17.6], [0, 2.6, -17.4], GR, [-e, 5, -15]); for (const e of [-1, 1]) F.box(1.1, 1.2, 7, e * 2.2, -1.4, .6, LO);
-    for (const x of [-10.6, -5.4, 5.4, 10.6]) F.rod(.55, 4.6, x, 1.95, 3.6, GR, 'z', .5, 10).rod(.42, .7, x, 1.95, 6.2, DK, 'z', .12, 8); return F.geo();
-  }
   // Smoke from a flare: puffs that climb, spread and lean with the wind, all worked out on the graphics chip.
   const smoke = () => { const N = 34, g = new X.InstancedBufferGeometry(), q = new X.PlaneGeometry(1, 1); g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv); const s = new Float32Array(N); for (let i = 0; i < N; i++) s[i] = i / N; g.setAttribute('aS', new X.InstancedBufferAttribute(s, 1)); g.instanceCount = N;
     const m = new X.Mesh(g, new X.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uT: { value: 0 }, uA: { value: 0 }, uL: { value: 1 } }, vertexShader: 'attribute float aS;uniform float uT;varying vec2 vU;varying float vK,vR,vWy;void main(){float k=fract(uT*.085+aS),r=fract(sin(aS*91.7)*437.5);vK=k;vR=r;float a=r*6.28+k*1.5,c=cos(a),s=sin(a);vU=mat2(c,s,-s,c)*(uv-.5);vec3 p=vec3((r-.5)*2.+k*k*17.+sin(uT*.6+k*7.)*k*1.6,.4+34.*pow(k,.8),(fract(r*7.3)-.5)*2.+k*k*8.);vWy=position.y;vec4 m=modelViewMatrix*vec4(p,1.);m.xy+=position.xy*(1.4+12.*pow(k,.75));gl_Position=projectionMatrix*m;}',
       fragmentShader: 'uniform float uA,uL;varying vec2 vU;varying float vK,vR,vWy;void main(){float d=length(vU)*2.,w=sin(vU.x*13.+vR*9.)*sin(vU.y*11.+vR*5.)*.16,a=smoothstep(1.,.15,d+w)*smoothstep(0.,.05,vK)*pow(1.-vK,1.2)*.8*uA;if(a<.004)discard;float n=sin(vU.x*9.+vR*20.)*sin(vU.y*8.-vR*13.)+.5*sin(vU.x*21.+vU.y*17.+vR*7.);vec3 c=mix(vec3(.3,.014,.01),vec3(.2,.05,.043),vK)*(.72+.75*vWy+.24*n+.35*(vR-.5));gl_FragColor=vec4(c*uL,a);\n#include <tonemapping_fragment>\n#include <encodings_fragment>\n}' })); m.frustumCulled = false; m.renderOrder = 6; return m; };
 
   function kit() {
-    if (made) return made; const cloth = new X.MeshLambertMaterial({ vertexColors: true, side: X.DoubleSide, fog: false }), steel = new X.MeshStandardMaterial({ map: armour(), vertexColors: true, roughness: .78, metalness: .2 }), prop = new X.CircleGeometry(1.95, 20), L = [];
-    const discs = new X.InstancedMesh(prop, new X.MeshBasicMaterial({ color: 0x15171a, transparent: true, opacity: .3, side: X.DoubleSide, depthWrite: false }), 4), m = new X.Matrix4(); [-10.6, -5.4, 5.4, 10.6].forEach((x, i) => discs.setMatrixAt(i, m.makeTranslation(x, 1.95, 6.25))); discs.frustumCulled = false;
+    if (made) return made; const cloth = new X.MeshLambertMaterial({ vertexColors: true, side: X.DoubleSide, fog: false }), steel = new X.MeshStandardMaterial({ map: armour(), vertexColors: true, roughness: .78, metalness: .2 }), craft = AIRCRAFT.cargo(), prop = new X.CircleGeometry(2.02, 24);
+    const discs = new X.InstancedMesh(prop, new X.MeshBasicMaterial({ color: 0x15171a, transparent: true, opacity: .13, side: X.DoubleSide, depthWrite: false }), 4), m = new X.Matrix4(); craft.pods.forEach((x, i) => discs.setMatrixAt(i, m.makeTranslation(x, 1.95, 6.8))); const blades = new X.InstancedMesh(craft.blade, new X.MeshLambertMaterial({ vertexColors: true, side: X.DoubleSide }), 4), hull = new X.MeshStandardMaterial({ map: craft.skin, vertexColors: true, roughness: .62, metalness: .15 }); blades.frustumCulled = false; discs.frustumCulled = false;
     const lamps = new X.InstancedMesh(new X.SphereGeometry(.28, 6, 5), new X.MeshBasicMaterial({ color: 0xff4a35 }), 3); [[19.6, 2.6, 1.6], [-19.6, 2.6, 1.6], [0, 8.8, -16.4]].forEach((p, i) => lamps.setMatrixAt(i, m.makeTranslation(...p))); lamps.frustumCulled = false;
-    return made = { cloth, steel, can: canopy(), heap: canopy(true), lines: lines(), rope: new X.LineBasicMaterial({ color: 0x8b8878, fog: false }), box: caseGeo(), sign: new X.MeshBasicMaterial({ map: mark(), transparent: true, opacity: .8, color: 0x9a978c, depthWrite: false }), plane: planeGeo(), bulb: new X.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), halo: new X.SpriteMaterial({ map: VALLEY.kit.pic(128, 128, (g) => { const q = g.createRadialGradient(64, 64, 0, 64, 64, 64); q.addColorStop(0, '#ffffff'); q.addColorStop(.12, '#d9b8ff'); q.addColorStop(.4, '#5a2a94'); q.addColorStop(1, '#000000'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); }), blending: X.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false }), discs, lamps };
+    return made = { cloth, steel, can: canopy(), heap: canopy(true), lines: lines(), rope: new X.LineBasicMaterial({ color: 0x8b8878, fog: false }), box: caseGeo(), sign: new X.MeshBasicMaterial({ map: mark(), transparent: true, opacity: .8, color: 0x9a978c, depthWrite: false }), plane: craft.body, hull, blades, craft, bulb: new X.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), halo: new X.SpriteMaterial({ map: VALLEY.kit.pic(128, 128, (g) => { const q = g.createRadialGradient(64, 64, 0, 64, 64, 64); q.addColorStop(0, '#ffffff'); q.addColorStop(.12, '#d9b8ff'); q.addColorStop(.4, '#5a2a94'); q.addColorStop(1, '#000000'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); }), blending: X.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false }), discs, lamps };
   }
   /** One case with its parachute. */
   function unit() {
@@ -53,7 +43,7 @@
     for (const s of [0, 1]) { const q = new X.Mesh(D.sign, k.sign); q.position.set(0, 1.24, s ? -1.3 : 1.3); q.rotation.y = s * PI; g.add(q); } const fume = smoke(), glow = new X.Sprite(k.halo); glow.position.set(0, 2.6, 0); g.add(glow); const lamp = new X.Mesh(D.bulb, k.bulb); for (const x of [-1, 1]) { const q = lamp.clone(); q.position.set(x * 1.1, 2.42, x * 1.1); g.add(q); } g.traverse((o) => { o.frustumCulled = false; }); g.visible = fume.visible = false; D.root.add(g, fume); return { g, can, rope, fume, glow, b: null, down: 9 };
   }
   function build(root, base) {
-    end(); D = { root, base, sign: new X.PlaneGeometry(.95, .95), bulb: new X.SphereGeometry(.13, 8, 6), U: [], snd: null }; for (let i = 0; i < 2; i++) D.U.push(unit()); const k = kit(), p = D.plane = new X.Group(), body = new X.Mesh(k.plane, k.steel); body.frustumCulled = false; p.add(body, k.discs, k.lamps); p.rotation.order = 'YXZ'; p.visible = false; root.add(p);
+    end(); D = { root, base, sign: new X.PlaneGeometry(.95, .95), bulb: new X.SphereGeometry(.13, 8, 6), U: [], snd: null }; for (let i = 0; i < 2; i++) D.U.push(unit()); const k = kit(), p = D.plane = new X.Group(), body = new X.Mesh(k.plane, k.hull); body.frustumCulled = false; p.add(body, k.discs, k.blades, k.lamps); p.rotation.order = 'YXZ'; p.visible = false; root.add(p);
   }
 
   // ------------------------------------------------------------------ what it sounds like: four engines far off, cloth that catches, the thud
@@ -87,7 +77,7 @@
     }
     const p = D.plane; let on = false; if (air) {
       const s = (SKY.free - air.fall) * SPEED, a = way(air), life = sm((SKY.fall - air.fall) / 1.6) * sm((air.fall - 6) / 2); if (life > 0) {
-        on = true; const px = air.x + Math.sin(a) * s, pz = air.z + Math.cos(a) * s, w = sim.w; let g = air.y; for (let k = -4; k <= 4; k++) { const e = 1 - Math.abs(k) / 5; g = Math.max(g, w.height(px + Math.sin(a) * k * 60, pz + Math.cos(a) * k * 60) * e + air.y * (1 - e) - UP + 60); } p.position.set(px, g + UP + Math.max(0, s) * .03, pz); p.rotation.set(-.03 * sm(s / 200), a, Math.sin(t * .5) * .025); p.scale.setScalar(life); made.lamps.visible = t % 1.2 < .7;
+        on = true; const px = air.x + Math.sin(a) * s, pz = air.z + Math.cos(a) * s, w = sim.w; let g = air.y; for (let k = -4; k <= 4; k++) { const e = 1 - Math.abs(k) / 5; g = Math.max(g, w.height(px + Math.sin(a) * k * 60, pz + Math.cos(a) * k * 60) * e + air.y * (1 - e) - UP + 60); } p.position.set(px, g + UP + Math.max(0, s) * .03, pz); p.rotation.set(-.03 * sm(s / 200), a, Math.sin(t * .5) * .025); p.scale.setScalar(life); made.lamps.visible = t % 1.2 < .7; for (let i = 0; i < 4; i++) made.blades.setMatrixAt(i, made.craft.blades(i, t * 23, spin)); made.blades.instanceMatrix.needsUpdate = true;
         const dx = px - cam.position.x, dy = p.position.y - cam.position.y, dz = pz - cam.position.z, d = Math.hypot(dx, dy, dz), away = (dx * Math.sin(a) + dz * Math.cos(a)) * SPEED / Math.max(d, 1); hum(.42 * life * Math.min(1, 210 / Math.max(d, 60)) ** 1.25, clamp(343 / (343 + away), .8, 1.3), side(px, pz));
       }
     } p.visible = on; if (!on) hush();

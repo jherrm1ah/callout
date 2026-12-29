@@ -27,7 +27,7 @@
     }
   }
   /** A square lamp in a steel box, looking along dir (1 forward, -1 back). */
-  function lamp(c, x, y, z, r, mat, dir = 1, roof = false) { const m = M(), L = [c.add(rod(r * 1.16, .07, 6).rotateX(PI / 2), m.black, x, y, z), c.add(new X.CircleGeometry(r * .86, 16).rotateY(dir > 0 ? 0 : PI), mat, x, y, z + dir * .0365)]; L[1].castShadow = false; if (roof) L.forEach(roofed); }
+  function lamp(c, x, y, z, r, mat, dir = 1, roof = false) { const m = M(), L = [c.add(rod(r * 1.16, .07, 6).rotateX(PI / 2), m.black, x, y, z)], e = new X.Group(); e.position.set(x, y, z + dir * .036); if (dir < 0) e.rotation.y = PI; c.root.add(e); CARLAB.lens(c.add, e, r * .92, 0); e.children.forEach((o) => L.push(o)); if (roof) L.forEach(roofed); }
   function whip(c, x, y, z, l = 1.0) { const m = M(), g = rod(.007, l, 5).translate(0, l / 2, 0); c.add(g, m.black, x, y, z).rotation.set(-.16, 0, 0); c.add(rod(.022, .07, 8), m.raw, x, y + .03, z); }
   function can(c, x, y, z, ry = 0) { const m = M(), g = new X.Group(); g.position.set(x, y, z); g.rotation.y = ry; c.root.add(g); c.add(box(.16, .40, .30), m.khaki, 0, .2, 0, g); c.add(box(.166, .02, .24), m.canvas, 0, .30, 0, g); c.add(box(.166, .02, .24), m.canvas, 0, .12, 0, g); c.add(box(.03, .03, .2), m.black, 0, .43, .02, g); }
 
@@ -118,7 +118,7 @@
       // Nose: ram of plate steel with a cutting edge, slats, lamps in slots, bonnet vents.
       const zf = q.zF, sh = new X.Shape(); [[-1.0, zf - .42], [-.56, zf + .13], [.56, zf + .13], [1.0, zf - .42], [.92, zf - .60], [-.92, zf - .60]].forEach(([a, b], i) => i ? sh.lineTo(a, -b) : sh.moveTo(a, -b)); add(new X.ExtrudeGeometry(sh, { depth: .20, bevelEnabled: true, bevelSize: .02, bevelThickness: .02, bevelSegments: 1 }).rotateX(-PI / 2), m.steel, 0, .50, 0); add(box(.90, .05, .05), m.raw, 0, .60, zf + .155); for (const s of both) { const e = add(box(.62, .05, .05), m.raw, s * .79, .60, zf - .125); e.rotation.y = s * .895; for (const u of [.18, .42]) bolt(c, m.raw, s * u, .67, zf + .155, 'z'); add(new X.TorusGeometry(.055, .018, 6, 14).rotateY(PI / 2), m.spring, s * .30, .53, zf + .17); }
       for (let i = 0; i < 5; i++) { const x = (i - 2) * .20; add(box(.035, .20, .05), m.steel, x, .86, face(1, x, .86).z + .012); }
-      for (const s of both) { const p = face(1, s * .66, .93); const g = new X.Group(); g.position.set(s * .69, .965, p.z - .06); g.rotation.y = s * .42; c.root.add(g); add(box(.30, .13, .12), m.black, 0, 0, 0, g); for (const y of [-.03, .03]) add(box(.25, .026, .01), c.W, 0, y, .062, g).castShadow = false; add(box(.32, .025, .16), m.steel, 0, .078, .01, g); }
+      for (const s of both) { const p = face(1, s * .66, .93); const g = new X.Group(); g.position.set(s * .69, .965, p.z - .06); g.rotation.y = s * .42; c.root.add(g); add(box(.30, .13, .12), m.black, 0, 0, 0, g); for (const x of [-.09, 0, .09]) { const e = new X.Group(); e.position.set(x, -.012, .064); g.add(e); LAB.lens(add, e, .044, 1); } add(box(.27, .008, .008), c.W, 0, .044, .063, g).castShadow = false; LAB.glow(add, g, [new X.Vector3(-.135, .044, .066), new X.Vector3(0, .044, .066), new X.Vector3(.135, .044, .066)], .022, new X.Vector3(0, 0, 1)); add(box(.32, .025, .16), m.steel, 0, .078, .01, g); }
       for (const s of both) for (let i = 0; i < 4; i++) { const z = 1.86 - i * .065, y = top(s * .31, z).y, o = add(box(.21, .012, .05), m.steel, s * .31, y + .012, z); o.rotation.x = .5; }
       c.plate(0, .78, zf + .10);
       // Windscreen frame, armour over the side glass, steps.
