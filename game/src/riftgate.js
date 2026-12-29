@@ -127,7 +127,7 @@
       const s = S.rift(o.g.i), d = Math.hypot(o.g.x - eye.x, o.g.z - eye.z), to = s === 'shut' ? 0 : s === 'rest' ? .16 : 1, k = 1 - Math.exp(-5 * dt); o.u.uT.value += dt; o.u.uA.value = mix(o.u.uA.value, to, k); o.u.uB.value = mix(o.u.uB.value, s === 'open' ? 1 : 0, k); o.lamp.color.copy(o.hue).multiplyScalar(s === 'shut' ? .08 : s === 'rest' ? .3 + .2 * Math.sin(S.t * 5) : 1);
       const n = d < 620; for (const m of o.near) m.visible = n; o.near[1].visible = n && o.u.uA.value > .03; o.u.uF.value = Math.min(1, Math.max(0, (d - 110) / 200)); o.beam.visible = s !== 'shut' && s !== 'rest' && d < 1500 && d > 110;
     }
-    const off = S.zone.i >= RIFTSIM.RECALL.shut; set.stops.forEach((o, i) => { const d = Math.hypot(o.q.x - eye.x, o.q.z - eye.z), s = S.recalls[i]; if (!(o.G.visible = d < 620)) return; o.lamp.color.set(off ? '#151617' : s.held ? '#ff3a2a' : s.cool > 0 ? '#c97a1a' : s.t > 0 ? '#ffffff' : '#2fe07a').multiplyScalar(s.t > 0 && !off ? .7 + .3 * Math.sin(S.t * 9) : 1); o.u.uC.value.set('#fff1d2').lerp(o.lamp.color, off ? 1 : .45); });
+    const off = S.zone.i >= RIFTSIM.RECALL.shut; set.stops.forEach((o, i) => { const d = Math.hypot(o.q.x - eye.x, o.q.z - eye.z), s = S.recalls[i]; if (!(o.G.visible = d < 620)) return; o.lamp.color.set(s.back > 0 ? '#ff3a2a' : off ? '#151617' : s.held ? '#ff3a2a' : s.cool > 0 ? '#c97a1a' : s.t > 0 ? '#ffffff' : '#2fe07a').multiplyScalar(s.back > 0 || s.t > 0 && !off ? .7 + .3 * Math.sin(S.t * 9) : 1); o.u.uC.value.set('#fff1d2').lerp(o.lamp.color, off || s.back > 0 ? 1 : .45); });
     for (const { q, p } of set.lifts) { const d = Math.hypot(q.x - eye.x, q.z - eye.z); p.g.visible = p.m.visible = d < 520; p.g.position.y = q.y; p.lamp.color.set(q.go ? '#ffb03a' : '#4dff88'); }
   }
   let sheet = null;

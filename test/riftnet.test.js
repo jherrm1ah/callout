@@ -132,3 +132,11 @@ test('who does not lead can pick from a box and empty the trunk, and everybody s
   const find = (S) => S.crates.find((b) => b.hold && !b.open && b.tier === 0); for (const q of T.P) { const b = find(q.sim); assert.ok(b, 'phone ' + q.i); assert.deepStrictEqual(b.hold.map((o) => o.k), ['kit', 'gun']); } const b = find(p.sim); Object.assign(p.me, { x: b.x, y: b.y, z: b.z }); T.run(.4); assert.ok(p.sim.take(1, b.i, b.hold[1].n)); T.run(1.5); assert.strictEqual(x.spare, 'hammer'); assert.strictEqual(p.me.spare, 'hammer'); for (const q of T.P) assert.deepStrictEqual(find(q.sim).hold.map((o) => o.k), ['kit']);
   assert.ok(p.sim.take(1, b.i, find(p.sim).hold[0].n)); T.run(1.5); for (const q of T.P) assert.ok(!find(q.sim), 'empty and gone'); T.P[0].net.hear(1, { a: [['take', 'x', {}], ['take', 1e9, 1], ['toss', 'constructor'], ['toss', 'hand', '__proto__'], ['toss']] }); T.run(.3);
 });
+test('alone, a player who does not lead comes back on every phone, even when the leader leaves while they wait', () => {
+  for (const swap of [false, true]) {
+    const T = table(3); T.run(6); for (const p of T.P) p.sim.deploy(p.i); T.run(3); const L = T.P[0].sim; L.hurt(2, 9999, 9, 'gun'); assert.strictEqual(L.by.get(2).state, 'out'); T.run(1.5); for (const p of T.P) { const c = p.sim.by.get(2); assert.strictEqual(c.state, 'out'); assert.ok(c.ret > 5 && c.ret < 8, `${c.ret}`); assert.strictEqual(c.retAt, L.by.get(2).retAt); assert.ok(p.sim.recalls[c.retAt].back > 0); }
+    if (swap) { T.P[0].here = false; T.lead(1); for (const p of T.P.slice(1)) p.net.gone(0); } T.run(8.5); for (const p of T.P) if (p.here) { const c = p.sim.by.get(2); assert.strictEqual(c.state, 'live', `phone ${p.i} ${swap}`); assert.ok(!c.ret); assert.strictEqual(c.backs, 1); } assert.strictEqual(T.P[2].news.filter((e) => e.t === 'recall').length, 1);
+    const S = T.P[swap ? 1 : 0].sim; S.by.get(2).guard = 0; S.hurt(2, 9999, 9, 'gun'); T.run(1.5); for (const p of T.P) if (p.here) { assert.strictEqual(p.sim.by.get(2).state, 'out'); assert.ok(!(p.sim.by.get(2).ret > 0), 'only once'); }
+    if (!swap) { L.hurt(1, 9999, 9, 'gun'); T.run(1); assert.ok(T.P[1].me.ret > 0); T.P[1].sim.leave(1); T.run(9); for (const p of T.P) assert.strictEqual(p.sim.by.get(1).state, 'out', 'left while waiting'); }
+  }
+});

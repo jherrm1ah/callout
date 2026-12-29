@@ -1,12 +1,12 @@
 {
-  "n": 22,
-  "name": "2.9.2",
+  "n": 23,
+  "name": "2.9.3",
   "native": 14,
   "news": [
+    "Solo Riftfall: go out while 50 or more are still in and a Recall Station brings you back, once",
+    "The map shows which way you are looking",
     "Skydrops you can see: a cargo plane, a parachute and red smoke. Take only what you want out of them",
     "Carry up to five medkits, and drop weapons and medkits from your trunk",
-    "The carrier rebuilt as a real armoured hauler, and a real chassis under every car",
-    "Rift Gates and Recall Stations rebuilt: real steel, a storm inside, lightning",
-    "A new loading picture: cars jumping off the Riftfall carrier"
+    "The carrier rebuilt as a real armoured hauler, and a real chassis under every car"
   ]
 }

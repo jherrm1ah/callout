@@ -1,0 +1,19 @@
+// A solo match of Riftfall: out early, the wait, back at a Recall Station, out for good. Pictures and what the game thinks at each step. Run it alone.
+//   node build.js && node tools/shots.js again [out folder] [leave]      leave: only that walking away during the wait costs nothing
+const path = require('path');
+module.exports = async ({ br, pg, out, arg }) => {
+  const u = pg.url().split('?')[0]; await pg.close(); const p = await (await br.newContext({ viewport: { width: 1000, height: 462 }, hasTouch: true })).newPage(); p.on('pageerror', (e) => console.log('page:', e.message)); p.on('console', (m) => { if (/riftfall/.test(m.text())) console.log('con:', m.text().slice(0, 400)); });
+  await p.addInitScript(() => { localStorage.setItem('apex-skip', '1'); localStorage.setItem('apex-show', '0'); localStorage.setItem('apex-gfx', '0'); }); await p.goto(u + '?sky=clear'); await p.waitForFunction(() => !document.getElementById('ld'), null, { timeout: 60000 });
+  await p.evaluate(() => { RIFTFALL.open(); document.querySelector('#rfl .go .a').click(); }); await p.waitForFunction(() => { const b = document.querySelector('#rfb .ai'); if (b) b.click(); return !!(RIFTFALL.on && RIFTFALL.state && !RIFTFALL.state.hold && !(RIFTFALL.state.late > 0)); }, null, { timeout: 40000, polling: 250 });
+  const say = async (n) => { await p.screenshot({ path: path.join(out, `again-${n}.png`) }); console.log(n, await p.evaluate(() => { const G = RIFTFALL.state; if (!G) return 'no match'; const c = G.me; return JSON.stringify({ state: c.state, ret: +(c.ret || 0).toFixed(1), left: G.sim.left(), hp: Math.round(c.hp), gun: c.weapon, paid: !!G.paid, place: c.place, backs: c.backs || 0, view: G.view === c, car: car.visible, rep: REP.v, matches: REP.matches, over: G.sim.over, err: String(G.err || '') }); })); };
+  const start = () => p.evaluate(() => { const G = RIFTFALL.state, M = G.sim, me = G.me; for (let i = 0; i < 2000 && me.state !== 'live'; i++) { M.tick(.05); if (M.truck.open) M.deploy(G.id); } while (M.zone.i < 0) M.tick(.05); const f = M.cars[(me.i + 1) % 100]; f.state = 'live'; window.FOE = f; me.weapon = 'cutter'; me.kits = 4; x = me.x = 250; z = me.z = -900; y = me.y = M.w.height(250, -900); f.x = 262; f.z = -880; f.y = M.w.height(262, -880); });
+  const kill = () => p.evaluate(() => { const G = RIFTFALL.state; G.me.guard = 0; G.sim.hurt(G.id, 9999, FOE.id, 'gun'); });
+  if (arg[0] === 'leave') {
+    await start(); await kill(); await p.waitForTimeout(500); await say('7-out');
+    return console.log('left', await p.evaluate(() => { const v = REP.v, n = REP.matches, G = RIFTFALL.state; RIFTFALL.leave(); return JSON.stringify({ rep: [v, REP.v], matches: [n, REP.matches], paid: G.paid, how: G.me.how, ret: G.me.ret, place: G.res && G.res.place, coins: G.res && G.res.coins, on: RIFTFALL.on }); }));
+  }
+  await start(); await p.waitForTimeout(800); await say('0-before'); await kill(); await p.waitForTimeout(900); await say('1-out'); await p.waitForFunction(() => RIFTFALL.state.me.ret < 3, null, { timeout: 40000 }); await say('2-wait'); await p.waitForFunction(() => RIFTFALL.state.me.state === 'live', null, { timeout: 30000 }); await p.waitForTimeout(600); await say('3-back'); await p.waitForTimeout(2500); await say('4-landed');
+  // A rival's station as somebody close by sees it.
+  await p.evaluate(() => { const G = RIFTFALL.state, M = G.sim, q = M.recalls.slice().sort((a, b) => Math.hypot(a.x - G.me.x, a.z - G.me.z) - Math.hypot(b.x - G.me.x, b.z - G.me.z))[0], a = q.ry; x = G.me.x = q.x + 60 * Math.sin(a); z = G.me.z = q.z + 60 * Math.cos(a); y = G.me.y = M.w.height(x, z); h = va = G.me.h = a + Math.PI; v = G.me.v = 0; G.me.guard = M.t + 9; Object.assign(FOE, { state: 'out', human: true, how: 'gun', backs: 0, ret: 8, retAt: q.i }); }); await p.waitForTimeout(2200); await say('5-rival');
+  await kill(); await p.waitForTimeout(4200); await say('6-final');
+};
