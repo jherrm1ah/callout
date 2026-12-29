@@ -172,7 +172,7 @@
   const pg = MODES.page();
   function open() {
     if (MODES.busy() || L || job) return; if (M.room && !ours(M.room)) return PM.open(); let k = 0, told = 0, poll = 0, ready = false, start2 = null, dead = false; const from = Date.now();
-    pg.open(`<div class="top"><b>Gun Race 20</b><button data-x>Leave</button></div><p>Twenty cars, two laps, a gun on every roof. Drive over the yellow spots beside the road to see what is there: a repair kit, bullets or another gun. You can take one thing from each spot. No Trunkbox. If your armour runs out you stop for five seconds.</p><div class="ggn"></div><div class="ggl"></div><p class="ggs" style="margin:0"></p>`);
+    pg.open(`<div class="top"><b>Gun Race 20</b><button data-x>Leave</button></div><div class="ggn"></div><div class="ggl"></div><p class="ggs" style="margin:0"></p>`);
     const q = (s) => pg.el.querySelector(s), J = job = { fail: () => finish(null), go: (m) => finish(m) };
     const draw = () => {
       const r = ours(M.room) ? M.room : null, L2 = r ? r.players : [], left = r && r.quick && r.quick.go ? Math.max(0, Math.ceil((r.quick.go - M.offset - Date.now()) / 1000)) : null; if (!q('.ggn')) return;
@@ -191,6 +191,6 @@
       poll = setInterval(() => { const r = M.room, t = Date.now(); if (ours(r) && r.quick && r.quick.go && !r.round) { const left = r.quick.go - M.offset - t, i = Math.max(0, r.players.findIndex((p) => p.id === M.id)); if (left < -300 * i && t - told > 1200) { told = t; PM.send({ t: 'go' }); } if (left < -15000) return finish(null); } if (++n % 12 === 0 && !(r && r.round)) ask(); }, 250);
     }).catch(() => { clearTimeout(slow); if (job === J) finish(null); });
   }
-  MODES.extra.push(() => ['Gun Race 20', 'Real players and the hardest rivals on one grid. Guns and repairs wait beside the road.', `${CARS} CARS  |  ONLINE  |  ${LAPS2} LAPS`, open]);
+  MODES.extra.push(() => ['Gun Race 20', '', `${CARS} CARS  |  ONLINE  |  ${LAPS2} LAPS`, open]);
   window.GUNGRID = { open, start, field, heard, lost, SPOTS, DEF, take, get offer() { return offer; }, get playing() { return !!(L && L.net); }, get state() { return L; } };
 })();

@@ -113,7 +113,7 @@ c*=1.-.86*sh;vec3 d=normalize(v);d.y=-d.y;float a=atan(d.x,d.z);c+=lamps(a+(n-.5
     const row = E('div', 'display:flex;gap:4px;flex:none', null, B), btn = (cls, html, fn) => { const b = E('button', A, null, row); b.className = 'mbuy ' + cls; b.innerHTML = html; if (fn) b.onclick = fn; else b.disabled = true; return b; };
     const open1 = (core) => {
       try { audio(); } catch (e) {} const lack = MYTHIC.buy(id, core); if (lack < 0) return; if (lack) return set(id, `You need ${lack.toLocaleString()} more gems. You get gems for every new level and in the season.`); seat(id); const moved = m.car && own ? own : ''; if (moved) { own = ''; save('apex-sel', curCar); }
-      MYTHIC.wear(id); MYTHIC.look(id, l + 1); c.clunk(); FL.value = .8; GARAGE.face(l > 1 && l < 4 ? 2.45 : .82); if (l + 1 === MY.MAX) show5(); if (l + 1 === 3) fin(); set(id, `Level ${l + 1} is open, and on your ${CN[curCar]}. ${m.car ? moved ? `You are in the ${CN[curCar]} now.` : `It was made for this car.` : 'Your other cars can wear it too.'}`);
+      MYTHIC.wear(id); MYTHIC.look(id, l + 1); c.clunk(); FL.value = .8; GARAGE.face(l > 1 && l < 4 ? 2.45 : .82); if (l + 1 === MY.MAX) show5(); if (l + 1 === 3) fin(); set(id, `Level ${l + 1} is open, and on your ${CN[curCar]}. ${m.car ? moved ? `You are in the ${CN[curCar]} now.` : `It was made for this car.` : ''}`);
     };
     const no = m.car && window.CARSHOP && !CARSHOP.own(m.car); // made for one car, and that car is not in the garage yet
     if (at === 3 && window.FINISH) { const b = btn('w', 'FINISHER', () => { try { audio(); } catch (e) {} seat(id); MYTHIC.look(id, 3); fin(); }); b.dataset.mfin = id; b.setAttribute('aria-label', 'See its finisher'); }

@@ -182,7 +182,7 @@ else if(vK>2.5)totalEmissiveRadiance+=diffuseColor.rgb*(.12+uNight*1.7);`).repla
     open() { kit.open(); road.on = true; }, close() { if (road.on) kit.close(); road.on = false; },
     reset([n, town]) { road.hits = 0; road.told = false; kit.fill(n, town ? ROW.map((o) => o * HW / 10.5) : null, 130); },
     tick(dt) {
-      if (!road.told && time > .4) { road.told = true; MODES.say('OPEN ROAD', city ? 'Mind the taxis and the buses' : 'You are not the only ones up here', '#fff', 2600); }
+      if (!road.told && time > .4) { road.told = true; MODES.say('OPEN ROAD', '', '#fff', 2600); }
       roll(dt, { crash(head) { road.hits++; MODES.count('bump'); if (head) MODES.say('CRASH', '', '#ff7a6a', 900); }, near(tight) { nitro = Math.min(1, nitro + (tight ? .07 : .04)); MODES.say(tight ? 'So close' : 'Near miss', '+ nitro', '#ffd23a', 800); try { if (snd) shot('wind', .5); } catch (e) {} } });
       const m = m1(); for (const b of bots) if (!b.net && !((b.g.userData.high || 0) > 1.4)) for (const c of cars) if (c.on) {       // a rival that did not get round in time
         const K2 = KINDS[c.k], dl = (c.p - b.p) * m, dw = c.off - b.off; if (Math.abs(dl) > (K2.l + 4.4) / 2 || Math.abs(dw) > (K2.w + 1.9) / 2) continue;
@@ -220,6 +220,6 @@ else if(vK>2.5)totalEmissiveRadiance+=diffuseColor.rgb*(.12+uNight*1.7);`).repla
     },
   };
   (function frame() { if (!garage && !hold) paintCars(); requestAnimationFrame(frame); })();
-  MODES.extra.push(() => ['Highway Battle', TARGETS[st.beat] ? `Weave through traffic. Beat ${CO.full(TARGETS[st.beat][0])}: ${TARGETS[st.beat][1].toLocaleString()} points.` : `Weave through traffic. Your best: ${st.best.toLocaleString()}.`, '75 SECONDS  |  TRAFFIC', () => !MODES.busy() && COVER.start('Highway Battle', () => MODES.start(DEF))]);
+  MODES.extra.push(() => ['Highway Battle', TARGETS[st.beat] ? `Beat ${CO.full(TARGETS[st.beat][0])}: ${TARGETS[st.beat][1].toLocaleString()} points.` : `Your best: ${st.best.toLocaleString()}.`, '75 SECONDS  |  TRAFFIC', () => !MODES.busy() && COVER.start('Highway Battle', () => MODES.start(DEF))]);
   window.highway = { kit, road, start: () => MODES.start(DEF), get state() { return M; }, get cars() { return cars; }, st, TARGETS };
 })();

@@ -285,6 +285,6 @@
       if (loud) w.bar(.06 + (1 - jobs.length / n) * .6, 'The police are getting ready'); const till = performance.now() + 60; do jobs.shift()(); while (jobs.length && performance.now() < till); made1.forEach((c) => { c.g.visible = false; }); requestAnimationFrame(next);
     })(); return true;
   }
-  MODES.extra.push(() => ['Police Chase', 'Outrun the police while your wanted level climbs. The only way out is up the ramp of a moving truck.', st.escapes ? `${st.escapes} ESCAPE${st.escapes > 1 ? 'S' : ''}  |  LONGEST ${clock(st.best)}` : 'NIGHT CITY  |  ★ TO ★★★★★', start]);
+  MODES.extra.push(() => ['Police Chase', '', st.escapes ? `${st.escapes} ESCAPE${st.escapes > 1 ? 'S' : ''}  |  LONGEST ${clock(st.best)}` : 'NIGHT CITY  |  ★ TO ★★★★★', start]);
   window.police = { start, warm, DEF, uniform, lamps, patrol, retire: back, lay, hurt, thud, guest, hush, clock, FL, dismiss() { cops.forEach(back); cops = []; }, get state() { return M; }, get cops() { return cops; }, get strips() { return strips; }, get blocks() { return blocks; }, get truck() { return truck; }, get heli() { return heli; }, st, star, ringUp, block, TRUE_, LIE };
 })();

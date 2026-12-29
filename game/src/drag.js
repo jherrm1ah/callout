@@ -81,6 +81,6 @@ body.drag-on #dgb,body.drag-on #dgs{display:block}body.drag-on .tag{display:none
       dial();
     } requestAnimationFrame(frame);
   })();
-  MODES.extra.push(() => ['Drag Race', st.beat < 5 ? `A quarter mile. Shift in the green. Next up: ${CO.full(NAMES5[st.beat])}.` : 'A quarter mile. You have beaten all five. Go for your best time.', '1 VS 1  |  402 METRES', () => !MODES.busy() && COVER.start('Drag Race', () => start())]);
+  MODES.extra.push(() => ['Drag Race', st.beat < 5 ? `Next up: ${CO.full(NAMES5[st.beat])}` : '', '1 VS 1  |  402 METRES', () => !MODES.busy() && COVER.start('Drag Race', () => start())]);
   window.DRAG = { start, bench, get state() { return M; }, st, GREEN, HOLD };
 })();

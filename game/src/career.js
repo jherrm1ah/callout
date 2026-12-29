@@ -53,6 +53,6 @@
   /** The extra button on the results screen while a career step is being raced. */
   const after = (home) => live ? [[won ? 'Next' : 'Rivals', () => { home(); live = null; setTimeout(() => open(), 150); }]] : [];
   const next = () => st.c > 5 ? 'All six beaten' : st.c === 5 ? 'Next: ' + nm('KANE') : `Next: ${nm(ROAD[st.c].who)}${st.s ? ', duel' : ''}`;
-  MODES.extra.push(() => ['Rivals', 'Beat all six, one by one. Each first win pays coins, double XP and an avatar.', `${st.c} OF 6  |  ${next().toUpperCase()}`, () => open()]);
+  MODES.extra.push(() => ['Rivals', '', `${st.c} OF 6  |  ${next().toUpperCase()}`, () => open()]);
   window.CAREER = { open, after, go, st, ROAD, beat: (n) => FIVE.indexOf(n) >= 0 && FIVE.indexOf(n) < st.c, get live() { return live; } };
 })();

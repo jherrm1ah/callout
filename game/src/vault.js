@@ -27,7 +27,7 @@
 
   function buy(id) {
     const lack = SK.buy(id); if (lack < 0) return; if (lack) { msg = SK.of(id).cur === 'gems' ? `You need ${lack.toLocaleString()} more gems. New levels, the season and the daily spin give them.` : `You need ${lack.toLocaleString()} more. A race win pays up to 990.`; return gDraw(); }
-    sel = id; SK.wear(id); clunk(); msg = `Yours, and on your ${CN[curCar]}. Your other cars can wear it too.`; gDraw();
+    sel = id; SK.wear(id); clunk(); msg = `Yours, and on your ${CN[curCar]}.`; gDraw();
   }
 
   /** The button of a skin that is not for sale: it leads to where it can be won. */
@@ -104,7 +104,7 @@
     const b = E('button', A, '', B); b.className = 'vbuy'; b.dataset.cbuy = id;
     if (has) { const on = !CS.looking && id === curCar; b.textContent = on ? 'YOUR CAR' : 'DRIVE IT'; b.disabled = on; b.onclick = () => { CS.drive(id); clunk(); msg = `You drive the ${c.name} now.`; gDraw(); }; }
     else { b.className = 'vbuy r'; if (WALLET.gems < p) b.style.background = '#5b5c63'; b.innerHTML = `${sure === id ? 'TAP AGAIN' : 'BUY'} &nbsp;${big(p, 'gems')}`; b.onclick = () => { try { audio(); } catch (e) {} if (WALLET.gems >= p && sure !== id) { sure = id; return gDraw(); } sure = ''; const lack = CS.buy(id); if (lack < 0) return; if (lack) msg = WALLET.short(lack, 'gems'); else { msg = `The ${c.name} is yours, and you are in it.`; clunk(); } gDraw(); }; }
-    say('Get full cars with gems. Tap one to see it in your garage.');
+    
   }
 
   // ---- the Vault
@@ -178,7 +178,7 @@
     const b = E('button', A, '', B); b.className = 'vbuy'; b.dataset.partbuy = cur || 'own'; const put = (m) => { PT.set(id, slot, cur); part = null; look('', null); msg = m; if (window.GUN) GUN.own('clamp', .5, 1.3); gDraw(); };
     if (cur === now) { b.textContent = 'FITTED'; b.disabled = true; } else if (!cur || PT.own(cur)) { b.textContent = cur ? 'FIT IT' : 'TAKE THE PART OFF'; b.onclick = () => { try { audio(); } catch (e) {} put(cur ? `On your ${name}.` : 'Back to standard.'); }; }
     else { b.className = 'vbuy r'; if (WALLET.have('coins') < p.price) b.style.background = '#5b5c63'; b.innerHTML = `BUY AND FIT &nbsp;${big(p.price, 'coins')}`; b.onclick = () => { try { audio(); } catch (e) {} const lack = PT.buy(cur); if (lack < 0) return; if (lack) { msg = WALLET.short(lack, 'coins'); return gDraw(); } put(`Yours, and on your ${name}. It fits your other weapons too.`); }; }
-    say('Buy a part once and use it on every weapon it fits. Tap AIM in Riftfall to use the sight.');
+    say('Buy a part once and use it on every weapon it fits.');
   }
   /** What a weapon has in this place when nothing was changed. */
   function stock(id, long) { const D = PT.D, g = D.GUNS[id], s = g && g.stock && g.stock[slot]; if (!g) return long ? 'Nothing fitted yet.' : 'Nothing on it'; if (slot === 'sight') { const n = `${g.zoom || 1}x`; return long ? `Its own sight, ${n}.` : `Its own, ${n}`; } if (slot === 'mag') return `${g.mag} rounds`; if (s && D.of(s)) return D.of(s).what; return long ? 'Nothing extra on it.' : 'Nothing extra'; }
@@ -196,7 +196,7 @@
     toBench(E, id, B); const b = E('button', A, '', B); b.className = 'vbuy'; b.dataset.handbuy = id;
     if (V.own(id)) { const on = V.st.on === id; b.textContent = on ? 'EQUIPPED' : V.st.two === id ? 'EQUIP' : 'EQUIP'; b.disabled = on; b.onclick = () => { V.use(id); clunk(); msg = V.two() ? `Equipped. ${V.two().name} is your second weapon.` : 'Equipped.'; gDraw(); }; }
     else { const cur = V.D.cur(id); b.className = 'vbuy r'; if (WALLET.have(cur) < a.price) b.style.background = '#5b5c63'; b.innerHTML = `${sure === id ? 'TAP AGAIN' : 'BUY'} &nbsp;${big(a.price, cur)}`; b.onclick = () => { try { audio(); } catch (e) {} if (cur === 'gems' && WALLET.gems >= a.price && sure !== id) { sure = id; return gDraw(); } sure = ''; const lack = V.buy(id); if (lack < 0) return; if (lack) msg = WALLET.short(lack, cur); else { msg = 'It’s yours! Get out of the car in Riftfall to use it.'; clunk(); } gDraw(); }; }
-    say('For fighting on foot in Riftfall. You carry two: the last two you picked.');
+    
     setTimeout(() => { const c = g.querySelector(`[data-hand=${id}]`), p = c && c.closest('[data-keep]'); if (!p) return; const q = c.getBoundingClientRect(), o = p.getBoundingClientRect(), low = Math.min(o.bottom, B.getBoundingClientRect().top); if (q.top < o.top + 36 || q.top + 40 > low) p.scrollTop += q.top - o.top - 48; }, 0);        // the chosen one is in sight
   }
 
@@ -246,7 +246,7 @@
         const b = E('button', BT('padding:8px 10px;min-height:36px;font-weight:800;min-width:72px;' + (l >= 3 ? 'opacity:.7' : credits >= cost ? 'background:#d6201f;border-color:#d6201f' : 'background:#3c3f45')), l >= 3 ? 'MAX' : cost.toLocaleString(), r); b.dataset.up = key; b.onclick = () => { if (l >= 3) return; try { audio(); } catch (e) {} fn(); }; };
       const C3 = [1500, 3000, 5000], WHAT = { engine: 'More power in every gear.', transmission: 'Changes gear faster.', brakes: 'Stops sooner.', suspension: 'Steadier in fast corners.', tyres: 'More grip everywhere.', aero: 'Holds the road better at speed.', weight: '45 kg lighter each time.', nitro: 'A stronger push.' };
       head('For racing', `Fitted to your ${CN[curCar]}`); for (const k in UP) if (k !== 'skill') row(k, k[0].toUpperCase() + k.slice(1), WHAT[k] || '', lv(UP[k]), C3[lv(UP[k])], () => buyPart(k));
-      const GR = arena.GEAR, own = arena.gearOf(), l = lv(UP.skill), id = AR.skill(); E('div', 'height:12px', null, P); head('For the arena', 'Also on the Gear up screen before a battle');
+      const GR = arena.GEAR, own = arena.gearOf(), l = lv(UP.skill), id = AR.skill(); E('div', 'height:12px', null, P); head('For the arena', '');
       for (const k in GR) row(k, GR[k].n[0] + GR[k].n.slice(1).toLowerCase(), own[k] < 3 ? `${GR[k].fx(own[k])}. Next: ${GR[k].fx(own[k] + 1)}` : GR[k].fx(3), own[k], arena.GCOST[own[k]], () => { if (arena.buyGear(k)) { geared = true; note = `${GR[k].n[0] + GR[k].n.slice(1).toLowerCase()} fitted. ${GR[k].fx(own[k] + 1)}.`; arena.mountGear(k); } else note = 'Not enough coins. ' + pays; gDraw(); });
       row('skill', 'Skill power', l < 3 ? `Now: ${arena.SKUP[id](l)}. Next: ${arena.SKUP[id](l + 1)}` : arena.SKUP[id](3), l, C3[l], () => { if (arena.buyGear('skill')) { note = skillUp.note(l + 1); clunk(); } else note = 'Not enough coins. ' + pays; gDraw(); });
       if (note) { const F = foot(); E('div', 'font-size:12px;line-height:1.35', note[0].toUpperCase() + note.slice(1), F).setAttribute('role', 'status'); } return;
@@ -255,7 +255,7 @@
       const g = E('div', 'display:grid;grid-template-columns:repeat(2,1fr);gap:8px', null, P), Dv = window.DRIVERS; if (!Dv) return; const go = (k, v) => () => { go2('drivers'); LOCKER.show(k, v); };
       const h2 = (t) => E('div', 'grid-column:1/-1;font-size:14px;font-weight:900;font-style:italic;margin-top:4px', t, g); h2('Riftborn'); for (const c of Dv.CAST) { const has = Dv.me.own.includes(c.id), f = LOCKER.FACES[c.id], b = E('button', `position:relative;overflow:hidden;height:96px;border-radius:9px;border:2px solid #ffffff2a;padding:8px;text-align:left;color:#fff;background:#2b2d31 ${f ? `url(${f}) right 20%/54% auto no-repeat` : ''}`, null, g); const t = E('div', 'position:absolute;left:8px;top:7px;width:50%', null, b); E('div', 'font-size:15px;font-weight:900;font-style:italic', c.name, t); E('div', 'font-size:11px;line-height:1.25;opacity:.9;margin-top:2px', c.perk, t); E('div', 'position:absolute;left:8px;bottom:7px;font-size:12px;font-weight:800;background:' + (has ? '#2c7a4b' : '#0d0e10d9') + ';border-radius:5px;padding:3px 7px', '', b).innerHTML = has ? 'Hired' : c.cur === 'gems' ? gem(c.price) : c.price.toLocaleString(); b.onclick = go('driver', c.id); }
       h2('Helmets'); Dv.HELM.forEach((h, i) => { const has = i <= Dv.me.lvl, b = E('button', 'position:relative;min-height:96px;border-radius:9px;border:2px solid #ffffff2a;padding:8px 8px 34px;text-align:left;color:#fff;background:#2b2d31', null, g); E('div', 'font-size:14px;font-weight:900;font-style:italic', h.n, b); E('div', 'font-size:11px;line-height:1.3;opacity:.9;margin-top:2px', h.d, b); E('div', 'position:absolute;left:8px;bottom:7px;font-size:12px;font-weight:800;background:' + (has ? '#2c7a4b' : '#0d0e10d9') + ';border-radius:5px;padding:3px 7px', has ? 'Owned' : h.price.toLocaleString(), b); b.onclick = go('helmet', i); });
-      say('Every Riftborn has a perk. Better helmets show you more while you drive.'); return;
+       return;
     }
     const F = E('div', 'display:flex;gap:5px', null, HD); for (const [k, n] of [['all', 'All'], ...Object.entries(T).map(([k, v]) => [k, v[0]])]) E('button', BT('flex:1;padding:6px 2px;font-size:11.5px;font-weight:700;' + (tier === k ? 'background:#fff;color:#121314;border-color:#fff' : '')), n, F).onclick = () => { tier = k; GU.at = ''; gDraw(); };
     const g = grid(108), list = SK.LIST.filter((s) => tier === 'all' || s.tier === tier).sort((a, b) => (b.id === d.id) - (a.id === d.id) || SK.own(a.id) - SK.own(b.id)), id = sel && SK.of(sel) ? sel : SK.trying && SK.of(SK.trying) ? SK.trying : d.id, s = SK.of(id);

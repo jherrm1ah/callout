@@ -84,7 +84,7 @@
   const go = (o) => { const i = pg.el.querySelector('[data-n]'); if (i) save('apex-name', G.cleanName(i.value)); pg.shut(); if (!MODES.busy()) COVER.start('Time Trial', () => MODES.start(def(o))); };
   function open() {
     const S2 = sent.map((s, i) => { const g = G.decode(s.g); return `<div class="hl r" style="border-top:1px solid #ffffff66"><span><b>${esc(g.name)}</b> · ${G.TRACKS[g.map].n}<br><i>${G.clock(g.ms)} in the ${esc(CN[g.car] || CN.concept)}${s.beat ? ' · you beat it' : ''}</i></span><button data-del="${i}" aria-label="Remove">✕</button><button class="on" data-s="${i}">Race it</button></div>`; }).join('');
-    pg.open(`<div class="top"><b>Time Trial</b>${nameBox()}<button data-x>Close</button></div><p>Two laps alone against the ghost of your best lap. Send a lap to a friend and they race your ghost, whenever they like.</p>${S2}
+    pg.open(`<div class="top"><b>Time Trial</b>${nameBox()}<button data-x>Close</button></div>${S2}
       ${G.TRACKS.map((t, i) => { const b = bestOf(i); return `<div class="r"><span>${t.n}<br><i>${b ? 'Your best ' + G.clock(b.ms) : 'No lap yet'}</i></span>${b ? `<button data-send="${i}">Send</button>` : ''}<button class="on" data-t="${i}">Race</button></div>`; }).join('')}`); wire();
     pg.el.querySelectorAll('[data-t]').forEach((b) => { b.onclick = () => go({ map: +b.dataset.t, from: 'best' }); });
     pg.el.querySelectorAll('[data-send]').forEach((b) => { b.onclick = () => { const i = pg.el.querySelector('[data-n]'); save('apex-name', G.cleanName(i.value)); share(mine[b.dataset.send]); }; });
@@ -117,6 +117,6 @@
   }
   function openWeek() { week(); api().then(() => { if (pg.el.style.display !== 'none' && pg.el.querySelector('[data-w]') && document.activeElement !== pg.el.querySelector('[data-n]')) week(); }).catch((e) => { const n = pg.el.querySelector('[data-wait]'); if (n) n.textContent = 'The board is not answering right now. You can still race: your lap is saved and sent next time.'; }); }
 
-  MODES.extra.push(() => ['Time Trial', 'Alone against your own ghost. Send your lap to a friend and they race it.', `${G.TRACKS.length} TRACKS  |  2 LAPS`, open]);
+  MODES.extra.push(() => ['Time Trial', '', `${G.TRACKS.length} TRACKS  |  2 LAPS`, open]);
   window.trial = { open, openWeek, start: (o) => MODES.start(def(o)), get state() { return T; }, ghosts: mine, sent };
 })();

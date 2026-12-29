@@ -135,7 +135,7 @@
   const playing = () => W && run && !done && count <= 0 && !off() && !(window.trackAlt && trackAlt.onShort);
   const WARN = { jump: (s) => ['JUMP AHEAD', s.o > 0 ? 'Keep left' : 'Keep right'], loop: () => ['LOOP AHEAD', 'Left lane, 100 km/h or more'], sky: () => ['THE ROAD SPLITS', 'Left: skyway. Right: street'], train: () => ['TRAIN ON THE ROAD', 'Ramp on the left, 90 km/h or more'] };
   /** Too slow on the ring: the car lets go of it and drops. */
-  function lose(s, r, u) { const a = LR * Math.sin(TAU * u), H1 = r.y; me.loop = null; me.skip = s; x += D[idx].x * a; z += D[idx].z * a; me.H = H1; me.vy = v * Math.sin(r.tilt) * .4; me.air = true; me.t = 0; me.gr = null; me.pitch = Math.atan2(-Math.sin(r.tilt), Math.cos(r.tilt)); v *= .35; say('TOO SLOW', 'Take more speed into the loop', '#ff5a4a'); }
+  function lose(s, r, u) { const a = LR * Math.sin(TAU * u), H1 = r.y; me.loop = null; me.skip = s; x += D[idx].x * a; z += D[idx].z * a; me.H = H1; me.vy = v * Math.sin(r.tilt) * .4; me.air = true; me.t = 0; me.gr = null; me.pitch = Math.atan2(-Math.sin(r.tilt), Math.cos(r.tilt)); v *= .35; say('TOO SLOW', '', '#ff5a4a'); }
   /** The wheels hang down in the air and are pushed into the arches when the car comes down; the body does the opposite. */
   const droop = (q) => { if (typeof wheels === 'undefined') return; for (const w of wheels) { const d = w.userData; if (d.sq0 == null) { if (!q) continue; d.sq0 = w.position.y; } w.position.y = d.sq0 - q; if (!q) d.sq0 = null; } };
   function springs(dt) {
@@ -152,7 +152,7 @@
   function wreck(s, d, low) {
     const hit = Math.abs(v), k = clamp(hit / 32, .35, 1); push1(s.gap - 3.7 - d); me.H = me.vy = 0; me.air = false; me.on = me.from = me.spin = null; me.roll = 0; me.sv -= 1.2; if (s.gate) s.gate.v = Math.max(s.gate.v, 7);
     sound('slam', 1); sound('horn', .7); shake = 1; wallT = performance.now(); if (window.CRASH) { CRASH.at(2.2, 0, k, RED); CRASH.kick(-Math.sin(va) * hit * 1.12, -Math.cos(va) * hit * 1.12, (Math.random() < .5 ? -1 : 1) * (1 + 1.6 * k)); } v = -Math.min(5, hit * .1);
-    me.wreck = { t: DRAG, s, fresh: true }; say(low ? 'TOO SLOW FOR THE TRAIN' : 'INTO THE TRAIN', low ? 'Take more speed up the ramp' : 'Only the ramp on the left gets over it', '#ff5a4a');
+    me.wreck = { t: DRAG, s, fresh: true }; say(low ? 'TOO SLOW FOR THE TRAIN' : 'INTO THE TRAIN', '', '#ff5a4a');
   }
   const push1 = (f) => { x += D[idx].x * f; z += D[idx].z * f; };
   function wrecked(dt) {
@@ -190,7 +190,7 @@
         if (d < -RING.RUN - 6) { if (me.skip === s) me.skip = null; me.pad = 0; continue; } if (d > LZ + 10) continue;
         // The launch strip pushes, whoever is on it.
         if (d < 0 && Math.abs(o - LO) < 3.1 && !me.air && v > 6) { if (me.pad !== s) { me.pad = s; sound('ping', .5); sound('hall', .35); } v = Math.max(v, Math.min(60, v + 12 * dt)); }
-        if (d >= 0 && d < 6 && me.skip !== s && o > 2.3 && !me.air) { if (v < 15) { me.skip = s; say('TOO SLOW', 'Take more speed into the loop', '#ff5a4a'); } else { me.loop = s; me.rel = o - LO; me.u = 0; me.sv -= Math.min(2.6, v * .05); if (W.ring) W.ring.fire(1); sound('thud', .5); sound('hall', .6); return; } }
+        if (d >= 0 && d < 6 && me.skip !== s && o > 2.3 && !me.air) { if (v < 15) { me.skip = s; say('TOO SLOW', '', '#ff5a4a'); } else { me.loop = s; me.rel = o - LO; me.u = 0; me.sv -= Math.min(2.6, v * .05); if (W.ring) W.ring.fire(1); sound('thud', .5); sound('hall', .6); return; } }
         const lim = RING.wall(d); if (d > -34 && !me.air && o > lim && (o < 2.6 || me.skip === s)) { push(-Math.min(o - lim, 14 * dt)); if (o - lim > .25 && v > 12) { v *= 1 - .5 * dt; shake = Math.max(shake, .08); } } continue;   // past it on the right
       }
       if (d >= -s.L - 1 && d <= 0 && Math.abs(o - s.o) <= s.w + .7) { const g = rise(s, d, o); if (g - me.H > .55 && !me.air) { push(Math.sign(o - s.o || 1) * 6 * dt); v *= 1 - 1.5 * dt; } else { g0 = Math.max(g0, g); on = s; } }
