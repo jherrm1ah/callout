@@ -55,7 +55,7 @@
   const mapName = (i) => (typeof MAPS !== 'undefined' && MAPS[i] && MAPS[i].n) || 'Coastline';
   const myName = () => store.get('apex-name') || 'RIFTBORN', face = () => window.AVATAR ? AVATAR.mine() : undefined, wears = () => window.SUITS && window.DRIVERS ? SUITS.D.look(`${DRIVERS.me.sel}.${SUITS.st.on}`) : undefined;      // lk: what the others see on foot
   const currentMap = () => +(store.get('apex-map') || 0);
-  const arenas = () => (window.ARENAS && window.ARENAS.LIST) || [{ n: 'Apex Arena', d: '' }], arenaOf = (i) => arenas()[(i | 0) % arenas().length];
+  const arenas = () => (window.ARENAS && window.ARENAS.LIST) || [{ n: 'Riftdome', d: '' }], arenaOf = (i) => arenas()[(i | 0) % arenas().length];
   const isBattle = (m) => m === 'battle' || m === 'teambattle';
   const MODE = { versus: 'VERSUS', team: 'TEAM', battle: 'BATTLE', teambattle: 'TEAM BATTLE', gunrace: 'GUN RACE', cashrun: 'CASH RUN', chase: 'POLICE CHASE' }, PICT = { gunrace: 'Gun Race', chase: 'Police Chase' }, isCash = () => !!M.room && M.room.mode === 'cashrun', isGun = () => !!M.room && M.room.mode === 'gunrace', isChase = () => !!M.room && M.room.mode === 'chase', placeName = (r) => isBattle(r.mode) ? arenaOf(r.map).n : r.mode === 'chase' ? 'Night City' : mapName(r.map), modeName = (m) => MODE[m] || 'VERSUS';
 
