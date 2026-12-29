@@ -1,12 +1,12 @@
 {
-  "n": 23,
-  "name": "2.9.3",
+  "n": 24,
+  "name": "2.9.4",
   "native": 14,
   "news": [
+    "Six new loading screens, all taken in Riftfall",
     "Solo Riftfall: go out while 50 or more are still in and a Recall Station brings you back, once",
     "The map shows which way you are looking",
     "Skydrops you can see: a cargo plane, a parachute and red smoke. Take only what you want out of them",
-    "Carry up to five medkits, and drop weapons and medkits from your trunk",
-    "The carrier rebuilt as a real armoured hauler, and a real chassis under every car"
+    "Carry up to five medkits, and drop weapons and medkits from your trunk"
   ]
 }

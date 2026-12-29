@@ -5,7 +5,7 @@ window.ASSETS = (() => {
   const el = (i) => document.getElementById(i), total = Object.values(M).reduce((s, m) => s + (m[3] ? m[1] : 0), 0);
   let shown = 0, over = false;
 
-  // ---- the picture and the tips: another car each time, the next one fetched while you play
+  // ---- the picture and the tips: another moment of Riftfall each time, the next one fetched while you play
   const PICS = '@SHOTS@', TIPS = [
     ['CALLS', 'Every rival has a habit that slips out when they bluff. Learn it, and call it.'], ['CALLS', 'Catch a bluff and your nitro fills to the top. Doubt an honest rival and it is gone.'], ['CALLS', 'You can ring them first: once in every race.'],
     ['DRIVING', 'Brake in a straight line, turn, then go. Trying all three at once is how walls happen.'], ['DRIVING', 'Tuck in behind the car ahead: the air pulls you along.'], ['DRIVING', 'Save some nitro for the last straight. Everybody else forgets to.'], ['DRIVING', 'The glowing ramps beside the road fill your nitro while you are in the air.'],
