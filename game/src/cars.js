@@ -85,13 +85,15 @@ float ew(float d,float w){return 1.-smoothstep(-w,w,d);}
     let fn = '', main = 'float ax=abs(vP.x);vec3 fw=fwidth(vP);float wS=max(length(fw.zy)*.85,.0008),wT=max(length(fw.xz)*.85,.0008),wF=max(length(fw.xy)*.85,.0008);float blk=0.,hol=0.,eye=0.,gls=0.,gap=0.,two=0.;';
     (z.polys || []).forEach((p, i) => { fn += polyFn('z' + i, p.p); main += near(i, p, VIEW[p.v]); });
     (z.lines || []).forEach((l) => { for (let i = 0; i < l.p.length - 1; i++) main += `if(${l.if || 'true'})gap=max(gap,ed(sg2(${VIEW[l.v]},vec2(${l.p[i].map(f1)}),vec2(${l.p[i + 1].map(f1)}))-.0035));`; });
+    // Under the car there is no paint: a dark floor with ribs, and between the wheels an opening, where the chassis is (see chassis()).
+    if (!z.cab && z.und) main += `float und=smoothstep(-.45,-.7,vN.y)*step(vP.y,${f1(z.und.y + .11)});if(und>.5&&ax<.69&&vP.z<${f1(z.und.a)}&&vP.z>${f1(z.und.b)})discard;blk=max(blk,und);hol=max(hol,und*.8);`;
     main += (z.glsl || '') + 'blk=max(blk,hol);' + ((z.polys || []).some((p) => p.to === 'eye') ? 'if(eye>.5)discard;' : '');
     const cy = (o.R || WR) + .01 - (o.lift || 0), out = o.R ? 'abs(vP.x)>.55' : '(abs(vP.x)>.79||(abs(vP.x)>.45&&vP.y<.6))';
     const cut = (z.arch || []).map((a) => o.oct ? `{vec2 e=abs(vP.zy-vec2(${f1(a[0])},${f1(cy)}));if(${out}&&max(max(e.x,e.y),(e.x+e.y)*.7071)<${f1(a[1])})discard;}` : `if(${out}&&distance(vP.zy,vec2(${f1(a[0])},${f1(cy)}))<${f1(a[1])})discard;`).join('');
     const src = `sh.uniforms.uCp=U.cp;sh.uniforms.uLiv=U.liv;sh.uniforms.uLivC=U.livC;sh.uniforms.uTint=U.tint;T(sh,U);
 sh.vertexShader='varying vec3 vP,vN;\\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\\nvP=position;vN=normal;${o.lift ? `vP.y-=${f1(o.lift)};` : ''}');
 sh.fragmentShader=${JSON.stringify(HEAD + fn)}+sh.fragmentShader.replace('void main() {',${JSON.stringify('void main() {\n' + cut + (z.cab ? 'if(uCp>.5)discard;' : 'if(uCp>.5&&vP.z<.98&&vP.z>-1.3)discard;'))})
-.replace('#include <color_fragment>',${JSON.stringify('#include <color_fragment>\n' + main + LIVERY + `float skK=1.-max(blk,gls);skE*=skK*(1.-gap);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(${new X.Color(o.c2 != null ? o.c2 : 0x0b0b0d).toArray().map(f1)}),two*(1.-uSk.x));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.006),blk);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.012,.016,.02)*uTint,gls);diffuseColor.rgb*=1.-.93*gap;`)})
+.replace('#include <color_fragment>',${JSON.stringify('#include <color_fragment>\n' + main + LIVERY + `float skK=1.-max(blk,gls);skE*=skK*(1.-gap);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(${new X.Color(o.c2 != null ? o.c2 : 0x0b0b0d).toArray().map(f1)}),two*(1.-uSk.x));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.006),blk);${!z.cab && z.und ? 'diffuseColor.rgb+=und*vec3(.02,.021,.023)*(.45+.55*step(.12,fract(vP.z*3.4)));' : ''}diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.012,.016,.02)*uTint,gls);diffuseColor.rgb*=1.-.93*gap;`)})
 .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\\nroughnessFactor=mix(mix(mix(roughnessFactor,.36,blk),.95,hol),.05,gls);').replace('#include <lights_physical_fragment>',${JSON.stringify(SKINFX)}+'\\n#ifdef CLEARCOAT\\nmaterial.clearcoat*=1.-hol;\\n#endif\\nmaterial.specularColor*=1.-hol;')
 .replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\\nmetalnessFactor=mix(metalnessFactor,.1,max(blk,gls));');`;
     // The source text differs for each car, so three.js never shares one car's program with another.
@@ -446,12 +448,26 @@ if(uMyW>-8.)skE+=uMyC*(5.*exp(-abs(vP.z-uMyW)*16.));`;
   // A lifted car is drawn low, like the others, and raised at the end: `low` is what its parts are laid on.
   const raised = (q, body, cab) => q.lift ? { low: body, body: body.clone().translate(0, q.lift, 0), cab: cab.translate(0, q.lift, 0) } : { body, cab };
   const OWN = {}; // cars with a builder of their own (warcars.js)
+  // What is under a car: a floor pan with frame rails and cross members, sump, gearbox, propshaft and axle, arms to the wheels, the
+  // exhaust with its silencers, a tank and lines. All of it lies in the opening the body's floor has, so nothing hangs lower than before.
+  function chassis(add, box, q, u) {
+    const M = shared.under || (shared.under = std({ color: 0x1f2124, roughness: .84, metalness: .35 })), A = shared.alu, B = shared.matte, E = shared.exh || (shared.exh = std({ color: 0x6b645b, roughness: .5, metalness: .8 })), y = u.y, L = u.a - u.b, m = (u.a + u.b) / 2, put = (g, k, x, h, z) => { const o = add(g, k, x, y + h, z); o.castShadow = false; return o; };
+    const rod = (a, b, r, k, n = 8) => { const p = new V3(a[0], y + a[1], a[2]), t = new V3(b[0], y + b[1], b[2]), d = t.clone().sub(p), l = d.length(), o = add(new X.CylinderGeometry(r, r, l, n), k, (p.x + t.x) / 2, (p.y + t.y) / 2, (p.z + t.z) / 2); o.quaternion.setFromUnitVectors(new V3(0, 1, 0), d.multiplyScalar(1 / l)); o.castShadow = false; return o; };
+    put(box(1.4, .012, L + .02), B, 0, .15, m); for (const s of [-1, 1]) { put(box(.012, .16, L + .02), M, s * .696, .075, m); put(box(1.4, .16, .012), B, 0, .075, s > 0 ? u.a : u.b); put(box(.075, .07, L), M, s * .6, .07, m); for (let k = 0; k < 7; k++) put(new X.CylinderGeometry(.014, .014, .012, 6), A, s * .6, .03, u.b + .25 + k * (L - .5) / 6); }
+    for (let k = 0; k < 9; k++) put(box(1.12, .018, .03), M, 0, .135, u.b + .3 + k * (L - .6) / 8); for (const w of [q.wf, q.wr]) for (const e of [-.27, .2]) if (w + e < u.a - .04 && w + e > u.b + .04) put(box(1.36, .055, .08), M, 0, .06, w + e);
+    put(box(.44, .1, .46), A, 0, .075, .98); for (let k = 0; k < 6; k++) put(box(.4, .016, .014), A, 0, .02, .82 + k * .064); put(new X.CylinderGeometry(.018, .018, .014, 6), E, .12, .018, .8); put(new X.CylinderGeometry(.1, .15, .62, 10).rotateX(PI / 2), A, 0, .1, .44); put(box(.5, .02, .09), M, 0, .03, .2); rod([0, .09, .14], [0, .09, q.wr + .1], .034, E, 10); for (const z of [.1, -.55]) put(new X.CylinderGeometry(.052, .052, .05, 10).rotateX(PI / 2), M, 0, .09, z);
+    put(new X.SphereGeometry(.13, 12, 8).scale(1, .72, 1.1), A, 0, .1, q.wr); for (let k = -1; k < 2; k++) put(box(.16, .012, .012), A, 0, .008, q.wr + k * .04);
+    for (const s of [-1, 1]) { rod([s * .1, .1, q.wr], [s * .69, .1, q.wr], .026, E); for (const w of [q.wf, q.wr]) for (const e of [-.2, .16]) if (w + e < u.a - .03 && w + e > u.b + .03) rod([s * .2, .05, w + e], [s * .69, .055, w], .02, A, 6); rod([s * .24, .06, q.wf - .1], [s * .69, .07, q.wf - .12], .013, E, 6);
+      rod([s * .23, .07, .92], [s * .29, .065, .5], .034, E, 10); rod([s * .29, .065, .5], [s * .29, .065, -.62], .034, E, 10); put(new X.CylinderGeometry(.1, .1, .52, 14).scale(1.35, 1, .62).rotateX(PI / 2), E, s * .33, .075, -.9); for (const z of [-.74, -1.06]) put(box(.3, .012, .03), M, s * .33, .012, z); rod([s * .33, .08, -1.14], [s * .42, .09, u.b + .02], .032, E, 10); put(box(.13, .008, .5), A, s * .29, .125, .1); }
+    put(box(.2, .075, .78), B, -.47, .07, -.12); put(box(.2, .012, .03), A, -.47, .028, .1); put(box(.2, .012, .03), A, -.47, .028, -.34); put(box(.18, .06, .5), M, .47, .08, 0); for (const x of [.515, .54]) rod([x, .1, .7], [x, .1, -.7], .007, A, 5);
+  }
   function build(id) {
     if (OWN[id]) return OWN[id](id);
     const q = Object.assign({ id, xf: .85, xr: .875 }, SPEC[id]), lift = q.lift || 0, HY = (q.R || WR) + .01 - lift; mats();
     const U = { cp: { value: 0 }, liv: { value: 0 }, livC: { value: new X.Color(0x0b0b0d) }, tint: { value: 1 }, ...skinU() };
     const G = geoCache[id] || (geoCache[id] = raised(q, bodyGeo(q), cabGeo(q))), root = new X.Group(), C = shared.carbon;
     const zn = zones(q), pod = PODS[q.lamps] && (G.pod || (G.pod = podOf(q, PODS[q.lamps], G.ray || (G.ray = axisRays(G.low || G.body)))));
+    if (!q.war) { const y = curve1(q.yb)(0); zn.und = { y, a: 1.6, b: q.yb[2][0] + .03 }; }
     if (pod) zn.polys.push({ v: 'lamp', to: 'eye', if: 'vP.y>.3&&vP.z>1.05', p: pod.edge }); // a real opening in the body
     const paint = zoneMat(q, zn, U), body = new X.Mesh(G.body, paint); body.castShadow = body.receiveShadow = true; root.add(body);
     const cabM = zoneMat(q.roof === 'black' ? Object.assign({}, q, { name: 'Roof', c: 0x08090b, met: .2, rou: .16, cc: 1 }) : q, cabZones(q), U), cab = new X.Mesh(G.cab, cabM); cab.castShadow = true; root.add(cab);
@@ -483,6 +499,7 @@ if(uMyW>-8.)skE+=uMyC*(5.*exp(-abs(vP.z-uMyW)*16.));`;
     if (q.splitter > .09) for (const s of [-1, 1]) add(box(.012, .09, .22), C, s * .945, .15, 1.84);
     if (!q.war) for (const s of [-1, 1]) { const g = box(.07, .035, (q.wf - q.wr) - .92); add(g, C, s * .945, .12, (q.wf + q.wr) / 2); if (q.wing) { const f = add(box(.012, .1, .3), C, s * .985, .16, q.wr + .62); f.rotation.x = .2; } }
     const rz = q.zR; const dy = q.yb[q.yb.length - 1][1]; if (!q.war) add(box(1.5, .025, .5), C, 0, dy - .05, rz + .3).rotation.x = .24; for (let i = -3; i <= 3; i++) add(box(.012, .1, .36), C, i * .2, dy - .04, rz + .24);
+    if (zn.und) chassis(add, box, q, zn.und);
     // Lamps.
     const W = led(0xeaf3ff, 2.6), A2 = led(0xeaf3ff, 1.2), tail = std({ name: 'Brakelight', color: 0x300000, emissive: 0xff1005, emissiveIntensity: 1, roughness: .3 }); tail.userData = { mine: true };
     for (const s of [-1, 1]) {

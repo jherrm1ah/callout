@@ -4,7 +4,7 @@
 (() => {
   if (!window.RIFTCARRIER || !window.VALLEY) return;
   const X = THREE, PI = Math.PI, TAU = PI * 2, K = VALLEY.kit, { plates, armour, mark } = RIFTCARRIER.kit, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), ang = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-  const OL = '#5a6046', OD = '#444a36', DK = '#1c1e1b', MID = '#6d7359', RED = '#c3241d', WH = '#d9dade', IRON = '#2b2d2c';
+  const OL = '#5a6046', OD = '#444a36', DK = '#1c1e1b', MID = '#6d7359', RED = '#5e231b', WH = '#d9dade', IRON = '#2b2d2c';
   /** Its gun: one heavy shell, then a wait. A shell bursts, so near is nearly as good. It has shells enough, and leaves the bullets of the car alone. */
   const CANNON = { id: 'cannon', name: 'Cannon', what: 'Tank gun', kind: 'rocket', cd: 2.2, n: 1, hit: 30, use: 0, speed: .95, reach: 125, fan: 0, near: 80, push: 6, blast: 7.5, unit: 'shells', snd: 'cannon' };
   // The way of a track: round the front wheel, the road wheels and the rear one, all as thick as R.
