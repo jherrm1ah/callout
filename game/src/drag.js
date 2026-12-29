@@ -47,7 +47,7 @@ body.drag-on #dgb,body.drag-on #dgs{display:block}body.drag-on .tag{display:none
   // ------------------------------------------------------------------ the run
   const pin = (off) => { const i = wrap(idx), j = wrap(idx + 1), t = ((x - P[i].x) * D[i].x + (z - P[i].z) * D[i].z) / m1(), a = t >= 0 ? i : wrap(i - 1), b = t >= 0 ? j : i, f = t >= 0 ? t : 1 + t; x = P[a].x + (P[b].x - P[a].x) * f + D[i].z * off; z = P[a].z + (P[b].z - P[a].z) * f - D[i].x * off; h = va = Math.atan2(D[i].x, D[i].z); };
   function launch() {
-    const r = RPM; if (r >= HOLD[0] && r <= HOLD[1]) { v = 5; M.launch = 'Perfect launch'; MODES.say('Perfect launch', '', '#6dff8a', 900); } else if (r > HOLD[1]) { shiftT = .28; M.launch = 'Wheelspin'; MODES.say('Wheelspin', 'Too many revs', '#ffb02e', 900); } else { shiftT = .16; M.launch = 'Slow launch'; MODES.say('Slow launch', 'Hold the revs in the green', '#ffb02e', 900); }
+    const r = RPM; if (r >= HOLD[0] && r <= HOLD[1]) { v = 5; M.launch = 'Perfect launch'; MODES.say('Perfect launch', '', '#6dff8a', 900); } else if (r > HOLD[1]) { shiftT = .28; M.launch = 'Wheelspin'; MODES.say('Wheelspin', '', '#ffb02e', 900); } else { shiftT = .16; M.launch = 'Slow launch'; MODES.say('Slow launch', '', '#ffb02e', 900); }
   }
   const make = (rival) => ({
     id: 'drag', name: 'Drag Race', laps: 99, map: 1, quiet: true, callAt: 999, bots: [names.indexOf(rival)], rival,
@@ -77,7 +77,7 @@ body.drag-on #dgb,body.drag-on #dgs{display:block}body.drag-on .tag{display:none
   const start = (rival) => { const r = NAMES5.includes(rival) ? rival : NAMES5[Math.min(4, st.beat)]; def = make(r); return MODES.start(def); };
   (function frame() {
     if (M && MODES.on === def && !garage && !done) {
-      if (run && count > 0) { if (window.CONTROLS && CONTROLS.cfg.auto) M.revs = Math.min(.62, M.revs + .012); else M.revs = Math.max(0, Math.min(1, M.revs + (K.up ? .95 : -1.3) * .0167)); RPM = 1000 + 6800 * M.revs - (M.revs >= 1 ? Math.random() * 500 : 0); if (!M.tip && count < 4) { M.tip = true; MODES.say('Hold the revs in the green', touch ? 'Press and let go of GAS' : 'Press and let go of W', '#fff', 2200); } set.lamps.forEach((l, i) => { if (i < 3) l.material.color.setHex(count < 3 - i ? l.userData.on : 0x1a1a1a); }); }
+      if (run && count > 0) { if (window.CONTROLS && CONTROLS.cfg.auto) M.revs = Math.min(.62, M.revs + .012); else M.revs = Math.max(0, Math.min(1, M.revs + (K.up ? .95 : -1.3) * .0167)); RPM = 1000 + 6800 * M.revs - (M.revs >= 1 ? Math.random() * 500 : 0); if (!M.tip && count < 4) { M.tip = true; MODES.say('Hold the revs in the green', '', '#fff', 2200); } set.lamps.forEach((l, i) => { if (i < 3) l.material.color.setHex(count < 3 - i ? l.userData.on : 0x1a1a1a); }); }
       dial();
     } requestAnimationFrame(frame);
   })();

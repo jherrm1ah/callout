@@ -27,7 +27,7 @@ body.res-on #stage>:not(.gl):not(#rs):not(#coCard):not(.keep){visibility:hidden}
 #m .pzx.lv{display:none!important}#m.set.pz.live>.pzx{grid-column:auto/span 2}#m.set.pz.live>.pzx.lv{display:flex!important}#m.set.pz.live>.pzx:not(.lv){background:#222325;color:#fff;border:1px solid #fff4}
 #m .pzb,#m .gh,#m .sld{display:none}#m.set>.sld{display:flex;grid-column:1/-1;align-items:center;gap:16px;background:#222325;border:1px solid #fff2;border-radius:10px;padding:9px 14px;font-size:13px;text-align:left}#m .sld input{flex:1;height:26px;accent-color:#fff;touch-action:pan-y}#m .sld b{width:48px;text-align:right}#m.pz:not(.set){flex-direction:column!important;flex-wrap:nowrap;justify-content:center;gap:8px;background:#0c0d0ed0!important}
 #m.pz.live:not(.set){background:#121314!important}#m.pz:not(.set)>*{display:none!important}#m.pz:not(.set)>h1,#m.pz:not(.set)>.pzs,#m.pz:not(.set)>#go,#m.pz:not(.set)>.pzb:not(.no):not(.pzx){display:block!important;width:min(270px,70%);box-sizing:border-box;margin:0!important;flex:none}
-#m.pz:not(.set)>h1{font-size:28px;font-weight:900;font-style:italic;letter-spacing:1px}#m .pzs{display:none;font-size:12px;opacity:.8;margin-bottom:4px!important}
+#m.pz:not(.set)>h1{font-size:28px;font-weight:900;font-style:italic;letter-spacing:1px}#m.pz:not(.set)>h1:empty,#m.pz:not(.set)>.pzs:empty{display:none!important}#m .pzs{display:none;font-size:12px;opacity:.8;margin-bottom:4px!important}
 #m.pz:not(.set)>#go,#m.pz:not(.set)>.pzb{font-size:15px;font-weight:800;padding:11px;border-radius:9px}#m .pzb{background:#222325;border:1px solid #fff4}
 #m.set{top:calc(92px + var(--t));bottom:calc(52px + var(--b));padding:2px calc(16px + var(--r)) 12px calc(16px + var(--l));box-shadow:0 0 0 200px #121314;background:#121314!important}
 #m.set.peek{background:none!important;box-shadow:none}#m.set.peek>*{opacity:0}#m.set.peek>.sld:focus-within,#m.set.peek>.sld:active{opacity:1;background:none;border-color:transparent;text-shadow:0 0 5px #000}#m.set.pz{top:calc(10px + var(--t));bottom:calc(8px + var(--b))}#m.set>button{margin:0!important;display:flex;align-items:center;min-height:42px;font-size:12.5px;padding:8px 12px}#m.set>.pzb{display:none}#m.set.pz>.pzx{display:flex;grid-column:1/-1;background:#fff;color:#121314;border:0;font-weight:800;justify-content:center}
@@ -91,7 +91,7 @@ body.res-on #stage>:not(.gl):not(#rs):not(#coCard):not(.keep){visibility:hidden}
     if (!$m.classList.contains('pz')) {
       $m.classList.add('pz'); $m.classList.remove('set'); h1.textContent = 'PAUSED'; toMenu.textContent = 'Back to pause menu';
       again.classList.toggle('no', battle() || online()); quit.textContent = battle() ? 'Leave the arena' : 'Leave to garage';
-      sub.textContent = online() ? 'Your friends are still driving.' : battle() ? 'Stadium Battle' : window.MODES && MODES.on ? MODES.sub() : `Lap ${Math.min(lapN, LAPS)} of ${LAPS}  ·  Position ${rank()} of ${bots.length + 1}`;
+      sub.textContent = online() ? '' : battle() ? 'Stadium Battle' : window.MODES && MODES.on ? MODES.sub() : `Lap ${Math.min(lapN, LAPS)} of ${LAPS}  ·  Position ${rank()} of ${bots.length + 1}`;
     }
   }
 

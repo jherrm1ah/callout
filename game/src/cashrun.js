@@ -43,7 +43,7 @@ body.cash-run #pmx{display:none!important}`; document.head.appendChild(css);
   }
   function start(list, match) {
     end(); M = match; G = Object.assign(world(), { c: 0, b: 0, foes: list.map(([b, name, id]) => ({ b, name, id, c: 0, bank: 0 })), safe: 0, cool: 0, late: 0, was: false, into: 0 });
-    for (const k in was) delete was[k]; ui.style.display = 'block'; document.body.classList.add('cash-run'); msg('CASH RUN', 'Grab it, bank it in the green lanes. Most banked wins');
+    for (const k in was) delete was[k]; ui.style.display = 'block'; document.body.classList.add('cash-run'); msg('CASH RUN', '');
   }
   function end() { if (!G) return; S.remove(G.root); G.root.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); G = null; ui.style.display = 'none'; document.body.classList.remove('cash-run'); }
 
@@ -55,7 +55,7 @@ body.cash-run #pmx{display:none!important}`; document.head.appendChild(css);
     const f = foe(id); if (!f) return;
     if (d.k === 'cp') { const o = G.list[d.i | 0]; if (o) o.t = BACK; }
     else if (d.k === 'cs' && d.to === M.id) {                                // hit from behind: hand over half
-      if (done || G.safe > 0 || G.c < 100) return; const n = Math.ceil(G.c / 200) * 100; if (n > G.c) return; G.c -= n; G.safe = 3; say({ k: 'cg', to: id, n }); shake = Math.max(shake, .3); sound('slam', .6); msg(`${esc(f.name)} TOOK ${cash(n)}`, 'Get it back', '#ff5a4a');
+      if (done || G.safe > 0 || G.c < 100) return; const n = Math.ceil(G.c / 200) * 100; if (n > G.c) return; G.c -= n; G.safe = 3; say({ k: 'cg', to: id, n }); shake = Math.max(shake, .3); sound('slam', .6); msg(`${esc(f.name)} TOOK ${cash(n)}`, '', '#ff5a4a');
     } else if (d.k === 'cg' && d.to === M.id) { const n = Math.min(1e4, num(d.n)); if (!done && n) { G.c += n; sound('ping', .7); msg(`YOU TOOK ${cash(n)}`, `from ${esc(f.name)}`, '#4dff88'); } }
   }
 
@@ -66,13 +66,13 @@ body.cash-run #pmx{display:none!important}`; document.head.appendChild(css);
     if (G.late > 0 && !done && time >= G.late) { lapN = LAPS; prog = N * LAPS; }         // time is up
     race0.apply(this, arguments); if (count > 0) return;
     for (const o of G.list) if (o.t > 0) o.t -= dt;
-    if (done) { if (!G.was) { G.was = true; if (G.c >= 1) msg(`${cash(G.c)} LOST`, 'It never made it to the bank', '#ff5a4a'); G.c = 0; } return; }
+    if (done) { if (!G.was) { G.was = true; if (G.c >= 1) msg(`${cash(G.c)} LOST`, '', '#ff5a4a'); G.c = 0; } return; }
     G.safe = Math.max(0, G.safe - dt); G.cool = Math.max(0, G.cool - dt);
     if (!G.late && M.fins.size) { G.late = time + LATE; const [id] = M.fins.keys(), f = foe(id); msg(`${f ? esc(f.name) : 'SOMEBODY'} IS HOME`, `${LATE} seconds left to bank your money`); }
     G.list.forEach((o, i) => { if (o.t > 0 || Math.abs(x - o.b.position.x) > 3 || Math.hypot(x - o.b.position.x, z - o.b.position.z) > (o.n > 100 ? 2.3 : 2.5)) return; o.t = BACK; G.c += o.n; say({ k: 'cp', i }); sound('ping', .45); });
     const short = window.trackAlt && trackAlt.onShort, i = wrap(idx), off = (x - P[i].x) * D[i].z - (z - P[i].z) * D[i].x, u = lapAt(prog); let on = false;
     if (!short) for (const k of G.banks) if (u >= k.a && u <= k.a + k.k && Math.abs(off - k.o) < WIDE + .7) on = true;
-    if (on && G.c > 0) { const n = Math.min(G.c, RATE * dt); G.c -= n; G.b += n; G.into += n; } else if (G.into) { sound('thud', .5); msg(`${cash(G.into)} BANKED`, G.c >= 50 ? `${cash(G.c)} still in the car. Go slower to bank more` : '', '#4dff88'); G.into = 0; }
+    if (on && G.c > 0) { const n = Math.min(G.c, RATE * dt); G.c -= n; G.b += n; G.into += n; } else if (G.into) { sound('thud', .5); msg(`${cash(G.into)} BANKED`, G.c >= 50 ? `${cash(G.c)} still in the car` : '', '#4dff88'); G.into = 0; }
     G.on = on; if (G.c < .5) G.c = 0;
     if (!G.cool) for (const f of G.foes) { const n = M.net.get(f.id), p = f.b.g.position; if (!n || n.gone || M.fins.has(f.id) || f.c < 100 || Math.hypot(x - p.x, z - p.z) > 4.4 || f.b.p < prog || v < f.b.v - 1) continue; G.cool = 1.2; say({ k: 'cs', to: f.id }); break; }
   };

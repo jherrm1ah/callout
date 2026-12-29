@@ -16,11 +16,12 @@
   const T = box.firstChild, S2 = T.nextSibling, far = mark.querySelector('span'), arrow = mark.querySelector('svg');
   const BUT = { drop: '.dp', kit: '.ki', fire: '.fi', skill: '.sk', door: '.gf', guns: '.w2' }, DESK = { door: 'C', drop: 'F', swap: 'Z', kit: 'R' };
   const read = () => { try { const v = JSON.parse(localStorage.getItem(KEY)); return Array.isArray(v) ? v : null; } catch (e) { return null; } }, keep = () => { try { localStorage.setItem(KEY, JSON.stringify(P.known)); } catch (e) {} };
+  const asked = () => { try { return localStorage.getItem('apex-tips') === '1'; } catch (e) { return false; } };      // players find out for themselves; the tips come only to somebody who switched them on
   let P = null, match = null, was = 0, sig = '', kept = 0, lit = null, tip = null, aim = null, crate = null, crates = 0, swapped = false, spare = null, up = null;
   const key = (k) => !hud.classList.contains('keys') ? '' : k === 'fire' || k === 'skill' ? window.CONTROLS && CONTROLS.label(k) || { fire: 'F', skill: 'E' }[k] : DESK[k] || '';
   const glow = (e) => { if (e === lit) return; if (lit) delete lit.dataset.gd; lit = e; if (e) e.dataset.gd = 1; };      // not a class: the get-in button's classes are written anew all the time
   function off() { tip = aim = null; glow(null); box.classList.remove('on'); mark.classList.remove('on'); sig = ''; }
-  function begin(G) { match = G; off(); crates = 0; swapped = false; spare = null; crate = null; up = null; was = performance.now(); P = RIFTGUIDE.create(read(), G.games); kept = P.known.length; if (P.over) P = null; }
+  function begin(G) { match = G; off(); crates = 0; swapped = false; spare = null; crate = null; up = null; was = performance.now(); P = asked() ? RIFTGUIDE.create(read(), G.games) : null; kept = P ? P.known.length : 0; if (P && P.over) P = null; }
   /** The crate to send somebody to: the nearest one that stands on open ground inside the ring that is coming. It is kept until it is gone. */
   function nearest(G, me) {
     if (crate && !crate.open && hyp(crate.x - me.x, crate.z - me.z) < 500) return crate; const Z = G.sim.zone, w = G.sim.w; let bd = 1e9; crate = null;
@@ -47,6 +48,6 @@
     const small = W <= 640, on = front && Math.abs(V.x) < .62 && Math.abs(V.y) < .8, px = on ? (V.x + 1) / 2 * W : W * (side < 0 ? small ? .4 : .38 : small ? .58 : .62), py = on ? Math.max(Hh * .2, (1 - V.y) / 2 * Hh) : Hh * (small ? .59 : .47); mark.style.transform = `translate(${px.toFixed(1)}px,${py.toFixed(1)}px)`; arrow.style.transform = on ? '' : `rotate(${side < 0 ? 90 : -90}deg)`;
     const m = Math.max(0, zone ? d - aim.r : d), t = m > 20 ? `${Math.round(m / 10) * 10} m` : `${Math.ceil(m)} m`; if (far.textContent !== t) far.textContent = t; mark.classList.add('on');
   }
-  box.lastChild.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); if (P) { P.stop(); keep(); P = null; } off(); });
-  window.RIFTCOACH = { tick, frame, end() { off(); match = null; }, crate() { crates++; }, again() { try { localStorage.setItem(KEY, '[]'); } catch (e) {} match = null; }, get tip() { return tip; } };
+  box.lastChild.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); if (P) { P.stop(); keep(); P = null; try { localStorage.removeItem('apex-tips'); } catch (q) {} } off(); });
+  window.RIFTCOACH = { get on() { return asked(); }, stop() { try { localStorage.removeItem('apex-tips'); } catch (e) {} P = null; off(); }, tick, frame, end() { off(); match = null; }, crate() { crates++; }, again() { try { localStorage.setItem('apex-tips', '1'); localStorage.setItem(KEY, '[]'); } catch (e) {} match = null; }, get tip() { return tip; } };
 })();

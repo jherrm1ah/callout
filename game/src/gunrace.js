@@ -96,7 +96,7 @@ body.gun-race.touchui #gauge{right:calc(236px + var(--r));width:112px;height:112
   /** A hit that another phone reports. */
   function struck(by, to, n) { if (!grid()) return; const a = byKey(by), f = byKey(to); if (a && f && !away(f) && count <= 0) hurt(f, a, Math.max(0, Math.min(30, +n || 0)), true); }
   /** The phone that looks after `who` says that this player stopped them. */
-  function stopped(who) { const f = grid() && byKey(who); if (!f) return; f.hp = 0; f.dead = .6; win1(f, '+30 coins. Go!'); }
+  function stopped(who) { const f = grid() && byKey(who); if (!f) return; f.hp = 0; f.dead = .6; win1(f, '+30 coins'); }
   function win1(f, sub) { const fin = window.FINISH && FINISH.at(car, f.x, f.y, f.z); if (window.MODES) MODES.count('wreck'); G.wrecks[0]++; WALLET.give('coins', 30, 'gun'); GU.own('slam', .5); if (!(fin && FINISH.card(car, esc(f.name), sub))) msg(`${esc(f.name)} IS OUT OF ACTION`, sub); }
   /** Adds this car's gun to its position message: armour, out of action, and where the gun points while it fires. */
   function mine(d) { if (!net()) return; const m = G.me; d.a = Math.ceil(m.hp); if (m.dead) d.x = 1; if (m.firing) { d.g = 1; d.y = r2(m.rig.yaw); d.q = r2(m.pit || 0); } }
@@ -106,11 +106,11 @@ body.gun-race.touchui #gauge{right:calc(236px + var(--r));width:112px;height:112
     if (d.k === 'gh' && d.to === M.id) {
       if (!live(m) || m.safe > 0 || done || count > 0) return; const n = Math.max(0, Math.min(18, +d.n || 0)); if (!n) return;
       m.hp -= HIT.net * n; v *= 1 - .012 * n; shake = Math.max(shake, .1); GU.own(Math.random() < .5 ? 'ping' : 'thud', .5); if (m.hp > 0) return;
-      m.hp = 0; m.cap = Math.abs(v); m.dead = DEAD; G.wrecks[1]++; GU.own('slam', .8); shake = .6; msg('ENGINE HIT', `${esc(by.name)} got you. Repairing`, '#ff5a4a');
+      m.hp = 0; m.cap = Math.abs(v); m.dead = DEAD; G.wrecks[1]++; GU.own('slam', .8); shake = .6; msg('ENGINE HIT', `${esc(by.name)} got you`, '#ff5a4a');
       M.ko.set(id, (M.ko.get(id) || 0) + 1); privateMatch.send({ t: 'e', d: { k: 'gw', by: id } });
     } else if (d.k === 'gw') {                                              // by is out of action: who did it?
       const mineK = d.by === M.id, o = foe(d.by); if (!mineK && !o) return; M.ko.set(d.by, (M.ko.get(d.by) || 0) + 1); by.hp = 0; by.dead = .6;
-      const fin = window.FINISH && FINISH.at(mineK ? car : o.g, by.x, by.y, by.z); if (mineK) { if (window.MODES) MODES.count('wreck'); G.wrecks[0]++; WALLET.give('coins', 30, 'gun'); GU.own('slam', .5); if (!(fin && FINISH.card(car, esc(by.name), '+30 coins. Go!'))) msg(`${esc(by.name)} IS OUT OF ACTION`, '+30 coins. Go!'); } else msg(`${esc(by.name)} IS OUT OF ACTION`, `${esc(o.name)} got them`);
+      const fin = window.FINISH && FINISH.at(mineK ? car : o.g, by.x, by.y, by.z); if (mineK) { if (window.MODES) MODES.count('wreck'); G.wrecks[0]++; WALLET.give('coins', 30, 'gun'); GU.own('slam', .5); if (!(fin && FINISH.card(car, esc(by.name), '+30 coins'))) msg(`${esc(by.name)} IS OUT OF ACTION`, '+30 coins'); } else msg(`${esc(by.name)} IS OUT OF ACTION`, `${esc(o.name)} got them`);
     }
   }
   const esc = (s) => String(s).replace(/[&<>"]/g, '');
@@ -122,13 +122,13 @@ body.gun-race.touchui #gauge{right:calc(236px + var(--r));width:112px;height:112
   function hurt(f, by, n = 1, told) {
     if (grid()) {
       if (!told && away(by) || !live(f)) return; if (away(f)) { G.link.hit(f.id, n, by.id); if (by === G.me) { f.hit = performance.now(); G.seen = f; } return; }      // the phone of whoever shoots says so, the phone of whoever is hit does the sums
-      if (told && by !== G.me) { if (f.safe > 0 || done) return; f.hp -= n * HIT.grid * (f === G.me && by.b.bot ? TAKEN.grid * (EVEN[by.rig.arm.id] || 1) * LEVEL.hard().harm / HIT.grid : 1); f.last = time; if (f === G.me) { shake = Math.max(shake, Math.min(.4, .05 + n * .02)); v *= 1 - .008 * Math.min(8, n); } else { f.sting = Math.min(1, f.sting + .14 * Math.min(5, n)); f.side = f.b.off > 0 ? -1 : 1; } if (f.hp > 0) return; f.hp = 0; f.cap = Math.abs(f.v); f.dead = LONGER; G.link.ko(f === G.me ? G.link.me : f.id, by.id); if (f === G.me) { G.wrecks[1]++; GU.own('slam', .8); shake = .6; msg('ENGINE HIT', `${esc(by.name)} got you. Repairing`, '#ff5a4a'); } return; }
+      if (told && by !== G.me) { if (f.safe > 0 || done) return; f.hp -= n * HIT.grid * (f === G.me && by.b.bot ? TAKEN.grid * (EVEN[by.rig.arm.id] || 1) * LEVEL.hard().harm / HIT.grid : 1); f.last = time; if (f === G.me) { shake = Math.max(shake, Math.min(.4, .05 + n * .02)); v *= 1 - .008 * Math.min(8, n); } else { f.sting = Math.min(1, f.sting + .14 * Math.min(5, n)); f.side = f.b.off > 0 ? -1 : 1; } if (f.hp > 0) return; f.hp = 0; f.cap = Math.abs(f.v); f.dead = LONGER; G.link.ko(f === G.me ? G.link.me : f.id, by.id); if (f === G.me) { G.wrecks[1]++; GU.own('slam', .8); shake = .6; msg('ENGINE HIT', `${esc(by.name)} got you`, '#ff5a4a'); } return; }
     }
     if (G.mode === 'net') { if (f !== G.me && by === G.me && live(f)) { f.pend += n; f.hit = performance.now(); G.seen = f; } return; }     // their phone takes it from here
     if (!live(f) || f.safe > 0 || done) return; const me = f === G.me, mine = by === G.me; f.hp -= n * (me ? TAKEN[G.mode] * (EVEN[by.rig.arm.id] || 1) * (window.LEVEL ? LEVEL.hard().harm : 1) : mine ? HIT[G.mode] : 1.3); if (me) shake = Math.max(shake, Math.min(.4, .05 + n * .02));
     else { f.sting = Math.min(1, f.sting + (mine ? .14 : .05) * Math.min(5, n)); if (mine) { f.hit = performance.now(); G.seen = f; } if (time - f.last > 1.2) { f.run = 0; f.side = f.b.off > 0 ? -1 : 1; } f.last = time; f.run++; if (f.run % 9 === 0) f.side = -f.side; }
     if (f.hp > 0) return; f.hp = 0; f.cap = Math.abs(f.v); f.dead = down(); if (mine && window.MODES) MODES.count('wreck'); if (mine || me) G.wrecks[mine ? 0 : 1]++; f.out = G.mode !== 'duel' && !grid(); const fin = window.FINISH && by && by.g && FINISH.at(by.g, me ? x : f.x, me ? y : f.y, me ? z : f.z);
-    if (me) { GU.own('slam', .8); shake = .6; if (f.out) { msg('WRECKED', `${by.name} got you`, '#ff5a4a'); G.over = time + 1.7; } else msg('ENGINE HIT', grid() ? `${esc(by.name)} got you. Repairing` : 'Repairing. Green boxes give armour', '#ff5a4a'); return; }
+    if (me) { GU.own('slam', .8); shake = .6; if (f.out) { msg('WRECKED', `${by.name} got you`, '#ff5a4a'); G.over = time + 1.7; } else msg('ENGINE HIT', grid() ? `${esc(by.name)} got you` : '', '#ff5a4a'); return; }
     if (grid() && !mine) return; const rest = alive(), money = f.out ? 50 : 30; if (mine) { WALLET.give('coins', money, 'gun'); GU.own('slam', .5); const sub = `+${money} coins. ${f.out ? rest ? rest + ' left' : 'That was the last one' : 'Go!'}`; if (!(fin && FINISH.card(car, f.name, sub))) msg(`${f.name} IS OUT${f.out ? '' : ' OF ACTION'}`, sub, '#fff'); } else msg(`${f.name} IS OUT`, `${by.name} got them. ${rest} left`, '#fff');
     if (f.out && !rest) G.over = time + 1.6;
   }
@@ -171,7 +171,7 @@ body.gun-race.touchui #gauge{right:calc(236px + var(--r));width:112px;height:112
       f.safe = Math.max(0, f.safe - dt); if (!f.dead && !f.out) continue;       // no engine: roll to a crawl, smoking, until it is fixed (or for good)
       const was = f.dead; f.dead = Math.max(0, f.dead - dt); f.cap += ((f.out ? 0 : 4) - f.cap) * Math.min(1, dt * 1.5); if (f === me) v = Math.min(v, f.cap); else f.b.v = Math.min(f.b.v, f.cap);
       if (Math.random() < dt * (f.dead ? 24 : 7) && near2(f)) smoke(f, 0x101113);
-      if (was && !f.dead && !f.out) { f.hp = 100; f.safe = SAFE; if (f === me) { GU.own('clamp', .7); msg('REPAIRED', 'Back in it'); } }
+      if (was && !f.dead && !f.out) { f.hp = 100; f.safe = SAFE; if (f === me) { GU.own('clamp', .7); msg('REPAIRED', ''); } }
     }
     for (const f of G.foes) {
       if (away(f) || f.home) continue; const b = f.b; b.want = null; f.sting = Math.max(0, f.sting - dt * .5); let pace = f.gr;

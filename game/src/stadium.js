@@ -316,7 +316,7 @@
     explode(f.x, f.z, 1.6, 'big'); if (by && by.me && by !== f && window.MODES) MODES.count('wreck'); const fin = !!(window.FINISH && by && by !== f && FINISH.at(by.g || car, f.x, 0, f.z)), own = fin && by.me && FINISH.card(by.g || car, f.name, 'KNOCKOUT'); if (AR.bowl) { AR.bowl.pop(.8); AR.bowl.ribbon(by && by !== f ? `KNOCKOUT|${by.name}|KNOCKOUT|${by.name}` : 'KNOCKOUT|WRECKED'); clearTimeout(AR.ribT); AR.ribT = setTimeout(() => AR.bowl.ribbon('RIFT3|VIRT TECHNOLOGIES|STADIUM BATTLE|MAKE SOME NOISE'), 5000); } g('cheer', 0); try { cheer = 1; } catch (e) {}
     const how = f.last && f.last.why ? f.last.why : 'a wreck';
     feed(by && by !== f ? `${by.name} wrecked ${f.name}` : `${f.name} wrecked`, by && by.me ? '#ffd23a' : f.me || (AR.team && f.side === 'H') ? '#ff5d5d' : AR.team && by && by.side === 'H' ? '#7dff9a' : '#fff');
-    if (f.me) { banner('WRECKED', '#ff4a3a', AR.team ? 'A teammate can revive you' : 'Back in 3'); say(by && by !== f ? 'ar_dead_by' : AR.team ? 'ar_dead_team' : 'ar_dead', 3, { a: by ? by.name : '' }); if (by && by.ai) phoneLater(by, 'wrecked', 2.2); }
+    if (f.me) { banner('WRECKED', '#ff4a3a', AR.team ? '' : 'Back in 3'); say(by && by !== f ? 'ar_dead_by' : AR.team ? 'ar_dead_team' : 'ar_dead', 3, { a: by ? by.name : '' }); if (by && by.ai) phoneLater(by, 'wrecked', 2.2); }
     else if (by && by.me && f.ai && Math.random() < .45) phoneLater(f, 'revenge', 4.5);
     else if (by && by.me) { if (!own) banner('KNOCKOUT', '#ffd23a', f.name); say('ar_ko_me', 3, { a: f.name, w: how }); }
     else if (by) say('ar_ko', 1, { a: by.name, b: f.name });
@@ -854,7 +854,7 @@
     // Molten metal burns and drags; an Inferno car drives straight over it.
     if (MAP.pools.length && f.alive && !(f.inferno > 0) && AS.pool(MAP, lx(f.x), lz(f.z))) {
       f.v *= Math.exp(-1.1 * dt); f.burn = (f.burn || 0) + dt; if (Math.random() < dt * 25) puff(f.x + (Math.random() - .5) * 2, .8, f.z + (Math.random() - .5) * 2, 2.4, .4);
-      if (f.burn > .25) { f.burn = 0; if (owns(f)) { const own = f.last; damage(f, 5, null, 'the molten metal'); if (own && !f.alive) own.why = 'the molten metal'; } sfx('hit', f.x, f.z, .5); if (f.me && !(performance.now() - (AR.hotT || 0) < 2500)) { AR.hotT = performance.now(); if (f.alive) banner('MOLTEN METAL', '#ff7a1a', 'Get out!'); } }
+      if (f.burn > .25) { f.burn = 0; if (owns(f)) { const own = f.last; damage(f, 5, null, 'the molten metal'); if (own && !f.alive) own.why = 'the molten metal'; } sfx('hit', f.x, f.z, .5); if (f.me && !(performance.now() - (AR.hotT || 0) < 2500)) { AR.hotT = performance.now(); if (f.alive) banner('MOLTEN METAL', '#ff7a1a', ''); } }
     } else f.burn = 0;
   }
   // A push on a car: along its nose it gains or loses speed, sideways it slides, and it turns, leans and hops.
@@ -922,7 +922,7 @@
   }
   function arenaStep(dt) {
     const me = AR.F[0];
-    if (AR.count > 0) { const c0 = Math.ceil(AR.count); AR.count -= dt; const c1 = Math.ceil(AR.count); if (c1 !== c0) { if (c1 > 0) { banner(String(c1), '#fff'); sfx('mine', me.x, me.z, 2); } else { AR.bowl.pop(1.5); banner('FIGHT', '#fff', MAP.pools.length ? 'Stay out of the molten metal' : MAP.ice ? 'Mind the ice' : 'Most knockouts in 3 minutes wins'); sfx('boom', AX, AZ, .5); say('ar_go', 4, { a: MAP.n.toLowerCase().replace(/(^| )\w/g, (q) => q.toUpperCase()) }); try { cheer = 1; } catch (e) {} } } }
+    if (AR.count > 0) { const c0 = Math.ceil(AR.count); AR.count -= dt; const c1 = Math.ceil(AR.count); if (c1 !== c0) { if (c1 > 0) { banner(String(c1), '#fff'); sfx('mine', me.x, me.z, 2); } else { AR.bowl.pop(1.5); banner('FIGHT', '#fff', ''); sfx('boom', AX, AZ, .5); say('ar_go', 4, { a: MAP.n.toLowerCase().replace(/(^| )\w/g, (q) => q.toUpperCase()) }); try { cheer = 1; } catch (e) {} } } }
     else if (!AR.over) {
       const t0 = AR.t; AR.t -= dt;
       if (t0 > 60 && AR.t <= 60) { say('ar_minute', 3); banner('ONE MINUTE', '#ffd23a'); }
