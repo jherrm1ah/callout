@@ -164,3 +164,15 @@ test('alone: who goes out while fifty others are still in comes back once, at a 
 test('every Repair Bay stands on level ground, with its posts where the picture has them', () => {
   const w = W.build(); assert.ok(w.stations.length > 8); for (const s of w.stations) { const c = Math.cos(s.ry), n = Math.sin(s.ry); for (let u = -7.5; u <= 7.5; u += 1.5) for (let v = -6; v <= 6; v += 1.5) assert.ok(Math.abs(w.height(s.x + u * c + v * n, s.z - u * n + v * c) - s.y) < .2, `${s.x},${s.z}`); for (const e of [-1, 1]) for (const f of [-1, 1]) { const x = s.x + e * 6.2 * c + f * 4.4 * n, z = s.z - e * 6.2 * n + f * 4.4 * c; assert.ok(w.solids.some((q) => q.k === 'post' && Math.hypot(q.x - x, q.z - z) < .01 && q.top > s.y + 4)); } }
 });
+
+test('a pyramid is solid only where its stone is, and nobody who comes down on one stays in it', () => {
+  for (const b of world.buildings.filter((q) => q.kind === 'pyramid')) {
+    const g = world.height(b.x, b.z), e = b.a * .8, up = b.h * .7;
+    assert.ok(W.blocked(world, b.x - 2 * b.a, g + 3, b.z, b.x + 2 * b.a, g + 3, b.z), 'no shot goes through it');
+    assert.ok(!W.blocked(world, b.x - e, g + up, b.z - 2 * b.a, b.x - e, g + up, b.z + 2 * b.a), 'a shot passes above its slope');
+    for (let i = 0; i < 40; i++) {
+      const a = i * 2.4, r = b.a * .95 * Math.sqrt(i / 40); let x = b.x + Math.cos(a) * r, z = b.z + Math.sin(a) * r, y = g + b.h + 20; for (let k = 0; k < 600; k++) { y = Math.max(y - .4, W.floor(world, x, z, y).y); [x, z] = W.push(world, x, z, y, 1.45); }
+      assert.ok(y - world.height(x, z) < .1, 'comes down to the sand'); for (const s of world.solids) if (s.k === 'pyramid') assert.ok(W.dist(s, x, z) > 1.3 || y > s.top - .3, 'stands clear of the stone');
+    }
+  }
+});

@@ -4,21 +4,38 @@
   if (typeof MAPS === 'undefined' || typeof strip !== 'function' || !window.MAPKIT) return;
   const X = THREE, TAU = Math.PI * 2, clamp = (n, a, b) => Math.max(a, Math.min(b, n)), sm = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
   let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, vary = (a, b) => a + rnd() * (b - a);
-  const HALF = 122, TALL = 168, LAYERS = 56, GATE = 10;                       // the pyramid: half its base, its height, its courses of stone, and how far the gatehouse stands out
+  const HALF = 122, TALL = 168, LAYERS = 80, GATE = 10;                       // the pyramid: half its base, its height, its courses of stone, and how far the gatehouse stands out
   const PYR = 732 + GATE, TUN = 2 * (HALF + GATE);                           // metres from the first point of the road to its middle
 
   // ------------------------------------------------------------------ pictures
   const pic = (w, h, f, rep = true) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new X.CanvasTexture(c); t.encoding = X.sRGBEncoding; if (rep) t.wrapS = t.wrapT = X.RepeatWrapping; t.anisotropy = 8; return t; };
   const grit = (g, w, h, n, a) => { for (let i = 0; i < n; i++) { const v = rnd() < .5 ? '60,38,16' : '255,232,190'; g.fillStyle = `rgba(${v},${rnd() * a})`; g.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 2, 1 + rnd() * 2); } };
-  /** Courses of weathered sandstone. */
-  const blocks = (rows, cols) => pic(512, 512, (g, w, h) => {
-    const rh = h / rows, cw = w / cols; g.fillStyle = '#5d4426'; g.fillRect(0, 0, w, h);
-    for (let r = 0; r < rows; r++) { const shift = r % 2 ? cw / 2 : 0; for (let c = -1; c <= cols; c++) {
-      const x0 = c * cw + shift + 1.5, y0 = r * rh + 1.5, l = 50 + ((r * 7 + ((c + cols) % cols) * 13) % 9) * 1.7, q = g.createLinearGradient(0, y0, 0, y0 + rh); q.addColorStop(0, `hsl(36,42%,${l + 9}%)`); q.addColorStop(.15, `hsl(35,40%,${l}%)`); q.addColorStop(1, `hsl(32,40%,${l - 9}%)`);
-      g.fillStyle = q; g.beginPath(); const e = 4; g.moveTo(x0 + e, y0); g.lineTo(x0 + cw - 3 - e, y0); g.quadraticCurveTo(x0 + cw - 3, y0, x0 + cw - 3, y0 + e); g.lineTo(x0 + cw - 3, y0 + rh - 3 - e); g.quadraticCurveTo(x0 + cw - 3, y0 + rh - 3, x0 + cw - 3 - e, y0 + rh - 3); g.lineTo(x0 + e, y0 + rh - 3); g.quadraticCurveTo(x0, y0 + rh - 3, x0, y0 + rh - 3 - e); g.lineTo(x0, y0 + e); g.quadraticCurveTo(x0, y0, x0 + e, y0); g.fill(); } }
-    for (let k = 0; k < 40; k++) { const x0 = rnd() * w, y0 = rnd() * h, q = g.createLinearGradient(0, y0, 0, y0 + 70); q.addColorStop(0, 'rgba(70,45,20,.22)'); q.addColorStop(1, 'rgba(70,45,20,0)'); g.fillStyle = q; g.fillRect(x0, y0, 3 + rnd() * 16, 70); }
-    grit(g, w, h, 9000, .2);
-  });
+  /** A dice of its own for the stone, so that a course is laid the same way every time. */
+  const dice = (q) => () => (q = (q * 16807) % 2147483647) / 2147483647;
+  /** Smooth noise that closes on itself: n waves over the picture. */
+  const cloud = (n, q) => { const d = dice(q), L = Float32Array.from({ length: n * n }, d); return (u, v) => { u *= n; v *= n; const i = Math.floor(u), j = Math.floor(v), a = sm(u - i), b = sm(v - j), at = (x, y) => L[((y % n + n) % n) * n + (x % n + n) % n]; return (at(i, j) * (1 - a) + at(i + 1, j) * a) * (1 - b) + (at(i, j + 1) * (1 - a) + at(i + 1, j + 1) * a) * b; }; };
+  /** The same noise for every point of a picture of w by w at once, which is many times quicker than asking for each. */
+  function sheet(n, q, w) {
+    const d = dice(q), L = Float32Array.from({ length: n * n }, d), I = new Int32Array(w), J = new Int32Array(w), A = new Float32Array(w), F = new Float32Array(w * w); for (let x = 0; x < w; x++) { const u = x / w * n; I[x] = u | 0; J[x] = (I[x] + 1) % n; A[x] = sm(u - I[x]); }
+    for (let y = 0; y < w; y++) { const p = I[y] * n, e = J[y] * n, b = A[y], o = y * w; for (let x = 0; x < w; x++) { const i = I[x], j = J[x], a = A[x], s = L[p + i] + (L[p + j] - L[p + i]) * a; F[o + x] = s + (L[e + i] + (L[e + j] - L[e + i]) * a - s) * b; } } return F;
+  }
+  /** Courses of old limestone: blocks of uneven width with thin worn joints, chipped corners, pits and layers, lit a little from above. */
+  const laid = {};
+  function limestone(rows, cols) {
+    const key = rows + 'x' + cols; if (laid[key]) return laid[key]; const n = 512, d = dice(rows * 97 + cols * 13 + 5), rh = n / rows, cw = n / cols, H = new Float32Array(n * n), B = new Float32Array(n * n);
+    const cuts = Array.from({ length: rows }, (_, r) => Array.from({ length: cols }, (_, c) => ((c + (r % 2) * .5 + (d() - .5) * .42) * cw + n) % n).sort((x, y) => x - y)), tone = Array.from({ length: rows * cols }, () => d() - .5), deep = Array.from({ length: rows * cols }, () => d());
+    const c4 = sheet(5, 11, n), c9 = sheet(14, 23, n), c30 = sheet(46, 37, n), c90 = sheet(150, 41, n), lay = sheet(3, 59, n);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const at = y * n + x, v = y / n, big = c4[at], mid = c9[at], small = c30[at], fine = c90[at], X1 = (x + (mid - .5) * 9 + (small - .5) * 4 + n) % n, Y1 = (y + (c9[x * n + (y + 154) % n] - .5) * 7 + (small - .5) * 3 + n) % n, r = Math.min(rows - 1, Math.floor(Y1 / rh)), L = cuts[r];
+      let k = cols - 1; for (let i = 0; i < cols; i++) if (X1 >= L[i]) k = i; if (X1 < L[0]) k = cols - 1; const l = (X1 - L[k] + n) % n, q = (L[(k + 1) % cols] - X1 + n) % n, dx = Math.min(l, q), fy = Y1 - r * rh, dy = Math.min(fy, rh - fy), R0 = 9, e = dx < R0 && dy < R0 ? R0 - Math.sqrt((R0 - dx) * (R0 - dx) + (R0 - dy) * (R0 - dy)) : Math.min(dx, dy), id = r * cols + k;
+      const edge = sm((e - 1 + (small - .5) * 3) / 4.5), pit = fine > .8 && small > .5 ? (fine - .8) * 4 : 0, strata = Math.sin((v * 21 + lay[at] * 1.6 + mid * .5) * TAU) * .5;
+      H[y * n + x] = edge * (2.6 + deep[id] * .8) + (mid - .5) * 2.4 + (small - .5) * 1.6 + strata * .35 - pit * 2.2; B[y * n + x] = (.52 + .48 * edge) * (1 + tone[id] * .15 + (big - .5) * .2 + (mid - .5) * .12 + (small - .5) * .12 + (fine - .5) * .1 + strata * .025 - pit * .25);
+    }
+    const c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'), im = g.createImageData(n, n);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = y * n + x, up = H[((y + 1) % n) * n + x] - H[((y + n - 1) % n) * n + x], si = H[y * n + (x + 1) % n] - H[y * n + (x + n - 1) % n], t = B[i] * clamp(1 + up * .075 + si * .03, .5, 1.4), w = 1 - .1 * clamp(1 - t, 0, 1); im.data[i * 4] = 212 * t; im.data[i * 4 + 1] = 180 * t * w; im.data[i * 4 + 2] = 130 * t * w * w; im.data[i * 4 + 3] = 255; }
+    g.putImageData(im, 0, 0); return laid[key] = c;
+  }
+  const blocks = (rows, cols) => pic(512, 512, (g) => g.drawImage(limestone(rows, cols), 0, 0));
   /** One made-up sign, cut into the stone: a dark edge and a lit one. */
   function sign1(g, k, x, y, s, col) {
     const cut = () => { g.beginPath(); switch (k % 9) {
@@ -85,18 +102,42 @@
   }
   /** Far things fade into the haze, but only half as fast as the road does: something this big is seen from everywhere. */
   const giant = (m, k = .42) => { m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', `#ifdef USE_FOG\nfloat fogFactor=smoothstep(fogNear,fogFar*2.2,fogDepth)*${k.toFixed(2)}+${(1 - k).toFixed(2)}*smoothstep(fogFar*.9,fogFar*3.,fogDepth);gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,fogFactor);\n#endif`); }; return m; };
-  /** Courses of stone, each a little smaller, worn at the edges. gate: [half width, height] left open on the sides the road goes through. */
-  function pyramid(half, tall, layers, gate, segs) {
-    const V = [], T = [], C = [], quad = (a, b, c, d, u0, u1, v0, v1, k) => { V.push(...a, ...b, ...c, ...a, ...c, ...d); T.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1); for (let i = 0; i < 6; i++) C.push(k, k * .985, k * .96); };
-    const h1 = tall / layers, skin = Math.round(layers * .8);
-    for (let L = 0; L < skin; L++) { const y0 = L * h1, y1 = y0 + h1, a = half * (1 - L / layers), b = half * (1 - (L + 1) / layers), n = Math.max(3, Math.round(segs * (1 - L / layers))), v0 = (L % 4) / 4;
-      for (let s = 0; s < 4; s++) { let w0 = null; const turn = (o, f) => s === 0 ? [o, f] : s === 1 ? [f, -o] : s === 2 ? [-o, -f] : [-f, o]; for (let k = 0; k < n; k++) {
-        const o0 = -a + 2 * a * k / n, o1 = -a + 2 * a * (k + 1) / n, worn = k && k < n - 1 ? vary(0, .5) + (rnd() < .07 ? 1.1 : 0) : 0, dn = rnd() < .08 ? h1 * .45 : rnd() * .16, f0 = a - worn, t0 = clamp(o0, -b, b), t1 = clamp(o1, -b, b), shade = .84 + rnd() * .26;
-        const open = gate && s % 2 === 0 && y0 < gate[1], cut = (p, q) => { if (q - p < .01) return; const P1 = turn(p, f0), P2 = turn(q, f0), Q1 = turn(clamp(p, -b, b), b), Q2 = turn(clamp(q, -b, b), b); quad([P1[0], y0, P1[1]], [P2[0], y0, P2[1]], [P2[0], y1 - dn, P2[1]], [P1[0], y1 - dn, P1[1]], p / 11, q / 11, v0, v0 + .25, shade); quad([P1[0], y1 - dn, P1[1]], [P2[0], y1 - dn, P2[1]], [Q2[0], y1, Q2[1]], [Q1[0], y1, Q1[1]], p / 11, q / 11, v0 + .02, v0 + .22, shade * 1.06); };
-        if (!open) cut(o0, o1); else { if (o0 < -gate[0]) cut(o0, Math.min(o1, -gate[0])); if (o1 > gate[0]) cut(Math.max(o0, gate[0]), o1); } } } }
-    // The old smooth casing still holds at the top.
-    const y0 = skin * h1, a = half * (1 - skin / layers) + 1.1, drop = y0 - 1.2; for (let s = 0; s < 4; s++) { const e = 8; for (let k = 0; k < e; k++) for (let j = 0; j < 8; j++) { const p = (o, r) => { const w = a * (1 - r), v = [o * w, w], q = s === 0 ? v : s === 1 ? [v[1], -v[0]] : s === 2 ? [-v[0], -v[1]] : [-v[1], v[0]]; return [q[0], drop + (tall - drop + .8) * r, q[1]]; }, q0 = -1 + 2 * k / e, q1 = -1 + 2 * (k + 1) / e, r0 = j / 8, r1 = (j + 1) / 8; if (j === 0 && rnd() < .5) continue; quad(p(q0, r0), p(q1, r0), p(q1, r1), p(q0, r1), k / 4, (k + 1) / 4, j / 4, (j + 1) / 4, 1.2 + rnd() * .12); } }
+  /** Courses of stone, each a little smaller: blocks of uneven width, some worn back, some gone, and the smooth old casing still holding at the
+   *  top. gate: [half width, height] left open on the sides the road goes through. door: a way in, high on the side s. */
+  function pyramid(half, tall, layers, gate, segs, door) {
+    const d = dice(Math.round(half * 7 + tall)), vary = (a, b) => a + d() * (b - a), V = [], T = [], C = [], tri = (P3, U3, k) => { V.push(...P3[0], ...P3[1], ...P3[2]); T.push(...U3[0], ...U3[1], ...U3[2]); for (let i = 0; i < 3; i++) C.push(k, k * .99, k * .975); };
+    const quad = (a, b, c, e, u0, u1, v0, v1, k) => { tri([a, b, c], [[u0, v0], [u1, v0], [u1, v1]], k); tri([a, c, e], [[u0, v0], [u1, v1], [u0, v1]], k); };
+    const h1 = tall / layers, skin = Math.round(layers * .8), W2 = h1 * 4, stain = cloud(9, 71), wx = (s, o, y) => .8 + .3 * stain(s * .31 + o / half * .16 + .2, y / tall * .5) + .1 * stain(s * .17 + o / half * .7, y / tall * 2);
+    const slope = (y) => half * (1 - y / tall), turn = (s, o, f) => s === 0 ? [o, f] : s === 1 ? [f, -o] : s === 2 ? [-o, -f] : [-f, o];
+    for (let L = 0; L < skin; L++) {
+      const y0 = L * h1, y1 = y0 + h1, a = half * (1 - L / layers) - vary(0, .16) * h1, a1 = half * (1 - (L + 1) / layers), b = a1 - 1.2 * h1, near = a1 - .25 * h1, sunk = L ? .13 * h1 : 0, n = Math.max(3, Math.round(segs * (1 - L / layers))), v0 = (L % 4) / 4, corner = [0, 1, 2, 3].map(() => d() < .3 ? vary(.2, .75) * h1 : vary(0, .16) * h1);
+      for (let s = 0; s < 4; s++) {
+        const cl = corner[s], cr = corner[(s + 3) % 4], at = [-a + cl]; for (let k = 1; k < n; k++) at.push(-a + 2 * a * (k + vary(-.27, .27)) / n); at.push(a - cr); const put = (o, y, f) => { const q = turn(s, o, f); return [q[0], y, q[1]]; };
+        const S1 = []; for (let k = 0; k < n; k++) { const end = !k || k === n - 1, luck = d(); S1.push({ o0: at[k], o1: at[k + 1], f: a - (end ? 0 : luck < .035 ? h1 * .95 : luck < .16 ? vary(.25, .6) * h1 : vary(0, .16) * h1), y: y1 - (luck > .955 && !end ? h1 * vary(.35, .6) : vary(0, .07) * h1), k: wx(s, (at[k] + at[k + 1]) / 2, y0) * vary(.95, 1.05) * (L < 3 ? 1.06 : 1) }); }
+        const open = gate && s % 2 === 0 && y0 < gate[1]; S1.forEach((q, k) => {
+          const cut = (p, e) => { if (e - p < .01) return; const low = y1 - q.y > .12 * h1, B = low ? near : b, t0 = clamp(p, -B, B), t1 = clamp(e, -B, B), u0 = p / W2, u1 = e / W2; quad(put(p, y0 - sunk, q.f), put(e, y0 - sunk, q.f), put(e, q.y, q.f), put(p, q.y, q.f), u0, u1, v0 - sunk / W2, v0 + .25, q.k); quad(put(p, q.y, q.f), put(e, q.y, q.f), put(t1, q.y, B), put(t0, q.y, B), u0, u1, v0 + .03, v0 + .2, q.k * 1.04); if (low) quad(put(t0, q.y, B), put(t1, q.y, B), put(t1, y1, B), put(t0, y1, B), u0, u1, v0 + .1, v0 + .24, q.k * .8); };
+          if (!open) cut(q.o0, q.o1); else { if (q.o0 < -gate[0]) cut(q.o0, Math.min(q.o1, -gate[0])); if (q.o1 > gate[0]) cut(Math.max(q.o0, gate[0]), q.o1); }
+          // the side of a block that stands proud of the next one
+          for (const e of [-1, 1]) { const m = S1[k + e], o = e < 0 ? q.o0 : q.o1; if (!m || (open && Math.abs(o) < gate[0]) || (q.f < m.f + .12 * h1 && q.y < m.y + .12 * h1)) continue; const g0 = put(o, y0, b), g1 = put(o, y0, q.f), g2 = put(o, q.y, q.f), g3 = put(o, q.y, b), w = (q.f - b) / W2; e > 0 ? quad(g1, g0, g3, g2, 0, w, v0, v0 + .25, q.k * .9) : quad(g0, g1, g2, g3, 0, w, v0, v0 + .25, q.k * .9); }
+        });
+        // where a corner has worn away, the next side shows
+        if (cl > .01) { const q = S1[0]; quad(put(-a, y0 - sunk, a - cl), put(-a + cl, y0 - sunk, a), put(-a + cl, q.y, a), put(-a, q.y, a - cl), 0, cl * 1.4 / W2, v0, v0 + .25, q.k * .94); tri([put(-a, q.y, a - cl), put(-a + cl, q.y, a), put(-b, q.y, b)], [[0, v0], [cl / W2, v0], [0, v0 + .2]], q.k); }
+      }
+    }
+    // The old smooth casing still holds at the top, with a torn edge.
+    const y0 = skin * h1, a = slope(y0) + h1 * .38, drop = y0 - h1 * .45, up = tall - drop + .5; for (let s = 0; s < 4; s++) { const e = 10, rows = 9, torn = Array.from({ length: e }, () => d() < .55 ? 1 + (d() < .35) + (d() < .15) : 0); for (let k = 0; k < e; k++) for (let j = torn[k]; j < rows; j++) { const p = (o, r) => { const w = a * (1 - r), q = turn(s, o * w, w); return [q[0], drop + up * r, q[1]]; }, q0 = -1 + 2 * k / e, q1 = -1 + 2 * (k + 1) / e, r0 = j / rows, r1 = (j + 1) / rows; quad(p(q0, r0), p(q1, r0), p(q1, r1), p(q0, r1), q0 * a * (1 - r0) / W2, q1 * a * (1 - r0) / W2, j / 4, (j + 1) / 4, 1.13 + d() * .07);
+      if (j === torn[k]) { const m0 = p(q0, r0), m1 = p(q1, r0), i0 = turn(s, q0 * (a - h1), a * (1 - r0) - h1 * .6), i1 = turn(s, q1 * (a - h1), a * (1 - r0) - h1 * .6); quad([i0[0], m0[1], i0[1]], [i1[0], m0[1], i1[1]], m1, m0, 0, .3, 0, .1, .4); } } }
+    // The way in: a dark passage in a facing of great stones, under two slabs that lean on each other.
+    if (door != null) { const s = door, y = tall * .16, h = tall * .062, w = h * .42, f = slope(y) + h * .1, bk = slope(y + h * 3) - 1, D = (o, yy, ff) => { const q = turn(s, o, ff); return [q[0], yy, q[1]]; };
+      const block = (P4, f0, f1, k) => { const n = P4.length; for (let i = 0; i < n; i++) { const [a0, b0] = P4[i], [a1, b1] = P4[(i + 1) % n]; quad(D(a0, b0, f0), D(a1, b1, f0), D(a1, b1, f1), D(a0, b0, f1), 0, .3, 0, .22, k * .9); } quad(D(...P4[0], f1), D(...P4[1], f1), D(...P4[2], f1), D(...P4[3], f1), 0, .3, .02, .23, k); };
+      for (const e of [-1, 1]) { block(e < 0 ? [[-w * 3.4, y - h * .5], [-w, y - h * .5], [-w, y + h], [-w * 3.4, y + h]] : [[w, y - h * .5], [w * 3.4, y - h * .5], [w * 3.4, y + h], [w, y + h]], bk, f, 1.02); const t = h * .34, x0 = e * w * 2.5, m = [[x0, y + h], [x0 + e * t * .9, y + h + t * .2], [0, y + h * 1.95 + t], [0, y + h * 1.95]]; block(e > 0 ? m : m.slice().reverse(), bk, f + h * .16, 1.12); }
+      block([[-w, y - h * .5], [w, y - h * .5], [w, y], [-w, y]], bk, f, .98); const fd = f - h * .6, dk = [D(-w * 1.2, y, fd), D(w * 1.2, y, fd), D(w * 2.6, y + h, fd), D(0, y + h * 2, fd), D(-w * 2.6, y + h, fd)], U0 = [[0, 0], [.1, 0], [.1, .1]]; for (let i = 1; i < 4; i++) tri([dk[0], dk[i], dk[i + 1]], U0, .05); }
     const g = new X.BufferGeometry(); g.setAttribute('position', new X.Float32BufferAttribute(V, 3)); g.setAttribute('uv', new X.Float32BufferAttribute(T, 2)); g.setAttribute('color', new X.Float32BufferAttribute(C, 3)); g.computeVertexNormals(); return g;
+  }
+  /** Blocks that came down and lie half in the sand along the foot of a pyramid: laid against the stone, where no car can drive. r: half its base there. */
+  function fallen(r, n, size) {
+    const d = dice(Math.round(r * 31)), L = []; for (let k = 0; k < n; k++) { const s = k % 4, o = (d() * 2 - 1) * r * .96, z = size * (.45 + d() * .75), q = [[o, r], [r, -o], [-o, -r], [-r, o]][s], g = new X.BoxGeometry(z * (1 + d() * .7), z * (.6 + d() * .35), z).toNonIndexed(), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * .22 + .03 + (k % 4) * .25, u.getY(i) * .19 + .03 + (k % 3) * .25); g.rotateX((d() - .5) * .8).rotateZ((d() - .5) * .8).rotateY(d() * 6).translate(q[0], z * (.02 + d() * .2), q[1]); g.computeVertexNormals(); g.setAttribute('color', new X.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(.9 + d() * .2), 3)); L.push(g); }
+    return L;
   }
 
   // ------------------------------------------------------------------ the land
@@ -139,7 +180,7 @@
     const house = join([-1, 1].flatMap((e) => [...[-1, 1].map((s) => slab(7.5, 17, 24, s * (gateW + 4), 0, e * (HALF + GATE - 11.6), .82, .94)), slab(2 * gateW + 9, 5.6, 22, 0, 9.4, e * (HALF + GATE - 11.6)), slab(2 * gateW + 21, 1.5, 25, 0, 17, e * (HALF + GATE - 11.6), 1.03, 1.03)]), 8); g.add(new X.Mesh(house, stone));
     const sunM = new X.MeshBasicMaterial({ color: 0xffb347, side: X.DoubleSide, toneMapped: false }), goldM = M({ color: 0xd8871c, metalness: .5, roughness: .35, emissive: 0xc06a10, emissiveIntensity: .3 }); for (const e of [-1, 1]) { const f = e * (HALF + GATE + .75); const disc = new X.Mesh(new X.CircleGeometry(1.35, 28), goldM); disc.position.set(0, 12.4, f); const halo = new X.Mesh(new X.RingGeometry(1.55, 1.75, 36), sunM); halo.position.copy(disc.position); g.add(disc, halo); for (const s of [-1, 1]) for (let k = 0; k < 4; k++) { const w = new X.Mesh(new X.PlaneGeometry(6.6 - k * 1.3, .34), k % 2 ? goldM : sunM); w.position.set(s * (2 + (6.6 - k * 1.3) / 2), 13.1 - k * .5, f); g.add(w); } }
     const tip = new X.Mesh(new X.ConeGeometry(4.6, 5.4, 4, 1).rotateY(Math.PI / 4), giant(M({ color: 0xffd27a, metalness: .5, roughness: .25, emissive: 0xffa040, emissiveIntensity: .8 }))); tip.position.y = TALL - .9; g.add(tip); S.add(g);
-    for (const [o, h, t] of [[second, 78, 104], [third, 56, 74]]) { const m = new X.Mesh(pyramid(h, t, 30, null, 12), big); m.position.set(o.x, C.y - 2, o.z); m.rotation.y = C.r; S.add(m); }
+    for (const [o, h, t] of [[second, 78, 104], [third, 56, 74]]) { const m = new X.Mesh(pyramid(h, t, 50, null, 18), big); m.position.set(o.x, C.y - 2, o.z); m.rotation.y = C.r; S.add(m); }
 
     // Two great figures and two needles at the gate, and fires.
     const fires = [], figs = [], needles = []; for (const s of [-1, 1]) { const a = spot(PYR - TUN / 2 - 26, s * (HW + 15)); figs.push({ ...a, y: a.y - .3, r: a.r + Math.PI }); const b = spot(PYR - TUN / 2 - 58, s * (HW + 9)); needles.push({ ...b, y: b.y - .2 }); for (const m of [PYR - TUN / 2 - 8, PYR - TUN / 2 - 42, PYR + TUN / 2 + 10]) fires.push(spot(m, s * (HW + 4.2))); }
@@ -178,5 +219,5 @@
   const DEF = { n: 'Pyramid Run', tm: 1, hw: 12, fog: [0xe6cba0, 0xd99a68, 0x1a1a2a], walls: true, pts: TRACKS.pyramid, build,
     sites: [{ k: 'jump', u: at(505), o: O, w: W, cap: 62 }, { k: 'jump', u: at(505), o: -O, w: W, cap: 62 }, { k: 'tunnel', u: at(PYR - TUN / 2), u2: at(PYR + TUN / 2), look: 'tomb' }, { k: 'jump', u: at(1790), o: -O, w: W }, { k: 'jump', u: at(2700), o: O, w: W }, { k: 'jump', u: at(3690), o: -O, w: W }] };
   MAPS.push(DEF);
-  window.DESERT = { inside, DEF, spot, land };
+  window.DESERT = { inside, DEF, spot, land, pyramid, fallen, blocks };
 })();
