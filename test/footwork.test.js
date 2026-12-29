@@ -85,3 +85,7 @@ test('knocked out they go down away from the shot, on the back or the side, land
   }
   const h = F.start(0); F.fell(h, 0); for (let i = 0; i < 120; i++) F.falling(h, 1 / 60, 1.2); assert.ok(h.dead.over < 1.21, 'a slope holds them sooner');
 });
+
+test('running, the legs stay close together at every speed', () => {
+  for (const v of [2, 2.7, 4, F.JOG, F.SPRINT, F.SPRINT * 1.35]) { let far = 0; for (let p = 0; p < 1; p += .005) far = Math.max(far, Math.abs(F.foot(v, p)[0] - F.foot(v, p + .5)[0])); assert.ok(far < .58, `${v}: ${far}`); }
+});

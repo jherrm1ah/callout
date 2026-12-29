@@ -182,6 +182,23 @@ rg=.72+.10*vn(b*30.);bh=(fbm(b*vec3(3.4,2.2,3.4)+3.)*.0036+vn(b*11.)*.0004+wv*.0
 
   // ------------------------------------------------------------------ a whole driver
   const figs = {};
+  /**
+   * Cloth on the legs, and not a second skin: it stands off the thigh, hangs straight from the knee where the calf goes in, breaks into folds behind the
+   * knee and over the shin, and is gathered above the boot. b: the body in the pose they all share, P: this one's points, N: which way each of them faces.
+   */
+  function trousers(b, P, N) {
+    const n = P.length / 3, STEP = .3, mid = {}, key = (x, y) => (x > 0 ? 1 : -1) * (100 + Math.round((y + 8) / STEP)); for (let i = 0; i < n; i++) { const y = b[i * 3 + 1]; if (y > .9 || Math.abs(b[i * 3]) > 3) continue; const m = mid[key(b[i * 3], y)] || (mid[key(b[i * 3], y)] = [0, 0, 0]); m[0] += P[i * 3]; m[1] += P[i * 3 + 2]; m[2]++; }
+    // How far the cloth stands off, and how wide it is at least: by height, from the belt down to the boot (m).
+    const H = [[.9, 0, 0], [.2, .006, 0], [-1, .013, .084], [-2.4, .017, .088], [-3.6, .015, .084], [-4.3, .013, .080], [-5.2, .011, .079], [-6, .012, .078], [-6.45, .010, .074], [-6.8, 0, .052], [-7, 0, 0]], at = (y, k) => { let i = 0; while (i < H.length - 2 && H[i + 1][0] > y) i++; const u = sm(H[i][0], H[i + 1][0], y); return H[i][k] + (H[i + 1][k] - H[i][k]) * u; };
+    const axis = (x, y) => { const f = (y + 8) / STEP, a = Math.floor(f), s = x > 0 ? 1 : -1, p = mid[s * (100 + a)], q = mid[s * (100 + a + 1)]; if (!p || !q) { const o = p || q; return [o[0] / o[2], o[1] / o[2]]; } const u = f - a; return [p[0] / p[2] * (1 - u) + q[0] / q[2] * u, p[1] / p[2] * (1 - u) + q[1] / q[2] * u]; };
+    for (let i = 0; i < n; i++) {
+      const x = b[i * 3], y = b[i * 3 + 1]; if (y > .9 || y < -7 || Math.abs(x) > 3) continue; const c = axis(x, y), side = x > 0 ? 1 : -1, dx = P[i * 3] - c[0], dz = P[i * 3 + 2] - c[1], r = Math.hypot(dx, dz) || 1e-4, a = Math.atan2(dx * side, dz), top = sm(-2.6, .4, y);
+      const inner = 1 - .9 * sm(.1, .8, -dx * side / r) * sm(-3.6, -.6, y), want = at(y, 2) * (1 - top), full = at(y, 1) + Math.max(0, want - r) * .85;
+      // Folds run slantwise round the leg; most of them behind the knee and where the cloth sits on the boot.
+      const k = .25 + 1.0 * Math.exp(-Math.pow((y + 4.25) * 1.15, 2)) + 1.15 * Math.exp(-Math.pow((y + 6.15) * 1.3, 2)) + .5 * Math.exp(-Math.pow((y + .4) * 1.1, 2)), w = Math.sin(y * 5.6 + 1.5 * Math.sin(a + side) + a * .8) * .6 + Math.sin(y * 9.1 - 1.3 * Math.sin(a * 2 + 1)) * .4, d = Math.max(0, full * inner + w * .0065 * k * sm(-6.85, -6.5, y) * sm(.8, 0, y) * inner);
+      const nx = N[i * 3] * .35 + dx / r * .65, nz = N[i * 3 + 2] * .35 + dz / r * .65; P[i * 3] += nx * d; P[i * 3 + 2] += nz * d;
+    }
+  }
   /** A driver standing with the helmet arm bent. With `look` (changes to the cast entry) it is a new, lighter figure of its own;
    *  `look.helm` leaves out the head and the boots, for someone who sits in a car with a helmet on. */
   function figure(id, look) {
@@ -206,6 +223,7 @@ rg=.72+.10*vn(b*30.);bh=(fbm(b*vec3(3.4,2.2,3.4)+3.)*.0036+vn(b*11.)*.0004+wv*.0
     // Suit, with cloth folds where the body bends
     const TS = topo('suit', d.dense ? 2 : d.helm ? 0 : 2 - lite), sb = TS.up(vec(IDX.parts.suit.base, 3500)), SP = TS.up(vec(C.suit, Q)), g0 = mesh(TS, sb, {}), bn = g0.attributes.normal.array, g1 = mesh(TS, SP, {}), sn = g1.attributes.normal.array; g0.dispose(); g1.dispose();
     for (let i = 0; i < SP.length / 3; i++) { const x = sb[i * 3], y = sb[i * 3 + 1], z = sb[i * 3 + 2], ax = Math.abs(x), a = ax > 1.85 && y > 2 ? 1 : 0, al = (ax - 1.75) * .77 + (5.1 - y) * .64; let k = a ? .5 + 1.1 * Math.exp(-Math.pow((al - 1.25) * 1.6, 2)) + sm(2.1, 2.6, al) : .35 + 1.1 * Math.exp(-Math.pow((y + 4.3) * 1.2, 2)) + .9 * Math.exp(-Math.pow((y + .3) * .9, 2)) + 1.5 * sm(-6.2, -7.2, y) + .7 * Math.exp(-Math.pow((y - 1.9) * 1.4, 2)); const w = a ? al : y, ph = Math.sin(x * 2.1 + z * 2.7) * 1.1 + Math.sin(z * 4.3 - x * 3.1) * .5, r = Math.sin(w * 7.3 + ph) * .6 + Math.sin(w * 12.1 + ph * 1.9 + 1.3) * .35, f = (Math.abs(r) - .35) * .0048 * k; const blt = !a && Math.abs(y - 1.05) < .2 ? 0 : 1; for (let c = 0; c < 3; c++) SP[i * 3 + c] += sn[i * 3 + c] * f * blt; }
+    trousers(sb, SP, sn);
     const pt = patches(d), SU = { uA: u('vec3', lin(d.suit.a)), uB: u('vec3', lin(d.suit.b)), uC: u('vec3', lin(d.suit.c)), uFront: u('sampler2D', pt.front), uBack: u('sampler2D', pt.back), uPic: u('sampler2D', pt.back), uHas: u('float', 0), uBul: u('float', 0), uRace: u('float', 1), uGlow: u('float', 0) }, sm0 = add(mesh(TS, SP, { bp: [sb, 3], bn: [bn, 3], uvs: [new Float32Array(sb.length / 3 * 2), 2] }), shade({ key: 'suit', m: { side: X.DoubleSide, envMapIntensity: .3 } }, { bp: 'vec3', bn: 'vec3', uvs: 'vec2' }, SU, SUIT)), BU = { uB: u('vec3', lin(0)), uC: u('vec3', lin(0)) }, GU = [], parts = [sm0];
     // Boots and gloves
     if (!d.helm) {

@@ -398,7 +398,7 @@
   // ------------------------------------------------------------------ putting everything where it is
   /** Nobody sits at the wheel of a car whose driver is out on foot. */
   function wheel(on) { if (bodyM) for (const o of bodyM.children) if (o.userData.man) o.visible = on && !bodyM.userData.rin; }
-  function drop(s) { if (s.rig) { GU.remove(s.b.g); s.rig = null; } if (s.c && window.CRASH && CRASH.bent.has(s.b.g)) CRASH.repair(s.b.g); s.c = null; s.b.g.visible = false; }
+  function drop(s) { if (s.rig) { GU.remove(s.b.g); s.rig = null; } if (s.c && window.CRASH && CRASH.bent.has(s.b.g)) CRASH.repair(s.b.g); s.c = null; s.b.g.visible = s.b.g.userData.dark = false; }
   /** Fifteen models for ninety-nine rivals: the nearest get one, each their own car as long as it is free. */
   function assign(all) {
     const f = G.view, M = G.sim, want = M.cars.filter((c) => c !== G.me && (c.state !== 'truck' || SM.seatOf(c.i, M.cars.length, G.id)[2] < 5) && (c.state !== 'out' || M.t - c.out < WRECK)).map((c) => [c, hyp(c.x - f.x, c.z - f.z)]).filter((e) => e[1] < SEEN).sort((a, b) => a[1] - b[1]).slice(0, G.slots.length).map((e) => e[0]);
@@ -450,9 +450,9 @@
     for (const s of G.slots) {
       const c = s.c, g = s.b.g; if (!c) { g.visible = false; s.b.v = 0; continue; }
       if (c.state !== 'out') c.left = null; if (c.state === 'down' && down1(c)) { g.visible = false; s.b.v = 0; continue; }
-      if (c.state === 'live' && c.foot > 0 || c.left) { const H = c.left ? c.left.car && c.left : c.husk; s.b.v = 0; g.visible = !!H && hyp(H.x - eye4.x, H.z - eye4.z) < SEEN; if (H) { g.position.set(H.x, ground(H.x, H.z, H.y + 1) + .02, H.z); g.rotation.set(0, H.h, 0); } s.px = s.rz = 0; continue; }      // out on foot: the car waits where they left it
+      if (c.state === 'live' && c.foot > 0 || c.left) { const H = c.left ? c.left.car && c.left : c.husk; s.b.v = 0; g.userData.dark = true; g.visible = !!H && hyp(H.x - eye4.x, H.z - eye4.z) < SEEN; if (H) { g.position.set(H.x, ground(H.x, H.z, H.y + 1) + .02, H.z); g.rotation.set(0, H.h, 0); } s.px = s.rz = 0; continue; }      // out on foot: the car waits where they left it
       if (c.inRig >= 0 && c.state !== 'out') { g.visible = false; s.b.v = c.v; continue; }
-      const d = hyp(c.x - eye4.x, c.z - eye4.z); g.visible = d < SEEN || c === G.view; s.b.v = c.state === 'truck' ? 0 : c.v;
+      const d = hyp(c.x - eye4.x, c.z - eye4.z); g.userData.dark = c.state === 'out'; g.visible = d < SEEN || c === G.view; s.b.v = c.state === 'truck' ? 0 : c.v;
       if (c.state === 'truck') { seat(c, g); g.visible = SM.seatOf(c.i, M.cars.length, G.id)[2] < 5 && (seen0 || inBay()); continue; } if (d < 170) lie(s, c, dt); else { s.px *= .9; s.rz *= .9; } g.position.set(c.x, c.y + .02 + (d < 170 && s.bd ? s.bd.hy : 0), c.z); if (d < 60) roll4(s, s.b.ws, c.air, dt); g.rotation.set(s.px, c.h, s.rz); if (c.tk && !trick(c.tk, g, dt)) c.tk = null;
       for (const w of s.b.ws || []) w.rotation.x += c.v * dt / (w.userData.r || .36); if (s.rig && s.rig.arm.id !== c.weapon && c.state !== 'out') { GU.remove(g); s.rig = GU.fit(g, s.car, null, c.weapon); }
       if (s.rig) { s.hot -= dt; const o = s.to; let yaw = 0, pit = 0; if (s.hot > 0 && o) { yaw = ang(Math.atan2(o.x - c.x, o.z - c.z) - c.h); pit = s.rig.pitch; } GU.aim(s.rig, yaw, pit, dt, s.hot > .3); s.rig.cd -= dt; }
@@ -751,7 +751,7 @@
         const g = sg > 0 ? .24 - .12 * fall : -.18 - .14 * rise + .14 * fall, u2 = sg > 0 ? .36 - .26 * fall : .26 - .22 * rise - .20 * fall; e = e * (1 - air) + g * air; up = up * (1 - air) + u2 * air; tilt = tilt * (1 - air) + (sg > 0 ? .15 - .25 * fall : .75 + .25 * rise - .75 * fall) * air; }
       out['fo' + q] = [lx * wide + dx * e, fy + up, lz * wide + dz * e]; out['f' + q] = [tilt, hy, 0]; out['kn' + q] = [s(hy) + lx * .12 * sg, .25, c(hy) + lz * .12 * sg];
     }
-    const lean = (.05 + .05 * quick + .17 * run) * go * Y.lean, bob = (-b * (.018 + .022 * quick)) * go * (F.air ? 0 : 1) * Y.bob, sway = s(ph * PI * 2) * .02 * go * Y.roll, roll = s(ph * PI * 2) * .05 * go * Y.roll, tw = s(ph * PI * 2) * (.07 + .08 * quick) * go * Y.twist, low = (.034 + .026 * quick) * go + Y.low * go * (1 - D) + F.bend + H * .32 * D, la = clamp(F.ax * .012, -.20, .16) * (1 - D), lb = clamp(F.ay * .016, -.20, .20);
+    const lean = (.05 + .05 * quick + .17 * run) * go * Y.lean, bob = (-b * (.012 + .013 * quick)) * go * (F.air ? 0 : 1) * Y.bob, sway = s(ph * PI * 2) * .02 * go * Y.roll, roll = s(ph * PI * 2) * .05 * go * Y.roll, tw = s(ph * PI * 2) * (.07 + .08 * quick) * go * Y.twist, low = (.014 + .012 * quick) * go + Y.low * go * (1 - D) + F.bend + H * .32 * D, la = clamp(F.ax * .012, -.20, .16) * (1 - D), lb = clamp(F.ay * .016, -.20, .20);
     return Object.assign(po, out, { moves: true, hips: [sway, H - low + bob, 0], turn: [lean * dz * .6 + la + .26 * D + .10 * rise + .05 * fall, hy + tw, -lean * dx * .6 + roll * .5 - lb], chest: [lean * .75 + .04 + la * .5 + .08 * D + Y.chest * go, -hy - tw * 1.7, -roll - lb * .3], head: [-lean * .9 - la * 1.3 - .32 * D - Y.chest * .8 * go, tw * .7, lb * .9 + Y.tip * go], carry: run * go, lift: -low * .9 + bob * .8, swing: s(ph * PI * 2) * .025 * (quick + run) });
   }
   /** Stand-and-walk pose for the on-foot driver. `ph` grows with distance (so feet plant, no sliding), `t` is time, `mv` whether moving. */
@@ -860,7 +860,7 @@
       if (G.later && (G.later.t -= dt) <= 0) { const o = G.later.to; G.later = null; if (G.view.state === 'out') { if (o && o.state !== 'out') { G.view = o; G.blend = 1; seenAt.clear(); } else watch(1); } } else if (!G.later && G.view.state === 'out' && !M.over && G.view !== G.me) G.later = { t: 1.6, to: null };
       if (G.show && (G.show -= dt) <= 0) { G.show = 0; results(); }
     } else { G.acc = 0; if (G.warm) { assign(true); place(0); } }
-    camera(on || G.hold ? dt : 0); const Z = M.zone; MP.frame(G.t); MP.crates(M.crates, cam.position.x, cam.position.z, G.t, (b) => M.by.get(b.own.who) && M.by.get(b.own.who).team === G.me.team); if (window.RIFTGATE) RIFTGATE.tick(dt, cam.position, G.sys, G.me); if (window.SKYDROP) SKYDROP.tick(dt, M, G.t); if (window.RIFTSKILL) RIFTSKILL.tick(dt, M, cam.position, G.me.team); MP.recalls(M.recalls, cam.position.x, cam.position.z, G.t, M.zone.i >= SM.RECALL.shut); MP.wall(Z.x, Z.z, Z.r, Z.i >= 0 && Z.r < 2700);
+    camera(on || G.hold ? dt : 0); const Z = M.zone; MP.frame(G.t); MP.crates(M.crates, cam.position.x, cam.position.z, G.t, (b) => M.by.get(b.own.who) && M.by.get(b.own.who).team === G.me.team); if (window.LAMPS) LAMPS.frame(); if (window.RIFTGATE) RIFTGATE.tick(dt, cam.position, G.sys, G.me); if (window.SKYDROP) SKYDROP.tick(dt, M, G.t); if (window.RIFTSKILL) RIFTSKILL.tick(dt, M, cam.position, G.me.team); MP.recalls(M.recalls, cam.position.x, cam.position.z, G.t, M.zone.i >= SM.RECALL.shut); MP.wall(Z.x, Z.z, Z.r, Z.i >= 0 && Z.r < 2700);
     H.frame(G, dt); G.tickT -= dt; if (G.tickT <= 0) { G.tickT = .1; H.tick(G); } if ((G.n = (G.n || 0) + 1) % 2 === 0) H.mini(G);
   }
 

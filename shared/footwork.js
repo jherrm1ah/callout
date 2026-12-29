@@ -44,7 +44,7 @@
     // The body: it faces what the driver looks at. Standing still it comes round a little later, with small steps.
     const v = Math.hypot(s.vx, s.vz), was = s.by, d = ang(s.yaw - s.by); s.by = ang(s.by + d * (1 - Math.exp(-dt * (busy ? 24 : v > .5 ? 16 : 6)))); s.turn += (ang(s.by - was) / Math.max(dt, 1e-4) - s.turn) * Math.min(1, dt * 12);
     // The hips turn the way it goes; going backwards they turn the other way round and the legs step back.
-    if (v > .4) { const a = ang(Math.atan2(s.vx, s.vz) - s.by); s.dir = a; if (Math.abs(a) > 1.95) s.back = true; else if (Math.abs(a) < 1.7) s.back = false; const t = s.back ? ang(a - PI) : a; s.hip += (clamp(t, -1.15, 1.15) - s.hip) * Math.min(1, dt * 11); } else { s.back = false; s.hip += -s.hip * Math.min(1, dt * 9); }
+    if (v > .4) { const a = ang(Math.atan2(s.vx, s.vz) - s.by); s.dir = a; if (Math.abs(a) > 1.95) s.back = true; else if (Math.abs(a) < 1.7) s.back = false; const t = s.back ? ang(a - PI) : a; s.hip += (clamp(t, -.85, .85) - s.hip) * Math.min(1, dt * 11); } else { s.back = false; s.hip += -s.hip * Math.min(1, dt * 9); }
     if (s.jolt) jolted(s, dt);
     // Sideways and backwards the steps are shorter and quicker: a leg does not reach far that way.
     { const q = v > .4 ? 1 - .18 * Math.sin(s.dir) ** 2 - (s.back ? .2 * Math.cos(s.dir) ** 2 : 0) : 1; s.trim += (q - s.trim) * (1 - Math.exp(-dt * 10)); }
@@ -99,12 +99,12 @@
   /** The gun pushes the look up; most of it comes back by itself. */
   function kick(s, n) { s.pitch = clamp(s.pitch + n, DOWN, UP); s.yaw = ang(s.yaw + n * (Math.random() - .5) * .7); s.rec += n * .7; }
   /** How far one whole stride (both feet) carries at v, the part of it a foot is on the ground, and half the way that foot then goes. n: how long the steps are, 1 straight ahead. */
-  const wave = (v, n = 1) => (.83 + .265 * v) * n, duty = (v) => Math.min(clamp(.63 - .058 * v, .25, .58), .74 / wave(v)), reach = (v, n) => wave(v, n) * duty(v) / 2;
+  const wave = (v, n = 1) => (.83 + .265 * v) * n, duty = (v) => Math.min(clamp(.63 - .058 * v, .2, .58), (.50 + .012 * v) / wave(v)), reach = (v, n) => wave(v, n) * duty(v) / 2;
   /** Where a foot is at phase p of its stride: [how far ahead of the hips, how high, its tilt (toes down is more)]. It comes down close under the body and pushes off behind it. */
   function foot(v, p, n = 1) {
-    p -= Math.floor(p); const A = reach(v, n), d = duty(v), q = clamp((v - 2) / 4, 0, 1), B = A * .22 * q * clamp((n - .76) / .2, 0, 1); if (p < d) { const u = p / d; return [A * (1 - 2 * u) - B, .11 * u * u * u * u, u < .2 ? -.28 * (1 - u / .2) : u > .55 ? .75 * (u - .55) / .45 : 0]; }
+    p -= Math.floor(p); const A = reach(v, n), d = duty(v), q = clamp((v - 2) / 4, 0, 1), B = A * .10 * q * clamp((n - .76) / .2, 0, 1); if (p < d) { const u = p / d; return [A * (1 - 2 * u) - B, .11 * u * u * u * u, u < .2 ? -.28 * (1 - u / .2) : u > .55 ? .62 * (u - .55) / .45 : 0]; }
     // In the air the heel comes up first and the foot follows the knee: it goes ahead late, so the legs are never both stretched out.
-    const u = (p - d) / (1 - d), w = Math.pow(u, 1 + .35 * q), e = w * w * (3 - 2 * w), t = u * u * (3 - 2 * u); return [-A - B + 2 * A * e, .11 * (1 - u) + (.12 + .24 * q) * Math.pow(Math.sin(PI * Math.pow(u, .8)), 1.2), .75 + .35 * q * Math.sin(PI * u) - (1.03 + .1 * q) * t];
+    const u = (p - d) / (1 - d), w = Math.pow(u, 1 + .35 * q), e = w * w * (3 - 2 * w), t = u * u * (3 - 2 * u); return [-A - B + 2 * A * e, .11 * (1 - u) + (.10 + .15 * q) * Math.pow(Math.sin(PI * Math.pow(u, .8)), 1.2), .62 + .25 * q * Math.sin(PI * u) - (.90 + .1 * q) * t];
   }
   return { struck, fell, falling, JOG, SPRINT, BACK, SIDE, JUMP, FALL, LOW, SLIDE, HIGH, hurdle, vault, vaulting, dash, off, shown, start, look, step, grounded, kick, foot, wave, duty, reach, ang };
 });

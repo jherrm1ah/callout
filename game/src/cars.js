@@ -336,6 +336,11 @@ if(uMyW>-8.)skE+=uMyC*(5.*exp(-abs(vP.z-uMyW)*16.));`;
     no(add(new X.CylinderGeometry(r, r * 1.05, .05, 22).rotateX(PI / 2), shared.matte, 0, 0, -.012, e)); no(add(new X.TorusGeometry(r, r * .10, 8, 28), shared.chrome, 0, 0, .014, e)); no(add(new X.SphereGeometry(r * .82, 20, 10, 0, 2 * PI, 0, PI / 2).rotateX(PI / 2).scale(1, 1, .55), shared.lens, 0, 0, .012, e));
     no(add(new X.TorusGeometry(r * .62, r * .05, 6, 26), W, 0, 0, .012 + r * .36, e)); no(add(new X.SphereGeometry(r * .24, 12, 8), A2, 0, 0, .012 + r * .40, e));
   }
+  /** Where the two headlamps shine from: [to the side, up, ahead]. */
+  function lampsAt(root, W, A2) {
+    root.updateMatrixWorld(true); const c = new V3(), o1 = [0, 0, 0]; let n = 0; root.traverse((o) => { if (!o.isMesh || o.material !== W && o.material !== A2) return; o.geometry.computeBoundingSphere(); c.copy(o.geometry.boundingSphere.center).applyMatrix4(o.matrixWorld); if (c.z < .9 || Math.abs(c.x) < .2) return; const w = o.material === A2 ? 3 : 1; o1[0] += Math.abs(c.x) * w; o1[1] += c.y * w; o1[2] += c.z * w; n += w; });
+    return n ? o1.map((q) => q / n) : [.68, .66, 1.8];
+  }
   const mats = () => Object.assign(shared, shared.carbon ? {} : {
     carbon: std({ color: 0x0a0a0c, roughness: .38, metalness: .4 }), matte: std({ color: 0x070708, roughness: .9 }), chrome: std({ color: 0xb9bdc4, metalness: 1, roughness: .2 }), hot: led(0xff5a10, .5),
     well: std({ color: 0x040405, roughness: 1, side: X.DoubleSide }), lens: new X.MeshPhysicalMaterial({ color: 0x20242a, roughness: .04, metalness: .2, clearcoat: 1 }), alu: std({ color: 0x585d66, metalness: .85, roughness: .42 }),
@@ -548,6 +553,7 @@ if(uMyW>-8.)skE+=uMyC*(5.*exp(-abs(vP.z-uMyW)*16.));`;
 
     if (q.dress) q.dress({ q, id, root, add, box, top, side, face, strip, onF, onR, onT, paint, W, A2, tail, HY, lift });
     q.rim = q.rim || 0x0d0e10; const w = wheelSet(q.wheel, q), st = ORIG.s.clone(true); st.position.set(.3, .66, .3); st.userData = {};
+    root.userData.lamps = lampsAt(root, W, A2); if (lift) root.userData.lamps[1] += lift;
     mergeParts(root, (o) => o === body || o === cab || o.parent === aeroOf(root) || (o.parent && o.parent.parent === aeroOf(root)));
     if (lift) for (const o of root.children) { if (o === body || o === cab) continue; if (o.isMesh) o.geometry.translate(0, lift, 0); else o.position.y += lift; }
     root.userData.U = U; root.userData.spec = q;

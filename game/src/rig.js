@@ -78,7 +78,7 @@
   }
   /** Where hands that close (GRIP) come in place of the stiff ones: those go, and the ends of the sleeves narrow for a cuff. */
   function sleeves(r) {
-    for (const s of ['L', 'R']) { const B = r.B['ha' + s]; for (const o of B.children.slice()) B.remove(o); const G = r.body.geometry, P = G.attributes.position, a = r.rest['lo' + s], b = r.rest['ha' + s], d = b.clone().sub(a), l = d.length(), q = new V3(), c = new V3(); d.divideScalar(l); for (let i = 0; i < P.count; i++) { q.fromBufferAttribute(P, i).sub(a); const t = q.dot(d); if (t < l - .095 || t > l + .1 || q.lengthSq() - t * t > .0064) continue; c.copy(a).addScaledVector(d, Math.min(t, l - .02)); q.add(a).sub(c).addScaledVector(d, -Math.max(0, t - l + .02)).multiplyScalar(1 - .34 * Math.min(1, (t - l + .095) / .03)).add(c); P.setXYZ(i, q.x, q.y, q.z); } }
+    for (const s of ['L', 'R']) { const B = r.B['ha' + s]; for (const o of B.children.slice()) B.remove(o); const G = r.body.geometry, P = G.attributes.position, a = r.rest['lo' + s], b = r.rest['ha' + s], d = b.clone().sub(a), l = d.length(), q = new V3(), c = new V3(); d.divideScalar(l); for (let i = 0; i < P.count; i++) { if (G.attributes.bp && G.attributes.bp.getY(i) < .9) continue; q.fromBufferAttribute(P, i).sub(a); const t = q.dot(d); if (t < l - .095 || t > l + .1 || q.lengthSq() - t * t > .0064) continue; c.copy(a).addScaledVector(d, Math.min(t, l - .02)); q.add(a).sub(c).addScaledVector(d, -Math.max(0, t - l + .02)).multiplyScalar(1 - .34 * Math.min(1, (t - l + .095) / .03)).add(c); P.setXYZ(i, q.x, q.y, q.z); } }
   }
   window.RIG = { make, solve, bake, sleeves, give };
 })();
