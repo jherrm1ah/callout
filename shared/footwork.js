@@ -9,13 +9,13 @@
   // a moment before the ground, or a moment after the edge, still counts. HARD: a landing that knocks the wind out.
   const LOW = 2.6, SLIDE = 9.4, DRAG = 7, REST = 1.7, EARLY = .14, LATE = .12, HARD = 7.5;
   /** Somebody who stands and looks along `yaw`. */
-  const start = (yaw) => ({ yaw, pitch: 0, by: yaw, vx: 0, vz: 0, vy: 0, air: false, run: 0, ph: 0, land: 0, back: false, hip: 0, dir: 0, turn: 0, rec: 0, held: false, foot: 0, low: false, lowHeld: false, duck: 0, slide: 0, sl: 0, rest: 0, buf: 0, off: 9, fly: 0, still: 1, idle: 0, up: 0, bend: 0, heavy: 0, ax: 0, ay: 0, over: null });
+  const start = (yaw) => ({ yaw, pitch: 0, by: yaw, vx: 0, vz: 0, vy: 0, air: false, run: 0, ph: 0, land: 0, back: false, hip: 0, dir: 0, turn: 0, rec: 0, held: false, foot: 0, low: false, lowHeld: false, duck: 0, slide: 0, sl: 0, rest: 0, buf: 0, off: 9, fly: 0, still: 1, idle: 0, up: 0, bend: 0, heavy: 0, ax: 0, ay: 0, trim: 1, over: null });
   /** Turns the look by dx to the right and dy down (radians). */
   function look(s, dx, dy) { s.yaw = ang(s.yaw - dx); s.pitch = clamp(s.pitch - dy, DOWN, UP); }
   const top = (x, y) => { const m = Math.hypot(x, y) || 1, f = y / m, a = x / m; return Math.hypot(a * SIDE, f * (f < 0 ? BACK : JOG)); };
   /**
    * One step on. i: {x: right, y: ahead, both -1 to 1, run, jump (held), low (held), aim, fire}; slope: how steeply it goes up that way. Works out the speed
-   * (vx, vz, vy) and the body; whoever calls moves it and says where the ground is (`grounded`).
+   * (vx, vz, vy) and the body (free: the speed is what it is, somebody else decides it); whoever calls moves it and says where the ground is (`grounded`).
    */
   function step(s, i, dt, slope = 0) {
     let m = Math.hypot(i.x, i.y); const x = m > 1 ? i.x / m : i.x, y = m > 1 ? i.y / m : i.y; m = Math.min(1, m);
@@ -27,7 +27,7 @@
     if (s.low && !s.slide && i.run && !busy && m > .6 && y > m * .6 && !duck) s.low = false;
     const sprint = !!i.run && !busy && !s.low && m > .6 && y > m * .6, want = m < .05 ? 0 : (sprint ? SPRINT : s.low ? Math.min(LOW, top(x, y)) * m : top(x, y) * m) * (i.aim ? s.low ? .75 : SIGHT : 1) * (i.fast || 1) * clamp(1.25 - Math.max(0, slope) * .75, .3, 1) * (1 - .6 * s.heavy);
     s.run += ((sprint ? 1 : 0) - s.run) * Math.min(1, dt * 7); const f = m ? y / m : 0, r = m ? x / m : 0, S = Math.sin(s.yaw), C = Math.cos(s.yaw), wx = (S * f - C * r) * want, wz = (C * f + S * r) * want, // A body has weight: the first steps are quick, the last bit up to a sprint takes longer, and out of a sprint it takes a step more to stop or turn round.
-      k = 1 - Math.exp(-dt * (s.air ? 1.8 : m ? sprint && v0 > JOG - .6 ? 4.5 : 11 - 3.5 * s.run : 15 - 6 * s.run));
+      k = i.free ? 0 : 1 - Math.exp(-dt * (s.air ? 1.8 : m ? sprint && v0 > JOG - .6 ? 4.5 : 11 - 3.5 * s.run : 15 - 6 * s.run));
     if (s.slide > 0) {
       // Sliding: the legs do nothing, the ground slows it, a hill helps or stops it, and it can only be bent a little.
       const v1 = Math.hypot(s.vx, s.vz), a = Math.atan2(s.vx, s.vz) + (m ? clamp(ang(Math.atan2(wx, wz) - Math.atan2(s.vx, s.vz)), -1, 1) * dt * .9 : 0), n = s.air ? v1 : clamp(v1 - (DRAG + 9 * slope) * dt, 0, 13); s.sl += dt; s.vx = Math.sin(a) * n; s.vz = Math.cos(a) * n;
@@ -46,9 +46,11 @@
     // The hips turn the way it goes; going backwards they turn the other way round and the legs step back.
     if (v > .4) { const a = ang(Math.atan2(s.vx, s.vz) - s.by); s.dir = a; if (Math.abs(a) > 1.95) s.back = true; else if (Math.abs(a) < 1.7) s.back = false; const t = s.back ? ang(a - PI) : a; s.hip += (clamp(t, -1.15, 1.15) - s.hip) * Math.min(1, dt * 11); } else { s.back = false; s.hip += -s.hip * Math.min(1, dt * 9); }
     if (s.jolt) jolted(s, dt);
+    // Sideways and backwards the steps are shorter and quicker: a leg does not reach far that way.
+    { const q = v > .4 ? 1 - .18 * Math.sin(s.dir) ** 2 - (s.back ? .2 * Math.cos(s.dir) ** 2 : 0) : 1; s.trim += (q - s.trim) * (1 - Math.exp(-dt * 10)); }
     // How much of the body has come to rest on both feet, and after a while at ease on them.
     const rest = v < .35 && !s.air && !(s.slide > 0), calm = rest && !s.low && !busy && Math.abs(s.turn) < .5; s.still = (s.still || 0) + ((rest ? 1 : 0) - (s.still || 0)) * (1 - Math.exp(-dt * (rest ? 9 : 16))); s.idle = (s.idle || 0) + ((calm ? 1 : 0) - (s.idle || 0)) * (1 - Math.exp(-dt * (calm ? 1.4 : 11)));
-    const p = s.ph; s.foot = 0; if (!s.air && !(s.slide > 0)) { s.ph += v > .3 ? v * dt / wave(v) : Math.abs(s.turn) > .5 ? dt * clamp(Math.abs(s.turn) * .45, .7, 1.7) : 0; if (Math.floor(p * 2) !== Math.floor(s.ph * 2)) s.foot = v > .8 ? 1 : 0; } if (s.ph > 1e4) s.ph -= 1e4;
+    const p = s.ph; s.foot = 0; if (!s.air && !(s.slide > 0)) { s.ph += v > .3 ? v * dt / wave(v, s.trim) : Math.abs(s.turn) > .5 ? dt * clamp(Math.abs(s.turn) * .45, .7, 1.7) : 0; if (Math.floor(p * 2) !== Math.floor(s.ph * 2)) s.foot = v > .8 ? 1 : 0; } if (s.ph > 1e4) s.ph -= 1e4;
     if (s.rec) { const q = s.rec * (1 - Math.exp(-dt * 7)); s.rec -= q; s.pitch = clamp(s.pitch - q, DOWN, UP); if (Math.abs(s.rec) < 1e-4) s.rec = 0; }
     return s;
   }
@@ -96,12 +98,13 @@
   function shown(s, vx, vz, dt) { if (dt > 0) { const S = Math.sin(s.yaw), C = Math.cos(s.yaw), e = 1 - Math.exp(-dt * 5), ax = clamp((vx - s.ox || 0) / dt, -30, 30), az = clamp((vz - s.oz || 0) / dt, -30, 30), q = s.air || s.slide > 0 ? 0 : 1; s.ax = s.ex = (s.ex || 0) + ((ax * S + az * C) * q - (s.ex || 0)) * e; s.ay = s.ey = (s.ey || 0) + ((ax * C - az * S) * q - (s.ey || 0)) * e; } s.ox = vx; s.oz = vz; }
   /** The gun pushes the look up; most of it comes back by itself. */
   function kick(s, n) { s.pitch = clamp(s.pitch + n, DOWN, UP); s.yaw = ang(s.yaw + n * (Math.random() - .5) * .7); s.rec += n * .7; }
-  /** How far one whole stride (both feet) carries at v, the part of it a foot is on the ground, and how far that foot then goes from ahead to behind. */
-  const wave = (v) => 1 + .29 * v, duty = (v) => clamp(.62 - .045 * v, .3, .6), reach = (v) => wave(v) * duty(v) / 2;
-  /** Where a foot is at phase p of its stride: [how far ahead of the hips, how high, its tilt (toes down is more)]. */
-  function foot(v, p) {
-    p -= Math.floor(p); const A = reach(v), d = duty(v), q = clamp((v - 2) / 4, 0, 1); if (p < d) { const u = p / d; return [A * (1 - 2 * u), .11 * u * u * u * u, u < .2 ? -.28 * (1 - u / .2) : u > .55 ? .75 * (u - .55) / .45 : 0]; }
-    const u = (p - d) / (1 - d), e = u * u * (3 - 2 * u); return [-A + 2 * A * e, .11 * (1 - u) + (.12 + .24 * q) * Math.pow(Math.sin(PI * Math.pow(u, .8)), 1.2), .75 + .35 * q * Math.sin(PI * u) - (1.03 + .1 * q) * e];
+  /** How far one whole stride (both feet) carries at v, the part of it a foot is on the ground, and half the way that foot then goes. n: how long the steps are, 1 straight ahead. */
+  const wave = (v, n = 1) => (.83 + .265 * v) * n, duty = (v) => Math.min(clamp(.63 - .058 * v, .25, .58), .74 / wave(v)), reach = (v, n) => wave(v, n) * duty(v) / 2;
+  /** Where a foot is at phase p of its stride: [how far ahead of the hips, how high, its tilt (toes down is more)]. It comes down close under the body and pushes off behind it. */
+  function foot(v, p, n = 1) {
+    p -= Math.floor(p); const A = reach(v, n), d = duty(v), q = clamp((v - 2) / 4, 0, 1), B = A * .22 * q * clamp((n - .76) / .2, 0, 1); if (p < d) { const u = p / d; return [A * (1 - 2 * u) - B, .11 * u * u * u * u, u < .2 ? -.28 * (1 - u / .2) : u > .55 ? .75 * (u - .55) / .45 : 0]; }
+    // In the air the heel comes up first and the foot follows the knee: it goes ahead late, so the legs are never both stretched out.
+    const u = (p - d) / (1 - d), w = Math.pow(u, 1 + .35 * q), e = w * w * (3 - 2 * w), t = u * u * (3 - 2 * u); return [-A - B + 2 * A * e, .11 * (1 - u) + (.12 + .24 * q) * Math.pow(Math.sin(PI * Math.pow(u, .8)), 1.2), .75 + .35 * q * Math.sin(PI * u) - (1.03 + .1 * q) * t];
   }
   return { struck, fell, falling, JOG, SPRINT, BACK, SIDE, JUMP, FALL, LOW, SLIDE, HIGH, hurdle, vault, vaulting, dash, off, shown, start, look, step, grounded, kick, foot, wave, duty, reach, ang };
 });

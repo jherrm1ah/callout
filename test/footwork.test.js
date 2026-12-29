@@ -22,7 +22,16 @@ test('one press is one jump, and it comes down again', () => {
   const e = F.start(0); y = F.grounded(e, 5, 0, .016); assert.ok(e.air && y === 5, 'over an edge: it falls, it does not snap down'); assert.equal(F.grounded(F.start(0), .3, 0, .016), 0, 'a kerb is only a step');
 });
 test('a foot on the ground stays where it is', () => {
-  for (const v of [1.5, 3, F.JOG, F.SPRINT]) { const w = F.wave(v), d = F.duty(v), a = F.foot(v, d * .1), b = F.foot(v, d * .8); assert.ok(Math.abs((a[0] - b[0]) - w * d * .7) < 1e-9, 'it goes back as fast as the body goes ahead'); assert.ok(F.reach(v) < .56); let was = F.foot(v, 0); for (let p = 0; p <= 1.001; p += .01) { const q = F.foot(v, p); assert.ok(q[1] >= 0 && Math.hypot(q[0] - was[0], q[1] - was[1]) < .06 && Math.abs(q[2] - was[2]) < .2, `${v} ${p}`); was = q; } }
+  for (const v of [1.5, 3, F.JOG, F.SPRINT]) { const w = F.wave(v), d = F.duty(v), a = F.foot(v, d * .1), b = F.foot(v, d * .8); assert.ok(Math.abs((a[0] - b[0]) - w * d * .7) < 1e-9, 'it goes back as fast as the body goes ahead'); assert.ok(F.reach(v) < .40); let was = F.foot(v, 0); for (let p = 0; p <= 1.001; p += .01) { const q = F.foot(v, p); assert.ok(q[1] >= 0 && Math.hypot(q[0] - was[0], q[1] - was[1]) < .06 && Math.abs(q[2] - was[2]) < .2, `${v} ${p}`); was = q; } }
+});
+test('the legs never open into a split', () => {
+  for (const [v, n, most] of [[1.9, 1, .86], [F.JOG, 1, .80], [F.SPRINT, 1, .80], [F.SPRINT * 1.35, 1, .80], [21, 1, .80], [4.9, .82, .72], [4, .8, .72]]) { let far = 0, ahead = 0; for (let p = 0; p < 1; p += .005) { const a = F.foot(v, p, n), b = F.foot(v, p + .5, n); far = Math.max(far, Math.abs(a[0] - b[0])); ahead = Math.max(ahead, a[0]); } assert.ok(far < most, `${v}: ${far}`); assert.ok(ahead < .36, `${v} ahead ${ahead}`); }
+});
+test('sideways and backwards the steps are shorter, and the foot on the ground still stays there', () => {
+  for (const [x, y] of [[0, 1], [1, 0], [0, -1], [.7, .7], [.7, -.7]]) { const s = F.start(0); go(s, { x, y }, 2); const v = Math.hypot(s.vx, s.vz), d = F.duty(v); s.ph = d * .15; const at = () => F.foot(v, s.ph, s.trim)[0]; let go1 = 0, was = at(); while (s.ph < d * .8) { F.step(s, { x, y }, 1 / 120); go1 += v / 120; } assert.ok(Math.abs(was - at() - go1) < .02, `${x},${y}`); if (y < .5) assert.ok(s.trim < .92); else if (!x) assert.ok(s.trim > .99); }
+});
+test('another player\'s legs keep up with their body', () => {
+  const s = F.start(0); let far = 0; for (let k = 0; k < 120; k++) { s.vx = 0; s.vz = 5.4; F.step(s, { x: 0, y: 0, free: true }, 1 / 60); assert.equal(s.vz, 5.4); far += 5.4 / 60; } assert.ok(Math.abs(s.ph * F.wave(5.4) - far) < .1, `${s.ph * F.wave(5.4)} for ${far}`);
 });
 test('the hips follow the way it goes and never fold over', () => { for (let a = 0; a < 6.3; a += .2) { const s = F.start(.4); go(s, { x: Math.sin(a), y: Math.cos(a) }, 1); assert.ok(Math.abs(s.hip) <= 1.16); if (Math.cos(a) < -.5) assert.ok(s.back); if (Math.cos(a) > .1) assert.ok(!s.back); } });
 test('crouch is a slow walk; the button, a sprint or a jump gets up again', () => {

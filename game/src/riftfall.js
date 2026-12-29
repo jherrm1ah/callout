@@ -412,11 +412,13 @@
   const dress = (c) => { const s = suitOf(c); return looks(c) + armed(c) + (s && window.ARMOUR && ARMOUR.has(s) && !ARMOUR.ready(s) ? '~' : ''); };
   function shed(w) { G.walkers.splice(G.walkers.indexOf(w), 1); if (w.trail) { G.root.remove(w.trail); w.trail.geometry.dispose(); } G.root.remove(w.g); w.g.traverse((o) => { if (o.isSkinnedMesh) o.skeleton.dispose(); else if (o.isMesh) o.geometry.dispose(); }); }
   function walker(key) { if (G.walkers.length >= BODIES) { const old = G.walkers.filter((w) => !w.c).sort((a, b) => a.t - b.t)[0]; if (!old) return null; shed(old); } const g = makeFootDriver(key.replace('~', '')); g.visible = false; G.root.add(g); const w = { g, key, t: G.t, c: null, F: null, x: 0, y: 0, z: 0 }; G.walkers.push(w); return w; }
+  /** What is under the feet of somebody who stands at (x0, y0, z0). */
+  function soil(F, x0, y0, z0) { const s = Math.sin(F.by), c = Math.cos(F.by); F.under = (a, b) => ground(x0 + a * c + b * s, z0 - a * s + b * c, y0 + 1) - y0; }
   /** Walks a figure the way that player moves: how fast and where to is read off the places they have been. */
   function step2(w, dt) {
     const c = w.c, g = w.g, F = w.F, ud = g.userData, y = ground(c.x, c.z, c.y + 1); if (dt > 0) { const vx = (c.x - w.x) / dt, vz = (c.z - w.z) / dt, k = Math.min(1, dt * 9), ok = hyp(vx, vz) < 14; F.vx += ((ok ? vx : 0) - F.vx) * k; F.vz += ((ok ? vz : 0) - F.vz) * k; }
-    w.x = c.x; w.z = c.z; F.yaw = c.h; const v = hyp(F.vx, F.vz), n = { x: 0, y: 0, run: false, jump: false }, vx = F.vx, vz = F.vz; F.low = !!c.low; F.slide = c.low && v > 4.4 ? 1 : 0; F.sl = F.slide; if (dt > 0) { FW.step(F, n, dt); F.vx = vx; F.vz = vz; F.vy = c.air ? clamp((c.y - w.y) / dt, -9, 6) : 0; F.sl = 0; FW.shown(F, vx, vz, dt); F.run += ((v > FW.JOG + .5 ? 1 : 0) - F.run) * Math.min(1, dt * 14); } F.air = c.air && c.y > y + .25;
-    w.y = c.y; g.position.set(c.x, F.air ? c.y : y, c.z); g.rotation.set(0, F.by, 0); if (ud.tick) ud.tick(dt, v, 0, ang(c.h - F.by), 0, F); else if (ud.rig) { try { stance(ud, dt, 0, G.t || 0, v > 1, ang(c.h - F.by), 0, F); } catch (e) {} } else if (ud.legL) { const q = v > 1 ? Math.sin(F.ph * PI * 2) * .5 : 0; ud.legL.rotation.x = q; ud.legR.rotation.x = -q; }
+    w.x = c.x; w.z = c.z; F.yaw = c.h; const v = hyp(F.vx, F.vz), n = { x: 0, y: 0, run: false, jump: false, free: true }, vx = F.vx, vz = F.vz; F.low = !!c.low; F.slide = c.low && v > 4.4 ? 1 : 0; F.sl = F.slide; if (dt > 0) { FW.step(F, n, dt); F.vx = vx; F.vz = vz; F.vy = c.air ? clamp((c.y - w.y) / dt, -9, 6) : 0; F.sl = 0; FW.shown(F, vx, vz, dt); F.run += ((v > FW.JOG + .5 ? 1 : 0) - F.run) * Math.min(1, dt * 14); } F.air = c.air && c.y > y + .25;
+    w.y = c.y; soil(F, c.x, y, c.z); g.position.set(c.x, F.air ? c.y : y, c.z); g.rotation.set(0, F.by, 0); if (ud.tick) ud.tick(dt, v, 0, ang(c.h - F.by), 0, F); else if (ud.rig) { try { stance(ud, dt, 0, G.t || 0, v > 1, ang(c.h - F.by), 0, F); } catch (e) {} } else if (ud.legL) { const q = v > 1 ? Math.sin(F.ph * PI * 2) * .5 : 0; ud.legL.rotation.x = q; ud.legR.rotation.x = -q; }
     whirl(w.g); if (w.trail) w.trail.userData.tick(dt, ud.rifle, !!(ud.arms && ud.arms.live));
   }
   /** Somebody else swings what they hold. */
@@ -460,7 +462,7 @@
     walkers(dt); falls(dt); const m = G.me; car.visible = m.state !== 'truck' || seen0 || inBay(); if (m.state === 'truck') { seat(m, car); window._cy = T.h; } else if (m.state !== 'out') { lie(G, m, dt, h); car.position.set(m.x, m.y + .02 + (G.bd ? G.bd.hy : 0), m.z); if (m.foot <= 0) roll4(G, wheels, m.air, dt); if (bodyM) bodyM.rotation.x = bodyM.rotation.z = 0; car.rotation.set(G.px, h, G.rz); if (G.tk) { if (trick(G.tk, car, dt)) { if (Math.random() < dt * 40) G.sys.puff('smoke', m.x - Math.sin(h) * 1.6, m.y + .5, m.z - Math.cos(h) * 1.6, 0, .4, 0, .5, 2.2, .8); } else G.tk = null; } wear2(m, dt); } else car.position.set(G.view.x, G.view.y - 40, G.view.z);
     const out = m.state === 'live' && m.foot > 0; if (out || G.empty) { G.empty = out; wheel(!out); }
     if (out) {
-      if (G.foot) { const fy = ground(m.x, m.z, m.y + 1), mv = Math.abs(m.v) > 1, F = G.fw; G.foot.visible = true; if (F) G.seen = { F, t: G.t }; G.foot.position.set(m.x, F && F.air ? m.y : fy, m.z); G.foot.rotation.set(0, F ? F.by : h, 0); const ay = G.aimYaw + (F ? ang(h - F.by) : 0); const ud = G.foot.userData; if (ud && ud.tick) ud.tick(dt, m.v, 0, ay, G.aimPit, F); else if (ud && ud.rig) { try { stance(ud, dt, 0, G.t || 0, mv, ay, G.aimPit, F); } catch (e) {} } else if (ud && ud.legL) { const sw = Math.sin((G.walkT || 0) * 6) * (mv ? .5 : .05), bob = mv ? Math.abs(Math.sin((G.walkT || 0) * 6)) * .05 : 0; G.foot.position.y = fy + bob; ud.legL.rotation.x = sw; ud.legR.rotation.x = -sw; } whirl(G.foot); if (G.footShadow) { G.footShadow.visible = true; if (G.trail) G.trail.userData.tick(dt, ud.rifle, !!(ud.arms && ud.arms.live)); G.footShadow.position.set(m.x, fy + .03, m.z); } }
+      if (G.foot) { const fy = ground(m.x, m.z, m.y + 1), mv = Math.abs(m.v) > 1, F = G.fw; G.foot.visible = true; if (F) { G.seen = { F, t: G.t }; soil(F, m.x, fy, m.z); } G.foot.position.set(m.x, F && F.air ? m.y : fy, m.z); G.foot.rotation.set(0, F ? F.by : h, 0); const ay = G.aimYaw + (F ? ang(h - F.by) : 0); const ud = G.foot.userData; if (ud && ud.tick) ud.tick(dt, m.v, 0, ay, G.aimPit, F); else if (ud && ud.rig) { try { stance(ud, dt, 0, G.t || 0, mv, ay, G.aimPit, F); } catch (e) {} } else if (ud && ud.legL) { const sw = Math.sin((G.walkT || 0) * 6) * (mv ? .5 : .05), bob = mv ? Math.abs(Math.sin((G.walkT || 0) * 6)) * .05 : 0; G.foot.position.y = fy + bob; ud.legL.rotation.x = sw; ud.legR.rotation.x = -sw; } whirl(G.foot); if (G.footShadow) { G.footShadow.visible = true; if (G.trail) G.trail.userData.tick(dt, ud.rifle, !!(ud.arms && ud.arms.live)); G.footShadow.position.set(m.x, fy + .03, m.z); } }
       if (m.husk) { car.visible = true; car.position.set(m.husk.x, ground(m.husk.x, m.husk.z, m.husk.y + 1) + .02, m.husk.z); car.rotation.set(0, m.husk.h, 0); } else car.visible = false;
     } else { const f = down1(m); if (f && m.state === 'down') car.visible = false; if (G.foot && !(f && f.g === G.foot)) G.foot.visible = false; if (G.footShadow) G.footShadow.visible = false; if (G.trail) G.trail.visible = false; if (m.state === 'live' && m.inRig >= 0) car.visible = false; }
   }
@@ -627,9 +629,9 @@
   const USUAL = { wide: 1, low: 0, lean: 1, bob: 1, twist: 1, roll: 1, knee: 1, chest: 0, tip: 0, ease: 1, pace: 1, eyes: 1 }, MANNER = {
     ace: { bob: 1.45, knee: 1.12, lean: 1.08, ease: 1.1, pace: 1.35, eyes: 1.3 },                                                          // the rookie: light, eager, looks at everything
     nova: { wide: .88, bob: .6, twist: .7, roll: .7, lean: .82, chest: -.03, tip: .07, ease: .45, pace: .7, eyes: .55 },                    // the mind reader: upright and very still
-    blaze: { wide: 1.35, low: .012, bob: .9, twist: 1.45, roll: 1.35, lean: .75, chest: -.05, ease: .7, pace: .85, eyes: .8 },             // the wall: feet apart, chest out, shoulders swinging
+    blaze: { wide: 1.15, low: .012, bob: .9, twist: 1.45, roll: 1.35, lean: .75, chest: -.05, ease: .7, pace: .85, eyes: .8 },             // the wall: feet apart, chest out, shoulders swinging
     yuki: { wide: .95, twist: 1.15, roll: 1.8, bob: 1.05, tip: -.10, ease: 1.9, pace: .85 },                                               // the drifter: loose in the hips, always on one leg
-    bear: { wide: 1.4, low: .035, bob: 1.35, twist: .85, roll: 1.6, knee: .72, lean: 1.15, chest: .07, ease: .9, pace: .6, eyes: .7 },     // the veteran: low, heavy, feet close to the ground
+    bear: { wide: 1.18, low: .035, bob: 1.35, twist: .85, roll: 1.6, knee: .72, lean: 1.15, chest: .07, ease: .9, pace: .6, eyes: .7 },     // the veteran: low, heavy, feet close to the ground
     zuri: { wide: .85, lean: 1.4, bob: .75, knee: 1.35, twist: 1.2, chest: .03, ease: .8, pace: 1.2 },                                      // the launch: a sprinter, far forward, knees high
   }; for (const k in MANNER) MANNER[k] = Object.assign({}, USUAL, MANNER[k]);
   const wayOf = (r) => MANNER[r.who] || USUAL;
@@ -659,12 +661,20 @@
     if (k) { po.elR = [-.62, -.75, -.25]; po.elL = [.30, -1, .05]; } const put = () => { po.haR = ud.grip.R.p.toArray(); po.haL = ud.grip.L.p.toArray(); RIG.solve(r, po); }; put(); r.g.updateWorldMatrix(true, false); M1.copy(r.g.matrixWorld).invert();
     for (const s of ['R', 'L']) { r.B['up' + s].updateWorldMatrix(true, false); ud.arm[s].at.setFromMatrixPosition(r.B['up' + s].matrixWorld).applyMatrix4(M1); } ud.holder.position.add(GRIP.near(ud.grip, ud.arm)); { const w = lean(ud.grip, po, A, ud.arm.L); if (w) po.elL = [.30 + .4 * w, -1 + .9 * w, .05 - .7 * w]; } put();
   }
+  /** Uneven ground: each foot stands on what is under that foot, and lies along the hill; the hips come down for the lower one. F.under(x, z): how high the ground is there, from the feet, in the figure's own space. */
+  const EDGE = .45, atFoot = (F, p, t) => { const u = F.under(p, t); return u > -EDGE * 1.4 && u < EDGE ? u : 0; };
+  function uneven(po, F, t, w) {
+    const o = F.feet || (F.feet = { L: 0, R: 0, hips: 0, tilt: 0, t }), dt = clamp(t - o.t, 0, .1), a = 1 - Math.exp(-dt * 40), b = 1 - Math.exp(-dt * 10); o.t = t; const L = po.foL, R = po.foR;
+    o.L += (atFoot(F, L[0], L[2]) - o.L) * a; o.R += (atFoot(F, R[0], R[2]) - o.R) * a; o.hips += (clamp(Math.min(o.L, o.R), -.30, .12) - o.hips) * b; o.tilt += (clamp(Math.atan((atFoot(F, 0, .25) - atFoot(F, 0, -.25)) / .5), -.5, .5) - o.tilt) * b; if (w < .01) return;
+    po.foL = [L[0], L[1] + o.L * w, L[2]]; po.foR = [R[0], R[1] + o.R * w, R[2]]; po.hips = [po.hips[0], po.hips[1] + o.hips * w, po.hips[2]]; po.lift = (po.lift || 0) + o.hips * w; for (const k of ['fL', 'fR']) { const f = po[k] || NONE; po[k] = [f[0] - o.tilt * w, f[1], f[2]]; }
+  }
   /** The body for what FOOTWORK says: legs that step the way it goes, hips turned to it, a lean into a sprint, knees up in a jump and bent on landing. */
   function stride(r, F, t) {
     const s = Math.sin, still = F.still == null ? 0 : F.still, lie = soft(F.lie || 0) * (1 - (F.fly || 0)); if (F.t0 == null) F.t0 = Math.random() * 60;
     let po = still < .999 ? going(r, F, t) : null; if (still > .001) { const st = standing(r, F, t); po = po ? blend(po, st, still) : st; } po.settle = still * (1 - lie); po.give = 1 - still;
     if (lie > .001) blend(po, sliding(r, F, t), lie); if (F.over) { blend(po, vaulting(r, F), soft(F.over.t / F.over.T / .24) * soft((1 - F.over.t / F.over.T) / .26)); po.palm = palm(F); }
     if (F.dead) { const w = soft(F.dead.t / .12); blend(po, dying(r, F), w); po.settle *= 1 - w; po.palm = { w: F.dead.rest, p: [.60, r.rest.hips.y + .40, -.04], f: [.9, .45, 0], n: [0, 0, -1] }; }
+    if (F.under && !F.over && !F.dead) uneven(po, F, t, (1 - (F.fly || 0)) * (1 - lie));
     if (F.jolt) flinch(po, F);
     return po;
   }
@@ -675,7 +685,7 @@
   const LOOKS = [0, .55, .1, -.5, -.15, .3, 0, -.6, .2];
   function standing(r, F, t) {
     const s = Math.sin, R = r.rest, H = R.hips.y, fy = R.foL.y, w0 = Math.abs(R.thL.x) || .14, D = F.duck || 0, Y = wayOf(r), I = (F.idle || 0) * (1 - D), T = (t + F.t0) * Y.pace, br = s(T * 1.7), W = Math.tanh(2.6 * s(T * .55)) * I * Y.ease, fL = Math.max(0, -W), fR = Math.max(0, W), po = footPose(r, 0, t, false);
-    const n = Math.floor(T / 2.7), a = LOOKS[(n + 8) % 9], look = (a + (LOOKS[n % 9] - a) * soft((T / 2.7 - n) * 5)) * I * Y.eyes, turn = Math.abs(F.turn) > .5 ? clamp(Math.abs(F.turn) / 2, .3, 1) : 0, step = (k) => Math.max(0, s((F.ph + k) % 1 * PI * 2)) * .09 * turn, dn = F.bend + H * .36 * D + Y.low * 1.3 * (1 - D), ws = 1.12 * (1 + (Y.wide - 1) * (1 - D)) + .1 * D;
+    const n = Math.floor(T / 2.7), a = LOOKS[(n + 8) % 9], look = (a + (LOOKS[n % 9] - a) * soft((T / 2.7 - n) * 5)) * I * Y.eyes, turn = Math.abs(F.turn) > .5 ? clamp(Math.abs(F.turn) / 2, .3, 1) : 0, step = (k) => Math.max(0, s((F.ph + k) % 1 * PI * 2)) * .09 * turn, dn = F.bend + H * .36 * D + Y.low * 1.3 * (1 - D), ws = 1 * (1 + (Y.wide - 1) * (1 - D)) + .22 * D;
     return Object.assign(po, { moves: true, look, hips: [W * .042, H - .026 - .010 * Math.abs(W) + br * .003 - dn, -.05 * D], turn: [.025 + .22 * D, .07 * W, .05 * W], chest: [.045 + .016 * br + .06 * D + Y.chest, look * .22 - .05 * W, -.085 * W], head: [.02 - .010 * br - .26 * D - Y.chest * .8, 0, .03 * W + Y.tip],
       foL: [w0 * ws, fy + step(0) + .012 * fL, .03 + .20 * D + .05 * fL], foR: [-w0 * ws, fy + step(.5) + .05 * D + .012 * fR, -.04 - .26 * D + .05 * fR], fL: [.10 * fL, .20 + .14 * fL, 0], fR: [.75 * D + .10 * fR, -.20 - .14 * fR, 0], knL: [.25 + .2 * fL, .25, 1], knR: [-.25 - .2 * fR, .25, 1], lift: -dn * .95 + br * .004 });
   }
@@ -736,12 +746,12 @@
     const R = r.rest, H = R.hips.y, fy = R.foL.y, w0 = Math.abs(R.thL.x) || .14, s = Math.sin, c = Math.cos, v = hyp(F.vx, F.vz), go = clamp(v / 1.2, 0, 1), ph = F.ph, hy = F.hip, lx = c(hy), lz = -s(hy), dx = s(F.dir), dz = c(F.dir), quick = clamp((v - 2) / 4, 0, 1), run = F.run, Y = wayOf(r);
     const po = footPose(r, 0, t, false), D = F.duck || 0, air = F.fly || 0, rise = air * clamp(F.up / 4.7, 0, 1), fall = air * clamp(-F.up / 4.5, 0, 1), b = c(ph * PI * 4);
     const out = {}; for (const [q, k, sg] of [['L', 0, 1], ['R', .5, -1]]) {
-      const f = FW.foot(v, ph + k), wide = w0 * (.95 - .35 * quick) * Y.wide * sg; let e = f[0] * go, up = f[1] * go * Y.knee, tilt = f[2] * go * (F.back ? -.45 : 1) * Math.max(.35, Math.abs(c(F.dir - hy)));
+      const f = FW.foot(v, ph + k, F.trim), wide = w0 * (.95 - .35 * quick) * Y.wide * sg; let e = f[0] * go, up = f[1] * go * Y.knee, tilt = f[2] * go * (F.back ? -.45 : 1) * Math.max(.35, Math.abs(c(F.dir - hy)));
       if (air > .01) {      // off the back foot with the other knee up, both legs drawn in at the top, then reaching for the ground
-        const g = sg > 0 ? .30 - .16 * fall : -.24 - .20 * rise + .20 * fall, u2 = sg > 0 ? .36 - .26 * fall : .26 - .22 * rise - .20 * fall; e = e * (1 - air) + g * air; up = up * (1 - air) + u2 * air; tilt = tilt * (1 - air) + (sg > 0 ? .15 - .25 * fall : .75 + .25 * rise - .75 * fall) * air; }
+        const g = sg > 0 ? .24 - .12 * fall : -.18 - .14 * rise + .14 * fall, u2 = sg > 0 ? .36 - .26 * fall : .26 - .22 * rise - .20 * fall; e = e * (1 - air) + g * air; up = up * (1 - air) + u2 * air; tilt = tilt * (1 - air) + (sg > 0 ? .15 - .25 * fall : .75 + .25 * rise - .75 * fall) * air; }
       out['fo' + q] = [lx * wide + dx * e, fy + up, lz * wide + dz * e]; out['f' + q] = [tilt, hy, 0]; out['kn' + q] = [s(hy) + lx * .12 * sg, .25, c(hy) + lz * .12 * sg];
     }
-    const lean = (.05 + .05 * quick + .17 * run) * go * Y.lean, bob = (-b * (.018 + .022 * quick)) * go * (F.air ? 0 : 1) * Y.bob, sway = s(ph * PI * 2) * .02 * go * Y.roll, roll = s(ph * PI * 2) * .05 * go * Y.roll, tw = s(ph * PI * 2) * (.07 + .08 * quick) * go * Y.twist, low = (.047 + .040 * quick) * go + Y.low * go * (1 - D) + F.bend + H * .32 * D, la = clamp(F.ax * .012, -.20, .16) * (1 - D), lb = clamp(F.ay * .016, -.20, .20);
+    const lean = (.05 + .05 * quick + .17 * run) * go * Y.lean, bob = (-b * (.018 + .022 * quick)) * go * (F.air ? 0 : 1) * Y.bob, sway = s(ph * PI * 2) * .02 * go * Y.roll, roll = s(ph * PI * 2) * .05 * go * Y.roll, tw = s(ph * PI * 2) * (.07 + .08 * quick) * go * Y.twist, low = (.034 + .026 * quick) * go + Y.low * go * (1 - D) + F.bend + H * .32 * D, la = clamp(F.ax * .012, -.20, .16) * (1 - D), lb = clamp(F.ay * .016, -.20, .20);
     return Object.assign(po, out, { moves: true, hips: [sway, H - low + bob, 0], turn: [lean * dz * .6 + la + .26 * D + .10 * rise + .05 * fall, hy + tw, -lean * dx * .6 + roll * .5 - lb], chest: [lean * .75 + .04 + la * .5 + .08 * D + Y.chest * go, -hy - tw * 1.7, -roll - lb * .3], head: [-lean * .9 - la * 1.3 - .32 * D - Y.chest * .8 * go, tw * .7, lb * .9 + Y.tip * go], carry: run * go, lift: -low * .9 + bob * .8, swing: s(ph * PI * 2) * .025 * (quick + run) });
   }
   /** Stand-and-walk pose for the on-foot driver. `ph` grows with distance (so feet plant, no sliding), `t` is time, `mv` whether moving. */
