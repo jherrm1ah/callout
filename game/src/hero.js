@@ -13,7 +13,7 @@
     blaze: { w: 'sunbreaker', name: 'Sunbreaker', what: 'Great axe', at: ['s', -.30, -.27, .25], to: [.10, .82, -.56], edge: [-1, .1, 0], free: ['h', .31, -.06, .08], fist: 1, elR: [-.9, -.8, .1], elL: [1, 0, -.5], turn: [0, .22, 0], chest: [-.09, .10, 0], head: [.17, -.29, .03], hip: 0 },
     yuki: { w: 'fourleaf', name: 'Four Leaf', what: 'Long katana', at: ['s', -.23, .03, .27], to: [.66, -.44, .46], edge: [0, -1, 0], free: ['h', .25, .05, .03], elR: [-1, .15, -.3], elL: [1, .1, -.75], turn: [0, -.30, .03], chest: [.02, -.12, .02], head: [.13, .40, -.05], hip: .035 },
     bear: { w: 'hammer', name: 'Old Thunder', what: 'War hammer', at: ['h', -.19, .12, .27], to: [.62, .77, -.02], edge: [1, -.6, 0], R: -.04, L: .30, elR: [-1, -.5, -.4], elL: [1, -.6, -.1], turn: [0, .16, 0], chest: [-.03, .06, 0], head: [.17, -.20, -.05], hip: -.02, x: -.10 },
-    zuri: { w: 'deadlock', name: 'Deadlock', what: 'Chained sickles', at: ['s', .085, -.10, .29], to: [.42, .90, .05], edge: [1, -.3, 0], off: { at: ['s', -.095, -.08, .24], to: [-.42, .90, .05], edge: [-1, -.3, 0] }, elR: [-.7, -1, .1], elL: [.7, -1, .1], turn: [0, -.10, 0], chest: [-.05, 0, 0], head: [.15, .10, .04], hip: .025 },
+    zuri: { w: 'deadlock', name: 'Deadlock', what: 'Chained sickles', at: ['s', -.20, -.26, .29], to: [-.32, .93, .05], edge: [1, .2, .5], off: { at: ['s', .20, -.27, .24], to: [.32, .93, .05], edge: [-1, .2, .5] }, elR: [-.8, -1, -.2], elL: [.8, -1, -.2], turn: [0, -.10, 0], chest: [-.05, 0, 0], head: [.15, .10, .04], hip: .025 },
   };
   const of = (id) => WAY[id] || WAY.ace;
 

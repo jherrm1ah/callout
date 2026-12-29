@@ -160,3 +160,7 @@ test('alone: who goes out while fifty others are still in comes back once, at a 
   { const m = start(4); for (const c of m.cars) if (c.i < 4) { c.human = true; } for (let i = 0; i < 4; i++) for (let k = 0; k < 2; k++) m.hurt(i, 9999, 5, 'gun'); assert.ok(m.cars.slice(0, 4).every((c) => c.state === 'out' && !c.ret), 'squads have their own way'); }
   { const m = start(); Object.assign(m.zone, { r: 60, x: m.recalls[0].x + 500, z: m.recalls[0].z, nx: 16, nz: 16, nr: 60 }); m.hurt(0, 9999, 5, 'gun'); assert.strictEqual(m.cars[0].retAt, -1); run(m, 8.2); assert.strictEqual(m.cars[0].state, 'live'); assert.ok(Math.hypot(m.cars[0].x - 16, m.cars[0].z - 16) < 61, 'no station left inside: into the next ring'); }
 });
+
+test('every Repair Bay stands on level ground, with its posts where the picture has them', () => {
+  const w = W.build(); assert.ok(w.stations.length > 8); for (const s of w.stations) { const c = Math.cos(s.ry), n = Math.sin(s.ry); for (let u = -7.5; u <= 7.5; u += 1.5) for (let v = -6; v <= 6; v += 1.5) assert.ok(Math.abs(w.height(s.x + u * c + v * n, s.z - u * n + v * c) - s.y) < .2, `${s.x},${s.z}`); for (const e of [-1, 1]) for (const f of [-1, 1]) { const x = s.x + e * 6.2 * c + f * 4.4 * n, z = s.z - e * 6.2 * n + f * 4.4 * c; assert.ok(w.solids.some((q) => q.k === 'post' && Math.hypot(q.x - x, q.z - z) < .01 && q.top > s.y + 4)); } }
+});

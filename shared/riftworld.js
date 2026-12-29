@@ -122,7 +122,7 @@
     for (const r of roads) for (const q of r.p) if (!q.on && !q.in) q.y = height(q.x, q.z);       // from here on a road lies exactly on the ground
     const Q = { off, HALF, CELL, NV, Y, wet, roads, decks: T, hole, height, roadAt, places: PLACES, river, solids: [], props: {}, buildings: [], crates: [], stations: [], recalls: [], ramps: [], sheds: [], vaults: [], lifts: [], gates: [], routes: [] };
     const hs = {}; for (const id of ['main', 'north', 'ring']) hs[id] = roads.find((r) => r.id === id).p; Q.routes = [hs.main, hs.main.slice().reverse(), hs.north, hs.north.slice().reverse()];
-    yield .72; yield* fill(Q); yield .92; nav(Q); yield 1; return W = W || Q;           // nobody gets to see it before it is finished, and there is only ever one
+    yield .72; yield* fill(Q); level(Q); yield .92; nav(Q); yield 1; return W = W || Q;           // nobody gets to see it before it is finished, and there is only ever one
   }
   function build() { const g = make(); let r = g.next(); while (!r.done) r = g.next(); return r.value; }
 
@@ -256,6 +256,15 @@
   function dist(s, x, z) { const dx = x - s.x, dz = z - s.z; if (!s.a && !s.b) return Math.hypot(dx, dz) - s.r; const u = Math.abs(dx * s.c - dz * s.s) - s.a, v = Math.abs(dx * s.s + dz * s.c) - s.b; return u > 0 || v > 0 ? Math.hypot(Math.max(u, 0), Math.max(v, 0)) : Math.max(u, v); }
 
   // ------------------------------------------------------------------ finding a way: squares of 32 m
+  /** A Repair Bay on a hill gets a flat piece of ground to stand on, with a slope round it. A road that comes close stays as it is; what stands there goes up or down with the ground. */
+  function level(w) {
+    const { Y } = w, A = 7.8 + CELL, B = 6.2 + CELL, R = 18; for (const s of w.stations) {
+      const c = Math.cos(s.ry), n = Math.sin(s.ry), at = (x, z) => { const dx = x - s.x, dz = z - s.z; return [dx * c - dz * n, dx * n + dz * c]; }; let lo = 1e9, hi = -1e9; for (const u of [-7.7, 0, 7.7]) for (const v of [-6.1, 0, 6.1]) { const y = w.height(s.x + u * c + v * n, s.z - u * n + v * c); lo = Math.min(lo, y); hi = Math.max(hi, y); } if (hi - lo < .06) continue; s.y = (lo + hi) / 2;
+      const near = [...w.solids, ...w.crates, ...Object.values(w.props).flat()].filter((q) => q.k !== 'house' && Math.hypot(q.x - s.x, q.z - s.z) < 48), was = near.map((q) => w.height(q.x, q.z)), i0 = Math.round((s.x + HALF) / CELL), j0 = Math.round((s.z + HALF) / CELL);
+      for (let j = j0 - 6; j <= j0 + 6; j++) for (let i = i0 - 6; i <= i0 + 6; i++) { if (i < 0 || j < 0 || i >= NV || j >= NV) continue; const x = i * CELL - HALF, z = j * CELL - HALF, [u, v] = at(x, z), e = Math.hypot(Math.max(0, Math.abs(u) - A), Math.max(0, Math.abs(v) - B)), r = w.roadAt(x, z), k = (1 - sm(e / R)) * (r.q ? sm((r.d - r.q.w - 3) / 5) : 1), p = j * NV + i; if (k > 0) Y[p] = mix(Y[p], s.y, k); }
+      near.forEach((q, i) => { const d = w.height(q.x, q.z) - was[i]; q.y += d; if (q.top != null) q.top += d; });
+    }
+  }
   function nav(w) {
     const C = w.cost = new Float32Array(HN * HN), PX = w.wayX = new Float32Array(HN * HN), PZ = w.wayZ = new Float32Array(HN * HN), axis = w.axis = new Uint8Array(HN * HN);
     for (let j = 0, p = 0; j < HN; j++) for (let i = 0; i < HN; i++, p++) {

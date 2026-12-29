@@ -1,4 +1,4 @@
-// The Rift Gates, the Recall Stations and the lifts of Riftfall, as they look: a storm held in a frame of armour steel, one
+// The Rift Gates, the Recall Stations, the Repair Bays and the lifts of Riftfall, as they look: a storm held in a frame of armour steel, one
 // colour for each pair; a field gantry with folded arms that brings a squad back; and platforms that climb a mast up to a roof.
 // What they do is in shared/riftsim.js. Built with the carrier's plates (riftcarrier.js), no files to load.
 (() => {
@@ -40,9 +40,9 @@
 
   // Steel that the rift (or the lamps of a station) really lights: light falls on what faces it and fades with distance.
   let plate = null; function steel(u, down) {
-    plate = plate || RIFTCARRIER.kit.armour(); const m = new X.MeshStandardMaterial({ map: plate, vertexColors: true, roughness: .68, metalness: .3 }); m.customProgramCacheKey = () => 'riftsteel' + (down ? 1 : 0);
+    plate = plate || RIFTCARRIER.kit.armour(); const m = new X.MeshStandardMaterial({ map: plate, vertexColors: true, roughness: .68, metalness: .3 }); m.customProgramCacheKey = () => 'riftsteel' + (+down || 0);
     m.onBeforeCompile = (sh) => { sh.uniforms.uC = u.uC; sh.uniforms.uA = u.uA; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vL,vM;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvL=position;vM=normal;');
-      sh.fragmentShader = 'varying vec3 vL,vM;uniform vec3 uC;uniform float uA;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `{vec3 to=${down ? 'vec3(clamp(vL.x,-3.6,3.6),6.2,clamp(vL.z,-3.6,3.6))' : 'vec3(clamp(vL.x,-3.4,3.4),clamp(vL.y,1.,7.4),0.)'}-vL;float r=length(to);totalEmissiveRadiance+=diffuseColor.rgb*uC*uA*max(0.,dot(normalize(vM),to/r))*${down ? '5./(4.+r*r)' : '14./(5.+r*r)'};}`).replace('#include <fog_fragment>', VALLEY.kit.HAZE || '#include <fog_fragment>'); }; return m;
+      sh.fragmentShader = 'varying vec3 vL,vM;uniform vec3 uC;uniform float uA;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `{vec3 to=${down === 2 ? 'vec3(clamp(vL.x,-5.,5.),4.4,clamp(vL.z,-5.,5.))' : down ? 'vec3(clamp(vL.x,-3.6,3.6),6.2,clamp(vL.z,-3.6,3.6))' : 'vec3(clamp(vL.x,-3.4,3.4),clamp(vL.y,1.,7.4),0.)'}-vL;float r=length(to);totalEmissiveRadiance+=diffuseColor.rgb*uC*uA*max(0.,dot(normalize(vM),to/r))*${down === 2 ? '3.2/(4.+r*r)' : down ? '5./(4.+r*r)' : '14./(5.+r*r)'};}`).replace('#include <fog_fragment>', VALLEY.kit.HAZE || '#include <fog_fragment>'); }; return m;
   }
   const GY = '#565b61', DK = '#24262a', PL = '#9a9c9b', RED = '#8e2a20', YL = '#a37a1a', CON = '#7d7a73', CU = '#7a4a2a';
   const kit = () => { const f = RIFTCARRIER.kit.plates(); f.bar = (x0, y0, x1, y1, t, d, z, col) => f.box(Math.hypot(x1 - x0, y1 - y0), t, d, (x0 + x1) / 2, (y0 + y1) / 2, z, col, Math.atan2(y1 - y0, x1 - x0));
@@ -101,6 +101,65 @@
     }
     const lamp = glow('#2fe07a'), g = new X.Group(); [steel(u, true), lamp, white(), sign()].forEach((m, k) => { const o = new X.Mesh(stopG[k], m); o.receiveShadow = !k; g.add(o); }); return [g, lamp];
   }
+  // ------------------------------------------------------------------ the Repair Bay
+  /** Words on a board, a little worn; with a cross before them when there is one. */
+  let board = null; const boards = () => board || (board = new X.MeshStandardMaterial({ transparent: true, roughness: .7, metalness: .1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, map: VALLEY.kit.pic(512, 80, (g, W, H) => { g.clearRect(0, 0, W, H); g.fillStyle = '#35c878'; g.fillRect(30, 10, 20, 60); g.fillRect(10, 30, 60, 20); g.fillStyle = '#e4e2da'; g.font = '900 66px Inter,system-ui,sans-serif'; g.textBaseline = 'middle'; g.fillText('REPAIR', 94, 43, 280); g.font = '800 27px Inter,system-ui,sans-serif'; g.fillText('BAY', 396, 29); g.fillText('RIFT3', 396, 57); g.globalCompositeOperation = 'destination-out'; let s = 23; const R = () => (s = s * 16807 % 2147483647) / 2147483647; for (let k = 0; k < 420; k++) { g.fillStyle = `rgba(0,0,0,${R() * .6})`; g.fillRect(R() * W, R() * H, 1 + R() * 12, 1 + R() * 2.2); } }) }));
+  const UP = 2, LOW = 2.1, HUNG = 4.45; let bayG = null, armG = null, spot = null;
+  /** A Repair Bay: a drive-through with a steel canopy that is open in the middle, where a crane with two welding arms runs over the car. Its four posts stand where shared/riftworld.js has them. */
+  function bay(u) {
+    if (!bayG) {
+      const f = kit(), L = kit(), W = kit(), GN = '#1d6b41', TY = '#141516'; f.box(15.4, 1.6, 12.2, 0, -.69, 0, '#4e4c47'); f.box(5.3, .04, 11.7, 0, .125, 0, DK); for (const s of [-1, 1]) { for (let k = 0; k < 24; k++) f.box(1.5, .03, .13, s * 1.35, .155, -5.6 + k * .487, '#3b3f44'); f.box(.16, .03, 11.7, s * 2.85, .125, 0, YL); f.box(.16, .03, 11.7, s * 5.4, .125, 0, YL); f.box(2.4, .025, .16, s * 4.12, .125, 0, YL); }
+      for (const e of [-1, 1]) for (let k = 0; k < 18; k++) f.box(.8, .03, .4, -6.8 + k * .8, .135, e * 5.88, k % 2 ? YL : '#17181a');
+      for (const s of [-1, 1]) for (const e of [-1, 1]) { const x = s * 6.2, z = e * 4.4;
+        f.box(1.05, .7, 1.05, x, .35, z, '#64615a'); f.box(.8, .16, .8, x, .78, z, DK); f.box(.2, 4.3, .62, x, 2.95, z, DK); for (const q of [-1, 1]) f.box(.66, 4.3, .13, x, 2.95, z + q * .33, GY); for (let k = 0; k < 5; k++) f.box(.7, .24, .82, x, 1.02 + k * .24, z, k % 2 ? '#17181a' : YL); f.box(.74, .16, .86, x, 2.5, z, GN); f.box(.9, .7, .95, x, 5.05, z, GY); f.pipe([x, 3.7, z], [s * 4.9, 5.05, z], .08, '#83878b', 6); f.pipe([x, 3.7, z], [x, 5.05, e * 3.1], .08, '#83878b', 6); f.box(.5, .3, .5, s * 5.6, 4.72, e * 3.4, DK); W.box(.36, .04, .36, s * 5.6, 4.55, e * 3.4, '#fff1d2'); }
+      for (const s of [-1, 1]) {
+        // the roof on this side: a beam along it, ribs, plates that slope to a gutter, and the rail of the crane
+        f.box(.34, .5, 11.5, s * 6.2, 5.15, 0, DK); f.box(.3, .42, 11.5, s * 2.75, 5.12, 0, GY); f.box(.2, .1, 11.5, s * 2.75, 4.86, 0, '#a4a7aa'); for (let k = 0; k < 6; k++) f.box(5.1, .16, .14, s * 4.95, 5.46, -5.5 + k * 2.2, DK, s * -.045); for (let k = 0; k < 5; k++) { f.box(5.1, .09, 2.12, s * 4.95, 5.6, -4.4 + k * 2.2, k % 2 ? '#7d8082' : PL, s * -.045); for (let j = 0; j < 6; j++) f.box(.07, .07, 2.12, s * (2.9 + j * .82), 5.68 - (j * .82 - 2.05) * .045, -4.4 + k * 2.2, '#6d7278'); } f.box(.2, .3, 11.9, s * 7.55, 5.46, 0, GN); f.box(.16, .3, 11.6, s * 2.38, 5.72, 0, DK);
+        f.pipe([s * 7.45, 5.4, -5.7], [s * 6.75, 5, -4.9], .06, '#6d7278', 6); f.pipe([s * 6.75, 5, -4.9], [s * 6.75, .2, -4.9], .06, '#6d7278', 6);
+      }
+      for (const e of [-1, 1]) {
+        // the front and the back: a beam, a board over it, the light that shows how much is left
+        f.box(15.1, .36, .3, 0, 5.02, e * 5.85, GY); f.box(6.6, 1.02, .16, 0, 5.7, e * 5.95, '#212428'); for (const s of [-1, 1]) { f.box(4.1, .62, .12, s * 5.4, 5.5, e * 5.95, GN); for (let k = 0; k < 4; k++) f.box(.34, .62, .13, s * (3.7 + k * .55), 5.5, e * 5.952, '#17181a', s * .45); f.pipe([s * 2.6, 6.2, e * 5.95], [s * 2.6, 5.7, e * 4.4], .05, '#6d7278', 5); f.box(.6, .24, .3, s * 4.5, 4.78, e * 5.85, DK); W.box(.46, .04, .24, s * 4.5, 4.65, e * 5.85, '#fff1d2'); } f.box(5.2, .16, .1, 0, 5.02, e * 6.03, '#0d0e10');
+      }
+      // by the posts: drawers of tools, tyres, gas for welding, a reel of hose
+      f.box(.7, 1.5, 1.05, 6.25, .95, 3.35, '#7f2219'); for (let k = 0; k < 6; k++) { f.box(.03, .03, .95, 5.89, .5 + k * .22, 3.35, '#17181a'); f.box(.04, .03, .4, 5.87, .6 + k * .22, 3.35, '#a4a7aa'); } f.box(.76, .06, 1.1, 6.25, 1.73, 3.35, DK); f.box(.3, .22, .4, 6.25, 1.87, 3.2, YL); L.box(.02, .3, .42, 5.88, 2.15, 3.55, '#ffffff'); f.box(.1, .42, .54, 5.95, 2.15, 3.55, DK);
+      for (let k = 0; k < 4; k++) { f.put(new X.TorusGeometry(.27, .125, 8, 18).rotateX(PI / 2).translate(-6.2 + (k % 2) * .05, .25 + k * .245, 3.35), TY); f.rod(.17, .14, -6.2 + (k % 2) * .05, .25 + k * .245, 3.35, '#7a7d80', 'y', .17, 10); }
+      for (const [z, c] of [[-3.55, '#25543a'], [-3.2, '#5a5e63']]) { f.rod(.145, 1.35, 6.2, .8, z, c, 'y', .145, 12); f.rod(.145, .14, 6.2, 1.54, z, c, 'y', .06, 12); f.rod(.05, .14, 6.2, 1.67, z, '#a37a1a', 'y', .05, 8); } f.box(.5, .05, .9, 6.2, 1.2, -3.38, DK); f.cable([6.2, 1.7, -3.5], [5.7, 3.4, -3.2], [5.9, 5, -3]);
+      f.put(new X.TorusGeometry(.3, .1, 8, 18).rotateY(PI / 2).translate(-5.75, 1.9, -4.4), '#1d1f22'); f.rod(.24, .3, -5.75, 1.9, -4.4, RED, 'x', .24, 12); f.cable([-5.75, 1.6, -4.2], [-5.7, .3, -3.9], [-5.8, .2, -3.3], .05); f.rod(.1, .5, -6.2, 1.35, -3.75, '#a01c14', 'y', .1, 10); f.rod(.04, .12, -6.2, 1.65, -3.75, '#17181a', 'y', .04, 8);
+      // the mast of the cross
+      f.pipe([5.1, 5.6, 4.2], [5.1, 7.35, 4.2], .1, '#6d7278', 8); f.box(.5, .12, .5, 5.1, 5.66, 4.2, DK); for (const [a, b] of [[-.6, 0], [.6, 0], [0, -.6]]) f.pipe([5.1 + a, 5.64, 4.2 + b], [5.1, 6.6, 4.2], .035, '#6d7278', 5);
+      const S = [0, 1].map((k) => new X.PlaneGeometry(5.6, .875).translate(0, 5.72, 6.05).rotateY(k * PI).toNonIndexed()), g = new X.BufferGeometry(); for (const [n, s] of [['position', 3], ['normal', 3], ['uv', 2]]) g.setAttribute(n, new X.Float32BufferAttribute(S.flatMap((q) => [...q.attributes[n].array]), s));
+      const strip = kit(); for (const e of [-1, 1]) strip.box(5, .09, .04, 0, 5.02, e * 6.09, '#ffffff'); const cross = kit(), rim = kit(); for (const [a, b] of [[1.7, .56], [.56, 1.7]]) { cross.box(a, b, .24, 0, 0, 0, '#ffffff'); rim.box(a + .14, b + .14, .17, 0, 0, 0, '#17181a'); } bayG = [f, L, W].map((q) => q.geo()).concat(g, strip.geo(), cross.geo(), rim.geo());
+      // what moves: the crane and its trolley, and an arm in two parts that hang straight down from their joints
+      const c = kit(), t = kit(), a = kit(), b = kit(), OR = '#c07a16'; for (const z of [-.42, .42]) c.box(5.6, .3, .2, 0, 4.72, z, YL); for (const s of [-1, 1]) { c.box(.36, .26, 1.3, s * 2.75, 4.72, 0, DK); for (let k = 0; k < 5; k++) c.box(.2, .31, .21, s * (1 + k * .4), 4.72, .42, '#17181a'); }
+      t.box(1.9, .3, 1.2, 0, 4.62, 0, DK); t.box(.7, .34, .8, 0, 4.9, 0, GY); for (const s of [-1, 1]) t.rod(.2, .16, s * .75, 4.46, 0, PL, 'y', .24, 14);
+      a.rod(.19, .34, 0, 0, 0, DK, 'x', .19, 14); a.pipe([0, 0, 0], [0, -UP, 0], .115, OR, 10); a.pipe([0, -.25, -.16], [0, -UP + .3, -.13], .04, '#a4a7aa', 6); a.box(.24, .4, .24, 0, -.3, 0, OR); a.rod(.16, .32, 0, -UP, 0, DK, 'x', .16, 14); b.pipe([0, 0, 0], [0, -LOW + .4, 0], .085, OR, 10); b.box(.2, .3, .2, 0, -.26, 0, OR); b.rod(.09, .14, 0, -LOW + .4, 0, DK, 'y', .11, 12); b.pipe([0, -LOW + .4, 0], [0, -LOW, 0], .03, '#a4a7aa', 6); b.cable([.1, -.1, .1], [.26, -.8, .16], [.03, -LOW + .35, .05], .025); armG = [c, t, a, b].map((q) => q.geo());
+      spot = VALLEY.kit.pic(64, 64, (g) => { const q = g.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, '#fff'); q.addColorStop(.18, 'rgba(190,225,255,.9)'); q.addColorStop(.45, 'rgba(90,150,255,.25)'); q.addColorStop(1, 'rgba(40,90,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); });
+    }
+    const lamp = glow('#2fe07a'), G = new X.Group(), own = steel(u, 2), dark = white(); [own, lamp, dark, boards(), lamp].forEach((m, k) => { const o = new X.Mesh(bayG[k], m); o.receiveShadow = !k; G.add(o); }); const strip = G.children[4], sign2 = new X.Group(); sign2.add(new X.Mesh(bayG[5], lamp), new X.Mesh(bayG[6], dark)); sign2.position.set(5.1, 8.2, 4.2); G.add(sign2);
+    const crane = new X.Group(), cart = new X.Group(), M = armM || (armM = new X.MeshStandardMaterial({ map: plate, vertexColors: true, roughness: .6, metalness: .3 })); crane.add(new X.Mesh(armG[0], M), cart); cart.add(new X.Mesh(armG[1], M)); G.add(crane);
+    const arms = [-1, 1].map((s) => { const a = new X.Group(), b = new X.Group(), hot = new X.Sprite(new X.SpriteMaterial({ map: spot, transparent: true, depthWrite: false, blending: X.AdditiveBlending, toneMapped: false, fog: false })); a.add(new X.Mesh(armG[2], M), b); b.add(new X.Mesh(armG[3], M)); b.position.y = -UP; a.position.set(s * .75, HUNG, 0); a.rotation.order = 'YXZ'; cart.add(a); hot.visible = false; G.add(hot); return { s, a, b, hot, p: [s * 1.2, 2.95, .9], next: 0 }; });
+    return { G, lamp, strip, sign: sign2, crane, cart, arms, on: 0, n: 0 };
+  }
+  let armM = null; const V0 = new X.Vector3();
+  /** Who is being repaired in that bay: the same as in shared/riftsim.js, worked out here for everybody who looks on. */
+  const guest = (S, s) => { let b = null, bd = s.r; if (s.left > 0) for (const c of S.cars) { if (c.state !== 'live' || c.foot > 0 || !(c.hp < c.max - .01) || Math.abs(c.v) >= 9) continue; const d = Math.hypot(c.x - s.x, c.z - s.z); if (d < bd) { bd = d; b = c; } } return b; };
+  /** An arm reaches for p, in the bay's own space. Gives how far it is off. */
+  function bend(o, x0, z0) {
+    const dx = o.p[0] - x0 - o.a.position.x, dz = o.p[2] - z0, h = HUNG - o.p[1], d = Math.hypot(dx, dz), D = Math.hypot(d, h), l = Math.min(D, (UP + LOW) * .995), k = Math.atan2(d, h), a = Math.acos(Math.max(-1, Math.min(1, (UP * UP + l * l - LOW * LOW) / (2 * UP * l)))), b = Math.acos(Math.max(-1, Math.min(1, (UP * UP + LOW * LOW - l * l) / (2 * UP * LOW))));
+    o.a.rotation.set(-(k + a), Math.atan2(dx, dz), 0); o.b.rotation.x = PI - b; return D - l;
+  }
+  function mend(o, dt, S, eye, sys, me) {
+    const s = o.q, d = Math.hypot(s.x - eye.x, s.z - eye.z); if (!(o.G.visible = d < 620)) return; const st = S.stations[o.i], c = guest(S, st), full = Math.max(0, Math.min(1, st.left / 150)), low = st.left < 12; o.t += dt; o.strip.scale.x = Math.max(.02, full); o.lamp.color.set(c ? '#ffffff' : low ? '#c97a1a' : '#2fe07a').multiplyScalar(c ? .72 + .28 * Math.sin(o.t * 9) : 1); o.u.uC.value.set('#fff1d2').lerp(o.lamp.color, .3); o.sign.rotation.y = o.t * .7;
+    if (!(o.crane.visible = d < 190)) { for (const a of o.arms) a.hot.visible = false; return; }
+    // Over the car, an arm to each side of it, along its flanks and up over the bonnet; with nobody there they fold up out of the way.
+    const sn = Math.sin(s.ry), cs = Math.cos(s.ry); let x = 0, z = 0, h = 0; if (c) { const X1 = c.x - s.x, Z1 = c.z - s.z; x = X1 * cs - Z1 * sn; z = X1 * sn + Z1 * cs; h = c.h - s.ry; } const k = 1 - Math.exp(-dt * 3.2), k2 = 1 - Math.exp(-dt * 7); o.crane.position.z += (Math.max(-4.9, Math.min(4.9, z + (c ? Math.sin(o.t * .5) * .8 : 0))) - o.crane.position.z) * k; o.cart.position.x += (Math.max(-1.8, Math.min(1.8, x)) - o.cart.position.x) * k; const cx = o.cart.position.x, cz = o.crane.position.z;
+    o.on += ((c ? 1 : 0) - o.on) * k; if (c && !o.busy && c === me) GUN.own('servo', .5, 1.2); o.busy = !!c; for (const a of o.arms) {
+      const w = o.t * .9 + (a.s > 0 ? 0 : 2.1); let to = [cx + a.s * 1.25, 2.95, cz + .9]; if (c) { const f = Math.sin(w) * 1.3, over = Math.max(0, Math.sin(w * .63)), g = 1.12 - over * .5, y = (c.y - s.y) + .72 + over * .45, sh = Math.sin(h), ch = Math.cos(h), side = a.s * (ch < 0 ? -1 : 1) * g; to = [x + sh * f + ch * side, y, z + ch * f - sh * side]; }
+      for (const j of [0, 1, 2]) a.p[j] += (to[j] - a.p[j]) * k2; const off = bend(a, cx, cz), near = c && off < .12 && Math.hypot(to[0] - a.p[0], to[1] - a.p[1], to[2] - a.p[2]) < .5, lit = near && Math.sin(o.t * 2.3 + a.s) > -.45; a.hot.visible = !!lit; if (!lit) continue; a.hot.position.set(...a.p); a.hot.scale.setScalar(.8 + Math.random() * .9);
+      if (sys && d < 90 && (a.next -= dt) <= 0) { a.next = .07 + Math.random() * .12; V0.set(...a.p); o.G.localToWorld(V0); sys.spark(V0.x, V0.y, V0.z, .4 + Math.random() * .5); if (Math.random() < .16) sys.puff('smoke', V0.x, V0.y, V0.z, 0, .8, 0, .15, .8, .8); if (c === me && Math.random() < .12) GUN.own('ratchet', .16, 1.7); }
+    }
+  }
   function platform(q) {
     const g = new X.Group(), a = 3.8, b = 4.4, yl = [], dk = [], pl = [], wh = []; pl.push(box(2 * a, .16, 2 * b, 0, -.18, 0)); dk.push(box(2 * a - .8, .5, 2 * b - .8, 0, -.68, 0)); for (const s of [-1, 1]) yl.push(box(.22, .22, 2 * b, s * (a - .1), -.14, 0));
     for (let k = 0; k < 8; k++) (k % 2 ? dk : yl).push(box(2 * a / 8, .02, .5, -a + (k + .5) * a / 4, 0, -b + .3)); for (let k = 0; k < 3; k++) for (const s of [-1, 1]) wh.push(new X.BoxGeometry(1.7, .02, .32).rotateY(s * .65).translate(s * .66, .01, -1.6 + k * 1.3));
@@ -110,7 +169,7 @@
   }
 
   function build(root, sim) {
-    const w = sim.w; set = { root, sim, gates: [], lifts: [], stops: [], flash: 0 };
+    const w = sim.w; set = { root, sim, gates: [], lifts: [], stops: [], bays: [], flash: 0 };
     for (const g of w.gates) {
       const hue = HUE[g.i >> 1], u = { uN: { value: clouds() }, uT: { value: g.i * 7 }, uA: { value: 1 }, uB: { value: 0 }, uF: { value: 1 }, uC: { value: new X.Color(hue) } }, [f, lamp] = frame(u, hue);
       const tear = new X.Mesh(new X.PlaneGeometry(10.9, 9.1).translate(0, 4.55, 0), new X.ShaderMaterial({ uniforms: u, vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false, side: X.DoubleSide })); tear.renderOrder = 6;
@@ -119,15 +178,17 @@
       const G = new X.Group(); G.position.set(g.x, g.y, g.z); G.rotation.y = g.ry; G.add(f, tear, pool, beam); root.add(G); set.gates.push({ g, G, near: [f, tear, pool], beam, u, lamp, hue: new X.Color(hue) });
     }
     for (const q of w.recalls) { const u = { uA: { value: 1 }, uC: { value: new X.Color('#2fe07a') } }, [G, lamp] = station(u); G.position.set(q.x, q.y, q.z); G.rotation.y = q.ry; root.add(G); set.stops.push({ q, G, u, lamp }); }
+    w.stations.forEach((q, i) => { const u = { uA: { value: 1 }, uC: { value: new X.Color('#fff1d2') } }, o = bay(u); o.G.position.set(q.x, q.y, q.z); o.G.rotation.y = q.ry; root.add(o.G); set.bays.push(Object.assign(o, { q, i, u, t: i * 3, busy: false })); });
     for (const q of w.lifts) { const p = platform(q); for (const o of [p.g, p.m]) { o.position.set(q.x, q.base, q.z); o.rotation.y = q.ry; root.add(o); } set.lifts.push({ q, p }); }
   }
-  /** Every picture. eye: where the camera is. */
-  function tick(dt, eye) {
+  /** Every picture. eye: where the camera is; sys: sparks and smoke; me: whose car it is. */
+  function tick(dt, eye, sys, me) {
     if (!set) return; const S = set.sim, mix = (a, b, k) => a + (b - a) * k; for (const o of set.gates) {
       const s = S.rift(o.g.i), d = Math.hypot(o.g.x - eye.x, o.g.z - eye.z), to = s === 'shut' ? 0 : s === 'rest' ? .16 : 1, k = 1 - Math.exp(-5 * dt); o.u.uT.value += dt; o.u.uA.value = mix(o.u.uA.value, to, k); o.u.uB.value = mix(o.u.uB.value, s === 'open' ? 1 : 0, k); o.lamp.color.copy(o.hue).multiplyScalar(s === 'shut' ? .08 : s === 'rest' ? .3 + .2 * Math.sin(S.t * 5) : 1);
       const n = d < 620; for (const m of o.near) m.visible = n; o.near[1].visible = n && o.u.uA.value > .03; o.u.uF.value = Math.min(1, Math.max(0, (d - 110) / 200)); o.beam.visible = s !== 'shut' && s !== 'rest' && d < 1500 && d > 110;
     }
     const off = S.zone.i >= RIFTSIM.RECALL.shut; set.stops.forEach((o, i) => { const d = Math.hypot(o.q.x - eye.x, o.q.z - eye.z), s = S.recalls[i]; if (!(o.G.visible = d < 620)) return; o.lamp.color.set(s.back > 0 ? '#ff3a2a' : off ? '#151617' : s.held ? '#ff3a2a' : s.cool > 0 ? '#c97a1a' : s.t > 0 ? '#ffffff' : '#2fe07a').multiplyScalar(s.back > 0 || s.t > 0 && !off ? .7 + .3 * Math.sin(S.t * 9) : 1); o.u.uC.value.set('#fff1d2').lerp(o.lamp.color, off || s.back > 0 ? 1 : .45); });
+    for (const o of set.bays) mend(o, dt, S, eye, sys, me);
     for (const { q, p } of set.lifts) { const d = Math.hypot(q.x - eye.x, q.z - eye.z); p.g.visible = p.m.visible = d < 520; p.g.position.y = q.y; p.lamp.color.set(q.go ? '#ffb03a' : '#4dff88'); }
   }
   let sheet = null;
@@ -138,5 +199,5 @@
   }
   /** Where gate i leads to: the nearest place to the other end. */
   function leads(i) { const g = set.sim.w.gates[i ^ 1]; let b = '', bd = 1e9; for (const p of RIFTWORLD.PLACES) { const d = Math.hypot(p.x - g.x, p.z - g.z) - p.r; if (d < bd) { bd = d; b = p.n; } } return b; }
-  window.RIFTGATE = { HUE, build, tick, flash, leads, drop() { set = null; if (sheet) { sheet.style.transition = 'none'; sheet.style.opacity = '0'; } } };
+  window.RIFTGATE = { HUE, build, tick, flash, leads, get bays() { return set ? set.bays : []; }, drop() { set = null; if (sheet) { sheet.style.transition = 'none'; sheet.style.opacity = '0'; } } };
 })();

@@ -860,7 +860,7 @@
       if (G.later && (G.later.t -= dt) <= 0) { const o = G.later.to; G.later = null; if (G.view.state === 'out') { if (o && o.state !== 'out') { G.view = o; G.blend = 1; seenAt.clear(); } else watch(1); } } else if (!G.later && G.view.state === 'out' && !M.over && G.view !== G.me) G.later = { t: 1.6, to: null };
       if (G.show && (G.show -= dt) <= 0) { G.show = 0; results(); }
     } else { G.acc = 0; if (G.warm) { assign(true); place(0); } }
-    camera(on || G.hold ? dt : 0); const Z = M.zone; MP.frame(G.t); MP.crates(M.crates, cam.position.x, cam.position.z, G.t, (b) => M.by.get(b.own.who) && M.by.get(b.own.who).team === G.me.team); if (window.RIFTGATE) RIFTGATE.tick(dt, cam.position); if (window.SKYDROP) SKYDROP.tick(dt, M, G.t); if (window.RIFTSKILL) RIFTSKILL.tick(dt, M, cam.position, G.me.team); MP.recalls(M.recalls, cam.position.x, cam.position.z, G.t, M.zone.i >= SM.RECALL.shut); MP.wall(Z.x, Z.z, Z.r, Z.i >= 0 && Z.r < 2700);
+    camera(on || G.hold ? dt : 0); const Z = M.zone; MP.frame(G.t); MP.crates(M.crates, cam.position.x, cam.position.z, G.t, (b) => M.by.get(b.own.who) && M.by.get(b.own.who).team === G.me.team); if (window.RIFTGATE) RIFTGATE.tick(dt, cam.position, G.sys, G.me); if (window.SKYDROP) SKYDROP.tick(dt, M, G.t); if (window.RIFTSKILL) RIFTSKILL.tick(dt, M, cam.position, G.me.team); MP.recalls(M.recalls, cam.position.x, cam.position.z, G.t, M.zone.i >= SM.RECALL.shut); MP.wall(Z.x, Z.z, Z.r, Z.i >= 0 && Z.r < 2700);
     H.frame(G, dt); G.tickT -= dt; if (G.tickT <= 0) { G.tickT = .1; H.tick(G); } if ((G.n = (G.n || 0) + 1) % 2 === 0) H.mini(G);
   }
 
