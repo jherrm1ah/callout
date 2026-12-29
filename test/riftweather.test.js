@@ -16,3 +16,12 @@ test('no sound of the place runs wild', () => {
   const H = window.RIFTHEAR; assert.ok(H);
   for (const k of [...H.kinds.loops, ...H.kinds.calls, ...H.kinds.steps]) { const d = H.make(k); let top = 0; for (const v of d) { if (!Number.isFinite(v)) assert.fail(k + ' is not a number'); top = Math.max(top, Math.abs(v)); } assert.ok(top > .05 && top < 12, k + ' peak ' + top); }
 });
+
+// The sounds are made on another thread, which gets the text of a function and nothing else: it must not lean on anything outside.
+test('the sound workshops stand on their own', () => {
+  for (const [file, end, rate, kinds] of [['gun.js', '  const { MAKE } = workshop();', 24000, (w) => Object.keys(w.MAKE)], ['rifthear.js', '  const { raw, LOOPS, CALLS, STEPS } = workshop();', 22050, (w) => [...Object.keys(w.LOOPS), ...Object.keys(w.CALLS), ...Object.keys(w.STEPS)].map((k) => k in w.LOOPS ? k : k + '1')]]) {
+    const t = src(file), a = t.indexOf('  function workshop() {'), b = t.indexOf(end); assert.ok(a > 0 && b > a, file);
+    const w = vm.runInNewContext('(' + t.slice(a, b).trim() + ')()', {}); assert.ok(kinds(w).length > 10);
+    for (const k of kinds(w)) { const d = w.make(k, rate); let top = 0; for (const v of d) { if (!Number.isFinite(v)) assert.fail(file + ' ' + k + ' is not a number'); top = Math.max(top, Math.abs(v)); } assert.ok(top > .01 && top < 4, `${file} ${k} peak ${top}`); }
+  }
+});

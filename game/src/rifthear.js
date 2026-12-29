@@ -3,8 +3,11 @@
 // Exposes window.RIFTHEAR {tick(dt, o), step(x, z, y, road, vol, rate), under(x, z, y, road), stop(), levels}.
 (() => {
   if (!window.RIFTWORLD || typeof audio !== 'function') return;
-  const WD = RIFTWORLD, PI = Math.PI, SR = 22050, rnd = Math.random, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), sm = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+  const WD = RIFTWORLD, PI = Math.PI, SR = 22050, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), sm = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
   const place = (id, x, z) => WD.PLACES.find((p) => p.id === id) || { x, z }, DES = place('desert', -1150, 1130), WOOD = place('forest', 60, -1240);
+  /** Everything that makes the sounds, on its own: it is sent as text to another thread (soundwork.js), so it may use nothing from outside. */
+  function workshop() {
+  const PI = Math.PI, SR = 22050, rnd = Math.random, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), sm = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
   /** Noise through a resonant filter that stays calm at any pitch; next(noise) gives what is left around the pitch. */
   const filter = () => { let p = 0, r = 0; return (x, f, q) => { const g = Math.tan(PI * Math.min(.45, f / SR)), a1 = 1 / (1 + g * (g + 1 / q)), v3 = x - r, v1 = a1 * p + g * a1 * v3, v2 = r + g * v1; p = 2 * v1 - p; r = 2 * v2 - r; return v1 / q; }; };
   /** Adds such noise to d: f(t) the pitch in hertz, a(t) how loud. */
@@ -37,10 +40,17 @@
     snow: [.32, (d) => { grains(d, 46, .009, 900, 2600, .55, () => .015 + rnd() * .2); band(d, () => 1500, 1.5, (t) => .25 * sm(t * 12) * Math.exp(-t * 9)); }],
     wet: [.34, (d) => { band(d, (t) => 700 + 5200 * t, 1.3, (t) => sm(t * 40) * Math.exp(-t * 13)); grains(d, 12, .02, 1200, 3600, .6, () => .04 + rnd() * .16); }],
   };
+  /** The bare sound; and how it is played: loops without a seam, the rest fading out, all equally loud. A figure behind the name is only a version. */
+  const raw = (k, more = 0) => { const [sec, f] = LOOPS[k] || CALLS[k] || STEPS[k], d = new Float32Array(Math.ceil((sec + more) * SR)); f(d); return d; };
+  const make = (name) => { const k = name.replace(/\d$/, ''); let d = raw(k, LOOPS[k] ? 1 : 0); if (LOOPS[k]) d = seam(d, SR); else for (let i = 0; i < 200; i++) d[d.length - 1 - i] *= i / 200; return level(d, LOOPS[k] ? .9 : .8); };
+  return { raw, make, LOOPS, CALLS, STEPS };
+  }
+  const { raw, LOOPS, CALLS, STEPS } = workshop(); if (window.SOUNDWORK) SOUNDWORK.add('place', workshop);
   const made = new Map(), lv = {}; let live = null, wait = 0, call = 3, ctx = null;
-  const buffer = (key, sec, f, top, loop) => { if (made.has(key)) return made.get(key); let d = new Float32Array(Math.ceil((sec + (loop ? 1 : 0)) * SR)); f(d); if (loop) d = seam(d, SR); else for (let i = 0; i < 200; i++) d[d.length - 1 - i] *= i / 200; level(d, top); const b = A.createBuffer(1, d.length, SR); b.getChannelData(0).set(d); made.set(key, b); return b; };
+  /** The sound with this name, or null while the other thread is still at it. */
+  const buffer = (key) => { if (made.has(key)) return made.get(key); made.set(key, null); const C = A; SOUNDWORK.ask('place', key, SR, (d) => { if (!d || ctx !== C) return; const b = C.createBuffer(1, d.length, SR); b.copyToChannel(d, 0); made.set(key, b); }); return null; };
   const ready = () => { if (typeof A === 'undefined' || !A || !snd || A.state !== 'running') return false; if (ctx !== A) { ctx = A; made.clear(); live = null; } return true; };
-  function shoot(b, vol, rate, pan) { const s = A.createBufferSource(), g = A.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = vol; s.connect(g); let o = g; if (pan && A.createStereoPanner) { o = A.createStereoPanner(); o.pan.value = pan; g.connect(o); } o.connect(snd.out); s.start(); s.onended = () => { s.disconnect(); g.disconnect(); if (o !== g) o.disconnect(); }; }
+  function shoot(b, vol, rate, pan) { if (!b) return false; const s = A.createBufferSource(), g = A.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = vol; s.connect(g); let o = g; if (pan && A.createStereoPanner) { o = A.createStereoPanner(); o.pan.value = pan; g.connect(o); } o.connect(snd.out); s.start(); s.onended = () => { s.disconnect(); g.disconnect(); if (o !== g) o.disconnect(); }; return true; }
 
   /** What lies at a place: road, gravel, grass, sand, snow or wet. */
   function under(x, z, y, road) {
@@ -48,7 +58,7 @@
     const q = w.roadAt(x, z); if (q && q.q && q.d < q.q.w) return w.roads[q.q.r].dirt ? 'gravel' : 'road'; if (road) return 'road'; if (land < 3.4) return 'sand'; return { dry: 'sand', snow: 'snow', peak: 'gravel' }[WD.soil(x, z, land)] || 'grass';
   }
   /** One foot put down. Says what it landed on; on a road the plain step of gun.js is enough. */
-  function step(x, z, y, road, vol, rate) { const k = under(x, z, y, road); if (k !== 'road' && ready()) try { const v = rnd() * 3 | 0; shoot(buffer(k + v, STEPS[k][0], STEPS[k][1], .8), vol * ({ grass: 1.15, sand: 1.1, gravel: 1, snow: 1.2, wet: 1.2 })[k], (rate || 1) * (.94 + rnd() * .12)); } catch (e) {} return k; }
+  function step(x, z, y, road, vol, rate) { const k = under(x, z, y, road); if (k !== 'road' && ready()) try { const v = Math.random() * 3 | 0; if (!shoot(buffer(k + v), vol * ({ grass: 1.15, sand: 1.1, gravel: 1, snow: 1.2, wet: 1.2 })[k], (rate || 1) * (.94 + Math.random() * .12))) return 'road'; } catch (e) {} return k; }
 
   /** How far it is to the water, roughly, up to 160 m. */
   function shore(w, x, z) { if (w.height(x, z) < 0) return 0; for (const r of [25, 55, 95, 150]) for (let k = 0; k < 8; k++) if (w.height(x + Math.cos(k * PI / 4) * r, z + Math.sin(k * PI / 4) * r) < 0) return r; return 170; }
@@ -57,9 +67,9 @@
     if (!ready()) return; if (!live) live = {}; if ((wait -= dt) > 0) return; wait = .35; const w = WD.world; if (!w) return;
     const wood = 1 - sm((Math.hypot(o.x - WOOD.x, o.z - WOOD.z) - 430) / 220), des = 1 - sm((Math.hypot(o.x - DES.x, o.z - DES.z) - 520) / 180), land = w.height(o.x, o.z), up = clamp((o.y - land) / 90, 0, 1), high = sm((land - 40) / 60), f = WD.FLOORS.city, town = o.x > f[0] && o.x < f[1] && o.z > f[2] && o.z < f[3] ? 1 : 0, sea = 1 - sm(shore(w, o.x, o.z) / 165), green = (1 - des) * (1 - town) * (1 - high) * (1 - up), wet = o.sky === 'rain', calm = (1 - .82 * o.fast) * (o.inside ? .35 : 1);
     Object.assign(lv, { wind: (.05 + .09 * high + .13 * up + .05 * des + .02 * town + (wet ? .02 : 0)) * calm, leaves: (.02 + .075 * wood) * green * calm, surf: .17 * sea * (1 - up) * calm, rain: wet ? (o.inside ? .13 : .2) * (1 - .55 * o.fast) : 0, crickets: o.sky === 'sunset' ? .022 * green * calm : 0 });
-    let one = false; for (const k in LOOPS) { let q = live[k]; if (!q) { if (lv[k] < .004 || one) continue; if (!made.has(k)) one = true; const s = A.createBufferSource(), g = A.createGain(); s.buffer = buffer(k, LOOPS[k][0], LOOPS[k][1], .9, true); s.loop = true; g.gain.value = 0; s.connect(g); g.connect(snd.out); s.start(); q = live[k] = { s, g }; } q.g.gain.setTargetAtTime(lv[k], A.currentTime, .7); }
-    if ((call -= .35) <= 0) { const L = []; if (!wet && green > .3) L.push(...(o.sky === 'sunset' ? ['dove', 'robin'] : ['tit', 'robin', 'finch', 'robin', 'dove'])); if (sea > .35 && !wet) L.push('gull', 'gull'); call = (wood > .4 ? 1.4 : 3) + rnd() * (wood > .4 ? 4 : 7); if (L.length && calm > .3) { const k = L[rnd() * L.length | 0], v = k + (rnd() * 3 | 0), far = rnd(); shoot(buffer(v, CALLS[k][0], CALLS[k][1], .8), (.075 - .055 * far) * calm * (k === 'gull' ? 1.2 : 1), .92 + rnd() * .16, rnd() * 1.6 - .8); } }
+    for (const k in LOOPS) { let q = live[k]; if (!q) { if (lv[k] < .004) continue; const b = buffer(k); if (!b) continue; const s = A.createBufferSource(), g = A.createGain(); s.buffer = b; s.loop = true; g.gain.value = 0; s.connect(g); g.connect(snd.out); s.start(); q = live[k] = { s, g }; } q.g.gain.setTargetAtTime(lv[k], A.currentTime, .7); }
+    if ((call -= .35) <= 0) { const L = []; if (!wet && green > .3) L.push(...(o.sky === 'sunset' ? ['dove', 'robin'] : ['tit', 'robin', 'finch', 'robin', 'dove'])); if (sea > .35 && !wet) L.push('gull', 'gull'); call = (wood > .4 ? 1.4 : 3) + Math.random() * (wood > .4 ? 4 : 7); if (L.length && calm > .3) { const k = L[Math.random() * L.length | 0], v = k + (Math.random() * 3 | 0), far = Math.random(); shoot(buffer(v), (.075 - .055 * far) * calm * (k === 'gull' ? 1.2 : 1), .92 + Math.random() * .16, Math.random() * 1.6 - .8); } }
   }
   function stop() { if (!live) return; const L = live; live = null; for (const k in L) try { L[k].g.gain.setTargetAtTime(0, A.currentTime, .15); L[k].s.stop(A.currentTime + .8); L[k].s.onended = () => { L[k].s.disconnect(); L[k].g.disconnect(); }; } catch (e) {} for (const k in lv) delete lv[k]; }
-  window.RIFTHEAR = { tick, step, under, stop, levels: lv, make: (k) => { const [sec, f] = LOOPS[k] || CALLS[k] || STEPS[k], d = new Float32Array(Math.ceil(sec * SR)); f(d); return d; }, kinds: { loops: Object.keys(LOOPS), calls: Object.keys(CALLS), steps: Object.keys(STEPS) } };
+  window.RIFTHEAR = { tick, step, under, stop, levels: lv, make: raw, kinds: { loops: Object.keys(LOOPS), calls: Object.keys(CALLS), steps: Object.keys(STEPS) } };
 })();

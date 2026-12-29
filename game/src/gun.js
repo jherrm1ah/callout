@@ -176,6 +176,9 @@
   let softT = null; function soft2() { if (softT) return softT; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); for (let i = 0; i < 26; i++) { const a = i * 2.4, d = 15 * Math.sqrt(i / 26), x = 32 + Math.sin(a) * d, y = 32 + Math.cos(a) * d, e = 9 + (i * 7 % 6), r = g.createRadialGradient(x, y, 0, x, y, e); r.addColorStop(0, 'rgba(255,255,255,.34)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); } return softT = new X.CanvasTexture(c); }
 
   // ------------------------------------------------------------------ sound: worked out as numbers, once
+  /** Everything that makes the sounds, on its own: it is sent as text to another thread (soundwork.js), so it may use nothing from outside. */
+  function workshop() {
+  const PI = Math.PI;
   const soft = (v) => Math.tanh(v), rnd = () => Math.random() * 2 - 1;
   /** Steel being struck: many partials that are not in tune with each other, the high ones dying first. */
   function metal(d, sr, at, f0, vol, ring, bright = 1) {
@@ -245,31 +248,38 @@
     hiss: [.7, (d, sr) => { let b = 0; for (let i = 0; i < d.length; i++) { const t = i / sr, n = rnd(); b += (n - b) * .35; d[i] = (n - b) * Math.min(1, t * 60) * Math.exp(-t * 6.5) * .4; } }],
     hall: [1.5, (d, sr) => { let b = 0; for (let i = 0; i < d.length; i++) { const t = i / sr; b += (rnd() - b) * (.5 * Math.exp(-t * 2.2) + .05); d[i] = b * Math.exp(-t * 3.6) * (t < .012 ? 0 : 1); } }],
   };
+  return { MAKE, make(k, sr) { const d = new Float32Array(Math.ceil(MAKE[k][0] * sr)); MAKE[k][1](d, sr); return d; } };
+  }
+  const { MAKE } = workshop(); SOUNDWORK.add('gun', workshop);
   // The sounds of the weapons from the Market are only worked out when a car with that weapon turns up.
   /** The crash is long and thick, so it is made at half the detail: half the wait, and little to hear of the difference. */
   const rate = (A, k) => k === 'crunch' ? Math.max(16000, A.sampleRate / 2) : A.sampleRate;
   const EXTRA = { swish: 2, cannon: 3, scatter: 2, flame: 3, beam: 1, rocket: 2, rail: 2, blast: 2 }, made = {}, VAR = Object.assign({ shot: 5, step: 4, ping: 3, crunch: 3, chip: 3, whack: 2, zip: 2 }, EXTRA), wants = [];
   /** Gets the sounds of a weapon ready, one after another, a moment apart. */
-  function voice(w) { const L = [w.snd, ...(w.blast ? ['blast'] : [])].filter((k) => EXTRA[k] && !wants.includes(k)); if (!L.length) return; const go = wants.length; wants.push(...L); if (go) return; const next = () => { const k = wants[0]; if (!k) return; if (!A) return setTimeout(next, 700); if ((made[k] || []).filter(Boolean).length >= VAR[k]) wants.shift(); else try { make(k); } catch (e) { wants.shift(); } setTimeout(next, 45); }; setTimeout(next, 250); }
-  function buffer(A, kind) {
-    const n = VAR[kind] || 1, L = made[kind] = made[kind] || [], k = Math.random() * n | 0; if (L[k]) return L[k];
-    const [sec, f] = MAKE[kind], sr = rate(A, kind), b = A.createBuffer(1, Math.ceil(sec * sr), sr); f(b.getChannelData(0), sr); return L[k] = b;
+  function voice(w) { const L = [w.snd, ...(w.blast ? ['blast'] : [])].filter((k) => EXTRA[k] && !wants.includes(k)); if (!L.length) return; const go = wants.length; wants.push(...L); if (go) return; const next = () => { const k = wants[0]; if (!k) return; if (!A) return setTimeout(next, 700); if ((made[k] || []).filter(Boolean).length >= VAR[k]) wants.shift(); else { for (let i = 0; i < VAR[k]; i++) order(k); wants.shift(); } setTimeout(next, 45); }; setTimeout(next, 250); }
+  const asked = {};
+  /** Has the next missing version of a sound made on the other thread. */
+  function order(k) {
+    if (!A) return; const n = VAR[k] || 1, M = made[k] = made[k] || [], Q = asked[k] = asked[k] || []; for (let i = 0; i < n; i++) if (!M[i] && !Q[i]) { const sr = rate(A, k); Q[i] = true; SOUNDWORK.ask('gun', k, sr, (d) => { Q[i] = !d; if (!d || !A) return; const b = A.createBuffer(1, d.length, sr); b.copyToChannel(d, 0); M[i] = b; const w = late[k]; delete late[k]; if (w) for (const f of w) f(b); }); return; }
   }
+  const late = {};
+  /** One of the versions there are, or null while the first is still being made; `then` gets it when it is. */
+  function buffer(A, kind, then) { const L = (made[kind] || []).filter(Boolean), n = VAR[kind] || 1; if (L.length < n) order(kind); if (L.length) return L[Math.random() * L.length | 0]; if (then) (late[kind] = late[kind] || []).push(then); return null; }
   /** Plays one of the recordings into `out` at time `t`. */
-  function play(A, out, kind, vol = 1, t = 0, rate = 1) { const s = A.createBufferSource(), g = A.createGain(); s.buffer = buffer(A, kind); s.playbackRate.value = rate * (.97 + Math.random() * .06); g.gain.value = vol; s.connect(g); g.connect(out); s.start(t || A.currentTime); return s; }
+  function play(A, out, kind, vol = 1, t = 0, rate = 1) { const s = A.createBufferSource(), g = A.createGain(); const asked1 = performance.now(), b0 = buffer(A, kind, (b) => { if (performance.now() - asked1 < 150) try { s.buffer = b; } catch (e) {} }); if (b0) s.buffer = b0; s.playbackRate.value = rate * (.97 + Math.random() * .06); g.gain.value = vol; s.connect(g); g.connect(out); s.start(t || A.currentTime); return s; }
   /** The same with no place in the world: the player's own gun. */
   function own(kind, vol = 1, rate = 1) { try { if (A && snd && A.state === 'running') play(A, snd.out, kind, vol, 0, rate); } catch (e) {} }
   /** The gun rising out of the roof and locking itself down. */
   function deploy(n = 0) { try { if (!A || !snd || A.state !== 'running') return; if (n < 8 && ['hall', 'servo', 'ratchet', 'clamp', 'load', 'slam'].some((k) => !made[k] || !made[k][0])) { ready(); setTimeout(() => deploy(n + 1), 150); return; } const t = A.currentTime + .02, o = room(A); play(A, o, 'servo', .8, t, .8); play(A, o, 'ratchet', .7, t + .35); play(A, o, 'clamp', .6, t + .95, .8); play(A, o, 'load', .7, t + 1.2); play(A, o, 'slam', .75, t + 1.62, 1.15); } catch (e) {} }
   /** A way out through a big steel hall. */
-  let rm = null; function room(A) { if (rm && rm.c === A) return rm.i; const i = A.createGain(), cv = A.createConvolver(), w = A.createGain(), k = A.createDynamicsCompressor(); k.threshold.value = -12; k.ratio.value = 5; cv.buffer = buffer(A, 'hall'); w.gain.value = .55; i.connect(k); i.connect(cv); cv.connect(w); w.connect(k); k.connect(snd.out); rm = { c: A, i }; return i; }
+  let rm = null; function room(A) { if (rm && rm.c === A) return rm.i; const i = A.createGain(), cv = A.createConvolver(), w = A.createGain(), k = A.createDynamicsCompressor(); k.threshold.value = -12; k.ratio.value = 5; { const b = buffer(A, 'hall', (q) => { cv.buffer = q; }); if (b) cv.buffer = b; } w.gain.value = .55; i.connect(k); i.connect(cv); cv.connect(w); w.connect(k); k.connect(snd.out); rm = { c: A, i }; return i; }
   // Brackets round whoever the gun is holding on to.
   const css = document.createElement('style'); css.textContent = `.gunlk{position:absolute;transform:translate(-50%,-50%);color:#fff;pointer-events:none}.gunlk.on{color:#ff4a3a}.gunlk i{position:absolute;width:26%;height:34%;border:2px solid currentColor;filter:drop-shadow(0 0 2px #000)}.gunlk i:nth-child(1){left:0;top:0;border-right:0;border-bottom:0}.gunlk i:nth-child(2){right:0;top:0;border-left:0;border-bottom:0}.gunlk i:nth-child(3){left:0;bottom:0;border-right:0;border-top:0}.gunlk i:nth-child(4){right:0;bottom:0;border-left:0;border-top:0}`; document.head.appendChild(css);
   const mark = (l, t, d, on) => { const w = clamp(1300 / Math.max(6, d), 26, 100); return `<div class="gunlk${on ? ' on' : ''}" style="left:${l.toFixed(1)}px;top:${t.toFixed(1)}px;width:${w.toFixed(0)}px;height:${(w * .72).toFixed(0)}px"><i></i><i></i><i></i><i></i></div>`; };
   /** Every recording there is, each as often as it has versions; `make` prepares the next missing one of a kind. */
   const recordings = () => Object.keys(MAKE).filter((k) => !EXTRA[k]).flatMap((k) => Array(VAR[k] || 1).fill(k));
-  function make(k) { if (!A) return; const n = VAR[k] || 1, M = made[k] = made[k] || []; for (let i = 0; i < n; i++) if (!M[i]) { const [sec, f] = MAKE[k], sr = rate(A, k), b = A.createBuffer(1, Math.ceil(sec * sr), sr); f(b.getChannelData(0), sr); M[i] = b; return; } }
-  let readied = false; const ready = () => { try { if (readied || !A) return; readied = true; const L = recordings(), next = () => { const k = L.shift(); if (!k) return; make(k); setTimeout(next, 30); }; next(); } catch (e) {} };
+  const make = order;
+  let readied = false; const ready = () => { try { if (readied || !A) return; readied = true; const L = recordings(), next = () => { for (const k of L) order(k); }; next(); } catch (e) {} };
 
   window.GUN = { dress, MODELS, build: { box, cyl, drum, puck, rod, UP }, voice, fit, remove, aim, lead, system, play, own, ready, recordings, make, deploy, room, mark, buffer, MUZ, MAKE };
 })();

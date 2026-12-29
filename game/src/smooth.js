@@ -64,6 +64,19 @@
     if (n >= 12 && T - t0 > 1500) { const ms = sum / n; base = slowly() ? every() * refresh : Math.max(6, Math.min(16.7, Math.min(base + .2, quick * 1.05))); clear(); judge(ms); }
   }
 
+  // ---- what is not drawn is not worked out either
+  // Before each picture three.js finds the place of every part of every car, the hidden ones too: more than a third of them
+  // on Riftfall's island. Those are left out there, and caught up with (`late`) as soon as they show again. Only for the
+  // picture itself: code that asks for the place of one thing by itself still gets all of it.
+  const O3 = X.Object3D && X.Object3D.prototype, place0 = O3 && O3.updateMatrixWorld; let lean = false;
+  if (O3) O3.updateMatrixWorld = function (force) {
+    if (!lean) return place0.call(this, force);
+    if (this.matrixAutoUpdate) this.updateMatrix();
+    if (this.matrixWorldNeedsUpdate || force) { if (this.parent === null) this.matrixWorld.copy(this.matrix); else this.matrixWorld.multiplyMatrices(this.parent.matrixWorld, this.matrix); this.matrixWorldNeedsUpdate = false; force = true; }
+    for (let i = 0, L = this.children, n = L.length; i < n; i++) { const c = L[i]; if (!c.visible || c.layers.mask === 0 && c.children.length === 0) { c.late = true; continue; } if (c.late) { c.late = false; c.updateMatrixWorld(true); } else c.updateMatrixWorld(force); }
+  };
+  if (O3 && typeof S !== 'undefined') S.updateMatrixWorld = function (force) { lean = !!(window.RIFTFALL && RIFTFALL.on); try { O3.updateMatrixWorld.call(this, force); } finally { lean = false; } };
+
   // ---- lighter cars in the distance
   /** The same surface with every vertex snapped to a grid of `cell` metres and the collapsed triangles dropped. */
   function thin(g, cell) { const it = thinning(g, cell); for (;;) { const r = it.next(); if (r.done) return r.value; } }
