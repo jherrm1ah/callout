@@ -8,12 +8,12 @@
   // (shared/market.js has the prices); and three nobody has to hand out: level, yours from that player level;
   // career, yours when that many rivals of the career are beaten; rank, yours from that Riftfall rank.
   const SHEETS = {
-    icons: [['eagle', 'Eagle', 'free'], null, null, null, ['raven', 'Raven', 'career', 1], ['reddragon', 'Red Dragon', 'shop'],
+    icons: [null, null, null, null, ['raven', 'Raven', 'career', 1], ['reddragon', 'Red Dragon', 'shop'],
       ['greendragon', 'Green Dragon', 'shop'], ['icedragon', 'Ice Dragon', 'level', 30], ['voiddragon', 'Void Dragon', 'rank', 6], null, null, null,
       null, null, null, null, null, null,
       null, null, null, null, null, null,
-      ['wolf', 'Wolf', 'free'], ['shadowwolf', 'Shadow Wolf', 'career', 6], ['blueshield', 'Blue Shield', 'career', 2], ['redshield', 'Red Shield', 'gift', 'Season, free tier 18'], null, ['bolt', 'Lightning', 'free']],
-    helmets: [['midnight', 'Midnight', 'free'], null, ['redline', 'Redline', 'free'], null, null, null,
+      null, ['shadowwolf', 'Shadow Wolf', 'career', 6], ['blueshield', 'Blue Shield', 'career', 2], ['redshield', 'Red Shield', 'gift', 'Season, free tier 18'], null, null],
+    helmets: [null, null, ['redline', 'Redline', 'free'], null, null, null,
       null, null, null, ['ironside', 'Ironside', 'gift', 'The Iron Fortnight event'], null, null,
       null, null, null, ['nightowl', 'Night Shift', 'gift', 'The Night Shift event'], null, null,
       null, null, null, ['jumper', 'Jumpmaster', 'gift', 'The First Drop event'], null, null,
@@ -42,7 +42,7 @@
   // Cards that are gone, and the one that took the place of each: whoever had the first has the second.
   const OLD = { macaw: 'spark', owl: 'astrocat', hummingbird: 'astrocat', racewhite: 'coder', mint: 'goggles', hornet: 'redline', fishbowl: 'mochi', rust: 'bluebeat', orbit: 'wink', violet: 'purplebeat', tangerine: 'orc', magenta: 'redriot', circuit: 'viking', cobalt: 'cybereye', sandstorm: 'flora', polar: 'frostelf', carbon: 'steelface', aqua: 'blueskull', bluewire: 'ronin', wasp: 'runebear', deepspace: 'thedeep', afterburn: 'phoenix', crimson: 'shogun', blazeline: 'demon', blackgold: 'lionheart', pearl: 'halo', overload: 'bluereaper', chrome: 'gizmo', neonline: 'icefang', crow: 'nightprince',
     brownwolf: 'bluebell', nightwolf: 'oldoak', redwolf: 'frostbeard', snowwolf: 'oldoak', whitewolf: 'warmaiden', duskdragon: 'whiteshroud', copperdragon: 'warmaiden', hooded: 'whiteshroud', warhelm: 'warmaiden', ironmask: 'redwanderer', outlaw: 'redwanderer', silvervine: 'redwanderer', starhood: 'iceprince', magmadragon: 'amethystdragon', sundragon: 'hornedone', crimsondragon: 'amethystdragon', mossdragon: 'snowleopard', irondragon: 'redeye', stormdragon: 'bluefire', violeteyes: 'keykeeper', foresthood: 'paleeyes', ashhood: 'paleeyes', deserthood: 'crimsonhood', greyhood: 'keykeeper', darkking: 'hornedlord', tattered: 'skullhood', ace: 'coder', nova: 'astrocat', blaze: 'thunder', yuki: 'spark', bear: 'goggles', zuri: 'thunder',
-    neonvisor: 'gizmo', golddragon: 'wolf', crown: 'bolt', fullmoon: 'crystal', violethood: 'hornedone', redscarf: 'hornedone', royalhood: 'whiteshroud', tealhood: 'redwanderer', purplehood: 'hornedone', olivehood: 'paleeyes' };
+    neonvisor: 'gizmo', golddragon: 'astrocat', crown: 'thunder', eagle: 'redline', midnight: 'redline', wolf: 'goggles', bolt: 'thunder', fullmoon: 'crystal', violethood: 'hornedone', redscarf: 'hornedone', royalhood: 'whiteshroud', tealhood: 'redwanderer', purplehood: 'hornedone', olivehood: 'paleeyes' };
   // Premium cards that used to be earned, and how: whoever had earned one before keeps it.
   const EARNED = { bluebeat: ['level', 5], wink: ['level', 8], orc: ['level', 14], redriot: ['level', 17], flora: ['level', 26], ronin: ['level', 41], steelface: ['level', 32], runebear: ['level', 44], frostelf: ['level', 29], viking: ['level', 20], shogun: ['level', 53], bluereaper: ['rank', 4], reddragon: ['career', 3], greendragon: ['career', 4], blueskull: ['level', 38] };
   // The card each rival of the career shows.
