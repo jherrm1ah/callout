@@ -9,7 +9,7 @@
   // ------------------------------------------------------------------ the cast
   const CAST = [
     { id: 'ace', name: 'Ace', full: 'Ace Carter', tag: 'The Rookie', price: 0, perk: 'Crowd favourite', does: '10% more coins from every race and battle.', line: 'First season. Last place is not in the plan.',
-      skin: 0x9a6243, lip: 0x8a4a40, hair: { kind: 'curl', c: 0x14100d, top: .017, side: .0035 }, stub: .35, brow: 1, iris: 0x3a2314, suit: { a: 0xe9ebee, b: 0x15171b, c: 0x18b8f0, d: 0xe6212a, no: '7' }, glove: { full: false, c: 0x15171b, c2: 0x18b8f0 } },
+      skin: 0x9a6243, lip: 0x8a4a40, hair: { kind: 'curl', c: 0x14100d, top: .017, side: .0035 }, stub: .35, brow: 1.7, iris: 0x3a2314, suit: { a: 0xe9ebee, b: 0x15171b, c: 0x18b8f0, d: 0xe6212a, no: '7' }, glove: { full: false, c: 0x15171b, c2: 0x18b8f0 } },
     { id: 'nova', name: 'Nova', full: 'Nova Lindqvist', tag: 'The Mind Reader', price: 6000, perk: 'Poker face', does: 'A right answer on a rival call pays 100 more coins.', line: 'You hesitated. That means you are bluffing.',
       skin: 0xe0ac8d, lip: 0xb05a58, hair: { kind: 'tail', c: 0xb9a07a, top: .006, side: .004 }, stub: 0, brow: .8, browC: 0x5c452d, iris: 0x4f7f9a, suit: { a: 0x14161c, b: 0x1f8a4c, c: 0xc8f04a, d: 0xc8f04a, no: '21' }, glove: { full: true, c: 0x14161c, c2: 0x1f8a4c } },
     { id: 'blaze', name: 'Blaze', full: 'Kofi "Blaze" Mensah', tag: 'The Wall', price: 9000, perk: 'Iron ribs', does: 'Takes 10% less damage in the arena.', line: 'Hit me. See which one of us is still rolling.',

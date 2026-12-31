@@ -31,14 +31,14 @@ if(uStub>0.){float jl=mix(6.78,7.12,smoothstep(.28,.74,ax)),bd=smoothstep(jl+.07
 float sc=smoothstep(-.14,.06,v_hm+(vn(b*26.)-.5)*.12);c=mix(c,uHairC*(.35+.65*lu)*(uScalp>.95?mix(1.,.22,smoothstep(7.8,8.05,b.y)):1.),sc*uScalp);
 float fair=dot(c,vec3(.3,.59,.11)),hot=exp(-dot(vec2(ax-.42,b.y-6.95)*vec2(4.6,5.),vec2(ax-.42,b.y-6.95)*vec2(4.6,5.)))*front+exp(-dot(vec2(ax,b.y-6.93)*vec2(8.,8.),vec2(ax,b.y-6.93)*vec2(8.,8.)))*front+smoothstep(.76,.86,ax)*step(6.75,b.y)*step(b.y,7.5);
 // Living skin: never paper white, redder where blood is near, uneven in small patches, with pores that fade before they flicker.
-c*=mix(1.,.66,smoothstep(.10,.42,fair)*(1.-sc*uScalp));c=max(mix(vec3(dot(c,vec3(.3,.59,.11))),c,mix(.92,1.10,smoothstep(.05,.25,fair))),0.);c*=mix(vec3(1.),vec3(1.10,.86,.82),clamp(hot,0.,1.)*mix(.25,.75,smoothstep(.05,.25,fair))*(1.-lip));c*=mix(vec3(.95,.93,.93),vec3(1.05,1.04,1.02),vn(b*13.));
+c*=mix(1.,.66,smoothstep(.10,.42,fair)*(1.-sc*uScalp));c=max(mix(vec3(dot(c,vec3(.3,.59,.11))),c,mix(.92,1.10,smoothstep(.05,.25,fair))),0.);c*=mix(vec3(1.),vec3(1.10,.86,.82),clamp(hot,0.,1.)*mix(.25,.38,smoothstep(.05,.25,fair))*(1.-lip));c*=mix(vec3(.95,.93,.93),vec3(1.05,1.04,1.02),vn(b*13.));
 float far=length(fwidth(b)),fine=1.-smoothstep(.006,.022,far);vec3 pb=b*vec3(78.,78.,60.),pc=floor(pb);float pore=0.;for(int i=0;i<2;i++){vec3 o=vec3(float(i)*.5);vec3 f=fract(pb+o)-.5-(vec3(h31(floor(pb+o)),h31(floor(pb+o)+7.),h31(floor(pb+o)+13.))-.5)*.5;pore=max(pore,smoothstep(.30,.05,length(f)));}pore*=fine*(1.-sc*uScalp)*(1.-lip);c*=1.-.13*pore;
 diffuseColor.rgb=c;float oil=exp(-pow(ax*3.6,2.))*front*smoothstep(6.6,6.9,b.y);
 rg=.56+.10*n2-.13*oil-.16*lip+.25*sc;bh=((n3*.5+n4*.35)*(1.-.5*lip)+lu*.9)*.00011-pore*.00009+lip*vn(b*vec3(120.,18.,40.))*.00012*fine;ao=.72+.28*smoothstep(5.75,6.35,b.y+max(0.,-b.z)*.6);`;
   // Light goes into skin and comes out again beside where it went in: red just past the edge of the shadow, and through the thin rim of the ears.
   const POST = `
 #if NUM_DIR_LIGHTS > 0
-{vec3 L0=directionalLights[0].direction;float nl=dot(normal,L0),edge=smoothstep(-.42,.02,nl)*(1.-smoothstep(.04,.46,nl)),thru=pow(clamp(dot(normalize(vViewPosition),-L0),0.,1.),2.)*smoothstep(.76,.88,abs(v_bp.x))*step(6.7,v_bp.y);outgoingLight+=diffuseColor.rgb*directionalLights[0].color*(edge*vec3(.17,.035,.018)+thru*vec3(.45,.07,.03))*.6;}
+{vec3 L0=directionalLights[0].direction;float nl=dot(normal,L0),edge=smoothstep(-.42,.02,nl)*(1.-smoothstep(.04,.46,nl)),thru=pow(clamp(dot(normalize(vViewPosition),-L0),0.,1.),2.)*smoothstep(.76,.88,abs(v_bp.x))*step(6.7,v_bp.y);outgoingLight+=diffuseColor.rgb*directionalLights[0].color*(edge*vec3(.095,.026,.015)+thru*vec3(.45,.07,.03))*.6;}
 #endif
 float fr=pow(1.-clamp(dot(normalize(vViewPosition),normal),0.,1.),2.5);outgoingLight+=diffuseColor.rgb*vec3(.55,.20,.12)*fr*.25*(.3+outgoingLight);`;
   const STRAND = 'vec4 t=texture2D(uMap,v_suv);if(uHas<.5)discard;float a=clamp(t.a*uFull,0.,1.);if(uSoft>.5?(a<.04||a>=uCut):a<uCut)discard;vec3 tx=pow(t.rgb,vec3(2.2));float l=dot(tx,vec3(.3,.59,.11))/uLum;diffuseColor.rgb=mix(tx*uGain,uHairC*(.25+.75*min(l,3.2)),uDye);diffuseColor.a=uSoft>.5?a/min(uCut,1.):1.;rg=uRough;bh=min(l,2.)*uBump;';
@@ -57,7 +57,7 @@ float fr=pow(1.-clamp(dot(normalize(vViewPosition),normal),0.,1.),2.5);outgoingL
       for (let k = 0; k < K; k++) { const l = Math.hypot(...d) || 1; d = d.map((x) => x / l); let sx = d[1] * q[2] - d[2] * q[1], sy = d[2] * q[0] - d[0] * q[2], sz = d[0] * q[1] - d[1] * q[0]; const sl = Math.hypot(sx, sy, sz) || 1, h = wd * (1 - k / (K - 1)); sx *= h / sl; sy *= h / sl; sz *= h / sl; for (const e of k < K - 1 ? [-1, 1] : [0]) { pos.set([p[0] + sx * e, p[1] + sy * e, p[2] + sz * e], v * 3); nor.set([q[0] * .7, q[1] * .7 + .5, q[2] * .7], v * 3); sh[v++] = tone * (.6 + .4 * k / K); } for (let c = 0; c < 3; c++) p[c] += d[c] * L * tip / (K - 1); d[1] -= .45; for (let c = 0; c < 3; c++) d[c] -= q[c] * .22; }
       for (let k = 0; k < K - 2; k++) idx.push(s0 + k * 2, s0 + k * 2 + 1, s0 + k * 2 + 2, s0 + k * 2 + 1, s0 + k * 2 + 3, s0 + k * 2 + 2); idx.push(s0 + K * 2 - 4, s0 + K * 2 - 3, s0 + K * 2 - 2);
     }
-    const G = new X.BufferGeometry(); G.setAttribute('position', new X.BufferAttribute(pos, 3)); G.setAttribute('normal', new X.BufferAttribute(nor, 3)); G.setAttribute('sh', new X.BufferAttribute(sh, 1)); G.setIndex(idx); return new X.Mesh(G, shade({ key: 'beard2', m: { side: X.DoubleSide, envMapIntensity: .15 } }, { sh: 'float' }, { uHairC: u('vec3', hc) }, 'diffuseColor.rgb=uHairC*v_sh*1.9;rg=.62;'));
+    const G = new X.BufferGeometry(); G.setAttribute('position', new X.BufferAttribute(pos, 3)); G.setAttribute('normal', new X.BufferAttribute(nor, 3)); G.setAttribute('sh', new X.BufferAttribute(sh, 1)); G.setIndex(idx); return new X.Mesh(G, shade({ key: 'beard2', m: { side: X.DoubleSide, envMapIntensity: .15 } }, { sh: 'float' }, { uHairC: u('vec3', hc) }, 'diffuseColor.rgb=(uHairC*1.9+vec3(.006,.0056,.0052))*v_sh;rg=.62;'));
   }
 
   /**

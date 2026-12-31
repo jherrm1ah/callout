@@ -20,6 +20,17 @@ CAST = {
     'zuri': dict(sex='female', race=dict(african=.85, caucasian=.15), muscle=.62, weight=.42, height=.56, old=.08, detail={
         'head/head-oval': .4, 'head/head-diamond': .4, 'cheek/*cheek-bones-incr': .6, 'eyes/*eye-corner2-up': .45, 'eyes/*eye-scale-incr': .25, 'nose/nose-scale-horiz-decr': .2, 'mouth/mouth-angles-up': .2, 'chin/chin-prominent-incr': .2}),
 }
+# Bones and flesh of the face on top of that: every one of the six is to be known by the outline alone.
+FACE = {
+    'ace': {'head/head-scale-horiz-decr': .45, 'head/head-fat-decr': .55, 'cheek/*cheek-volume-decr': .55, 'cheek/*cheek-bones-incr': .35, 'chin/chin-bones-incr': .55, 'chin/chin-prominent-incr': .35, 'chin/chin-height-incr': .25, 'eyebrows/eyebrows-trans-down': .25, 'eyebrows/eyebrows-trans-forward': .1, 'nose/nose-greek-incr': .3, 'nose/nose-width2-decr': .25, 'forehead/forehead-scale-vert-decr': .35, 'neck/neck-scale-horiz-incr': .2},
+    'nova': {'head/head-scale-horiz-decr': .5, 'head/head-fat-decr': .6, 'cheek/*cheek-volume-decr': .25, 'chin/chin-height-incr': .15, 'chin/chin-bones-incr': .2, 'chin/chin-prominent-incr': .25, 'forehead/forehead-scale-vert-decr': .45, 'forehead/forehead-temple-decr': .3, 'mouth/mouth-upperlip-volume-incr': .35, 'mouth/mouth-cupidsbow-incr': .3, 'nose/nose-width2-decr': .3, 'eyes/*eye-scale-decr': .25, 'eyebrows/eyebrows-angle-up': .3},
+    'blaze': {'head/head-fat-decr': .35, 'cheek/*cheek-volume-decr': .5, 'cheek/*cheek-bones-incr': .3, 'chin/chin-bones-incr': .4, 'eyebrows/eyebrows-trans-forward': .25, 'eyebrows/eyebrows-trans-down': .3, 'nose/nose-hump-incr': .25, 'forehead/forehead-scale-vert-decr': .25, 'head/head-scale-horiz-decr': .15},
+    'yuki': {'head/head-scale-horiz-decr': .55, 'head/head-fat-decr': .5, 'cheek/*cheek-volume-decr': .4, 'cheek/*cheek-bones-incr': .35, 'chin/chin-width-decr': .4, 'chin/chin-prominent-incr': .35, 'forehead/forehead-scale-vert-decr': .4, 'nose/nose-greek-incr': .3, 'nose/nose-point-up': .15, 'nose/nose-width3-decr': .3, 'mouth/mouth-cupidsbow-incr': .35, 'mouth/mouth-lowerlip-volume-incr': .25, 'eyes/*eye-corner2-up': .3},
+    'bear': {'head/head-fat-decr': .2, 'chin/chin-bones-incr': .55, 'chin/chin-prominent-incr': .3, 'chin/chin-cleft-incr': .4, 'cheek/*cheek-volume-decr': .3, 'cheek/*cheek-bones-incr': .35, 'eyebrows/eyebrows-trans-forward': .25, 'nose/nose-width1-incr': .3, 'nose/nose-hump-incr': .2, 'eyes/*eye-bag-incr': .4, 'eyes/*eye-scale-decr': .2, 'mouth/mouth-laugh-lines-in': .4, 'forehead/forehead-scale-vert-decr': .3},
+    'zuri': {'head/head-scale-horiz-decr': .3, 'head/head-fat-decr': .5, 'cheek/*cheek-volume-decr': .5, 'chin/chin-width-decr': .15, 'chin/chin-bones-incr': .3, 'chin/chin-height-incr': .15, 'forehead/forehead-scale-vert-decr': .2, 'nose/nose-width1-decr': .25, 'mouth/mouth-cupidsbow-incr': .3, 'mouth/mouth-lowerlip-volume-incr': .2, 'eyebrows/eyebrows-angle-up': .3},
+}
+for n, q in FACE.items():
+    for k, x in q.items(): CAST[n]['detail'][k] = CAST[n]['detail'].get(k, 0) + x
 
 def topo(F, keep):
     F = np.array([q for q in F if keep(q)]); ids = np.unique(F); m = np.full(len(B), -1); m[ids] = np.arange(len(ids)); return ids, m[F]
