@@ -7,20 +7,20 @@
       ['read2', 'Read 2 rival calls right', 2, 300, each('read'), 'Call a Rival'],
       ['bust1', "Call a rival's bluff", 1, 300, each('bust'), 'Call a Rival'],
       ['duel1', 'Win a duel', 1, 350, fin((i) => i.won && i.rivals === 1), 'Call a Rival'],
-      ['ring1', 'Ring a rival during a race', 1, 200, each('ring'), 'Circuit Race'],
+      ['ring1', 'Ring a rival during a race', 1, 200, each('ring'), 'Rivals'],
     ], [
       ['near10', 'Get 10 near misses in traffic', 10, 300, each('near'), 'Highway Battle'],
-      ['pass8', 'Overtake 8 rivals', 8, 250, each('pass'), 'Circuit Race'],
-      ['nitro20', 'Use nitro for 20 seconds', 20, 200, (w, i) => w === 'nitro' ? i.s : 0, 'Circuit Race'],
+      ['pass8', 'Overtake 8 rivals', 8, 250, each('pass'), 'Gun Race'],
+      ['nitro20', 'Use nitro for 20 seconds', 20, 200, (w, i) => w === 'nitro' ? i.s : 0, 'Time Trial'],
       ['shift6', 'Make 6 perfect shifts in a Drag Race', 6, 250, each('shift'), 'Drag Race'],
-      ['fast1', 'Reach 270 km/h', 1, 250, each('fast'), 'Circuit Race'],
+      ['fast1', 'Reach 270 km/h', 1, 250, each('fast'), 'Time Trial'],
     ], [
-      ['races3', 'Finish 3 races', 3, 250, fin(() => true), 'Circuit Race'],
-      ['win1', 'Win any race', 1, 300, fin((i) => i.won), 'Quick Race'],
+      ['races3', 'Finish 3 races', 3, 250, fin(() => true), 'Drag Race'],
+      ['win1', 'Win any race', 1, 300, fin((i) => i.won), 'Drag Race'],
       ['drag1', 'Win a Drag Race', 1, 300, fin((i) => i.id === 'drag' && i.won), 'Drag Race'],
       ['trial1', 'Finish a Time Trial', 1, 250, fin((i) => i.id === 'trial'), 'Time Trial'],
       ['chase1', 'Escape a Police Chase', 1, 400, fin((i) => i.id === 'police' && i.escaped), 'Police Chase'],
-      ['clean1', 'Finish a race without touching the wall', 1, 300, fin((i) => i.clean && i.id !== 'drag'), 'Circuit Race'],
+      ['clean1', 'Finish a race without touching the wall', 1, 300, fin((i) => i.clean && i.id !== 'drag'), 'Time Trial'],
     ]];
   const BONUS = 500, ALL = GROUPS.reduce((a, g) => a.concat(g), []);
   const dayOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

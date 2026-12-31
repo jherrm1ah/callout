@@ -357,7 +357,7 @@
   }
   const GM = new X.Matrix4(), GQ = new X.Quaternion(), GP = new X.Vector3(), GS = new X.Vector3(), GE = new X.Euler(), GC = new X.Color();
   /** The floor of a Rift Gate, a Recall Station or a Repair Bay: nothing grows through it. */
-  const paved = (x, z) => w.recalls.some((q) => Math.hypot(x - q.x, z - q.z) < 10) || w.gates.some((q) => { const a = x - q.x, b = z - q.z; return Math.abs(a * q.c - b * q.s) < 9.2 && Math.abs(a * q.s + b * q.c) < 4.6; }) || w.stations.some((q) => { const a = x - q.x, b = z - q.z; return a * a + b * b < 121 && Math.abs(a * Math.cos(q.ry) - b * Math.sin(q.ry)) < 8.3 && Math.abs(a * Math.sin(q.ry) + b * Math.cos(q.ry)) < 6.7; });
+  const paved = (x, z) => w.recalls.some((q) => { const d = Math.hypot(x - q.x, z - q.z); return d < 10 || d < 17 && [0, 1, 2, 3].some((k) => { const [a, b] = RIFTSIM.padOf(q, k); return Math.hypot(x - a, z - b) < RIFTSIM.PAD.r + .6; }); }) || w.gates.some((q) => { const a = x - q.x, b = z - q.z; return Math.abs(a * q.c - b * q.s) < 9.2 && Math.abs(a * q.s + b * q.c) < 4.6; }) || w.stations.some((q) => { const a = x - q.x, b = z - q.z; return a * a + b * b < 121 && Math.abs(a * Math.cos(q.ry) - b * Math.sin(q.ry)) < 8.3 && Math.abs(a * Math.sin(q.ry) + b * Math.cos(q.ry)) < 6.7; });
   function lay(x, z) {
     const T = turf, n = T.n, c = T.c; T.x = x; T.z = z; const i0 = Math.floor(x / c) - (n >> 1), j0 = Math.floor(z / c) - (n >> 1); let any = false;
     for (let j = j0; j < j0 + n; j++) for (let i = i0; i < i0 + n; i++) {

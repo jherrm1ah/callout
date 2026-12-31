@@ -132,3 +132,15 @@ test('a tank next to a person on foot is left to them; otherwise a rival takes i
   m.drain(); me.at = -99; me.guard = 0; let lost = 0, shells = 0; for (let i = 0; i < 900 && !lost; i++) { const s = Math.sin(c.h), q = Math.cos(c.h); Object.assign(me, { x: c.x + s * 12, z: c.z + q * 12, y: c.y, v: 0, air: false, foot: 0, aim: null, hp: me.max, armour: 0, state: 'live' }); m.tick(.05); for (const e of m.drain()) { if (e.t === 'shell') { shells++; assert.ok([e.x, e.y, e.z].every(Number.isFinite)); assert.strictEqual(e.to, 0); } if (e.t === 'hurt' && e.id === 0 && e.by === 1 && e.how === 'gun') lost += e.n; } }
   assert.ok(shells > 0 && lost > 0 && lost < me.max, `${shells} shells, ${lost}`); m.hurt(1, 9999, 0, 'gun'); assert.strictEqual(c.inRig, -1); assert.strictEqual(r.who, null, 'free for the next one');
 });
+
+test('nothing drives into a tank: not into an empty one, not into one with somebody in it, at any speed or angle', () => {
+  const { touch } = require('../shared/contact'); let far = 0, met = 0;
+  for (let k = 0; k < 48; k++) {
+    const { m, me } = ready(3), c = m.by.get(1), r = m.rigs[0], a = k / 48 * 6.283, v = 12 + k % 6 * 9; m.zone.t = 900; me.x = r.x + 120;
+    let foe = r; if (k % 2) { m.exit(0); me.x = r.x + 3; me.z = r.z; me.y = r.y; assert.ok(m.enter(0)); foe = me; } const d = 5.5 + v * .1;
+    Object.assign(c, { state: 'live', x: r.x - Math.sin(a) * d, z: r.z - Math.cos(a) * d, y: r.y, h: a, v, air: false, vy: 0, foot: 0, lx: null, hp: c.max }); if (Math.abs(W.floor(world, c.x, c.z, r.y + 1).y - r.y) > .8) continue;
+    const from = Math.hypot(c.x - r.x, c.z - r.z); for (let i = 0; i < 12; i++) { if (i < 4) { c.h = a; c.v = Math.max(c.v, 8); } if (foe === me) m.move(0, r.x, r.y, r.z, r.h, 0, false); m.tick(1 / 30); const q = touch({ x: c.x, z: c.z, h: c.h, vx: 0, vz: 0, w: 0, m: 1, ...m.box(c.car) }, { x: foe.x, z: foe.z, h: foe.h, vx: 0, vz: 0, w: 0, m: 1, ...m.box('tank') }); if (q) far = Math.max(far, q.pen); if (Math.hypot(c.x - foe.x, c.z - foe.z) < 6.6) met++; }
+    assert.ok((c.x - r.x) * Math.sin(a) + (c.z - r.z) * Math.cos(a) < 3 || Math.abs((c.x - r.x) * Math.cos(a) - (c.z - r.z) * Math.sin(a)) > 1.7, `through it, from ${from.toFixed(1)} m at ${v} m/s`);
+  }
+  assert.ok(met > 60, `they do meet (${met})`); assert.ok(far < .45, `${far.toFixed(2)} m inside`);
+});

@@ -68,7 +68,7 @@ body.solo #hPos{display:none!important}#rs .bt button{white-space:nowrap}.mpage{
   const TIPS = () => touch ? [[.6, 'Hold GAS to go', 'Steer with « and »'], [7, 'Tap NITRO on the straights', 'Ease off or brake for the bends']] : [[.6, 'Hold W to go', 'Steer with A and D'], [7, 'Hold Shift for nitro', 'Ease off or brake for the bends']];
   let tip = 0;
   const FIRST = {
-    id: 'first', name: 'Quick Race', laps: 1, map: 0, bots: [3], tops: [38],
+    id: 'first', name: 'First Race', laps: 1, map: 0, bots: [3], tops: [38],
     reset() { tip = 0; },
     tick() {
       const T = TIPS()[tip]; if (prof.races < 3 && T && time > T[0]) { tip++; say(T[1], T[2], '#fff', 3200); }
@@ -84,15 +84,15 @@ body.solo #hPos{display:none!important}#rs .bt button{white-space:nowrap}.mpage{
   // ---- events page --------------------------------------------------------------------------
   const extra = [];
   /** The tabs of the Events page, and the cards on each in the order they are shown. f == null shows a locked card. */
-  const groups = { Races: ['Circuit Race', 'Grand Prix', 'Time Trial', 'Quick Race'], Duels: ['Rivals', 'Call a Rival', 'Drag Race', 'Boss: KANE'], Action: ['Gun Race 20', 'Gun Race', 'Stadium Battle', 'Police Chase', 'Highway Battle'] };
+  const groups = { Action: ['Gun Race 20', 'Gun Race', 'Stadium Battle', 'Police Chase', 'Highway Battle'], Races: ['Time Trial', 'Drag Race'], Duels: ['Rivals', 'Call a Rival', 'Boss: KANE'] };
   function cards(base, tab) {
-    const all = new Map(base.map((c) => [c[0], c])); all.set('Quick Race', ['Quick Race', '', '1 VS 1  |  1 LAP', BASE['Quick Race']]);
+    const all = new Map(base.map((c) => [c[0], c]));
     for (const f of extra) { const c = f(); all.set(c[0], c); }
     return groups[tab].filter((n) => all.has(n)).map((n) => all.get(n));
   }
 
   /** GO buttons: opens an event of the Events page by its name. */
-  const BASE = { 'Circuit Race': () => { setMode(false); mb.textContent = 'Mode: Circuit Race'; raceEntry.open(); }, 'Gun Race': () => gunRace.pick(), 'Stadium Battle': () => arenaIntro(), 'Call a Rival': () => garageCall.pick(), 'Quick Race': () => !busy() && COVER.start('Quick Race', () => start(FIRST)) };
+  const BASE = { 'Gun Race': () => gunRace.pick(), 'Stadium Battle': () => arenaIntro(), 'Call a Rival': () => garageCall.pick() };
   function go(name) { const f = BASE[name] || (extra.map((q) => q()).find((c) => c[0] === name) || [])[3]; if (f) f(); return !!f; }
 
   const toastE = document.createElement('div'); toastE.className = 'keep'; toastE.id = 'mtoast'; toastE.style.cssText = 'position:absolute;left:50%;bottom:calc(22px + var(--b));transform:translateX(-50%);background:#fff;color:#121314;border-radius:10px;padding:9px 16px;font-weight:800;font-size:13px;z-index:96;display:none;pointer-events:none;white-space:nowrap'; stage.appendChild(toastE);

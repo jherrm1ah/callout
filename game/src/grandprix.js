@@ -54,6 +54,5 @@
     if (lining || MODES.busy()) return; lining = true; const still = MODES.waiting(), w = COVER.wait('Grand Prix');
     field((k) => { if (w.off || !still()) { if (!w.off) COVER.drop(); return lining = false; } w.bar(.06 + k * .6, 'Lining up 16 cars'); }, () => { lining = false; if (w.off) return; if (still()) COVER.start('Grand Prix', () => MODES.start(DEF)); else COVER.drop(); });
   }
-  MODES.extra.push(() => ['Grand Prix', '', `${CARS} CARS  |  ${LAPS2} LAPS`, start]);
   window.GRANDPRIX = { start, DEF, TRACK, field, body, get cars() { return made; }, get tags() { return tagE; }, EXTRA, names: EXTRA.map((e) => e[0]) };
 })();

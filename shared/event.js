@@ -9,9 +9,9 @@
       ['rift1', 'Play a match of Riftfall', 1, 25, 'Riftfall', fin((i) => i.id === 'riftfall')],
       ['crate6', 'Open 6 crates in Riftfall', 6, 30, 'Riftfall', each('crate')],
       ['wreck2', 'Wreck 2 rivals, in any battle', 2, 30, 'Riftfall', each('wreck')],
-      ['race1', 'Finish a circuit race', 1, 20, 'Circuit Race', fin((i) => i.id === 'circuit' || i.id === 'career')],
+      ['race1', 'Finish a Time Trial', 1, 20, 'Time Trial', fin((i) => i.id === 'trial')],
       ['rift5', 'Come fifth or better in Riftfall', 1, 35, 'Riftfall', fin((i) => i.id === 'riftfall' && i.place <= 5)],
-      ['fly3', 'Land 3 jumps', 3, 40, 'Circuit Race', each('jump')]] },
+      ['fly3', 'Land 3 jumps', 3, 40, 'Time Trial', each('jump')]] },
     { id: 'iron', name: 'Iron Fortnight', line: 'Two weeks of steel. Every wreck in the stadium and in Gun Race counts.', skin: 'ironclad', av: 'ironside', tasks: [
       ['arena1', 'Finish a Stadium Battle', 1, 25, 'Stadium Battle', stad(() => true)],
       ['gun1', 'Finish a Gun Race', 1, 25, 'Gun Race', fin((i) => i.id === 'gun')],
@@ -20,11 +20,11 @@
       ['arena3', 'Come third or better in a Stadium Battle', 1, 30, 'Stadium Battle', stad((i) => i.place <= 3)],
       ['gunwin', 'Win a Gun Race', 1, 35, 'Gun Race', fin((i) => i.id === 'gun' && i.won)]] },
     { id: 'night', name: 'Night Shift', line: 'Long roads, late hours. The big races pay tokens until the lights go out.', skin: 'nightshift', av: 'nightowl', tasks: [
-      ['gp1', 'Finish a Grand Prix', 1, 35, 'Grand Prix', fin((i) => i.id === 'grand')],
-      ['pass10', 'Overtake 10 rivals', 10, 30, 'Grand Prix', each('pass')],
+      ['gp1', 'Finish a Gun Race 20', 1, 35, 'Gun Race 20', fin((i) => i.id === 'gungrid')],
+      ['pass10', 'Overtake 10 rivals', 10, 30, 'Gun Race', each('pass')],
       ['drag2', 'Finish 2 Drag Races', 2, 25, 'Drag Race', fin((i) => i.id === 'drag')],
       ['police1', 'Get away from the police', 1, 40, 'Police Chase', fin((i) => i.id === 'police' && i.escaped)],
-      ['nitro25', 'Use nitro for 25 seconds', 25, 30, 'Circuit Race', (w, i) => w === 'nitro' ? i.s : 0],
+      ['nitro25', 'Use nitro for 25 seconds', 25, 30, 'Time Trial', (w, i) => w === 'nitro' ? i.s : 0],
       ['near8', 'Get 8 near misses in traffic', 8, 20, 'Highway Battle', each('near')]] },
   ];
   /** The row of rewards: [tokens, what it gives]. `skin: 1` is the event's own skin, `av: 1` its avatar card. */

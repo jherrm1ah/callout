@@ -3,7 +3,7 @@
 (() => {
   if (!window.MODES || !window.RIFTSIM || typeof gDraw !== 'function') return;
   const pg = MODES.page(), esc = (s) => String(s).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`), read = (k) => { try { return JSON.parse(load(k)) || {}; } catch (e) { return {}; } };
-  const all = () => Object.keys(MODES.groups).flatMap((g) => MODES.cards([['Circuit Race', '', '6 CARS  |  7 TRACKS', 1], ['Gun Race', '', '1 VS 1  |  FREE FOR ALL', 1], ['Stadium Battle', '', '5 ARENAS  |  6 CARS', 1], ['Call a Rival', '', '1 VS 1  |  UP TO 400', 1]], g).map(([n, , t, f]) => ({ n, g, t: t || '', ok: !!f })));
+  const all = () => Object.keys(MODES.groups).flatMap((g) => MODES.cards([['Gun Race', '', '1 VS 1  |  FREE FOR ALL', 1], ['Stadium Battle', '', '5 ARENAS  |  6 CARS', 1], ['Call a Rival', '', '1 VS 1  |  UP TO 400', 1]], g).map(([n, , t, f]) => ({ n, g, t: t || '', ok: !!f })));
   // The picture starts a little in from the left, under solid dark, so the car stands clear of the words.
   const art = (n) => window.PICS && PICS.modes && PICS.modes[n] ? `background:linear-gradient(90deg,#0b0c0e 38px,#0b0c0ec4 34%,#0b0c0e00 66%),url(${PICS.modes[n]}) 38px 60%/100% auto no-repeat #0b0c0e` : '';
   const line = (m) => m.n === 'Riftfall' ? `${+load('apex-rift-mode') === 4 ? 'Squad' : 'Solo'}  ·  ${load('apex-rift-rank') === '1' ? 'Ranked' : 'Classic'}  ·  100 cars` : m.t.split(/\s*\|\s*/).map((s) => s.toLowerCase().replace(/\b(?!vs\b|to\b)[a-z]/g, (c) => c.toUpperCase())).join('  ·  ');

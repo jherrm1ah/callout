@@ -329,6 +329,26 @@
   const late = {};
   /** One of the versions there are, or null while the first is still being made; `then` gets it when it is. */
   function buffer(A, kind, then) { const L = (made[kind] || []).filter(Boolean), n = VAR[kind] || 1; if (L.length < n) order(kind); if (L.length) return L[Math.random() * L.length | 0]; if (then) (late[kind] = late[kind] || []).push(then); return null; }
+  // The guns in the hand are real ones, recorded (tools/gunsounds.py): shots.bin, fetched on the way into Riftfall. Until it is there the made ones stand in.
+  const TAPE = {}, STAND = { magout: ['clamp', 1.5], magin: ['clamp', 1.15], bolt: ['ratchet', 1.4], rack: ['clamp', 1.5], turn: ['clamp', 1.4], dry: ['empty', 1] }; let taping = false, bus = null, last = null;
+  function tapes() {
+    if (taping || !A) return; taping = true;
+    ASSETS.get('shots').then((b) => { const n = new DataView(b).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))); for (const k in H) for (const [at, len] of H[k]) A.decodeAudioData(b.slice(4 + n + at, 4 + n + at + len), (q) => {
+      // An mp3 begins with a little silence, and a shot must not come late.
+      const d = q.getChannelData(0); let i = 0; while (i < d.length - 1 && Math.abs(d[i]) < .012) i++; i = Math.max(0, i - 30); const c = A.createBuffer(1, d.length - i, q.sampleRate); c.copyToChannel(d.subarray(i), 0); (TAPE[k] = TAPE[k] || []).push(c);
+    }, () => {}); }).catch(() => { taping = false; });
+  }
+  /** A recording, with no place in the world. muffled: through a silencer. Returns its own loudness, to turn it down later. */
+  function tape(kind, vol, rate, muffled) {
+    if (!bus || bus.c !== A) { const k = A.createDynamicsCompressor(); k.threshold.value = -14; k.knee.value = 8; k.ratio.value = 4; k.attack.value = .002; k.release.value = .09; k.connect(snd.out); bus = { c: A, k }; }
+    const L = TAPE[kind], s = A.createBufferSource(), g = A.createGain(); s.buffer = L[Math.random() * L.length | 0]; s.playbackRate.value = rate * (.98 + Math.random() * .04); g.gain.value = vol; s.connect(g); if (muffled) { const f = A.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1300; g.connect(f); f.connect(bus.k); } else g.connect(bus.k); s.start(); return g;
+  }
+  /** A gun in the hand goes off. The roar of the shot before gives way, so that a burst stays a row of shots and the last one rings out. */
+  function hand(w, vol, rate, muffled) {
+    try { if (!A || !snd || A.state !== 'running') return; tapes(); if (!w.rec || !TAPE[w.rec]) return own(w.snd, vol, (w.pitch || 1.1) * (muffled ? .82 : 1)); if (last) { const t = A.currentTime, p = last.gain; p.cancelScheduledValues(t); p.setTargetAtTime(p.value * .22, t, .03); } last = tape(w.rec, vol * 1.5, (w.tune || 1) * rate, muffled); } catch (e) {}
+  }
+  /** Magazines, bolts and pumps. */
+  function part(kind, vol = 1, rate = 1) { try { if (!A || !snd || A.state !== 'running') return; if (TAPE[kind]) tape(kind, vol, rate); else own(STAND[kind][0], vol, STAND[kind][1] * rate); } catch (e) {} }
   /** Plays one of the recordings into `out` at time `t`. */
   function play(A, out, kind, vol = 1, t = 0, rate = 1) { const s = A.createBufferSource(), g = A.createGain(); const asked1 = performance.now(), b0 = buffer(A, kind, (b) => { if (performance.now() - asked1 < 150) try { s.buffer = b; } catch (e) {} }); if (b0) s.buffer = b0; s.playbackRate.value = rate * (.97 + Math.random() * .06); g.gain.value = vol; s.connect(g); g.connect(out); s.start(t || A.currentTime); return s; }
   /** The same with no place in the world: the player's own gun. */
@@ -345,5 +365,5 @@
   const make = order;
   let readied = false; const ready = () => { try { if (readied || !A) return; readied = true; const L = recordings(), next = () => { for (const k of L) order(k); }; next(); } catch (e) {} };
 
-  window.GUN = { dress, MODELS, build: { fuse, metal, box, cyl, drum, puck, rod, turn, cut, bolt, round, belt, hose, can, fork, UP, get far() { return far; } }, voice, fit, remove, aim, lead, system, play, own, ready, recordings, make, deploy, room, mark, buffer, MUZ, MAKE };
+  window.GUN = { dress, MODELS, build: { fuse, metal, box, cyl, drum, puck, rod, turn, cut, bolt, round, belt, hose, can, fork, UP, get far() { return far; } }, voice, fit, remove, aim, lead, system, play, own, ready, recordings, make, deploy, room, mark, buffer, MUZ, MAKE, hand, part, tapes, TAPE };
 })();

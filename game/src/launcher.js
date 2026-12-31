@@ -1,9 +1,9 @@
-// The small launcher on the left side of the car in Riftfall, and the grenades and smoke grenades that come out of it (or are thrown by hand on foot).
+// The small launcher at the back of the car in Riftfall, on the right behind the wheel arch,, and the grenades and smoke grenades that come out of it (or are thrown by hand on foot).
 // The match (riftsim.js, `lob`) decides where one comes down and whom it hurts; here are the launcher, the two buttons, the flight, the blast and the
 // ring on the ground that shows where it will land while the button is held. Exposes window.LAUNCHER.
 (() => {
   if (!window.GUN || !GUN.build || !window.RIFTSIM || !window.RIFTHUD) return;
-  const X = THREE, B = GUN.build, PI = Math.PI, L = RIFTSIM.LOOT, LOB = L.LOB, H = RIFTHUD, KIND = { nade: 'Grenade', fog: 'Smoke grenade' }, TILT = -.5, OUT = .16;
+  const X = THREE, B = GUN.build, PI = Math.PI, L = RIFTSIM.LOOT, LOB = L.LOB, H = RIFTHUD, KIND = { nade: 'Grenade', fog: 'Smoke grenade' }, TILT = -.42, UPON = .235;
   const css = document.createElement('style'); css.textContent = `
 #rfh .nd,#rfh .fg{display:none;width:56px;height:56px}#rfh .nd{right:calc(222px + var(--r));bottom:calc(166px + var(--b))}#rfh .fg{right:calc(226px + var(--r));bottom:calc(98px + var(--b))}#rfh .nd.got,#rfh .fg.got{display:block}#rfh .nd em,#rfh .fg em{position:absolute;z-index:2;right:5px;bottom:4px;min-width:15px;border-radius:8px;background:#fff;color:#121314;font:900 11px/15px Inter,system-ui,sans-serif}#rfh .nd span,#rfh .fg span{position:static}
 #rfh.foot:not(.keys) .nd{right:calc(264px + var(--r));bottom:calc(62px + var(--b))}#rfh.foot:not(.keys) .fg{right:calc(290px + var(--r));bottom:calc(124px + var(--b))}#rfh.keys .nd,#rfh.foot.keys .nd{right:calc(164px + var(--r));bottom:calc(14px + var(--b))}#rfh.keys .fg,#rfh.foot.keys .fg{right:calc(230px + var(--r));bottom:calc(14px + var(--b))}#rfh.ride .nd,#rfh.see .nd,#rfh.out .nd,#rfh.card .nd,#rfh.ride .fg,#rfh.see .fg,#rfh.out .fg,#rfh.card .fg{display:none!important}`; document.head.appendChild(css);
@@ -11,19 +11,32 @@
   const but = {}; for (const [k, c] of [['nade', 'nd'], ['fog', 'fg']]) { const b = but[k] = document.createElement('button'); b.className = 'bt ' + c; b.setAttribute('aria-label', KIND[k]); b.innerHTML = `<i></i><span>${sign(k, 32)}</span>`; H.el.appendChild(b); }
   let G = null, unit = null, mat = null, fly = [], held = null, mark = null, shells = null, was = {}, trail = 0;
 
-  /** Six short tubes in a cast block on an arm: it sits on the door sill, looks up and a little outwards. */
+  /** Six short tubes in a cast block on a turning foot: it stands on the tail of the car, looks ahead over the roof and up. */
   function model() {
     const out = [], add = (...e) => out.push(...e), R = .041, W = .1;
-    add([B.box(.03, .2, .3, .015, 0, 0, 0, .008), 'gun'], [B.box(.1, .07, .15, .07, -.02, -.02, 0, .012), 'gun'], [B.box(.12, .03, .2, .08, .035, -.02, 0, .006), 'dark']); for (const y of [-.075, .075]) for (const z of [-.12, .12]) add(...B.bolt(.03, y, z, 'x', .011));
+    add([B.turn([[-.06, 0], [-.06, .135], [.012, .135], [.02, .125], [.02, 0]], 0, 0, 0, 22).rotateX(-PI / 2), 'gun'], [B.turn([[.02, 0], [.02, .092], [.045, .092], [.05, .084], [.05, 0]], 0, 0, 0, 22).rotateX(-PI / 2), 'steel'], [B.box(.12, .07, .12, 0, .075, 0, 0, .012), 'dark']); for (let k = 0; k < 6; k++) { const a = k / 6 * PI * 2 + .3; add(...B.bolt(Math.sin(a) * .112, .018, Math.cos(a) * .112, 'y', .011)); }
+    for (const s of [-1, 1]) add([B.box(.022, .2, .11, s * .125, .175, 0, 0, .008), 'gun'], [B.box(.13, .03, .1, s * .07, .085, 0, 0, .006), 'gun'], ...B.bolt(s * .137, UPON, 0, 'x', .02));
     const T = [], put = (...e) => T.push(...e); for (const row of [0, 1]) for (const i of [0, 1, 2]) { const x = (row - .5) * W, y = (i - 1) * W; put([B.turn([[-.13, 0], [-.13, R * .8], [-.12, R + .008], [-.09, R + .012], [-.02, R + .012], [-.02, R + .003], [.13, R + .003], [.135, R + .009], [.158, R + .009], [.162, R + .003], [.162, R - .005], [.02, R - .007], [.02, 0]], x, y, 0, 20), i === 1 ? 'gun' : 'white'], [B.turn([[-.142, 0], [-.142, .014], [-.128, .018]], x, y, 0, 10), 'brass']); }
-    put([B.box(W * 2 + .02, .032, .06, 0, W / 2, -.02, 0, .006), 'gun'], [B.box(W * 2 + .02, .032, .06, 0, -W / 2, -.02, 0, .006), 'gun'], [B.box(.03, W * 3 + .02, .1, 0, 0, -.02, 0, .008), 'gun'], [B.box(W * 2 + .03, .02, .13, 0, W * 1.5 + .012, -.02, 0, .006), 'dark'], [B.box(W * 2 + .03, .02, .13, 0, -W * 1.5 - .012, -.02, 0, .006), 'dark'], ...B.hose([[-.05, -.1, -.14], [-.1, -.1, -.2], [-.16, -.02, -.16], [-.2, 0, -.08]], .009), ...B.hose([[.05, .1, -.14], [.0, .12, -.22], [-.14, .06, -.2], [-.2, .02, -.1]], .009));
-    const head = B.fuse(T).rotateX(TILT).rotateY(.14).translate(OUT + .06, .06, .02); return { foot: B.fuse(out), head };
+    put([B.box(W * 2 + .02, .032, .06, 0, W / 2, -.02, 0, .006), 'gun'], [B.box(W * 2 + .02, .032, .06, 0, -W / 2, -.02, 0, .006), 'gun'], [B.box(.03, W * 3 + .02, .1, 0, 0, -.02, 0, .008), 'gun'], [B.box(W * 2 + .03, .02, .13, 0, W * 1.5 + .012, -.02, 0, .006), 'dark'], [B.box(W * 2 + .03, .02, .13, 0, -W * 1.5 - .012, -.02, 0, .006), 'dark'], ...B.hose([[-.05, -.1, -.14], [-.06, -.16, -.2], [-.03, -.22, -.12], [0, -.2, -.04]], .009), ...B.hose([[.05, .1, -.14], [.05, .06, -.25], [.05, -.14, -.22], [.03, -.2, -.05]], .009));
+    const head = B.fuse(T).rotateX(TILT).translate(0, UPON, 0); return { foot: B.fuse(out), head };
   }
   /** One round: nade olive with a brass foot, fog grey. Along z, the nose ahead. */
   const round = (k) => B.fuse([[B.turn([[-.07, 0], [-.07, .032], [-.06, .036], [-.045, .036], [-.045, .033], [-.01, .033]], 0, 0, 0, 16), 'brass'], [B.turn([[-.01, .036], [.03, .036], [.05, .033], [.075, .022], [.088, .008], [.09, 0]], 0, 0, 0, 16), k === 'nade' ? 'white' : 'steel'], [B.turn([[.012, .0365], [.012, .0385], [.02, .0385], [.02, .0365]], 0, 0, 0, 16), k === 'nade' ? 'red' : 'pale']]);
+  /** Where it stands: on the right of the tail, on the flattest piece of bodywork there is, clear of the wing and of the rear window. Car space: x to the left, z ahead. */
+  const spots = {};
+  function spot(id) {
+    if (spots[id]) return spots[id]; let best = [-.6, .95, -1.5, 0], bs = 1e9;
+    try {
+      const P = GEARKIT.probe(id), N = .12; for (let x = -.52; x >= -.8; x -= .04) for (let z = -1.05; z >= -1.95; z -= .05) {
+        const q = [[0, 0], [N, 0], [-N, 0], [0, N], [0, -N], [N, N], [-N, -N], [N, -N], [-N, N]].map(([a, b]) => P.top(x + a, z + b)); if (q.some((k) => !k || !(k.y > .5))) continue; const ys = q.map((k) => k.y), m = Math.max(...ys), rough = m - Math.min(...ys), tilt = (ys[4] - ys[3]) / (2 * N);
+        const ahead = Math.max(0, ...[.3, .5, .7, .9, 1.2].map((d) => { const k = P.top(x, z + d); return k ? k.y - (m + UPON - .1 + d * Math.tan(-TILT)) : 0; })), score = rough * 5 + ahead * 6 + Math.abs(x + .72) * .9 + Math.abs(z + 1.5) * .5; if (score < bs) { bs = score; best = [x, m - .012, z, clamp(Math.atan(tilt), -.12, .12)]; }
+      }
+    } catch (e) {} return spots[id] = best;
+  }
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   function fit(root, id) {
-    off(); if (!mat) mat = B.metal(); if (!shells) shells = { nade: round('nade'), fog: round('fog') }; const m = unit0 || (unit0 = model()), g = new X.Group(); g.name = 'launcher'; g.userData.keep = true; let x = .95, y = .7; try { const u = GEARKIT.lift(id); y = .7 + u; let s = 0; for (const z of [.02, .16, .3]) s = Math.max(s, GEARKIT.probe(id).side(1, z, y).x); x = s; } catch (e) {} g.position.set(x - .012, y, .16);
-    const foot = new X.Mesh(m.foot, mat), head = new X.Mesh(m.head, mat); foot.castShadow = head.castShadow = true; g.add(foot, head); const cap = Array.from({ length: 6 }, (_, i) => { const o = new X.Mesh(shells.nade, mat), p = new X.Vector3((i % 2 - .5) * .1, (1 - (i >> 1)) * .1, .07).applyEuler(new X.Euler(TILT, .14, 0, 'YXZ')); o.position.set(p.x + OUT + .06, p.y + .06, p.z + .02); o.rotation.set(TILT, .14, 0, 'YXZ'); o.scale.setScalar(.98); o.visible = false; g.add(o); return o; }); root.add(g); unit = { g, head, cap, kick: 0, root };
+    off(); if (!mat) mat = B.metal(); if (!shells) shells = { nade: round('nade'), fog: round('fog') }; const m = unit0 || (unit0 = model()), g = new X.Group(); g.name = 'launcher'; g.userData.keep = true; const [x, y, z, tip] = spot(id); g.position.set(x, y, z); g.rotation.set(tip, 0, 0);
+    const foot = new X.Mesh(m.foot, mat), head = new X.Mesh(m.head, mat); foot.castShadow = head.castShadow = true; g.add(foot, head); const cap = Array.from({ length: 6 }, (_, i) => { const o = new X.Mesh(shells.nade, mat), p = new X.Vector3((i % 2 - .5) * .1, (1 - (i >> 1)) * .1, .07).applyEuler(new X.Euler(TILT, 0, 0)); o.position.set(p.x, p.y + UPON, p.z); o.rotation.set(TILT, 0, 0); o.scale.setScalar(.98); o.visible = false; g.add(o); return o; }); root.add(g); unit = { g, head, cap, kick: 0, root };
   }
   let unit0 = null; const off = () => { if (unit) unit.root.remove(unit.g); unit = null; };
 
@@ -61,5 +74,5 @@
   }
   /** Ten times a second: the buttons are only there while there is something to throw. */
   function hud() { if (!G) return; const c = G.me, wait = Math.max(0, Math.min(1, (G.sim.t - c.lobT) / LOB.wait)); for (const k in but) { const n = c.bag[k], b = but[k], t = `${sign(k, 32)}<em>${n}</em>${H.el.classList.contains('keys') ? `<kbd>${k === 'nade' ? 'H' : 'J'}</kbd>` : ''}`; b.classList.toggle('got', n > 0 && c.state === 'live'); if (b.__t !== t) { b.__t = t; b.lastChild.innerHTML = t; } b.firstChild.style.height = wait < 1 ? Math.round(wait * 100) + '%' : 0; } }
-  window.LAUNCHER = { sign, fit, off, start(g) { G = g; fly = []; was = {}; held = null; }, end() { off(); for (const q of fly) if (q.m.parent) q.m.parent.remove(q.m); fly = []; G = null; held = null; if (mark && mark.parent) mark.parent.remove(mark); for (const k in but) but[k].classList.remove('got'); }, shot, burst, tick, hud, get unit() { return unit; }, get flying() { return fly.length; } };
+  window.LAUNCHER = { sign, fit, off, start(g) { G = g; fly = []; was = {}; held = null; }, end() { off(); for (const q of fly) if (q.m.parent) q.m.parent.remove(q.m); fly = []; G = null; held = null; if (mark && mark.parent) mark.parent.remove(mark); for (const k in but) but[k].classList.remove('got'); }, shot, burst, tick, hud, spot, get unit() { return unit; }, get flying() { return fly.length; } };
 })();

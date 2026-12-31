@@ -11,7 +11,7 @@
   const ODDS = { kit: [10, 9, 7], potion: [7, 8, 7], drink: [8, 7, 5], vest: [4, 7, 8], helm: [5, 7, 7], part: [9, 9, 8], mod: [5, 8, 9], nade: [8, 9, 9], fog: [7, 7, 6], scan: [1, 3, 5], dome: [1, 4, 6], call: [.6, 2, 4], beacon: [.3, 1, 2.5] };
   /** mend: health a second. A bandage and a drink heal slowly, a potion fills the armour at once. */
   const DO = { band: 18, mend: 6, potion: 50, drink: 20, fast: 12, scan: 9, dome: 12, vest: 40, helm: 20, less: .9, head: .7 };
-  /** The launcher on the left side of the car, or a throw by hand: how near and far, seconds between two, how far round it reaches, what it does in the middle, how long the smoke stays. */
+  /** The launcher at the back of the car, or a throw by hand: how near and far, seconds between two, how far round it reaches, what it does in the middle, how long the smoke stays. */
   const LOB = { near: 9, far: 85, hand: 32, wait: 1.1, r: 9, hit: 48, push: 13, smoke: 11, wide: 8 };
   const pick = (dice, L) => L[Math.floor(dice() * L.length)];
   /** Some things out of the table, each kind once: [[kind, which, how many]]. */

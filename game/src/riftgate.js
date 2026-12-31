@@ -178,6 +178,7 @@
       const G = new X.Group(); G.position.set(g.x, g.y, g.z); G.rotation.y = g.ry; G.add(f, tear, pool, beam); root.add(G); set.gates.push({ g, G, near: [f, tear, pool], beam, u, lamp, hue: new X.Color(hue) });
     }
     for (const q of w.recalls) { const u = { uA: { value: 1 }, uC: { value: new X.Color('#2fe07a') } }, [G, lamp] = station(u); G.position.set(q.x, q.y, q.z); G.rotation.y = q.ry; root.add(G); set.stops.push({ q, G, u, lamp }); }
+    if (window.RIFTPADS) RIFTPADS.build(root, sim);
     w.stations.forEach((q, i) => { const u = { uA: { value: 1 }, uC: { value: new X.Color('#fff1d2') } }, o = bay(u); o.G.position.set(q.x, q.y, q.z); o.G.rotation.y = q.ry; root.add(o.G); set.bays.push(Object.assign(o, { q, i, u, t: i * 3, busy: false })); });
     for (const q of w.lifts) { const p = platform(q); for (const o of [p.g, p.m]) { o.position.set(q.x, q.base, q.z); o.rotation.y = q.ry; root.add(o); } set.lifts.push({ q, p }); }
   }
@@ -188,6 +189,7 @@
       const n = d < 620; for (const m of o.near) m.visible = n; o.near[1].visible = n && o.u.uA.value > .03; o.u.uF.value = Math.min(1, Math.max(0, (d - 110) / 200)); o.beam.visible = s !== 'shut' && s !== 'rest' && d < 1500 && d > 110;
     }
     const off = S.zone.i >= RIFTSIM.RECALL.shut; set.stops.forEach((o, i) => { const d = Math.hypot(o.q.x - eye.x, o.q.z - eye.z), s = S.recalls[i]; if (!(o.G.visible = d < 620)) return; o.lamp.color.set(s.back > 0 ? '#ff3a2a' : off ? '#151617' : s.held ? '#ff3a2a' : s.cool > 0 ? '#c97a1a' : s.t > 0 ? '#ffffff' : '#2fe07a').multiplyScalar(s.back > 0 || s.t > 0 && !off ? .7 + .3 * Math.sin(S.t * 9) : 1); o.u.uC.value.set('#fff1d2').lerp(o.lamp.color, off || s.back > 0 ? 1 : .45); });
+    if (window.RIFTPADS) RIFTPADS.tick(dt, eye, sys, (i) => set.stops[i].lamp.color);
     for (const o of set.bays) mend(o, dt, S, eye, sys, me);
     for (const { q, p } of set.lifts) { const d = Math.hypot(q.x - eye.x, q.z - eye.z); p.g.visible = p.m.visible = d < 520; p.g.position.y = q.y; p.lamp.color.set(q.go ? '#ffb03a' : '#4dff88'); }
   }
@@ -199,5 +201,5 @@
   }
   /** Where gate i leads to: the nearest place to the other end. */
   function leads(i) { const g = set.sim.w.gates[i ^ 1]; let b = '', bd = 1e9; for (const p of RIFTWORLD.PLACES) { const d = Math.hypot(p.x - g.x, p.z - g.z) - p.r; if (d < bd) { bd = d; b = p.n; } } return b; }
-  window.RIFTGATE = { HUE, build, tick, flash, leads, get bays() { return set ? set.bays : []; }, drop() { set = null; if (sheet) { sheet.style.transition = 'none'; sheet.style.opacity = '0'; } } };
+  window.RIFTGATE = { HUE, build, tick, flash, leads, get bays() { return set ? set.bays : []; }, drop() { set = null; if (window.RIFTPADS) RIFTPADS.drop(); if (sheet) { sheet.style.transition = 'none'; sheet.style.opacity = '0'; } } };
 })();

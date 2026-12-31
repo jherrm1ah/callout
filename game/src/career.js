@@ -5,7 +5,7 @@
   const CO = window.callout, G = window.GHOST, FIVE = ['HARLOW', 'COLE', 'BRANDT', 'MERCER', 'ROURKE'];
   // goal: [what to do, is it done? (finish info), start]
   const ROAD = [
-    { who: 'HARLOW', map: 0, top: 43, line: 'So you want a career. Beat me round the coast once, and I will take you seriously.', goal: ['Win a Quick Race', (i) => i.id === 'first' && i.won, () => MODES.first()] },
+    { who: 'HARLOW', map: 0, top: 43, line: 'So you want a career. Beat me round the coast once, and I will take you seriously.', goal: ['Beat HARLOW over one lap', (i) => i.id === 'first' && i.won, () => MODES.first()] },
     { who: 'COLE', map: 4, top: 45, line: 'My forest, my rules. Show me one quick lap, and then we talk.', goal: ['Lap Redwood Rally in under 2:05', (i) => i.id === 'trial' && i.map === 4 && i.best < 125000, () => trial.start({ map: 4, from: 'best' })] },
     { who: 'BRANDT', map: 2, top: 46.5, traffic: [9], line: 'I do not race people who cannot change gear. A quarter mile, then the mountain. They have not closed the road for us, so watch for cars.', goal: ['Beat BRANDT in a Drag Race', (i) => i.id === 'drag' && i.won && i.rival === 'BRANDT', () => DRAG.start('BRANDT')] },
     { who: 'MERCER', map: 3, top: 47.5, traffic: [17, true], line: 'You drive like the road is empty. Show me the highway first. Then Tokyo, at rush hour, taxis and all.', goal: ['Score 5,000 in Highway Battle', (i) => i.id === 'highway' && i.score >= 5000, () => highway.start()] },
