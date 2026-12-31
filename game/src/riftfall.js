@@ -767,7 +767,7 @@
     const R = r.rest, H = R.hips.y, fy = R.foL.y, w0 = Math.abs(R.thL.x) || .14, s = Math.sin, c = Math.cos, v = hyp(F.vx, F.vz), go = clamp(v / 1.2, 0, 1), ph = F.ph, hy = F.hip, lx = c(hy), lz = -s(hy), dx = s(F.dir), dz = c(F.dir), quick = clamp((v - 2) / 4, 0, 1), run = F.run, Y = wayOf(r), g0 = gait(ph, clamp((v - 1.8) / 1.8, 0, 1), gt), fw = c(F.dir - hy), leg = r.len.cL + r.len.dL, soles = go * (1 - (F.fly || 0));
     const po = footPose(r, 0, t, false), D = F.duck || 0, air = F.fly || 0, rise = air * clamp(F.up / 4.7, 0, 1), fall = air * clamp(-F.up / 4.5, 0, 1);
     const out = {}; for (const [q, k, sg] of [['L', 0, 1], ['R', .5, -1]]) {
-      const f = FW.foot(v, ph + k, F.trim), wide = w0 * (.95 - .35 * quick) * Y.wide * sg; let e = f[0] * go, up = f[1] * go * Y.knee, tilt = f[2] * go * (F.back ? -.45 : 1) * Math.max(.35, Math.abs(c(F.dir - hy)));
+      const f = FW.foot(v, ph + k, F.trim, F.bk || 0), side = Math.abs(c(F.dir - hy)), wide = w0 * (.95 - .35 * quick) * Y.wide * sg; let e = f[0] * go, up = f[1] * go * Y.knee * (1 - .4 * D) * (.62 + .38 * side), tilt = f[2] * go * Math.max(.35, side);
       if (air > .01) {      // off the back foot with the other knee up, both legs drawn in at the top, then reaching for the ground
         const g = sg > 0 ? .24 - .12 * fall : -.18 - .14 * rise + .14 * fall, u2 = sg > 0 ? .36 - .26 * fall : .26 - .22 * rise - .20 * fall; e = e * (1 - air) + g * air; up = up * (1 - air) + u2 * air; tilt = tilt * (1 - air) + (sg > 0 ? .15 - .25 * fall : .75 + .25 * rise - .75 * fall) * air; }
       out['fo' + q] = [lx * wide + dx * e, fy + up, lz * wide + dz * e]; out['f' + q] = [tilt, hy, 0]; out['kn' + q] = [s(hy) + lx * .12 * sg, .25, c(hy) + lz * .12 * sg];

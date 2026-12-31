@@ -47,7 +47,7 @@
     if (v > .4) { const a = ang(Math.atan2(s.vx, s.vz) - s.by); s.dir = a; if (Math.abs(a) > 1.95) s.back = true; else if (Math.abs(a) < 1.7) s.back = false; const t = s.back ? ang(a - PI) : a; s.hip += (clamp(t, -.85, .85) - s.hip) * Math.min(1, dt * 11); } else { s.back = false; s.hip += -s.hip * Math.min(1, dt * 9); }
     if (s.jolt) jolted(s, dt);
     // Sideways and backwards the steps are shorter and quicker: a leg does not reach far that way.
-    { const q = v > .4 ? 1 - .18 * Math.sin(s.dir) ** 2 - (s.back ? .2 * Math.cos(s.dir) ** 2 : 0) : 1; s.trim += (q - s.trim) * (1 - Math.exp(-dt * 10)); }
+    { const q = v > .4 ? 1 - .18 * Math.sin(s.dir) ** 2 - (s.back ? .2 * Math.cos(s.dir) ** 2 : 0) : 1; s.trim += (q - s.trim) * (1 - Math.exp(-dt * 10)); s.bk = (s.bk || 0) + ((s.back ? 1 : 0) - (s.bk || 0)) * (1 - Math.exp(-dt * 12)); }
     // How much of the body has come to rest on both feet, and after a while at ease on them.
     const rest = v < .35 && !s.air && !(s.slide > 0), calm = rest && !s.low && !busy && Math.abs(s.turn) < .5; s.still = (s.still || 0) + ((rest ? 1 : 0) - (s.still || 0)) * (1 - Math.exp(-dt * (rest ? 9 : 16))); s.idle = (s.idle || 0) + ((calm ? 1 : 0) - (s.idle || 0)) * (1 - Math.exp(-dt * (calm ? 1.4 : 11)));
     const p = s.ph; s.foot = 0; if (!s.air && !(s.slide > 0)) { s.ph += v > .3 ? v * dt / wave(v, s.trim) : Math.abs(s.turn) > .5 ? dt * clamp(Math.abs(s.turn) * .45, .7, 1.7) : 0; if (Math.floor(p * 2) !== Math.floor(s.ph * 2)) s.foot = v > .8 ? 1 : 0; } if (s.ph > 1e4) s.ph -= 1e4;
@@ -100,11 +100,30 @@
   function kick(s, n) { s.pitch = clamp(s.pitch + n, DOWN, UP); s.yaw = ang(s.yaw + n * (Math.random() - .5) * .7); s.rec += n * .7; }
   /** How far one whole stride (both feet) carries at v, the part of it a foot is on the ground, and half the way that foot then goes. n: how long the steps are, 1 straight ahead. */
   const wave = (v, n = 1) => (.83 + .265 * v) * n, duty = (v) => Math.min(clamp(.63 - .058 * v, .2, .58), (.50 + .012 * v) / wave(v)), reach = (v, n) => wave(v, n) * duty(v) / 2;
-  /** Where a foot is at phase p of its stride: [how far ahead of the hips, how high, its tilt (toes down is more)]. It comes down close under the body and pushes off behind it. */
-  function foot(v, p, n = 1) {
-    p -= Math.floor(p); const A = reach(v, n), d = duty(v), q = clamp((v - 2) / 4, 0, 1), B = A * .10 * q * clamp((n - .76) / .2, 0, 1); if (p < d) { const u = p / d; return [A * (1 - 2 * u) - B, .11 * u * u * u * u, u < .2 ? -.28 * (1 - u / .2) : u > .55 ? .62 * (u - .55) / .45 : 0]; }
-    // In the air the heel comes up first and the foot follows the knee: it goes ahead late, so the legs are never both stretched out.
-    const u = (p - d) / (1 - d), w = Math.pow(u, 1 + .35 * q), e = w * w * (3 - 2 * w), t = u * u * (3 - 2 * u); return [-A - B + 2 * A * e, .11 * (1 - u) + (.10 + .15 * q) * Math.pow(Math.sin(PI * Math.pow(u, .8)), 1.2), .62 + .25 * q * Math.sin(PI * u) - (.90 + .1 * q) * t];
+  /**
+   * What a foot does over one step, the middle of 123 steps of real people (Carnegie Mellon motion capture, by tools/mocap-legs.py): walking, running
+   * and going backwards. e: how far it swings, -1 where it left the ground and 1 where it comes down: past that and back again, so it meets the
+   * ground going its way. y: how high the ankle is, on a leg of one. t: how far the toes point down. sy, st: the same two while it stands.
+   */
+  const LEGS = {
+    walk: { e: [-1, -.93, -.80, -.59, -.29, .06, .43, .80, 1.09, 1.14, 1], y: [.11, .16, .19, .20, .17, .12, .06, .04, .02, .015, 0], t: [.73, 1.11, 1.16, .97, .68, .38, .09, -.16, -.38, -.40, -.20], sy: [0, 0, .01, .01, .03, .11], st: [-.20, -.04, -.01, .06, .17, .73] },
+    run: { e: [-1, -1.20, -1.22, -1.00, -.64, -.24, .14, .61, 1.09, 1.26, 1], y: [.155, .235, .33, .405, .415, .355, .245, .145, .075, .05, .005], t: [.93, 1.24, 1.44, 1.64, 1.62, 1.30, .81, .34, -.07, -.21, -.15], sy: [.005, 0, .005, .035, .095, .155], st: [-.15, -.10, -.03, .14, .47, .93] },
+    back: { e: [-1, -1.09, -1.02, -.80, -.42, -.03, .36, .68, .95, 1.10, 1], y: [.005, .01, .02, .04, .07, .10, .13, .14, .13, .095, .05], t: [-.09, -.14, -.14, -.05, .08, .22, .33, .44, .52, .50, .31], sy: [.05, .01, .01, 0, 0, .005], st: [.31, .06, .03, 0, -.01, -.09] } };
+  /** A smooth line through the points of q, evenly spread over u from 0 to 1. */
+  function curve(q, u) { const n = q.length - 1, x = clamp(u, 0, 1) * n, i = Math.min(n - 1, Math.floor(x)), f = x - i, a = q[Math.max(0, i - 1)], b = q[i], c = q[i + 1], d = q[Math.min(n, i + 2)]; return b + .5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a))); }
+  /**
+   * The steps of the game are longer than those of the recordings, for the same legs: with the whole swing they would open too far. So the foot does not
+   * go on back once it has left the ground, it comes forward a little sooner (SOON), and of what it goes too far ahead only the part PAST is left.
+   */
+  const SOON = .4, PAST = .5, swing = (e, u, v) => Math.min(1, Math.max(-1, e) + SOON * Math.sin(PI * Math.min(1, u / .7))) + Math.max(0, e - 1) * PAST * clamp((14 - v) / 4, 0, 1);
+  /**
+   * Where a foot is at phase p of its stride: [how far ahead of the hips, how high, its tilt (toes down is more)]. It comes down close under the body
+   * and pushes off behind it. b: how much of it goes backwards, 0 to 1.
+   */
+  function foot(v, p, n = 1, b = 0) {
+    p -= Math.floor(p); const A = reach(v, n), d = duty(v), q = clamp((v - 1.4) / 2, 0, 1), B = A * .10 * clamp((v - 2) / 4, 0, 1) * clamp((n - .76) / .2, 0, 1), kick = .86 * (.82 + .18 * clamp((v - JOG) / (SPRINT - JOG), 0, 1)), on = p < d, u = on ? p / d : (p - d) / (1 - d);
+    const at = (k) => { const w = curve(LEGS.walk[k], u) * (1 - q) + curve(LEGS.run[k], u) * q; return b > 0 ? w * (1 - b) + curve(LEGS.back[k], u) * b : w; }, tilt = at(on ? 'st' : 't');
+    return [(on ? A * (1 - 2 * u) : A * swing(at('e'), u, v)) - B, Math.max(0, on ? .86 * at('sy') : at('y') * (kick + (.86 - kick) * Math.max(0, 1 - u * 6, u * 6 - 5))), tilt];
   }
   return { struck, fell, falling, JOG, SPRINT, BACK, SIDE, JUMP, FALL, LOW, SLIDE, HIGH, hurdle, vault, vaulting, dash, off, shown, start, look, step, grounded, kick, foot, wave, duty, reach, ang };
 });

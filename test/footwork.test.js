@@ -89,3 +89,12 @@ test('knocked out they go down away from the shot, on the back or the side, land
 test('running, the legs stay close together at every speed', () => {
   for (const v of [2, 2.7, 4, F.JOG, F.SPRINT, F.SPRINT * 1.35]) { let far = 0; for (let p = 0; p < 1; p += .005) far = Math.max(far, Math.abs(F.foot(v, p)[0] - F.foot(v, p + .5)[0])); assert.ok(far < .58, `${v}: ${far}`); }
 });
+
+test('running, the heel comes up behind and the foot comes back a little before it lands', () => {
+  for (const v of [F.JOG, F.SPRINT]) {
+    let hi = [0, 0], front = -9; for (let p = F.duty(v); p < 1; p += .005) { const f = F.foot(v, p); if (f[1] > hi[1]) hi = f; front = Math.max(front, f[0]); }
+    assert.ok(hi[1] > .28 && hi[1] < .42 && hi[0] < 0, `${v}: ${hi}`); assert.ok(front > F.foot(v, 0)[0] + .01, `${v}: ${front}`);
+  }
+  let back = 0; for (let p = 0; p < 1; p += .005) back = Math.max(back, F.foot(4, p, .8, 1)[1]); assert.ok(back < .2, 'backwards the feet stay low');
+  for (const b of [0, 1]) for (const v of [1.5, 2.6, 4, F.JOG, F.SPRINT]) for (const p of [F.duty(v), 1]) { const x = F.foot(v, p - 1e-6, 1, b), y = F.foot(v, p + 1e-6, 1, b); for (let k = 0; k < 3; k++) assert.ok(Math.abs(x[k] - y[k]) < .02, `a jump at ${p}, ${v}, ${b}: ${x} ${y}`); }
+});
