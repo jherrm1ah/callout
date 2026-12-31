@@ -9,9 +9,9 @@
   const own = (id) => D.has(id, { got: st.got, level: window.LEVEL ? LEVEL.n : 1, career: beaten(), rank: top() });
   /** Cards that became premium stay with whoever had earned them. Once for every phone. */
   if (!st.v) { const have = { level: window.LEVEL ? LEVEL.n : 1, career: beaten(), rank: top() }; for (const [id, [k, n]] of Object.entries(D.EARNED)) if (have[k] >= n && !st.got.includes(id)) st.got.push(id); st.v = 1; keep(); }
-  /** The one you show: the one you chose, otherwise Redline. */
-  const mine = () => st.sel && own(st.sel) ? st.sel : 'redline';
-  const css = (id) => { const a = D.of(id) || D.of('redline'); return `background:#2b2d31 url(${PICS.avatars[a.sheet]}) ${D.place(a)}`; };
+  /** The one you show: the one you chose, otherwise The Coder. */
+  const mine = () => st.sel && own(st.sel) ? st.sel : 'coder';
+  const css = (id) => { const a = D.of(id) || D.of('coder'); return `background:#2b2d31 url(${PICS.avatars[a.sheet]}) ${D.place(a)}`; };
   /** A round picture, n pixels wide. more: extra style. */
   const img = (id, n = 32, more = '') => `<span class="ava" style="width:${n}px;height:${n}px;${css(id)};${more}" aria-hidden="true"></span>`;
   /** For a name: a rival's own card, or a steady one for everybody else. known: the avatar a real player chose. */
