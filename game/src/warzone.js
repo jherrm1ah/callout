@@ -20,7 +20,7 @@
       #include <encodings_fragment>
       }`, { blending: X.CustomBlending, blendSrc: X.OneFactor, blendDst: X.OneMinusSrcAlphaFactor }); flame.renderOrder = 4; T.G.add(flame);
     const g = new X.PlaneGeometry(1, 1).rotateX(-PI / 2), m = new X.InstancedMesh(g, new X.ShaderMaterial({ transparent: true, depthWrite: false, blending: X.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, uniforms: U, vertexShader: 'varying vec2 vU;varying float vS;void main(){vU=uv;vec4 q=instanceMatrix*vec4(position,1.);vS=q.x;gl_Position=projectionMatrix*viewMatrix*q;}', fragmentShader: 'uniform float uT;varying vec2 vU;varying float vS;void main(){float d=length(vU-.5)*2.,k=max(0.,1.-d);k*=k*(.75+.25*sin(uT*9.+floor(vS*.02)*3.)*sin(uT*5.3));gl_FragColor=vec4(vec3(.62,.24,.06)*k,1.);}' }), L.length), o = new X.Object3D();
-    L.forEach(([x, z, , s], i) => { o.position.set(x, T.w.height(x, z) + .16, z); o.scale.set(s * 9, 1, s * 9); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.frustumCulled = false; m.renderOrder = 2; m.raycast = () => {}; T.G.add(m);
+    L.forEach(([x, z, , s], i) => { o.position.set(x, T.w.height(x, z) + .16, z); o.scale.set(s * 9, 1, s * 9); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.frustumCulled = false; m.renderOrder = 2; m.raycast = () => {}; T.G.add(m); return { at: flame.geometry.attributes.aF, pool: m };
   }
 
   /** What a shell throws up: a fan of earth and black smoke that climbs, spreads and drifts off. aP = where and when, aS = size. */
@@ -100,5 +100,5 @@
     else if (!o.calm && (J.w -= dt) <= 0) { const a = o.yaw + (R() - .5) * 1.1, c = (R() - .5) * 90; J.dx = Math.sin(a); J.dz = Math.cos(a); J.x = me.x + J.dz * c; J.z = me.z - J.dx * c; let top = 0; for (let k = -3; k < 6; k++) top = Math.max(top, w.height(J.x + J.dx * k * 90, J.z + J.dz * k * 90)); J.y = Math.max(me.y + 62, top + 44); J.t = 0; J.go = true; J.heard = J.dropped = false; }
     return on.shake;
   }
-  window.WARZONE = { grow, tick, hit: (o, x, z, s = 1) => on && hit(o, x, z, s), get on() { return on; }, stop() { on = null; } };
+  window.WARZONE = { cards, fires, FACE, U, grow, tick, hit: (o, x, z, s = 1) => on && hit(o, x, z, s), get on() { return on; }, stop() { on = null; } };
 })();
