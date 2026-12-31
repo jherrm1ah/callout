@@ -21,6 +21,7 @@
 
   const SKIN = `
 vec3 b=v_bp;float ax=abs(b.x),front=smoothstep(.75,1.,b.z);vec3 tx=texture2D(uMap,v_suv).rgb;tx=pow(tx,vec3(2.2));float nk=1.-smoothstep(.0005,.002,v_suv.x);tx=mix(tx,uFlat*(.93+.14*fbm(b*9.)),nk);vec3 c=mix(uSkin,tx*uTint,uHas);
+if(b.z<-.10&&b.y<5.98)discard;                            /* under the collar behind: it came out through the suit */
 float n2=vn(b*34.),n3=vn(b*96.),n4=vn(b*210.),lu=dot(tx,vec3(.3,.59,.11))/max(uLum,.001);
 float lx=clamp(ax/.272,0.,1.),yu=6.612+.082*pow(1.-lx*lx,.9)-.016*exp(-pow(ax*22.,2.)),yl=6.612-.118*sqrt(1.-lx*lx);
 float lip=smoothstep(-.012,.010,yu-b.y)*smoothstep(-.012,.010,b.y-yl)*step(ax,.275)*front;c=mix(c,uLip*(.8+.4*lu),lip*.34);

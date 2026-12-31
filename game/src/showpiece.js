@@ -7,8 +7,8 @@
   // In the game's cm, as in GRIP: the trigger, the middle of the grip, where the left hand lies under the shroud.
   GRIP.G[ID] = { t: [-3.6, 3.6], k: .38, R: [-5.6, -4.2], L: 23.2, M: 25, th: 'ahead', ref: .082, roll: 1.15, tw: -.95, rr: .090, up: -.008, tr: 'lay', rest: [-.0255, -.0125, .076] };
   const HOLD = () => ({ R: [0, -.056, -.042], L: [0, .004, .232], muz: [0, .011, .455], len: [-.365, .455] });
-  /** Carried ready: the stock up by the right shoulder, the muzzle steeply down to the driver's left, close to the chest, elbows out. The same words as WAY in hero.js. */
-  const WAY = { name: 'Meridian', at: ['s', -.135, -.225, .205], to: [.62, -.70, .32], edge: [-.50, -.58, .30], elR: [-1, -.62, -.18], elL: [1, -.22, -.34], turn: [0, -.16, 0], chest: [.02, -.05, 0], head: [.02, .20, -.02], hip: .02 };
+  /** Carried ready, high on the chest: the stock at the right shoulder, the muzzle down to the driver's left, elbows out. The same words as WAY in hero.js. */
+  const WAY = { name: 'Meridian', at: ['s', -.040, -.120, .172], to: [.70, -.62, .36], edge: [-.44, -.66, .24], elR: [-1, -.62, -.18], elL: [.16, -1, -.10], turn: [0, -.16, 0], chest: [.02, -.05, 0], head: [.02, .20, -.02], hip: .02 };
   /** The lamps the piece mirrors: a long one above, two thin ones at the sides, one behind, and a wall in front that darkens towards the floor. Between them it is dark: that is what makes metal look like metal. */
   let lamps = null; function light() {
     if (lamps) return lamps; const B = new X.Scene(); B.background = new X.Color(.018, .020, .024);
