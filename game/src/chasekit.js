@@ -90,8 +90,8 @@
   }
 
   // ------------------------------------------------------------------ the helicopter (chopper.js) with its lamps, its searchlight and the mark on the road
-  function heli() {
-    const C = CHOPPER.make(), { g, rotor, fan, guns, at: A } = C, tex = glowTex(), lamp = (c, p, s) => { const o = new X.Sprite(new X.SpriteMaterial({ map: tex, color: c, blending: X.AdditiveBlending, depthWrite: false, transparent: true })); o.position.set(...p); o.scale.setScalar(s); g.add(o); return o; };
+  function heli(kind) {
+    const C = CHOPPER.make(kind), { g, rotor, fan, guns, at: A } = C, tex = glowTex(), lamp = (c, p, s) => { const o = new X.Sprite(new X.SpriteMaterial({ map: tex, color: c, blending: X.AdditiveBlending, depthWrite: false, transparent: true })); o.position.set(...p); o.scale.setScalar(s); g.add(o); return o; };
     const blue = lamp(0x2a5cff, A.blue, 2.3), red = lamp(0xff2a1c, A.red, 2.3), eye = lamp(0xf4f8ff, A.lamp, 1.7), nav = lamp(0xffffff, A.tail, .8), flash = lamp(0xffd68a, A.muzzle, 1.7); flash.visible = false;
     // the searchlight: a cone from the nose to a pool of light on the road, both placed by hand every frame
     const cone = new X.Mesh(new X.CylinderGeometry(.18, 1, 1, 20, 1, true).translate(0, -.5, 0).rotateX(-PI / 2), new X.ShaderMaterial({ transparent: true, depthWrite: false, blending: X.AdditiveBlending, side: X.DoubleSide, vertexShader: 'varying float k;void main(){k=clamp(position.z,0.,1.);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying float k;void main(){gl_FragColor=vec4(vec3(.85,.92,1.)*.22*(1.-k)*(1.-k),1.);}' }));

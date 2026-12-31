@@ -4,7 +4,7 @@
 (() => {
   if (!window.RIFTWORLD || typeof audio !== 'function') return;
   const WD = RIFTWORLD, PI = Math.PI, SR = 22050, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), sm = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
-  const place = (id, x, z) => WD.PLACES.find((p) => p.id === id) || { x, z }, DES = place('desert', -1150, 1130), WOOD = place('forest', 60, -1240);
+  const far = { x: 1e6, z: 1e6 }, place = (id) => WD.PLACES.find((p) => p.id === id) || far;
   /** Everything that makes the sounds, on its own: it is sent as text to another thread (soundwork.js), so it may use nothing from outside. */
   function workshop() {
   const PI = Math.PI, SR = 22050, rnd = Math.random, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), sm = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
@@ -65,7 +65,7 @@
   /** @param o {x, y, z} where one listens, {fast} 0..1 how much of it the car drowns out, {inside} under a roof, {sky} the name of the weather. */
   function tick(dt, o) {
     if (!ready()) return; if (!live) live = {}; if ((wait -= dt) > 0) return; wait = .35; const w = WD.world; if (!w) return;
-    const wood = 1 - sm((Math.hypot(o.x - WOOD.x, o.z - WOOD.z) - 430) / 220), des = 1 - sm((Math.hypot(o.x - DES.x, o.z - DES.z) - 520) / 180), land = w.height(o.x, o.z), up = clamp((o.y - land) / 90, 0, 1), high = sm((land - 40) / 60), f = WD.FLOORS.city, town = o.x > f[0] && o.x < f[1] && o.z > f[2] && o.z < f[3] ? 1 : 0, sea = 1 - sm(shore(w, o.x, o.z) / 165), green = (1 - des) * (1 - town) * (1 - high) * (1 - up), wet = o.sky === 'rain', calm = (1 - .82 * o.fast) * (o.inside ? .35 : 1);
+    const WOOD = place('forest'), DES = place('desert'), wood = 1 - sm((Math.hypot(o.x - WOOD.x, o.z - WOOD.z) - 430) / 220), des = 1 - sm((Math.hypot(o.x - DES.x, o.z - DES.z) - 520) / 180), land = w.height(o.x, o.z), up = clamp((o.y - land) / 90, 0, 1), high = sm((land - 40) / 60), f = WD.FLOORS.city, town = f && o.x > f[0] && o.x < f[1] && o.z > f[2] && o.z < f[3] ? 1 : 0, sea = 1 - sm(shore(w, o.x, o.z) / 165), green = (1 - des) * (1 - town) * (1 - high) * (1 - up), wet = o.sky === 'rain', calm = (1 - .82 * o.fast) * (o.inside ? .35 : 1);
     Object.assign(lv, { wind: (.05 + .09 * high + .13 * up + .05 * des + .02 * town + (wet ? .02 : 0)) * calm, leaves: (.02 + .075 * wood) * green * calm, surf: .17 * sea * (1 - up) * calm, rain: wet ? (o.inside ? .13 : .2) * (1 - .55 * o.fast) : 0, crickets: o.sky === 'sunset' ? .022 * green * calm : 0 });
     for (const k in LOOPS) { let q = live[k]; if (!q) { if (lv[k] < .004) continue; const b = buffer(k); if (!b) continue; const s = A.createBufferSource(), g = A.createGain(); s.buffer = b; s.loop = true; g.gain.value = 0; s.connect(g); g.connect(snd.out); s.start(); q = live[k] = { s, g }; } q.g.gain.setTargetAtTime(lv[k], A.currentTime, .7); }
     if ((call -= .35) <= 0) { const L = []; if (!wet && green > .3) L.push(...(o.sky === 'sunset' ? ['dove', 'robin'] : ['tit', 'robin', 'finch', 'robin', 'dove'])); if (sea > .35 && !wet) L.push('gull', 'gull'); call = (wood > .4 ? 1.4 : 3) + Math.random() * (wood > .4 ? 4 : 7); if (L.length && calm > .3) { const k = L[Math.random() * L.length | 0], v = k + (Math.random() * 3 | 0), far = Math.random(); shoot(buffer(v), (.075 - .055 * far) * calm * (k === 'gull' ? 1.2 : 1), .92 + Math.random() * .16, Math.random() * 1.6 - .8); } }

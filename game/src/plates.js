@@ -44,7 +44,8 @@
   const g0 = gDraw; gDraw = function () {
     const r = g0.apply(this, arguments), ms = document.getElementById('ms'); if (lscr !== 'home' || !ms || !window.OFFERS || MODES.fresh()) return r; const f = OFFERS.free(), b = document.createElement('button'); b.id = 'spn'; b.className = f ? 'on' : ''; b.setAttribute('aria-label', f ? 'Daily spin, ready' : 'Daily spin, next one tomorrow');
     b.innerHTML = `<i>${OFFERS.wheel()}</i><span><b>DAILY SPIN</b><small>${f ? 'Free today' : 'Next one tomorrow'}</small></span>${f ? '<em>SPIN</em>' : ''}`; b.onclick = () => OFFERS.spinPage(); GU.appendChild(b);
-    const nm = document.getElementById('hmCar'), top = ms.offsetTop + ms.offsetHeight + 5, room = () => nm.parentNode.offsetTop - top - 5; if (room() < 40) nm.style.display = 'none'; b.style.top = top + 'px'; b.style.height = Math.max(32, Math.min(50, room())) + 'px'; return r;
+    // Straight after a match the lobby is drawn before it is on the screen and nothing in it has a size yet: then it is measured once it has.
+    const nm = document.getElementById('hmCar'); let n = 0; (function fit() { if (!b.isConnected) return; if (!ms.offsetHeight) { if (n++ < 300) requestAnimationFrame(fit); return; } const top = ms.offsetTop + ms.offsetHeight + 5, room = () => nm.parentNode.offsetTop - top - 5; if (room() < 40) nm.style.display = 'none'; b.style.top = top + 'px'; b.style.height = Math.max(32, Math.min(50, room())) + 'px'; })(); return r;
   };
   // On Home, one under the other beside the panels: three badges for what is only there for a while. A figure stands out over a red moon, with the name like a title and the time that is left.
   const until = (ms) => { const d = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5); return d ? `${d}d ${h}h` : h ? `${h}h` : '<1h'; }, FACE = window.DRV && DRV.faces || {}, night = () => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1) - n; };

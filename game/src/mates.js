@@ -6,7 +6,7 @@
   const X = THREE, PI = Math.PI, Y = 200;
   // drv: which driver, sit: what they do with their hands, hex: the plain paint, at: x, z and the way the car looks.
   const CREW = [
-    { id: 'mate-daniel', name: 'DANIEL', av: 'coder', rank: 2, drv: 'bear', car: 'b8k', skin: 'tiger', hex: 0x3d4650, sit: 'lap', at: [-5.9, .9, 1.16] },
+    { id: 'mate-daniel', name: 'DANIEL', av: 'gizmo', rank: 2, drv: 'bear', car: 'b8k', skin: 'tiger', hex: 0x3d4650, sit: 'lap', at: [-5.9, .9, 1.16] },
     { id: 'mate-sarah', name: 'SARAH', av: 'spark', rank: 1, drv: 'zuri', car: 'razor', skin: 'hotrod', hex: 0xd9dde2, sit: 'prop', at: [.9, -5.9, .42] },
     { id: 'mate-michael', name: 'MICHAEL', av: 'goggles', rank: 3, drv: 'blaze', car: 'grudge', skin: 'nightcamo', hex: 0x8c1f1a, sit: 'fold', at: [-6.9, -6.5, .80] },
   ];
@@ -37,9 +37,11 @@
 
   // ---- in the lobby
   const css = document.createElement('style'); css.textContent = `.mtn{position:absolute;left:0;top:0;z-index:1;pointer-events:none;color:#fff;font:italic 800 11px/1 Inter,system-ui,sans-serif;letter-spacing:.3px;text-shadow:0 1px 5px #000,0 0 2px #000;white-space:nowrap}.mtn>span{display:block;transform:translate(-50%,-100%)}`; document.head.appendChild(css);
-  const V = new X.Vector3(), stage = document.getElementById('stage');
+  let swing = 0; const V = new X.Vector3(), stage = document.getElementById('stage');
   const cam0 = garageCam; garageCam = function (dt) {
-    cam0.apply(this, arguments); const home = lscr === 'home'; let built = false; if (!st.size) return; cam.updateMatrixWorld();      // the mirror in the floor left it upside down
+    // With friends in the room the camera does not go all the way round behind their cars: left alone, it sways in front of everybody.
+    const s0 = spin; cam0.apply(this, arguments); const home = lscr === 'home'; let built = false; if (!st.size) return;
+    if (home && !drag && idle > 2.5) { swing += dt; const to = .62 + .36 * Math.sin(swing * .16); let d = (to - s0) % (2 * PI); if (d > PI) d -= 2 * PI; if (d < -PI) d += 2 * PI; spin = s0 + d * Math.min(1, dt * .9); } cam.updateMatrixWorld();      // the mirror in the floor left it upside down
    
     for (const s of st.values()) {
       if (s.k !== 'here') continue; if (!s.g) { if (built || !home) continue; built = true; try { build(s.c); } catch (e) { console.warn('mate', e); st.delete(s.c.id); return; } } if (s.skin !== has(s.c)) { s.skin = has(s.c); LOOKS.dress(s.b, s.c.car, look(s.c)); }
