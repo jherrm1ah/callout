@@ -1,14 +1,9 @@
 // The piece on display in the lobby (the DISPLAY page of the Drivers screen): Meridian, made and painted by tools/meridian.py, game/assets/show/meridian.glb.
-// Only something to look at. It is no weapon of HANDDATA: it cannot be bought, carried or fired. It lies on a stand that turns, or in the driver's hands (HERO.make(id, true)).
-// Exposes window.SHOWPIECE {ready(), get(), make(), stand(), rest(), WAY}.
+// Only something to look at. It is no weapon of HANDDATA: it cannot be bought, carried or fired. It lies on a stand that turns.
+// Exposes window.SHOWPIECE {ready(), get(), make(), stand(), rest()}.
 (() => {
   if (typeof THREE === 'undefined' || !window.PICS || !PICS.show || !window.IRONS || !window.GRIP || !window.GUNWORK) return;
   const X = THREE, ID = 'meridian', URL_ = PICS.show[ID]; let kit = null, asked = null, base = null;
-  // In the game's cm, as in GRIP: the trigger, the middle of the grip, where the left hand lies under the shroud.
-  GRIP.G[ID] = { t: [-3.6, 3.6], k: .38, R: [-5.6, -4.2], L: 23.2, M: 25, th: 'ahead', ref: .082, roll: 1.15, tw: -.95, rr: .090, up: -.008, tr: 'lay', rest: [-.0255, -.0125, .076] };
-  const HOLD = () => ({ R: [0, -.056, -.042], L: [0, .004, .232], muz: [0, .011, .455], len: [-.365, .455] });
-  /** Carried ready, high on the chest: the stock at the right shoulder, the muzzle down to the driver's left, elbows out. The same words as WAY in hero.js. */
-  const WAY = { name: 'Meridian', at: ['s', -.040, -.120, .228], to: [.70, -.62, .36], edge: [-.44, -.66, .24], elR: [-1, -.62, -.18], elL: [.16, -1, -.10], turn: [0, -.16, 0], chest: [.02, -.05, 0], head: [.02, .20, -.02], hip: .02 };
   /** The lamps the piece mirrors: a long one above, two thin ones at the sides, one behind, and a wall in front that darkens towards the floor. Between them it is dark: that is what makes metal look like metal. */
   let lamps = null; function light() {
     if (lamps) return lamps; const B = new X.Scene(); B.background = new X.Color(.018, .020, .024);
@@ -16,12 +11,10 @@
     const P = new X.PMREMGenerator(R); lamps = P.fromScene(B, .012).texture; P.dispose(); return lamps;
   }
   function get() { return asked = asked || IRONS.load(URL_).then((k) => (kit = k)).catch((e) => { console.warn('display', e); asked = null; return null; }); }
-  /** soft: in the hands it lies aslant and would mirror the lamp above all over. */
-  function make(soft) {
-    const g = new X.Group(), mat = soft ? kit.mat.clone() : kit.mat; mat.envMap = light(); mat.envMapIntensity = soft ? .5 : .85;
+  function make() {
+    const g = new X.Group(), mat = kit.mat; mat.envMap = light(); mat.envMapIntensity = .85;
     for (const k in kit.parts) { let m = mat; if (k === 'pane') { m = mat.clone(); m.transparent = true; m.opacity = .24; m.depthWrite = false; } const o = new X.Mesh(kit.parts[k].geo, m); o.castShadow = k !== 'pane'; o.receiveShadow = k !== 'pane'; o.frustumCulled = false; g.add(o); }
-    const none = new X.MeshBasicMaterial({ visible: false }); for (const [w, h] of [[.0445, .028], [.030, .046], [.016, .050], [.004, .050]]) { const o = new X.Mesh(new X.BoxGeometry(w, h, .175), none); o.position.set(0, .0125, .272); g.add(o); }      // never drawn: to the fingers the shroud is solid, so that none slips into a slot
-    g.userData = { id: ID, hold: HOLD() }; return g;
+    g.userData = { id: ID }; return g;
   }
   /** The stand: a slab and two padded forks. The shade under the piece is painted on it, so that the piece has weight in any light. */
   function stand() {
@@ -35,5 +28,5 @@
   }
   /** Nobody looks any more: its pictures leave the graphics chip and come back by themselves. */
   const rest = () => { if (kit) for (const k of ['map', 'normalMap', 'roughnessMap']) if (kit.mat[k]) kit.mat[k].dispose(); };
-  window.SHOWPIECE = { ready: () => !!kit, get, make, stand, rest, WAY };
+  window.SHOWPIECE = { ready: () => !!kit, get, make, stand, rest };
 })();

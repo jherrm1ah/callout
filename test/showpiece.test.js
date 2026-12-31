@@ -10,4 +10,5 @@ test('it is as large as a real one beside a driver, and lies straight', () => {
   assert.ok(len > .75 && len < .9, 'length ' + len); assert.ok(b[0][1] - b[0][0] < .08, 'with the handle that stands out on the left'); assert.ok(b[1][1] - b[1][0] < .3); assert.deepEqual(j.nodes.map((n) => n.name).sort(), ['body', 'pane']);
 });
 test('it cannot be bought, carried, fitted or fired', () => { assert.ok(!H.is('meridian')); assert.ok(!P.GUNS.meridian); assert.ok(!fs.existsSync(at('game/assets/guns/meridian.glb'))); assert.ok(!/\b(cd|hit|reach|speed|price)\s*:/.test(src)); });
-test('it turns with the finger and a tap hands it over: no buttons for the views', () => { const l = fs.readFileSync(at('game/src/locker.js'), 'utf8'); assert.ok(/function swing\(/.test(l) && /held = !held/.test(l)); assert.ok(!/view-/.test(l + src)); });
+test('it turns with the finger: no buttons for the views', () => { const l = fs.readFileSync(at('game/src/locker.js'), 'utf8'); assert.ok(/function swing\(/.test(l)); assert.ok(!/view-/.test(l + src)); });
+test('the drivers fold their arms in the lobby: no weapon in the hands', () => { const h = fs.readFileSync(at('game/src/hero.js'), 'utf8'); assert.ok(/const FOLD = /.test(h)); assert.ok(!/HANDS|FORGE|SHOWPIECE/.test(h)); });

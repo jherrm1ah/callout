@@ -75,9 +75,9 @@
       B['lo' + s].quaternion.setFromUnitVectors(a.copy(rest['ha' + s]).normalize(), b.applyQuaternion(Qi.copy(Q).invert())); B['ha' + s].quaternion.identity();
     }
     // The driver's own stance, as HERO has it for the bare body: x to their left there is -z here, ahead is x.
-    let own = null, eyes = []; const W = hero && !rifle && window.HERO ? HERO.of(sel) : null, polW = W && { R: new V3(W.elR[2], W.elR[1], -W.elR[0]), L: new V3(W.elL[2], W.elL[1], -W.elL[0]) }, upAt = (s, o) => o.setFromMatrixPosition(B['up' + s].matrixWorld).applyMatrix4(gi2);
+    let own = null, eyes = []; const W = hero && !rifle && window.HERO ? HERO.of(sel) : null, polW = {}, upAt = (s, o) => o.setFromMatrixPosition(B['up' + s].matrixWorld).applyMatrix4(gi2);
     function stand(dt) {
-      gi2.copy(g.matrixWorld).invert(); if (!own) { own = HERO.hold(g, sel, { size, H: B.hips.getWorldPosition(new V3()).applyMatrix4(gi2).y, S: upAt('R', new V3()).y, len: (len.aL + len.bL) * k, wide: .075 }); for (const s of ['R', 'L']) g.remove(bare[s].g); head.traverse((o) => { if (o.name === 'eye') eyes.push(o); }); }
+      gi2.copy(g.matrixWorld).invert(); if (!own) { own = HERO.hold(g, sel, { size, len: (len.aL + len.bL) * k, wide: .035 }); for (const s of ['R', 'L']) { const e = own.el[s]; polW[s] = new V3(e[2], e[1], -e[0]); } for (const s of ['R', 'L']) g.remove(bare[s].g); head.traverse((o) => { if (o.name === 'eye') eyes.push(o); }); }
       const h = own.step(dt, upAt); for (const s of ['R', 'L']) reach(s, t0.copy(h[s]).applyMatrix4(g.matrixWorld).applyMatrix4(inv), polW[s]); for (const e of eyes) e.rotation.set(-W.head[0] * h.k * .9, 0, 0);
     }
     // At ease: the arms hang clear of the plates on the hips, the palms to the body.
