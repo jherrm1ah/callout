@@ -1,7 +1,7 @@
 // The pictures on the weapon cards of the Vault and the Market: game/assets/arms.webp, four across, on nothing, so that a card can be any colour, in the order of
 // shared/arms.js. node build.js && node tools/shots.js arms
 const fs = require('fs'), path = require('path'), { WEAPONS } = require('../shared/arms'); const W = 288, H = 150, N = 4;
-const LOOK = { rattler: [3.5, .42], hammer: [3.9, .5], breaker: [2.8, .3], furnace: [2.9, .26], cutter: [2.7, .22], hornets: [3.3, .06], needle: [4.1, .56] };      // how far away, and how far ahead of the turret's middle to look
+const LOOK = { rattler: [3.5, .42], hammer: [3.9, .5], breaker: [3.25, .3], furnace: [2.9, .26], cutter: [3.15, .22], hornets: [3.3, .06], needle: [4.1, .56] };      // how far away, and how far ahead of the turret's middle to look
 module.exports = async ({ br, shot, out }) => {
   const cells = []; for (const w of WEAPONS) cells.push('data:image/png;base64,' + (await shot({ car: 'mantis', gun: w.id, a: w.id === 'hornets' ? .5 : .95, h: 1.02, d: LOOK[w.id][0] * .76, fov: 22, aim: [0, .27, LOOK[w.id][1]], w: W * 2.5, ht: H * 2.5, shadow: .3 })).toString('base64'));
   const rows = Math.ceil(WEAPONS.length / N), pg = await br.newPage({ viewport: { width: W * N, height: H * rows } });

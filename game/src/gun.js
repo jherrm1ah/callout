@@ -345,5 +345,5 @@
   const make = order;
   let readied = false; const ready = () => { try { if (readied || !A) return; readied = true; const L = recordings(), next = () => { for (const k of L) order(k); }; next(); } catch (e) {} };
 
-  window.GUN = { dress, MODELS, build: { box, cyl, drum, puck, rod, turn, cut, bolt, round, belt, hose, can, fork, UP, get far() { return far; } }, voice, fit, remove, aim, lead, system, play, own, ready, recordings, make, deploy, room, mark, buffer, MUZ, MAKE };
+  window.GUN = { dress, MODELS, build: { fuse, metal, box, cyl, drum, puck, rod, turn, cut, bolt, round, belt, hose, can, fork, UP, get far() { return far; } }, voice, fit, remove, aim, lead, system, play, own, ready, recordings, make, deploy, room, mark, buffer, MUZ, MAKE };
 })();

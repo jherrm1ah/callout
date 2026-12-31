@@ -112,11 +112,10 @@ test('a rig stays where it was left', () => {
 });
 
 test('a car carries two weapons and no more, and the trunk is shut while the driver is out', () => {
-  const { m, me } = ready(), box = (weapon) => { me.y = m.w.height(me.x, me.z); m.crates.push({ i: m.crates.length, x: me.x, y: me.y, z: me.z, tier: 0, open: false, own: { who: 1, weapon, kits: 1, parts: [] } }); for (let i = 0; i < 40 && !m.crates[m.crates.length - 1].open; i++) { m.move(0, me.x, me.y, me.z, me.h, 0, false); m.tick(.05); } assert.ok(m.crates[m.crates.length - 1].open, 'the box opens'); };
+  const { m, me } = ready(), box = (weapon) => { me.y = m.w.height(me.x, me.z); m.crates.push({ i: m.crates.length, x: me.x, y: me.y, z: me.z, tier: 0, open: false, own: null, hold: [{ n: 9000 + m.crates.length, k: 'gun', id: weapon, q: 1, v: 0 }] }); const i = m.crates.length - 1; for (let k = 0; k < 10; k++) { m.move(0, me.x, me.y, me.z, me.h, 0, false); m.tick(.05); } assert.ok(!m.crates[i].open, 'nothing big goes along by itself'); assert.ok(m.take(0, i, 9000 + i)); };
   me.weapon = 'rattler'; me.spare = null; assert.strictEqual(m.swap(0), false, 'nothing to swap yet');
-  box('breaker'); assert.deepStrictEqual([me.weapon, me.spare], ['breaker', 'rattler']); assert.ok(m.swap(0)); assert.deepStrictEqual([me.weapon, me.spare], ['rattler', 'breaker']);
-  box('cutter'); assert.deepStrictEqual([me.weapon, me.spare], ['cutter', 'breaker'], 'the weaker one makes room'); box('hammer'); assert.deepStrictEqual([me.weapon, me.spare], ['cutter', 'breaker'], 'no third');
-  box('needle'); assert.deepStrictEqual([me.weapon, me.spare], ['needle', 'cutter']); me.hp = 40; me.kits = 1; assert.ok(m.exit(0)); assert.strictEqual(m.swap(0), false, 'out of the car'); assert.strictEqual(m.kit(0), false, 'and no medkit from the trunk');
+  box('breaker'); assert.deepStrictEqual([me.weapon, me.spare], ['rattler', 'breaker'], 'into the trunk'); assert.ok(m.swap(0)); assert.deepStrictEqual([me.weapon, me.spare], ['breaker', 'rattler']);
+  box('needle'); assert.deepStrictEqual([me.weapon, me.spare], ['breaker', 'needle'], 'the stowed one stays in the box'); assert.deepStrictEqual(m.crates[m.crates.length - 1].hold.map((o) => o.id), ['rattler']); me.hp = 40; me.kits = 1; assert.ok(m.exit(0)); assert.strictEqual(m.swap(0), false, 'out of the car'); assert.strictEqual(m.kit(0), false, 'and no medkit from the trunk');
   assert.ok(m.enter(0)); assert.ok(m.swap(0)); assert.ok(m.kit(0));
 });
 

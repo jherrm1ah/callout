@@ -13,7 +13,7 @@
     { id: 'heal', on: (s) => car(s) && s.hp < .6 && s.kits > 0 && !s.heal, did: (s) => car(s) && s.heal, say: (s, k) => ['Heal your car', k('kit') ? `Press ${k('kit')} to use a medkit` : 'Tap the medkit'], glow: () => 'kit' },
     { id: 'fire', on: (s) => s.live && s.lock && s.ammo, did: (s) => s.live && s.lock && s.fire, say: (s, k) => ['Hold to fire', k('fire') ? `Hold ${k('fire')}. Your gun follows the rival in the ring` : 'Your gun follows the rival in the ring'], glow: () => 'fire' },
     { id: 'power', on: (s) => car(s) && s.ready && s.foe < 26, did: (s, was) => was.ready && car(s) && !s.ready, say: (s, k) => ['Use your power', k('skill') ? `Press ${k('skill')} while a rival is close` : 'Best when a rival is close'], glow: () => 'skill' },
-    { id: 'crate', long: 45, on: (s) => car(s) && !s.crates && s.box < 1e5, did: (s) => s.crates > 0, say: (s) => ['Open a crate', `${m(s.box)} away. New weapons inside`], aim: 'box' },
+    { id: 'crate', long: 45, on: (s) => car(s) && !s.crates && s.box < 1e5, did: (s) => s.crates > 0, say: (s) => ['Open a crate', `${m(s.box)} away. Take what you need`], aim: 'box' },
     { id: 'swap', on: (s) => car(s) && s.two && !s.lock, did: (s) => s.swapped, say: (s, k) => ['Two weapons', k('swap') ? `Press ${k('swap')} to change` : 'Tap the second card to change'], glow: () => 'guns' },
     { id: 'out', on: (s) => car(s) && s.crates > 0 && s.foe > 130 && s.slow && !s.out, did: (s) => s.live && s.foot > 0, say: (s, k) => ['You can get out', k('door') ? `Press ${k('door')}. You have ${s.time} seconds on foot` : `You have ${s.time} seconds on foot`], glow: () => 'door' },
   ];

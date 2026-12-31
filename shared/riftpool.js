@@ -5,9 +5,10 @@
   const KINDS = {
     rifle: ['dune', 'timberline', 'frostfang', 'kodiak', 'blackscale', 'goldmane'], smg: ['wasp', 'badger', 'sandviper', 'ghostline', 'wraith'],
     katana: ['nightfall', 'redvow', 'dragontongue', 'fourleaf', 'nightbloom'], axe: ['nightwing', 'sunbreaker'], bat: ['slugger'], sniper: ['redkite', 'pinewood', 'mossback', 'longwatch', 'vulcan'],
+    shotgun: ['gatekeeper', 'doorman', 'bulwark', 'redliner', 'emberdrum'], pistol: ['thunderclap', 'cinder'],
   };
-  // A normal match: four weapons for the car and sixteen for the driver, so many of each kind.
-  const NORMAL = { car: ['cutter', 'needle', 'furnace', 'hornets'], foot: { rifle: 5, smg: 5, katana: 2, axe: 1, bat: 1, sniper: 2 } };
+  // A normal match: four weapons for the car and twenty for the driver, so many of each kind.
+  const NORMAL = { car: ['cutter', 'needle', 'furnace', 'hornets'], foot: { rifle: 5, smg: 5, katana: 2, axe: 1, bat: 1, sniper: 2, shotgun: 3, pistol: 1 } };
   const RARE = ['katana', 'axe', 'sniper'];
   // How often a crate has something for the driver too, and how often that is one of the rare kinds: white, gold, red, Skydrop.
   const CHANCE = [0, .3, .45, .7, 1], FINE = [0, 0, .35, 1, 1];
