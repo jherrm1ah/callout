@@ -20,13 +20,11 @@
   /** The plate behind the name: dark steel, red slashes, a cut corner. It fills whatever holds it. */
   const plate = (on = true) => `<span aria-hidden="true" style="position:absolute;inset:0;z-index:-1;overflow:hidden;clip-path:polygon(0 0,100% 0,100% calc(100% - 13px),calc(100% - 13px) 100%,0 100%);background:linear-gradient(180deg,#1b2028,#0d1014);${on ? '' : 'filter:grayscale(1) brightness(.75)'}"><svg width="138" height="100%" viewBox="52 0 138 50" preserveAspectRatio="xMaxYMid slice" style="position:absolute;right:0;top:0"><path d="M52 50 102 0H112L62 50Z" fill="#c3222b"/><path d="M72 50 122 0H156L106 50Z" fill="#7d1219"/><path d="M116 50 166 0H190V50Z" fill="#c3222b"/><path d="M116 50 166 0H171L121 50Z" fill="#ff5a4d"/><path d="M0 14H60M14 19H52" stroke="#ffffff1c"/></svg><i style="position:absolute;left:0;top:0;bottom:0;width:3px;background:#e3ae42"></i><i style="position:absolute;left:0;right:13px;bottom:0;height:2px;background:linear-gradient(90deg,#e3ae42,#ffe9a8 60%,#e3ae42)"></i></span>`;
   const has = () => st.tens > 0, when = () => st.tenAt ? new Date(st.tenAt).toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' }) : '';
-  /** The badge by itself, for the Vault while it is still to be won. */
-  const line = () => `<div style="position:relative;isolation:isolate;display:flex;align-items:center;gap:52px;width:max-content;height:50px;padding:0 9px 0 13px;box-sizing:border-box;text-align:left">${plate(has())}<div style="line-height:1.25;min-width:112px"><b style="font:italic 900 15px Inter,system-ui,sans-serif">TEN STAR</b><br><span style="font-size:11px;opacity:.85">${has() ? `${when()}${st.tens > 1 ? `, ${st.tens} times` : ''}` : 'Not won yet'}</span></div>${svg(38)}</div>`;
   function draw() { if (garage) gDraw(); }
   const g0 = gDraw; gDraw = function () {
     const r = g0.apply(this, arguments), p = document.getElementById('pfp'); if (!p || !has() || window.BANNER && !BANNER.ten()) return r;
     const q = p.parentElement, b = document.createElement('span'); q.style.cssText += ';position:relative;isolation:isolate;margin:-2px 0 -2px -8px;padding:2px 9px 2px 10px'; q.insertAdjacentHTML('afterbegin', plate()); p.style.borderRadius = '7px';
     b.innerHTML = svg(31); b.style.cssText = 'margin-left:62px'; b.setAttribute('role', 'img'); b.setAttribute('aria-label', 'Ten Star badge'); q.appendChild(b); return r;
   };
-  window.BADGE = { svg, plate, has, when, line, draw };
+  window.BADGE = { svg, plate, has, when, draw };
 })();

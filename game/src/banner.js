@@ -9,6 +9,11 @@
     + ' e11e24 0c75db fae01a 66269d 0aae74 d25d17 0b9296 1f1f1f 24a5e4 132e5c f64297 8ad231 ffa313 4a2bc2 cb1734 00dbee ece5d5 4d596f 2f793c 046cdb'
     + ' faf6f2 4e423e 595b6b fbe1e1 c09e8d 29356d 88644b 543c87 f9f4f0 364a76 363734 376063 b4b6e9 af5240 975a57 315880 927a71 3a4853 fbf7f2 160b3f'
     + ' 97373a bceae8 e5d5a9 be8ef0 f2f5f7 e44e50 cfdbc9 c2c5ca cd5b5d 71bfe0 ebddb5 776ee6 f9f8f8 92e9e6 ea7b6a c4ccd8 4ea8e5 eed594 f24d49 78ddcf').split(' '), N = BASE.length, HAND = 3, SHEET = [PICS.banners, ...(PICS.banners2 || [])], FREE = [...Array(20).keys()], PRICE = 40;
+  const NAMES = (`Blue Drift|Green Peak|Coral Sun|Lilac Line|Amber Point|Red Ring|Aqua Loop|Sand Peaks|Blue Scatter|Olive Peak|Coral Orbit|Violet Prism|Teal Turn|Steel Point|Pink Loop|Yellow Sun|Twin Rings|Copper Point|Mint Rise|Purple Grid|`
+    + `Rosewater|Violet Edge|Cat Nap|Rose Beret|Neon Heart|Clover Captain|Cherry Wink|Moonbraid|Sand Signal|Snow Hood|Dusk Petals|Pink Static|Ink Ribbon|Soft Crown|Ash Cat|Purple Veil|Sweetheart|Moon Edge|Cloud Nine|Silver Scope|`
+    + `|Frostbound||Night Witch|Yellow Feather|Little Wing|Tide Mirror|Black Blade|Pink Wings|Sea Dragon|Rose Crystal|Green Flame||Amethyst|Red Phoenix|Riptide|||||`
+    + `White Noise|Front Line|Dead City||Last Ronin|Blue Streak|Dust Runner||Long Walk|White Lightning|Night Patrol|Two Ghosts|Flower Song|Red Mountain|Red Shift|Northern Lights|Stillness|Iron Mule|Fresh Air|Neon Rider|`
+    + `Blood Sun|Cold Steel|Shrine Guard|Violet Storm|White Shadow|Red Duel|Morning Watch|Behind the Blade|Red Dusk|Sky Cutter|Gold Halo|Moon Reaper|Crimson Scarf|Jade Stance|Fire Gate|Iron Samurai|Blue Summit|Golden Strike|Red General|Jade Arc`).split('|'), name = (n) => NAMES[n] || '';
   /** Taken out again by the owner, counted from 1 on the premium sheets; their places in the pictures are empty. */
   const OUT = [21, 23, 33, 37, 38, 39, 40, 44, 48].map((n) => n + 19);
   const free = (n) => FREE.includes(n), ok = (n) => Number.isInteger(n) && n >= 0 && n < N && !OUT.includes(n);
@@ -29,5 +34,5 @@
     const q = p.parentElement, t = p.nextElementSibling, n = mine(), dark = pale(n), ink = dark ? '#15171c' : '#fff'; q.style.cssText += `;position:relative;isolation:isolate;margin:-2px 0 -2px -8px;padding:2px ${n < 20 ? 62 : 104}px 2px 8px;color:${ink};text-shadow:0 0 4px #${BASE[n]},0 0 4px #${BASE[n]}`; q.insertAdjacentHTML('afterbegin', plate(n)); p.style.borderRadius = '7px';
     if (t) { if (t.children[1]) t.children[1].style.cssText += ';opacity:.9;font-weight:600'; if (dark && t.children[2]) t.children[2].style.filter = 'invert(1)'; } return r;
   };
-  window.BANNER = { N, FREE, PRICE, st, shop, buy, pale, mine, now, list, wear, ten, plate };
+  window.BANNER = { N, FREE, PRICE, name, st, shop, buy, pale, mine, now, list, wear, ten, plate };
 })();

@@ -16,3 +16,6 @@ test('premium ones are only bought, never drawn, and stay', () => {
   assert.equal(b.buy(60), 0); assert.equal(w.WALLET.n, 50); assert.equal(b.now(), 60); assert.equal(b.buy(60), -1); assert.equal(b.buy(b.st.got[0]), -1); assert.equal(b.buy(500), -1); assert.equal(b.buy(21), 0); assert.equal(b.buy(22), 30); assert.equal(w.WALLET.n, 10);
   const again = player(box, w); assert.deepEqual([...again.st.own], [60, 21]); assert.equal(again.now(), 21); assert.equal(again.shop().length, 69); for (const n of [40, 42, 52, 56, 57, 58, 59, 63, 67]) { assert.ok(!again.shop().includes(n)); assert.equal(again.buy(n), -1); }
 });
+test('every banner has a name of its own', () => {
+  const b = player({}), all = [...b.FREE, ...b.shop()], n = all.map(b.name); assert.equal(n.length, 91); assert.ok(n.every(Boolean)); assert.equal(new Set(n).size, 91); assert.equal(b.name(39), 'Silver Scope'); assert.equal(b.name(65), 'Blue Streak'); assert.equal(b.name(99), 'Jade Arc'); assert.equal(b.name(40), '');
+});
