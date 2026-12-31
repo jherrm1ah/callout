@@ -4,7 +4,8 @@
 (function (root, factory) { const api = factory(); if (typeof module === 'object' && module.exports) module.exports = api; else root.PROTOCOL = api; })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   const hyp = Math.hypot, SQUAD = 0, SENTRY = 1;
-  const LIMIT = 900, WARN = 120, HOLD = 15, BACKS = 2;      // seconds for the whole raid, when it is called, seconds in the circle, how often somebody alone comes back
+  const LIMIT = 900, WARN = 120, HOLD = 7, BACKS = 2;      // seconds for the whole raid, when it is called, seconds aboard, how often somebody alone comes back
+  const COME = 16, SHUT = 3, SLOW = 14;                      // the transport: seconds until it is down, seconds the ramp takes to close, how long it waits for those of the squad who are on their way
   const FREE = 1.5, TAKE = 1.8, ARM = 2.3;                  // on foot, inside a train, a plane or a truck: seconds to cut somebody loose and to grab what lies there, metres one reaches
   const FUSE = 8, BLAST = 21, FORCE = 150;                  // a charge on a fuel lorry: seconds until it goes, metres it reaches, harm right beside it
   const DATA = 20, PLANT = 3, SEE = 105, CALM = 9;          // seconds at the terminal and for a charge, metres a sentry sees, seconds until they lose somebody
@@ -33,6 +34,7 @@
     /** Where one stops to hang a charge on a lorry: beside it, on the side with room. Not all three out of the same row while there are others. */
     const beside = (p) => { const L = []; for (const far of [40, 12]) for (const q of mix(w.tankers.filter((e) => e.p === p.id))) { const tank = w.tankers.indexOf(q); if (L.length > 2 || L.some((o) => o.tank === tank || hyp(o.bx - q.x, o.bz - q.z) < far)) continue; const c = Math.cos(q.ry), s = Math.sin(q.ry), P = (u, v) => [q.x + u * c + v * s, q.z - u * s + v * c]; for (const e of mix([-1, 1])) { const [x, z] = P(e * 4.4, -1), [bx, bz] = P(e * 1.27, -1); if (!open(x, z, 2) || !W.path(w, ...FROM, x, z)) continue; L.push({ x, z, y: w.height(x, z), done: false, t: 0, tank, bx, bz, by: q.y + 2.05, br: q.ry + e * Math.PI / 2 }); break; } } return L; };
     const tasks = kinds.map((k, i) => { const p = at[i], L = []; let n = k === 'cases' ? 3 : 1; if (k === 'rescue' || k === 'search') { const H = mix(w.halls.filter((q) => q.p === p.id)), put = (q, o) => L.push({ x: o.x, z: o.z, y: o.y, done: false, t: 0, hall: w.halls.indexOf(q), gate: q.gate, long: k === 'rescue' ? FREE : TAKE }); if (k === 'rescue') for (const o of H[0].seats) put(H[0], o); else for (const q of H.slice(0, 2)) put(q, q.end); n = L.length; } else if (k === 'charges') { L.push(...beside(p)); n = L.length; } else for (let j = 0; j < n; j++) L.push(spot(p, k === 'data' ? 7 : 5, L)); return { i, k, p: p.id, place: p.n, n: KINDS[k].n(p.n), tip: KINDS[k].tip, x: L[0].x, z: L[0].z, y: L[0].y, spots: L, have: 0, need: k === 'data' ? DATA : n, done: false }; });
+    W.undock(w, 'raid');
     const Q = S.raid = { tasks, phase: 'tasks', exit: null, hold: 0, need: HOLD, limit: LIMIT, left: LIMIT, won: null, why: '', alarm: 0, backs: BACKS };
 
     // ---- the sentries: more of them where there is something to do, the rest at the other places
@@ -55,8 +57,27 @@
     function finish(t) { t.done = true; t.have = t.need; for (const c of ours) if (live(c)) c.objectives++; say('raid', { k: 'done', i: t.i }); if (tasks.every((q) => q.done)) leaveNow(); }
     /** All done: the helicopter is called to one of the ways out, not the nearest one, and the last sentries set out for it too. */
     function leaveNow() {
-      const lead = ours.find((c) => c.human && live(c)) || ours.find(live) || ours[0], L = w.exits.slice().sort((a, b) => hyp(a.x - lead.x, a.z - lead.z) - hyp(b.x - lead.x, b.z - lead.z)); Q.exit = L[1 + (rnd() * Math.max(1, L.length - 2) | 0)] || L[0]; Q.phase = 'exit'; Q.hold = 0; const e = Q.exit;
+      const lead = ours.find((c) => c.human && live(c)) || ours.find(live) || ours[0], L = w.exits.slice().sort((a, b) => hyp(a.x - lead.x, a.z - lead.z) - hyp(b.x - lead.x, b.z - lead.z)); Q.exit = L[1 + (rnd() * Math.max(1, L.length - 2) | 0)] || L[0]; Q.phase = 'exit'; Q.hold = 0; const e = Q.exit; Q.ship = Object.assign(W.berth(w, e.x, e.z), { t: 0, come: COME, down: false, shut: 0, wait: 0 });
       const at = []; for (const c of wave) { let b = null; for (let t = 0; t < 120 && !b; t++) { const a = rnd() * 6.283, d = 70 + rnd() * 120, x = e.x + Math.sin(a) * d, z = e.z + Math.cos(a) * d; if (open(x, z, 4) && at.every((o) => hyp(o.x - x, o.z - z) > 14) && ours.every((o) => !live(o) || hyp(o.x - x, o.z - z) > 90)) b = { x, z }; } if (!b) continue; at.push(b); stand(c, b, 'exit'); } say('raid', { k: 'exit', i: e.i });
+    }
+    /** In the hold, wheels or feet on its floor. */
+    const inHold = (c) => { const H = Q.ship, [u, v] = W.within(H, c.x, c.z); return Math.abs(u) < W.SHIP.a && Math.abs(v) < W.SHIP.b - .4 && c.y > H.y + W.SHIP.f - .5 && c.y < H.y + W.SHIP.f + 3; };
+    /** Down it is. Whoever stood right under it is pushed out to the side. */
+    function land(H) {
+      H.down = true; for (const c of S.cars) { if (!live(c) && c.state !== 'down') continue; const [u, v] = W.within(H, c.x, c.z); if (Math.abs(u) > 7.4 || v < -W.SHIP.b - W.SHIP.ramp - 2.4 || v > W.SHIP.b + W.SHIP.nose + 2.4) continue; const [x, z] = W.aboard(H, (u < 0 ? -1 : 1) * 8.6, v); c.x = x; c.z = z; c.y = W.floor(w, x, z, H.y + 3).y + .05; c.v = 0; } W.dock(w, H, 'raid'); say('raid', { k: 'down', x: H.x, z: H.z });
+    }
+    /** The others drive in one after the other: to the foot of the ramp, up, and into a place nobody stands in. */
+    function board(c, dt, need) {
+      const H = Q.ship, SH = W.SHIP, [u, v] = W.within(H, c.x, c.z), foot = -SH.b - SH.ramp - 5; if (c.behind || H.shut && !inHold(c)) return; const come = need[0] && (!need[0].human || hyp(need[0].x - H.x, need[0].z - H.z) < 90);
+            // On foot they do not come along; close to the ramp they stop and wait for their turn, the nearest one first. Which place it is is settled at the foot of the ramp, so that nobody has to get past anybody.
+      const on = v > -SH.b - SH.ramp && Math.abs(u) < SH.a && v < SH.b && c.y > W.floor(w, c.x, c.z, H.y + 3).y - .6, gap = (o) => { const [a, b] = W.within(H, o.x, o.z); return hyp(a, b - foot); }, seat = () => { const i = [0, 1, 2, 3].find((n) => { const [x, z] = W.aboard(H, ...SH.seats[n]); return !S.cars.some((o) => o !== c && live(o) && (o.berth === n || hyp(o.x - x, o.z - z) < 3)); }); c.berth = i == null ? null : i; };
+      if (c.foot > 0) { c.queue = false; return; } if (!c.queue) { if (!on && (!come || v > foot + 9 || gap(c) > 22)) return; c.queue = true; c.lined = on; c.berth = null; }
+      if (!c.lined && ours.some((o) => o !== c && live(o) && o.queue && !o.seated && (o.lined ? W.within(H, o.x, o.z)[1] < -SH.b : gap(o) < gap(c) || gap(o) === gap(c) && o.i < c.i))) { c.v = 0; return; }
+      if (c.lined && !c.seated) { if (c.berth != null) { const [x, z] = W.aboard(H, ...SH.seats[c.berth]); if (ours.some((o) => o !== c && live(o) && o.berth !== c.berth && hyp(o.x - x, o.z - z) < 3)) c.berth = null; } if (c.berth == null) seat(); if (c.berth == null) { c.v = 0; return; } }
+      const [tu, tv] = SH.seats[c.berth || 0]; c.v = 0; c.w = 0; c.vy = 0; if (c.seated) { [c.x, c.z] = W.aboard(H, tu, tv); c.y = H.y + SH.f; c.h = H.ry; return; }
+      // no two things in one spot: it waits while somebody is close ahead
+      let gx = tu, gz = tv; if (!c.lined) { gx = 0; gz = foot; if (hyp(u, v - foot) < .6) c.lined = true; } else if (v < -SH.b + 1) { gx = 0; gz = -SH.b + 1.2; } const du = gx - u, dv = gz - v, d = hyp(du, dv) || 1; if (c.lined && ours.some((o) => { if (o === c || !live(o)) return false; const [a, b] = W.within(H, o.x, o.z); return !o.seated && b > v && b - v < 6 && Math.abs(a - u) < 2.3; })) return;
+      const st = Math.min(d, dt * (c.lined ? 7 : 5)), nu = u + du / d * st, nv = v + dv / d * st; [c.x, c.z] = W.aboard(H, nu, nv); c.y = W.floor(w, c.x, c.z, c.y + 1).y; const to = H.ry + (c.lined ? Math.atan2(du, dv) * Math.min(1, d / 6) : 0), a = Math.atan2(Math.sin(to - c.h), Math.cos(to - c.h)); c.h += a * Math.min(1, dt * 5); if (c.lined && gz === tv && d < .25) c.seated = true;
     }
     function end(won, why) { if (S.over) return; Q.won = won; Q.why = why; S.over = true; S.winner = won ? SQUAD : null; for (const c of ours) c.place = won ? 1 : 2; say('end', { team: S.winner, why }); }
 
@@ -70,7 +91,10 @@
         else for (const q of t.spots) { if (q.done) continue; const In = near(q, t.k === 'cases' ? 5.5 : ours.some((c) => c.human && live(c)) ? 4.6 : 11);      // (drivers without a person cannot get as close to a lorry)
           q.on = false; if (!In.length) { q.t = 0; continue; } if (t.k === 'charges') { if (!In.some((c) => Math.abs(c.v) < 3)) { q.t = Math.max(0, q.t - dt); continue; } q.on = true; q.t += dt; if (q.t < PLANT) continue; light(q, In[0]); } q.done = true; t.have++; say('raid', { k: t.k === 'cases' ? 'case' : 'charge', i: t.i, n: t.have, of: t.need, id: In[0].id }); const next = t.spots.find((o) => !o.done); if (next) { t.x = next.x; t.z = next.z; t.y = next.y; } if (t.have >= t.need) { finish(t); break; } }
       } } else {
-        const e = Q.exit, L = ours.filter(live), men = L.filter((c) => c.human), need = men.length ? men : L, In = need.length > 0 && need.every((c) => hyp(c.x - e.x, c.z - e.z) < e.r && Math.abs(c.y - e.y) < 7); if (In && !Q.in) { alarm(e.x, e.z, 420); say('raid', { k: 'hold' }); } Q.in = In; Q.hold = In ? Q.hold + dt : Math.max(0, Q.hold - dt * .5); if (Q.hold >= HOLD) end(true, 'out');
+        // It comes down by itself and waits. When everybody of flesh and blood is in the hold it goes: the others get some seconds more, then the ramp closes.
+        const e = Q.exit, H = Q.ship; H.t += dt; if (!H.down) { if (H.t >= COME) land(H); return; } const L = ours.filter(live), men = L.filter((c) => c.human), need = men.length ? men : L; for (const c of L) if (!c.human) board(c, dt, need);
+        const In = men.length ? men.every(inHold) : L.length > 0 && L.filter(inHold).length * 2 >= L.length; if (In && !Q.in) { alarm(e.x, e.z, 420); say('raid', { k: 'hold' }); } Q.in = In; if (!In && !H.shut) { Q.hold = Math.max(0, Q.hold - dt); H.wait = 0; return; }
+        const late = L.some((c) => !inHold(c) && hyp(c.x - H.x, c.z - H.z) < 130); H.wait += dt; if ((late && H.wait < SLOW || H.wait < SLOW * 2 && L.some((c) => c.lined && !inHold(c))) && Q.hold >= HOLD - SHUT - .05 && !H.shut) return; Q.hold += dt; if (Q.hold >= HOLD - SHUT) { if (!H.shut) { W.dock(w, H, 'raid', true); say('raid', { k: 'shut', x: H.x, z: H.z }); for (const c of L) if (!inHold(c)) c.behind = true; } H.shut = Math.min(1, H.shut + dt / SHUT); } if (Q.hold >= HOLD) { Q.aboard = ours.filter((c) => live(c) && inHold(c)).map((c) => c.id); end(true, 'out'); }
       }
     }
     /** What a sentry does: whoever they see they go for, who shot at them they go to look for, otherwise they go round their post. */
@@ -83,7 +107,7 @@
     }
     /** What a driver of the squad does when nothing more pressing is on: into the circle with the others, or, with no person left at a wheel, on with the tasks. */
     function mission(c, lead) {
-      if (Q.phase === 'exit') { const e = Q.exit; if (lead && lead.human && hyp(lead.x - e.x, lead.z - e.z) > 90) return false; if (hyp(c.x - e.x, c.z - e.z) > 11) { goal(c, 'exit', e.x + (c.i - 1.5) * 5, e.z + (c.i % 2 ? 4 : -4)); return true; } c.ai.goal = 'watch'; c.ai.path = null; return true; }
+      if (Q.phase === 'exit') { const e = Q.exit; if (lead && lead.human && hyp(lead.x - e.x, lead.z - e.z) > 90) return false; const H = Q.ship, [X, Z] = W.aboard(H, (c.i - 1.5) * 5, -W.SHIP.b - W.SHIP.ramp - 7 - (c.i % 2) * 6); if (!c.queue && hyp(c.x - X, c.z - Z) > (H.down ? 3 : 7)) { goal(c, 'exit', X, Z); return true; } c.ai.goal = 'watch'; c.ai.path = null; return true; }
       if (lead && lead.human) return false; const t = tasks.find((q) => !q.done); if (!t) return false; const at = (t.spots.find((q) => !q.done) || {}).gate || t; if (hyp(c.x - at.x, c.z - at.z) > (t.k === 'charges' ? 7 : 5)) goal(c, 'mate', at.x, at.z); else { c.ai.goal = 'watch'; c.ai.path = null; } return true;
     }
     /** The others of the squad jump right after the person does. */
