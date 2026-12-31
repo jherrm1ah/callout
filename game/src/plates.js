@@ -19,6 +19,7 @@
 #gu .pc button{position:absolute;left:50%;bottom:0;width:66%;height:40px;margin:0 0 0 calc(-33% - 12px);padding:0;border:0;background:none;color:#fff;font:italic 900 16px Inter,system-ui,sans-serif;letter-spacing:.04em;isolation:isolate}.pc button::before{content:"";position:absolute;inset:0;z-index:-1;transform:skewX(-14deg);border-radius:5px;border:1px solid #a8adb5;background:linear-gradient(180deg,#33373e,#17191d 50%,#0f1114);box-shadow:0 6px 14px -6px #000}.pc.on button::before{border:2px solid #dfe3e8}
 #mis .row{gap:0;padding:0 14px}#mis .mc{overflow:visible;background:none!important;border:0!important;box-shadow:none!important;padding:0 5px}#mis .mc::before{content:"";position:absolute;inset:0 5px;transform:skewX(-6deg);border-radius:7px;background:#17191d;box-shadow:inset 0 0 0 1px #a8adb573,0 12px 26px -14px #000}
 #mis .mc .pw{position:absolute;inset:1px 6px;transform:skewX(-6deg);overflow:hidden;border-radius:6px}#mis .mc .pw .pic{inset:0 -22px 34%;transform:skewX(6deg)}#mis .mc .tx{padding:10px 21px 12px 15px}#mis .mc .ft span{white-space:nowrap}#mis .mc.wk .ft{font-size:min(12px,1.5vw);gap:4px}
+#spn{position:absolute;left:calc(14px + var(--l));width:min(190px,27%);margin:0;padding:0 8px 0 5px;display:flex;align-items:center;gap:6px;border:1px solid #a8adb540;border-radius:5px;background:#1c1d20e8;color:#fff;text-align:left;pointer-events:auto;overflow:hidden;box-shadow:0 4px 18px #0007}#spn.on{border-color:#d3d7dd;background:linear-gradient(90deg,#3a1512f2,#1c1d20f2 70%)}#spn>i{flex:0 0 auto;height:84%;aspect-ratio:1}#spn>i svg{display:block}#spn span{flex:1;min-width:0}#spn b{display:block;font:italic 900 13px/1.05 Inter,system-ui,sans-serif;white-space:nowrap}#spn small{display:block;margin-top:3px;font:600 10.5px/1.1 Inter,system-ui,sans-serif;opacity:.9;white-space:nowrap}#spn em{font:italic 900 12px/1 Inter,system-ui,sans-serif;background:#fff;color:#121314;border-radius:4px;padding:6px 7px}
 @media (max-width:760px){#par{gap:5px}#par button{padding:6px 9px!important;font-size:11px!important}#par>b{font-size:20px;margin-right:4px}#gu [data-nav]{gap:6px!important}}`; document.head.appendChild(css);
 
   /** The Arena: what can be played, as a row of tall pictures. The one DEPLOY starts has the bright edge. */
@@ -34,5 +35,11 @@
       const b = el('button', c, f ? 'START' : 'LOCKED'); b.setAttribute('aria-label', `${f ? 'Start' : 'Locked'}: ${n}`); if (f) c.onclick = f; else b.disabled = true;
     }
   }
+  // On Home, under today's missions: the free wheel. It fits itself into the room between them and the car's name.
+  const g0 = gDraw; gDraw = function () {
+    const r = g0.apply(this, arguments), ms = document.getElementById('ms'); if (lscr !== 'home' || !ms || !window.OFFERS || MODES.fresh()) return r; const f = OFFERS.free(), b = document.createElement('button'); b.id = 'spn'; b.className = f ? 'on' : ''; b.setAttribute('aria-label', f ? 'Daily spin, ready' : 'Daily spin, next one tomorrow');
+    b.innerHTML = `<i>${OFFERS.wheel()}</i><span><b>DAILY SPIN</b><small>${f ? 'Free today' : 'Next one tomorrow'}</small></span>${f ? '<em>SPIN</em>' : ''}`; b.onclick = () => OFFERS.spinPage(); GU.appendChild(b);
+    const nm = document.getElementById('hmCar'), top = ms.offsetTop + ms.offsetHeight + 5, room = () => nm.parentNode.offsetTop - top - 5; if (room() < 40) nm.style.display = 'none'; b.style.top = top + 'px'; b.style.height = Math.max(32, Math.min(50, room())) + 'px'; return r;
+  };
   window.PLATES = { arena };
 })();
