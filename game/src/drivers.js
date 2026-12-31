@@ -148,7 +148,7 @@ diffuseColor.rgb=uHairC*(.45+1.25*t*(.5+k));rg=.56;bh=s*.0006;`);
 
   // Race suit. Colours come from where the point sits on the neutral body.
   const SUIT = `
-vec3 b=v_bp;if(uShod>.5&&b.y<-7.25)discard;float ax=abs(b.x),s=sign(b.x);float arm=smoothstep(1.72,1.95,ax)*step(2.6,b.y);vec3 nn=normalize(v_bn);
+vec3 b=v_bp;if(uShod>.5&&b.y<-6.98)discard;float ax=abs(b.x),s=sign(b.x);float arm=smoothstep(1.72,1.95,ax)*step(2.6,b.y);vec3 nn=normalize(v_bn);
 vec3 c=uA;float outer=nn.x*s;float bod=(1.-arm)*smoothstep(4.5,4.3,b.y);float side=bod*smoothstep(.70,.80,outer);
 float yoke=smoothstep(.0,.03,b.y-(4.38+.55*smoothstep(0.,1.6,ax)));float cap=smoothstep(1.80,1.815,ax)*step(2.6,b.y);c=mix(c,uB,yoke*(1.-cap));c=mix(c,uB,side);
 float st=bod*smoothstep(.60,.63,outer)*(1.-smoothstep(.70,.73,outer));c=mix(c,uC,st);

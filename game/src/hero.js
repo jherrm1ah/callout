@@ -19,7 +19,7 @@
   // Where the hands are, in lengths of an arm from the middle between the shoulders: x out to the arm's own side, below 0 across to the other one, y up, z ahead of the chest.
   // way: where the fingers point, palm: where the palm looks, el: where the elbow points, shut: how far the hand closes. Folded arms and hands behind the back have one on top (`over`).
   const REST = {
-    fold: { over: { at: [-.22, -.37, .56], way: [-.78, .24, -.58], palm: [.55, -.35, -.75], el: [1, -.9, .4] }, under: { at: [-.14, -.46, .45], way: [-.92, .28, -.30], palm: [.25, -.1, -.95], el: [1, -.7, .6] } },
+    fold: { over: { at: [-.20, -.35, .54], way: [-.78, .34, -.54], palm: [.55, -.35, -.75], el: [.45, -1, -.25] }, under: { at: [-.12, -.44, .47], way: [-.90, .34, -.28], palm: [.25, -.1, -.95], el: [.45, -1, -.25] } },
     pocket: { both: { at: [.36, -.88, .12], way: [-.22, -.96, .18], palm: [-.95, .2, -.2], el: [.8, 0, -.8] } },
     back: { over: { at: [.05, -.83, -.43], way: [-.80, -.60, .05], palm: [.1, 0, 1], el: [1, 0, -.5], shut: .62 }, under: { at: [.00, -.90, -.33], way: [-.72, -.68, 0], palm: [0, .1, -1], el: [1, 0, -.5], shut: .5 } },
     hips: { both: { at: [.50, -.72, .08], way: [-.45, -.40, .80], palm: [-.85, -.2, -.5], el: [1, 0, -.45] } },

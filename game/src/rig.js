@@ -65,7 +65,17 @@
     Qi.copy(Q0).invert(); B[u].quaternion.setFromUnitVectors(r1.copy(R[l]).sub(R[u]).normalize(), a2.applyQuaternion(Qi)); Qa.copy(Q0).multiply(B[u].quaternion);
     Qi.copy(Qa).invert(); B[l].quaternion.setFromUnitVectors(r1.copy(R[h]).sub(R[l]).normalize(), end.applyQuaternion(Qi)); Qb.copy(Qa).multiply(B[l].quaternion);
     if (turn) { eul(turn, Qt); B[h].quaternion.copy(Qb).invert().multiply(Qt); } else B[h].quaternion.identity();
+    if (h[0] === 'f') ankle(r, h, Qb, to[1]);
   }
+
+  /** An ankle turns as far as one can: the toes up to the shin by 27 degrees, down by 50, and little to the sides. What is over, the toes take up: they stay flat on the ground while the heel is up. */
+  function ankle(r, h, Qs, y) {
+    const { B, rest: R } = r, q = B[h].quaternion, s = h[2]; e.setFromQuaternion(q, 'YXZ'); e.x = soft(e.x, -.47, .87); e.y = soft(e.y, -.40, .40); e.z = soft(e.z, -.30, .30); q.setFromEuler(e); const to = B['to' + s]; if (!to) return;
+    // How far the ball of the foot is above the ground, and which way the sole looks: bent only when the toes would go into the ground or stand on it.
+    Qt.copy(Qs).multiply(q); r1.set(0, 0, 1).applyQuaternion(Qt); const down = -Math.asin(Math.max(-1, Math.min(1, r1.y))), T = r.toe[s]; r1.set(0, T.y, T.z).applyQuaternion(Qt); const over = y + r1.y - .012, on = 1 - sm(.0, .09, over); to.rotation.set(-Math.max(0, Math.min(1.0, down)) * on, 0, 0);
+  }
+  /** Within a and b, coming to rest there and not stopping dead. */
+  const soft = (x, a, b) => { const m = .12; return x > b - m ? b - m + m * (1 - Math.exp((b - m - x) / m)) : x < a + m ? a + m - m * (1 - Math.exp((x - a - m) / m)) : x; };
 
   /** The pose as it stands, as plain meshes: no bones, nothing to work out while driving. `keep(mesh)` may leave parts out. */
   function bake(r, keep) {

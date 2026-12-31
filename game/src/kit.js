@@ -61,7 +61,7 @@ c+=vec3(.050,.045,.038)*smoothstep(.52,.72,fbm(b*5.+2.))*.35;c*=v_sh;diffuseColo
   /** A combat boot round the ankle joint: k its size, s 1 left, -1 right. */
   function boot(k, s) {
     // height, toe, heel, half the width, how dark; the first rows are the sole
-    const K = [[0, .186, -.074, .042, 3], [.004, .200, -.084, .049, 3], [.026, .203, -.086, .0505, 3], [.032, .198, -.082, .049, 3], [.032, .192, -.078, .0465, 5], [.052, .180, -.077, .0465, 5], [.068, .150, -.075, .0455, 5], [.084, .116, -.073, .0445, 5], [.104, .088, -.071, .0440, 5], [.130, .074, -.070, .0445, 5], [.165, .069, -.073, .0475, 5], [.200, .070, -.079, .0515, 5], [.212, .071, -.081, .0535, 5], [.212, .072, -.082, .0545, 0], [.232, .070, -.080, .052, 0]], n = 40, pos = [], bp = [], mt = [], sh = [], idx = [];
+    const K = [[0, .186, -.074, .042, 3], [.004, .200, -.084, .049, 3], [.026, .203, -.086, .0505, 3], [.032, .198, -.082, .049, 3], [.032, .192, -.078, .0465, 5], [.052, .180, -.077, .0465, 5], [.068, .150, -.075, .0455, 5], [.084, .116, -.073, .0445, 5], [.094, .100, -.072, .0442, 5], [.104, .088, -.071, .0440, 5], [.116, .080, -.070, .0442, 5], [.130, .074, -.070, .0445, 5], [.147, .071, -.071, .0460, 5], [.165, .069, -.073, .0475, 5], [.182, .069, -.076, .0495, 5], [.200, .070, -.079, .0515, 5], [.212, .071, -.081, .0535, 5], [.212, .073, -.083, .0555, 0], [.224, .075, -.085, .0565, 0], [.236, .071, -.081, .0540, 0], [.238, .062, -.072, .0460, 0], [.226, .050, -.058, .0340, 0]], n = 40, pos = [], bp = [], mt = [], sh = [], idx = [];
     K.forEach(([y, f, b, w, m]) => { for (let i = 0; i < n; i++) { const a = i / n * 2 * PI, c = Math.cos(a), q = Math.sin(a), z = c > 0 ? Math.pow(c, .74) * f : Math.pow(-c, .9) * b, t = Math.min(1, Math.max(0, (z - b) / (f - b))), low = sm(.10, .03, y), tread = y < .001 ? 1 : 1, wd = w * (1 + low * (.10 * Math.sin(t * PI * 1.25 - .5) - .10 * sm(.8, 1, t))) * tread, x = Math.sign(q) * Math.pow(Math.abs(q), .82) * wd + s * low * .012 * Math.sin(t * PI); pos.push(x * k, y * k, z * k); bp.push(x * 10, y * 10, z * 10); mt.push(m); sh.push(y < .032 ? .8 : .7 + .3 * sm(.03, .07, y)); } });
     for (let j = 0; j < K.length - 1; j++) if (K[j][0] !== K[j + 1][0]) for (let i = 0; i < n; i++) { const a = j * n + i, b = j * n + (i + 1) % n; idx.push(a, b, a + n, b, b + n, a + n); }
     // Laces: short dark bars up the front.
@@ -69,6 +69,20 @@ c+=vec3(.050,.045,.038)*smoothstep(.52,.72,fbm(b*5.+2.))*.35;c*=v_sh;diffuseColo
     { const o = mt.length; pos.push(0, .001, .05 * k); bp.push(0, 0, .5); mt.push(3); sh.push(.8); for (let i = 0; i < n; i++) idx.push(o, (i + 1) % n, i); }                       // the sole is closed
     for (const [y, z] of [[.073, .140], [.088, .110], [.105, .088], [.123, .078], [.142, .073], [.161, .070], [.180, .070]]) bar(y, z, .024, .0032);
     const G = new X.BufferGeometry(); G.setAttribute('position', new X.Float32BufferAttribute(pos, 3)); G.setAttribute('bp', new X.Float32BufferAttribute(bp, 3)); G.setAttribute('mt', new X.Float32BufferAttribute(mt, 1)); G.setAttribute('sh', new X.Float32BufferAttribute(sh, 1)); G.setIndex(idx); G.computeVertexNormals(); return G;
+  }
+
+  /**
+   * The boot on the leg: its shaft goes with the shin, its foot with the ankle, its toes bend. Three bones of its own hold it (the shin, the foot, and the toes: B.toL, B.toR,
+   * which RIG.solve turns), and the leather between them gives as the cloth does, so that it never comes off the leg.
+   */
+  function laced(r, s, G, k, old, mat) {
+    const B = r.B, R = r.rest, sh = B['sh' + s], fo = B['fo' + s], to = B['to' + s] = new X.Bone(), P = G.attributes.position, n = P.count, si = new Uint16Array(n * 4), sw = new Float32Array(n * 4), at = new X.Matrix4().compose(old.position, old.quaternion, v(1, 1, 1)), p = v(0, 0, 0);
+    at.premultiply(new X.Matrix4().makeTranslation(R['fo' + s].x, R['fo' + s].y, R['fo' + s].z)); const ball = v(0, .012 * k, .105 * k).applyMatrix4(at); to.position.copy(ball).sub(R['fo' + s]); fo.add(to); r.toe = r.toe || {}; r.toe[s] = { y: ball.y - R['fo' + s].y, z: ball.z - R['fo' + s].z };
+    // Leans with the shin at rest: the shaft is set round the line from the ankle to the knee.
+    const up = v(0, 1, 0), leg = R['sh' + s].clone().sub(R['fo' + s]).normalize(), q = new X.Quaternion().setFromUnitVectors(up.transformDirection(at), leg), id = new X.Quaternion(), qa = new X.Quaternion(), ank = R['fo' + s];
+    for (let i = 0; i < n; i++) { const y = P.getY(i) / k, z = P.getZ(i) / k, up1 = sm(.076, .150, y), t = sm(.090, .124, z) * (1 - sm(.07, .10, y)); p.fromBufferAttribute(P, i).applyMatrix4(at).sub(ank).applyQuaternion(qa.copy(id).slerp(q, up1)).add(ank); P.setXYZ(i, p.x, p.y, p.z); const w = [[0, up1], [1, (1 - up1) * (1 - t)], [2, (1 - up1) * t]].sort((a, b) => b[1] - a[1]); w.forEach(([b, f], j) => { si[i * 4 + j] = b; sw[i * 4 + j] = f; }); }
+    G.setAttribute('skinIndex', new X.BufferAttribute(si, 4)); G.setAttribute('skinWeight', new X.BufferAttribute(sw, 4)); G.computeVertexNormals(); mat.skinning = true; const m = new X.SkinnedMesh(G, mat), inv = [R['sh' + s], ank, ball].map((q) => new X.Matrix4().makeTranslation(-q.x, -q.y, -q.z));
+    m.frustumCulled = false; r.g.add(m); m.bind(new X.Skeleton([sh, fo, to], inv), r.body.bindMatrix); m.onBeforeRender = r.body.onBeforeRender; return m;
   }
 
   const shape = (h, w, r) => (x, y) => { const a = Math.abs(x) - w + r, b = Math.abs(y) - h + r; return r - Math.hypot(Math.max(a, 0), Math.max(b, 0)) - Math.min(Math.max(a, b), 0); }, any = Math.max, both = Math.min;
@@ -100,7 +114,7 @@ c+=vec3(.050,.045,.038)*smoothstep(.52,.72,fbm(b*5.+2.))*.35;c*=v_sh;diffuseColo
     const cap = (h, w) => { const f = shape(h, w, .28); return (q) => leg(q) && q.m.z > -.2 && Math.abs(q.b.y + 4.17) < 1.2 ? f(Math.atan2(q.m.x, q.m.z) * .62, q.b.y + 4.17) : -1; }; K.cloth(S, cap(.72, .56), .016, 0, 0, 'rp', 'rn'); K.cloth(S, cap(.52, .40), .033, 2); } }
     const m = K.done(r, mats('kit'), known); cut.set(key, m.geometry); r.g.add(m); if (o.only) return m;
     // Boots in place of the driving shoes, and the headset.
-    const hard = mats('kit'), feet = r.F.parts.slice(1, 3); for (const [i, s] of [[0, 'L'], [1, 'R']]) { const old = feet[i], b = new X.Mesh(boot((r.F.y - .2) / 1.62, s === 'L' ? 1 : -1), hard); if (!old || !old.parent) continue; b.position.copy(old.position); b.quaternion.copy(old.quaternion); b.castShadow = b.receiveShadow = true; b.name = 'boot'; old.parent.add(b); old.parent.remove(old); old.geometry.dispose(); }
+    const hard = mats('kit'), feet = r.F.parts.slice(1, 3); for (const [i, s] of [[0, 'L'], [1, 'R']]) { const old = feet[i], k = (r.F.y - .2) / 1.62; if (!old || !old.parent) continue; const b = laced(r, s, boot(k, s === 'L' ? 1 : -1), k, old, hard); b.castShadow = b.receiveShadow = true; b.name = 'boot'; old.parent.remove(old); old.geometry.dispose(); }
     return m;
   }
   window.KIT = { wear };

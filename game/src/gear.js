@@ -2,7 +2,7 @@
 // real parts on the car, one stage per level, fitted to each body by casting rays onto it. When a
 // part is bought it flies in, locks on with sparks and a mounting sound built from servo, clang,
 // impact wrench and power-up, different for each kind of gear.
-// Exposes window.GEARKIT {fit(root, carId, gear), remove(root), mount(root, kind), sound(kind, level)}.
+// Exposes window.GEARKIT {fit(root, carId, gear), remove(root), mount(root, kind), sound(kind, level), shell(id): the bare bodywork as meshes}.
 (() => {
   if (!window.CARLAB) return;
   const X = THREE, V3 = X.Vector3, PI = Math.PI, LAB = window.CARLAB;
@@ -20,6 +20,7 @@
     else { const G = LAB.bodyGeo(id); list = [G.body, G.cab].map((g) => new X.Mesh(g, mat)); }
     const rc = new X.Raycaster(), memo = {}; const cast = (k, o, d, fb) => { if (memo[k]) return memo[k]; rc.set(o, d); const h = rc.intersectObjects(list)[0]; return memo[k] = h ? h.point : fb; };
     return probes[id] = {
+      list,
       top: (x, z) => cast(`t${x.toFixed(3)},${z.toFixed(3)}`, new V3(x, 3, z), new V3(0, -1, 0), new V3(x, .8, z)).clone(),
       side: (s, z, y) => cast(`s${s},${z.toFixed(3)},${y.toFixed(3)}`, new V3(3 * s, y, z), new V3(-s, 0, 0), new V3(s * .95, y, z)).clone(),
       face: (s, x, y) => cast(`f${s},${x.toFixed(3)},${y.toFixed(3)}`, new V3(x, y, 4 * s), new V3(0, 0, -s), new V3(x, y, 2.1 * s)).clone(),
@@ -115,5 +116,5 @@
   }
   /** Something is bought or put on: the same steel clamp as when a weapon locks. */
   window.GEAR = { clunk() { try { audio(); GUN.own('clamp', .5); } catch (e) {} } };
-  window.GEARKIT = { low, lift, fit, remove, mount, sound, probe, get busy() { return anim.length; } };
+  window.GEARKIT = { shell: (id) => probe(id).list, low, lift, fit, remove, mount, sound, probe, get busy() { return anim.length; } };
 })();
