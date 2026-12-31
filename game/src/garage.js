@@ -52,7 +52,7 @@
     const back = canvas(2048, 460, (g, w, h) => {
       const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, '#1c212d'); q.addColorStop(.6, '#141823'); q.addColorStop(1, '#0b0e15'); g.fillStyle = q; g.fillRect(0, 0, w, h); speck(g, w, h, 9000, .10);
       for (let x = 0; x <= w; x += 204.8) { g.fillStyle = '#090a0b'; g.fillRect(x - 2, 0, 4, h); g.fillStyle = '#ffffff10'; g.fillRect(x + 2, 0, 1.5, h); } g.fillStyle = '#090a0b'; g.fillRect(0, 232, w, 4);
-      for (let x = 102; x < w; x += 204.8) pool(g, x, 0, 120, 330, '150,180,245', .20); pool(g, w / 2, 130, 620, 200, '120,150,240', .14); pool(g, w * .16, 250, 430, 330, '112,72,235', .26); pool(g, w * .9, 330, 380, 260, '255,122,44', .13);
+      for (let x = 102; x < w; x += 204.8) pool(g, x, 0, 120, 330, '230,140,120', .16); pool(g, w / 2, 130, 620, 200, '217,74,56', .16); pool(g, w * .16, 250, 430, 330, '217,44,38', .30); pool(g, w * .9, 330, 380, 260, '255,122,44', .13);
     }); panel(lamp(basic({ map: back })), W * 2, H, 0, H / 2, -D);
     const sign = canvas(1024, 220, (g, w, h) => { g.font = 'italic 900 150px "Arial Black",Arial,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; for (const [b, c, l] of [[46, '#ff3a2c', 6], [18, '#ffd9d2', 6], [0, '#ffffff', 5]]) { g.shadowBlur = b; g.shadowColor = '#ff5a48'; g.strokeStyle = c; g.lineWidth = l; g.strokeText('RIFT3', w / 2, h / 2, w - 90); } });
     panel(lamp(basic({ map: sign, transparent: true, blending: X.AdditiveBlending, depthWrite: false, toneMapped: false }), 'sign'), 7.4, 1.6, 0, 3.55, -D + .08);
@@ -75,11 +75,11 @@
 
     // ---- left (-x): concrete, wheels on racks
     const conc = (f) => canvas(2048, 512, (g, w, h) => {
-      const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, '#414a5e'); q.addColorStop(.7, '#30384a'); q.addColorStop(1, '#1e2534'); g.fillStyle = q; g.fillRect(0, 0, w, h); for (let i = 0; i < 60; i++) pool(g, rnd() * w, rnd() * h, 80 + rnd() * 220, 40 + rnd() * 120, rnd() < .5 ? '0,0,0' : '205,222,255', .06); speck(g, w, h, 14000, .13);
+      const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, '#54464a'); q.addColorStop(.7, '#3b3134'); q.addColorStop(1, '#241c1e'); g.fillStyle = q; g.fillRect(0, 0, w, h); for (let i = 0; i < 60; i++) pool(g, rnd() * w, rnd() * h, 80 + rnd() * 220, 40 + rnd() * 120, rnd() < .5 ? '0,0,0' : '255,226,216', .06); speck(g, w, h, 14000, .13);
       g.fillStyle = '#0005'; for (let x = 0; x <= w; x += 256) g.fillRect(x - 1, 0, 3, h); g.fillRect(0, 250, w, 3); for (let x = 32; x < w; x += 64) for (const y of [40, 210, 300, 470]) if (((x - 32) / 64) % 4 === 0 || ((x - 32) / 64) % 4 === 3) { g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill(); }
-      for (let x = 170; x < w; x += 340) pool(g, x, 20, 190, 380, '140,175,250', .22); if (f) f(g, w, h);
+      for (let x = 170; x < w; x += 340) pool(g, x, 20, 190, 380, '236,120,98', .20); if (f) f(g, w, h);
     });
-    panel(lamp(basic({ map: conc((g, w, h) => { g.font = 'italic 900 250px "Arial Black",Arial,sans-serif'; pool(g, 420, 330, 560, 260, '64,120,255', .16); g.fillStyle = '#c9d6ee'; g.globalAlpha = .5; g.fillText('01', 1560, 300); g.globalAlpha = 1; }) })), D * 2, H, -W, H / 2, 0, PI / 2);
+    panel(lamp(basic({ map: conc((g, w, h) => { g.font = 'italic 900 250px "Arial Black",Arial,sans-serif'; pool(g, 420, 330, 560, 260, '217,74,56', .24); g.fillStyle = '#c9d6ee'; g.globalAlpha = .5; g.fillText('01', 1560, 300); g.globalAlpha = 1; }) })), D * 2, H, -W, H / 2, 0, PI / 2);
     for (const y of [.75, 1.6, 2.45]) { for (const q of [-.18, .18]) box('steel', .05, .05, 7.2, -W + .42 + q, y - .33, -3.4); for (let i = 0; i < 9; i++) if (rnd() > .1) wheelAt(-W + .42, y, -6.6 + i * .8, PI / 2); } for (const z of [-7, -3.4, .2]) for (const q of [.12, .74]) box('dark', .06, 2.9, .06, -W + q, 1.45, z); blobs.push([-W + .5, -3.4, 1.0, 4.1, .8]);
     for (const [x, z, n] of [[-W + .9, 2.2, 4], [-W + .95, 3.1, 3]]) { for (let i = 0; i < n; i++) put('rubber', new X.TorusGeometry(.25, .11, 10, 28).rotateX(PI / 2), x, .11 + i * .21, z); blobs.push([x, z, .65, .65, .9]); }
     tube('red', .28, .9, -W + .8, .48, 4.6, 24); tube('steel', .285, .04, -W + .8, .78, 4.6, 24); blobs.push([-W + .8, 4.6, .5, .5, .8]);
@@ -106,7 +106,7 @@
   let fl = null, mir = null, under = null, beamsM = null; const mcam = new X.PerspectiveCamera(), U = { mr: { value: null }, mm: { value: new X.Matrix4() }, on: { value: 0 } };
   let ringM = null, glowM = null;
   // The light under the car, in the colour of what is chosen. A new choice dims it and the lamps for a moment, then they come up in the new colour.
-  const ICE = '#5a98ff', BLUE = '#3d86ff', VIOLET = '#8a5cff', ORANGE = '#ff7a2c', mood = { now: new X.Color(BLUE), to: new X.Color(BLUE), css: '', dip: 0, tone: '', at: '' };
+  const ICE = '#D94A38', BLUE = '#D94A38', VIOLET = '#8a5cff', ORANGE = '#ff7a2c', mood = { now: new X.Color(BLUE), to: new X.Color(BLUE), css: '', dip: 0, tone: '', at: '' };
   const hue = (c, or) => { const q = new X.Color(c || '#fff').getHSL({}); return q.s < .25 || q.l > .93 ? or || BLUE : c; };
   const rank = (id) => { const p = window.MARKETDATA && MARKETDATA.CARS[id] || 0; return p >= 200 ? ORANGE : p >= 100 ? VIOLET : p ? BLUE : ICE; };
   const rgb = (c) => { const q = new X.Color(c); return [q.r, q.g, q.b].map((v) => Math.round(v * 255)).join(); };
@@ -115,7 +115,7 @@
     if (want !== mood.css) { if (mood.css) mood.dip = 1; mood.css = want; mood.to.set(want); GU.style.setProperty('--mood', rgb(want)); }
     mood.dip = Math.max(0, mood.dip - dt * 1.7); mood.now.lerp(mood.to, 1 - Math.exp(-dt * 4.5)); if (!glowM) return;
     const a = (1 - .7 * Math.sin(mood.dip * PI)) * Math.max(.05, lit); glowM.color.copy(mood.now).multiplyScalar(.95 * a); ringM.color.copy(mood.now).lerp(WHITE, .45).multiplyScalar(.8 * ringOn * (1 - .5 * Math.sin(mood.dip * PI)));
-    hazeM.color.copy(mood.now).lerp(WHITE, .62).multiplyScalar(.54 * a); hazeO.rotation.y += dt * .012;
+    hazeM.color.setScalar(.66 * a); hazeO.rotation.y += dt * .012;
   }
   const WHITE = new X.Color(0xffffff);
   /** Drifting smoke, 0 to 1 for every point of a picture w by h that joins up left to right: slow clouds bent by other clouds, so that it has wisps and not blots. */
@@ -127,18 +127,18 @@
   // Lit haze that stands behind the car, whichever side one looks from: the dark stays dark, but the car, the racks and the walls come clear of each other.
   let hazeM = null, hazeO = null;
   function haze() {
-    const w = 512, h = 128, f = smoke(w, h, 4711), TINT = [[96, 140, 235], [120, 104, 240], [150, 92, 214], [226, 128, 92], [120, 132, 214], [84, 146, 232]];
+    const w = 512, h = 128, f = smoke(w, h, 4711), TINT = [[217, 74, 56], [196, 48, 42], [226, 88, 58], [240, 112, 70], [206, 56, 46], [186, 40, 38]];
     const map = canvas(w, h, (g) => { const im = g.createImageData(w, h), d = im.data; for (let y = 0; y < h; y++) { const t = y / (h - 1), fade = Math.min(1, t / .45) * Math.min(1, (1 - t) / .10), low = .45 + .55 * t; for (let x = 0; x < w; x++) { const q = x / w * TINT.length, i = q | 0, p = q - i, A = TINT[i], B = TINT[(i + 1) % TINT.length], k = (.22 + .78 * f[y * w + x]) * fade * low; for (let c = 0; c < 3; c++) d[(y * w + x) * 4 + c] = (A[c] * (1 - p) + B[c] * p) * k; d[(y * w + x) * 4 + 3] = 255; } } g.putImageData(im, 0, 0); });
     hazeO = new X.Mesh(new X.CylinderGeometry(5.9, 5.9, 4.2, 64, 1, true), hazeM = basic({ map, transparent: true, blending: X.AdditiveBlending, depthWrite: false, toneMapped: false, side: X.BackSide })); hazeO.position.y = Y + 2.1; hazeO.renderOrder = 2; room.add(hazeO);
   }
   function floor() {
     const map = canvas(2048, 1792, (g, w, h) => {
-      const k = w / (W * 2), px = (x) => (x + W) * k, pz = (z) => (z + D) * k; g.fillStyle = '#2e3542'; g.fillRect(0, 0, w, h);
-      for (let i = 0; i < 160; i++) pool(g, rnd() * w, rnd() * h, 60 + rnd() * 260, 60 + rnd() * 200, rnd() < .55 ? '0,0,0' : '210,220,235', .08); speck(g, w, h, 30000, .11);
+      const k = w / (W * 2), px = (x) => (x + W) * k, pz = (z) => (z + D) * k; g.fillStyle = '#342d2f'; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 160; i++) pool(g, rnd() * w, rnd() * h, 60 + rnd() * 260, 60 + rnd() * 200, rnd() < .55 ? '0,0,0' : '236,222,216', .08); speck(g, w, h, 30000, .11);
       g.strokeStyle = '#0d0e0f'; g.lineWidth = 2.5; for (let x = -W; x <= W; x += 4) { g.beginPath(); g.moveTo(px(x), 0); g.lineTo(px(x), h); g.stroke(); } for (let z = -D; z <= D; z += 3.5) { g.beginPath(); g.moveTo(0, pz(z)); g.lineTo(w, pz(z)); g.stroke(); }
       g.lineWidth = .1 * k; g.strokeStyle = '#d98a2b'; g.globalAlpha = .38; for (const [x, z, r] of PARK) { g.save(); g.translate(px(x), pz(z)); g.rotate(-r); g.strokeRect(-1.45 * k, -2.8 * k, 2.9 * k, 5.6 * k); g.restore(); } g.globalAlpha = 1;
-      g.fillStyle = '#191d26'; g.beginPath(); g.arc(px(0), pz(0), 3.3 * k, 0, 7); g.fill(); g.save(); g.clip(); for (let r = .2; r < 3.3; r += .035) { g.strokeStyle = `rgba(${rnd() < .5 ? '0,0,0' : '255,255,255'},${.05 * rnd()})`; g.lineWidth = 1.5; g.beginPath(); g.arc(px(0), pz(0), r * k, 0, 7); g.stroke(); } g.restore();
-      pool(g, px(0), pz(0), 6.6 * k, 5.8 * k, '120,150,215', .15); for (const x of [-9.4, 9.4]) pool(g, px(x), pz(0), 2.6 * k, 8.5 * k, '120,165,255', .16); pool(g, px(-7), pz(-D), 6 * k, 3.6 * k, '112,72,235', .20); pool(g, px(9), pz(-6), 3.6 * k, 5 * k, '255,122,44', .11); pool(g, px(0), pz(D), 11 * k, 2.4 * k, '90,130,210', .16);
+      g.fillStyle = '#1d191b'; g.beginPath(); g.arc(px(0), pz(0), 3.3 * k, 0, 7); g.fill(); g.save(); g.clip(); for (let r = .2; r < 3.3; r += .035) { g.strokeStyle = `rgba(${rnd() < .5 ? '0,0,0' : '255,255,255'},${.05 * rnd()})`; g.lineWidth = 1.5; g.beginPath(); g.arc(px(0), pz(0), r * k, 0, 7); g.stroke(); } g.restore();
+      pool(g, px(0), pz(0), 6.6 * k, 5.8 * k, '217,90,70', .15); for (const x of [-9.4, 9.4]) pool(g, px(x), pz(0), 2.6 * k, 8.5 * k, '232,96,74', .16); pool(g, px(-7), pz(-D), 6 * k, 3.6 * k, '200,40,34', .24); pool(g, px(9), pz(-6), 3.6 * k, 5 * k, '255,122,44', .11); pool(g, px(0), pz(D), 11 * k, 2.4 * k, '200,70,54', .16);
       for (const [x, z, a, b, s, r] of blobs) { g.save(); g.translate(px(x), pz(z)); g.rotate(-(r || 0)); pool(g, 0, 0, a * 1.5 * k, b * 1.35 * k, '0,0,0', s); g.restore(); }
       const e = 60; for (const [x, y, a, b] of [[0, 0, w, 0], [0, h, w, 0], [0, 0, 0, h], [w, 0, 0, h]]) { const c = b ? g.createLinearGradient(x, 0, x ? w - e : e, 0) : g.createLinearGradient(0, y, 0, y ? h - e : e); c.addColorStop(0, 'rgba(0,0,0,.6)'); c.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = c; g.fillRect(0, 0, w, h); }
     });
@@ -180,9 +180,9 @@
     if (envT) return envT;
     const s = new X.Scene(), mk = (c, k) => basic({ color: new X.Color(c).multiplyScalar(k), side: X.DoubleSide }), q = (m, w, h, d, x, y, z, ry) => { const o = new X.Mesh(new X.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.rotation.y = ry || 0; s.add(o); };
     const y0 = -.7; q(mk(0x24262b, 1), W * 2, .1, D * 2, 0, y0, 0); q(mk(0x101216, 1), W * 2, .1, D * 2, 0, y0 + H, 0); q(mk(0x2a2b2f, 1), W * 2, H, .1, 0, y0 + H / 2, -D); q(mk(0x262c38, 1), .1, H, D * 2, -W, y0 + H / 2, 0); q(mk(0x3a3c40, 1), .1, H, D * 2, W, y0 + H / 2, 0); q(mk(0x3a3c40, 1), W * 2, H, .1, 0, y0 + H / 2, D);
-    const L = mk(0xe6efff, 6.2), C = mk(0xa9c8ff, 5);
+    const L = mk(0xe6efff, 6.2), C = mk(0xffd9cf, 5);
     // long soft panels at the sides: blue on the left, violet at the back, a little orange on the right
-    q(mk(0x2f74ff, 4.2), .1, .9, 10, -W + .3, 1.7, 0); q(mk(0x7a48ff, 3.2), 6, .9, .1, -7, 1.9, -D + .3); q(mk(0xff7426, 2.6), .1, .7, 7, W - .3, 1.3, -3); hexes((x, z, w, ry) => q(L, w * .95, .05, .11, x, y0 + H - .5, z, ry)); for (const x of [-9.4, 9.4]) q(C, .3, .06, 13, x, y0 + H - .6, 0); q(mk(0xeaf2ff, 2.0), 7, .8, .1, 0, 2.9, -D + .2);
+    q(mk(0xd94a38, 4.2), .1, .9, 10, -W + .3, 1.7, 0); q(mk(0xc02a28, 3.2), 6, .9, .1, -7, 1.9, -D + .3); q(mk(0xff7426, 2.6), .1, .7, 7, W - .3, 1.3, -3); hexes((x, z, w, ry) => q(L, w * .95, .05, .11, x, y0 + H - .5, z, ry)); for (const x of [-9.4, 9.4]) q(C, .3, .06, 13, x, y0 + H - .6, 0); q(mk(0xeaf2ff, 2.0), 7, .8, .1, 0, 2.9, -D + .2);
     for (let i = 0; i < 16; i++) q(mk(i % 3 ? 0xffc27a : 0xcfe2ff, 1.6), .5, .3, .1, -11 + i * 1.45, .2 + (i * 7 % 5) * .45, D - .2);
     const p = new X.PMREMGenerator(R), t = p.fromScene(s, 0, .05, 60).texture; p.dispose(); s.traverse((o) => { if (o.isMesh) o.geometry.dispose(); }); return envT = t;
   }
@@ -239,15 +239,15 @@
     const alt = API.alt || null; if (alt) { alt.visible = true; room.visible = false; if (API.altTick) { const t = performance.now(); API.altTick(Math.min(.05, (t - (API.altAt || t)) / 1000)); API.altAt = t; } } // the Mythic page brings a stage of its own
     back = { hid, alt, e: S.environment, s: sun.intensity, c: sun.color.getHex(), h: hemi.intensity, b: beam.intensity, sky: sky.visible }; S.environment = env(); shine(true); sky.visible = false; const dim = lit * (1 - .45 * Math.sin(mood.dip * PI));
     if (lscr === 'drivers' && !alt) { back.own = true; sun.color.set(0xfff1e2); } else {                          // the Drivers screen (locker.js) sets lamps of its own
-      sun.intensity = 1.6 * dim; sun.color.set(0xf2f6ff); hemi.intensity = .55 * lit; if (alt || view2 === 4) beam.intensity = 0; else rim(2.4 * dim); } if (alt) { sun.intensity = 1.9; hemi.intensity = .75; }
+      sun.intensity = 1.6 * dim; sun.color.set(0xfff6f1); hemi.intensity = .55 * lit; if (alt || view2 === 4) beam.intensity = 0; else rim(2.4 * dim); } if (alt) { sun.intensity = 1.9; hemi.intensity = .75; }
   };
   S.onAfterRender = function () { if (!back) return; if (back.alt) { back.alt.visible = false; room.visible = true; } for (const o of back.hid) o.visible = true; S.environment = back.e; shine(false); sun.intensity = back.s; sun.color.setHex(back.c); hemi.intensity = back.h; beam.intensity = back.b; if (back.rim) { const q = back.rim; beam.position.copy(q.p); beam.target.position.copy(q.t); beam.color.copy(q.c); beam.angle = q.a; beam.penumbra = q.n; beam.distance = q.d; beam.decay = q.k; beam.target.updateMatrixWorld(); } sky.visible = back.sky; back = null; };
 
   // ---- camera: glides to what you are changing, zooms with the wheel or a pinch ---------------
   const SHOT = { // a: angle, r: distance, y: height, t: point looked at (car frame), fov
-    home: { r: 8.8, y: 1.25, t: [0, .62, 0], fov: 43, dx: -.05, dy: .3 }, Cars: { r: 7.2, y: 1.45, t: [0, .55, 0], fov: 41, dx: .85, dy: -.42 }, Skins: { r: 6.6, y: 1.5, t: [0, .55, 0], fov: 41, dx: .5, dy: -.16 }, Body: { a: 2.55, r: 6.2, y: 1.55, t: [0, .65, -.3], fov: 41, dx: .95, dy: -.36 },
-    Wheels: { a: 1.12, r: 4.3, y: .80, t: [.75, .42, 1.1], fov: 40, dx: .72, dy: -.20 }, Weapons: { a: .62, r: 4.7, y: 2.25, t: [0, 1.05, 0], fov: 40, dx: .45, dy: -.28 }, Skills: { r: 6.8, y: 1.45, t: [0, .55, 0], fov: 41, dx: .5, dy: -.16 },
-    Offers: { a: .82, r: 8.8, y: 1.9, t: [0, .7, 0], fov: 43, dx: 1.7, dy: .14 }, Mythic: { a: .82, r: 8.6, y: 1.5, t: [0, .82, 0], fov: 43, dx: -1.15, dy: .52 }, Market: { r: 8.8, y: 1.6, t: [0, .55, 0], fov: 41, dx: 1.25, dy: .16 }, Guns: { a: .62, r: 8, y: 2.5, t: [0, 1.0, 0], fov: 40, dx: .95, dy: -.02 }, Parts: { a: .45, r: 8.2, y: 2.3, t: [0, .5, .3], fov: 41, dx: 1.3, dy: -.1 } };
+    home: { r: 8.8, y: 1.25, t: [0, .62, 0], fov: 43, dx: -.05, dy: .3 }, Cars: { r: 7.2, y: 1.45, t: [0, .55, 0], fov: 41, dx: .85, dy: -.52 }, Skins: { r: 6.6, y: 1.5, t: [0, .55, 0], fov: 41, dx: .5, dy: -.26 }, Body: { a: 2.55, r: 6.2, y: 1.55, t: [0, .65, -.3], fov: 41, dx: .95, dy: -.36 },
+    Wheels: { a: 1.12, r: 4.3, y: .80, t: [.75, .42, 1.1], fov: 40, dx: .72, dy: -.20 }, Weapons: { a: .62, r: 4.7, y: 2.25, t: [0, 1.05, 0], fov: 40, dx: .45, dy: -.40 }, Skills: { r: 6.8, y: 1.45, t: [0, .55, 0], fov: 41, dx: .5, dy: -.26 },
+    Offers: { a: .82, r: 8.8, y: 1.9, t: [0, .7, 0], fov: 43, dx: 1.7, dy: .14 }, Mythic: { a: .82, r: 8.6, y: 1.5, t: [0, .82, 0], fov: 43, dx: -1.15, dy: .52 }, Market: { r: 8.8, y: 1.6, t: [0, .55, 0], fov: 41, dx: 1.5, dy: .16 }, Guns: { a: .62, r: 8, y: 2.5, t: [0, 1.0, 0], fov: 40, dx: 1.18, dy: -.02 }, Parts: { a: .45, r: 8.2, y: 2.3, t: [0, .5, .3], fov: 41, dx: 1.5, dy: -.1 } };
   const cur = {}; let shot = '', aim = null, zoom = 1, wasDrag = null, pinch = 0, built = false; const touches = new Map(), RT = new X.Vector3(), UPV = new X.Vector3(), PP = new X.Vector3(), TT = new X.Vector3();
   const setZoom = (z) => { zoom = Math.max(.55, Math.min(1.18, z)); };
   R.domElement.addEventListener('wheel', (e) => { if (garage) { e.preventDefault(); setZoom(zoom * Math.exp(e.deltaY * .0012)); idle = 0; } }, { passive: false });

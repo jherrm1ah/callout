@@ -12,12 +12,12 @@
   { const a = new X.Mesh(new X.CylinderGeometry(.17, .21, .84, 48), pm); a.position.y = .42; a.castShadow = a.receiveShadow = true; plinth.add(a); const b = new X.Mesh(new X.TorusGeometry(.172, .005, 8, 64).rotateX(Math.PI / 2), gm); b.position.y = .842; plinth.add(b); plinth.position.set(HAT.x, 200, HAT.z); stage.add(plinth); }
   // A plain wall behind the driver, lit in the colour of their suit, so that nothing in the garage competes with them.
   const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 512; const wt = new X.CanvasTexture(cv); wt.encoding = X.sRGBEncoding; const wall = new X.Mesh(new X.PlaneGeometry(16, 8), new X.MeshBasicMaterial({ map: wt, fog: false, toneMapped: false })); wall.position.set(AT.x, 201.2, AT.z - 1.05); stage.add(wall); let wk = '';
-  /** Behind the driver: night smoke lit from three sides, warm on the left, blue in the middle, violet on the right, thickest behind the head and shoulders. */
+  /** Behind the driver: smoke in combat red, hotter on the left, deeper on the right, brightest behind the head and shoulders. */
   function paint(d) {
     if (wk) return; wk = d.id; const w = 384, h = 192, f = GARAGE.smoke(w, w, 90210), s = document.createElement('canvas'); s.width = w; s.height = h; const g = s.getContext('2d'), im = g.createImageData(w, h), o = im.data, soft = (a) => a <= 0 ? 0 : a >= 1 ? 1 : a * a * (3 - 2 * a);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const u = (x / w - .5) * 4, v = (y / h - .5) * 4, n = f[y * 2 * w + x * 2 % w] * .72 + f[(y + 60) * w + x] * .28, warm = soft((-u - .02) / .85), vio = soft((u - .12) / .95), blue = 1 - Math.max(warm, vio) * .9, halo = Math.exp(-(u * u * 1.5 + (v + .25) * (v + .25) * 1.1)), k = (.04 + 1.45 * Math.pow(n, 2.5)) * (.42 + .50 * halo), i = (y * w + x) * 4, e = (Math.random() - .5) * 5;
-      o[i] = 15 + k * (blue * 66 + warm * 214 + vio * 128) + e; o[i + 1] = 20 + k * (blue * 104 + warm * 104 + vio * 74) + e; o[i + 2] = 34 + k * (blue * 172 + warm * 78 + vio * 206) + e; o[i + 3] = 255;
+      o[i] = 30 + k * (blue * 217 + warm * 236 + vio * 176) + e; o[i + 1] = 11 + k * (blue * 74 + warm * 100 + vio * 38) + e; o[i + 2] = 12 + k * (blue * 56 + warm * 58 + vio * 36) + e; o[i + 3] = 255;
     }
     g.putImageData(im, 0, 0); const c = cv.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(s, 0, 0, cv.width, cv.height); wt.needsUpdate = true;
   }
@@ -90,7 +90,7 @@
   };
   const spend = (n, cur = 'coins') => { if (WALLET.have(cur) < n) { msg = WALLET.short(n - WALLET.have(cur), cur); return false; } WALLET.take(cur, n, 'driver'); msg = ''; try { if (window.GEAR && GEAR.clunk) GEAR.clunk(); } catch (e) {} return true; };
   const redraw = () => gDraw();
-  const RAIL = 'left:calc(118px + var(--l));top:calc(58px + var(--t));bottom:calc(54px + var(--b));width:min(212px,25%);', SKEW = 'clip-path:polygon(9% 0,100% 0,91% 100%,0 100%);';
+  const RAIL = 'left:calc(126px + var(--l));top:calc(58px + var(--t));bottom:calc(54px + var(--b));width:min(256px,30%);', SKEW = 'clip-path:polygon(9% 0,100% 0,91% 100%,0 100%);';
   /** The cards: two abreast, beside the pages. */
   const grid = (GU, E) => E('div', `pointer-events:auto;touch-action:pan-y;position:absolute;${RAIL}overflow-y:auto;display:grid;grid-template-columns:1fr 1fr;gap:6px;align-content:start;align-items:start`, null, GU);
   const PERK = { ace: 'M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.700 19.400l1.200-6L3.400 9.300l6-.7z', nova: 'M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12zM12 9.200a2.800 2.800 0 100 5.600 2.800 2.800 0 000-5.600z', blaze: 'M12 3l8 3v6c0 4.500-3.300 7.700-8 9-4.700-1.300-8-4.500-8-9V6zM8.500 12l2.500 2.500 4.500-5', yuki: 'M4 20c0-7 3-9 8-9s6-2 6-7M14.500 7L18 3.500 21.500 7M10 20c0-3 1.500-4 4-4', bear: 'M3 12h9M8 7.500L12.500 12 8 16.500M15.500 4v16M19.500 7v10', zuri: 'M13 2.500L5 13.500h6l-1 8 8-11h-6z' };
@@ -113,11 +113,11 @@
     const more = E('button', A + 'grid-column:1/-1;min-height:44px;border-radius:10px;border:0;background:#d6201f;color:#fff;font:800 12px/1.2 Inter,system-ui,sans-serif;padding:6px', '25 outfits in the Market', row); more.dataset.lk = 'su-more'; more.onclick = () => { S1.try(null); VAULT.open('', 'Outfits'); }; const on = row.querySelector(`[data-lk="su-${id}"]`); if (on) row.scrollTop = on.offsetTop - row.clientHeight / 2 + on.offsetHeight / 2;
   }
   function draw(GU, E, BT, ACC) {
-    const A = 'pointer-events:auto;', id = pv || me.sel, d = D.of(id); GARAGE.tone('#3d86ff'); const own = me.own.includes(id), L0 = lvl == null ? me.lvl : lvl;
+    const A = 'pointer-events:auto;', id = pv || me.sel, d = D.of(id); GARAGE.tone('#D94A38'); const own = me.own.includes(id), L0 = lvl == null ? me.lvl : lvl;
     const to = (q) => () => { tab = q; if (q === 'piece') { yaw = -2.5; vy = 3; tilt = .10; vt = 0; } if (W()) W().try(null); lvl = null; rot = 0; msg = ''; redraw(); }, h = tab === 'helmet';
-    const side = E('div', A + 'position:absolute;left:var(--l);top:calc(58px + var(--t));bottom:calc(54px + var(--b));width:108px;display:flex;flex-direction:column;gap:5px', null, GU);
+    const side = E('div', A + 'position:absolute;left:var(--l);top:calc(58px + var(--t));bottom:calc(54px + var(--b));width:116px;display:flex;flex-direction:column;gap:5px', null, GU);
     for (const [q, n, go] of [['driver', 'OVERVIEW'], ...(W() ? [['suit', 'SUIT']] : []), ['helmet', 'HELMET'], ...(window.SHOWPIECE && window.HERO ? [['piece', 'DISPLAY']] : []), ['vault', '‹ VAULT', () => go2('garage')]]) { const b = E('button', q === 'vault' ? 'margin-top:auto' : '', n, side); b.className = 'vc' + (tab === q ? ' on' : ''); b.dataset.lk = 'tab-' + q; if (tab === q) b.setAttribute('aria-current', 'page'); b.onclick = go || to(q); }
-    const pan = E('div', A + 'touch-action:pan-y;position:absolute;' + (h ? RAIL.replace('212px,25%', '270px,34%') : 'right:calc(14px + var(--r));top:calc(58px + var(--t));bottom:calc(106px + var(--b));width:min(238px,29%);') + 'overflow-y:auto;text-shadow:0 1px 6px #000', null, GU);
+    const pan = E('div', A + 'touch-action:pan-y;position:absolute;' + (h ? RAIL.replace('256px,30%', '290px,35%') : 'right:calc(14px + var(--r));top:calc(58px + var(--t));bottom:calc(106px + var(--b));width:min(238px,29%);') + 'overflow-y:auto;text-shadow:0 1px 6px #000', null, GU);
     // The buttons stand together, bottom right; the main one last.
     const foot = E('div', 'position:absolute;right:calc(14px + var(--r));bottom:calc(56px + var(--b));display:flex;gap:8px;height:42px', null, GU), FB = 'border:0;border-radius:8px;padding:0 20px;min-width:104px;font:900 13px Inter,system-ui,sans-serif;letter-spacing:.5px;white-space:nowrap;color:#fff;';
     const act = (txt, bg, fn, key) => { const b = E('button', A + FB + `background:${bg}`, txt, foot); b.dataset.lk = key; if (fn) b.onclick = fn; else b.disabled = true; return b; };
@@ -140,8 +140,8 @@ E('div', 'font-size:12px;line-height:1.35;margin-top:10px;opacity:.8', 'Slide to
       const row = grid(GU, E); row.style.gridTemplateRows = `repeat(${Math.ceil(D.CAST.length / 2)},minmax(68px,1fr))`; row.style.alignContent = row.style.alignItems = 'stretch';
       for (const c of D.CAST) {
         const has = me.own.includes(c.id), on = c.id === id, b = E('button', A + SKEW + `position:relative;border:0;padding:0;color:#fff;background:${on ? '#fff' : '#ffffff40'}`, null, row); b.dataset.lk = 'd-' + c.id; b.dataset.face = ''; b.setAttribute('aria-pressed', on);
-        const f = E('span', SKEW + `position:absolute;inset:2px;background:radial-gradient(circle at 50% 40%,#3a3d46,#15161a)`, null, b); if (FACES[c.id]) E('span', `position:absolute;inset:0;background:url(${FACES[c.id]}) center 30%/104% auto no-repeat`, null, f);
-        E('b', `position:absolute;left:0;right:0;bottom:0;padding:3px 4px;font:italic 900 13px/1.25 Inter,system-ui,sans-serif;letter-spacing:.04em;background:${on ? '#d6201f' : '#121314e6'}`, c.name.toUpperCase(), f);
+        const f = E('span', SKEW + `position:absolute;inset:2px;background:radial-gradient(circle at 50% 40%,#3a3d46,#15161a)`, null, b); if (FACES[c.id]) E('span', `position:absolute;inset:0;background:url(${FACES[c.id]}) center 16%/100% auto no-repeat`, null, f);
+        E('b', `position:absolute;left:0;right:0;bottom:0;padding:3px 4px;font:italic 900 14.5px/1.25 Inter,system-ui,sans-serif;letter-spacing:.04em;background:${on ? '#d6201f' : '#121314e6'}`, c.name.toUpperCase(), f);
         E('i', `position:absolute;right:12%;top:4px;font:800 11px/1.3 Inter,system-ui,sans-serif;border-radius:3px;padding:1px 5px;background:${me.sel === c.id ? '#2c7a4b' : '#121314e6'}`, '', f).innerHTML = me.sel === c.id ? 'Selected' : has ? 'Hired' : c.cur === 'gems' ? WALLET.cost(c.price, 'gems') : c.price.toLocaleString(); b.onclick = () => { pv = c.id; msg = ''; redraw(); };
       }
     } else if (tab === 'suit') suits(GU, E, A, ACC, pan, act);
