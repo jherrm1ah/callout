@@ -61,6 +61,11 @@
       const S1 = at('gate'), V1 = at('harrow');
       /** Houses along the roads round a place. */
       const homes = (p, most, far) => { let n = 0; for (let t = 0; t < 3000 && n < most; t++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * far, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d, q = w.roadAt(x, z), A = vary(4.6, 7), B = vary(3.9, 5.2); if (!q.q || q.d > 58 || !free(x, z, 8.6, 1)) continue; bld(rnd() < .42 ? 'ruin' : 'house', x, z, A, B, Math.atan2(q.q.dx, q.q.dz) + Math.PI / 2 + vary(-.12, .12), vary(3.6, 6.2), rnd() * 4 | 0); n++; } };
+      // The streets: blocks of flats and big houses in rows along the roads into and through the villages, shot to pieces, many of them on fire.
+      w.fires = []; const street = (id, from, to, odds, tall) => { const P = w.roads.find((r) => r.id === id).p; for (const s of [-1, 1]) for (let k = 0, next = 0; k < P.length - 1; k++) { const q = P[k], in1 = Math.hypot(q.x - from[0], q.z - from[1]) < from[2] || to && Math.hypot(q.x - to[0], q.z - to[1]) < to[2]; if (!in1 || q.s < next || W.paved(q.x, q.z)) continue; if (rnd() > odds) { next = q.s + 14; continue; }
+        const big = rnd() < tall, A = big ? vary(8, 12.5) : vary(5.5, 8), B = big ? vary(5.5, 7) : vary(4.4, 5.6), o = q.w + 3.4 + B + vary(0, 2.4), x = q.x + q.dz * s * o, z = q.z - q.dx * s * o, ry = Math.atan2(q.dx, q.dz) + Math.PI / 2; if (![-.75, -.25, .25, .75].every((u) => free(x + q.dx * A * u, z + q.dz * A * u, B + 1.2, .6)) || W.paved(x, z) || Math.abs(w.height(x + q.dx * A, z + q.dz * A) - w.height(x - q.dx * A, z - q.dz * A)) > 4) { next = q.s + 6; continue; }
+        const h = big ? vary(9, 18) : vary(4.5, 6.5); bld(big ? 'gutted' : 'ruin', x, z, A, B, ry, h, rnd() * 4 | 0); next = q.s + 2 * A + vary(3, 9); if (rnd() < .5) w.fires.push([x - q.dz * s * (B + .5) + q.dx * vary(-A, A) * .7, z + q.dx * s * (B + .5) + q.dz * vary(-A, A) * .7, 0, vary(.7, 1.5)]); if (rnd() < .45) w.fires.push([x, z, h * (big ? .42 : .2), vary(1.6, 2.8)]); if (rnd() < .5) smoky.push([x, z, 1]); } }, smoky = [];
+      street('north', [V1.x, V1.z, 330], [-520, -500, 130], .9, .7); street('hamlet', [V1.x, V1.z - 60, 260], null, .85, .55); street('main', [S1.x, S1.z, 190], [-330, -620, 130], .7, .4); street('shore', [-250, -200, 130], null, .8, .5); street('north', [300, 480, 130], [420, 930, 170], .5, .35); street('ring', [-790, -560, 120], null, .6, .3);
       // North Gate: a few houses where the highway comes down from the pass, and the post that guards it.
       homes(S1, 18, 180); { let b = 0; for (let k = 0; k < 90 && !b; k++) { const x = S1.x + 60 + (k % 9) * 9, z = S1.z + 40 + (k / 9 | 0) * 9; if (free(x, z, 7, 2)) { bld('control', x, z, 4.5, 4.5, 0, 22); b = 1; } } } station(S1.x - 60, S1.z + 95, .3); lot(S1.x, S1.z, 3, 3, 4, 150);
       // Harrow: the village on both sides of the road, with its church.
@@ -80,7 +85,7 @@
 
       // The front has been through here: walls of earth baskets, sandbags, tank traps and wire round the places, posts at the roads into them, tents, watchtowers,
       // burnt-out tanks, craters, tracks in the ground, and smoke from what still burns. (w.scars, w.tracks and w.smokes are only to look at.)
-      w.scars = []; w.tracks = []; w.smokes = [];
+      w.scars = []; w.tracks = []; w.smokes = smoky;
       const clear = (x, z, r) => !w.crates.some((c) => Math.hypot(c.x - x, c.z - z) < r + 3.5) && !w.stations.some((c) => Math.hypot(c.x - x, c.z - z) < r + 13) && !EXITS.some((c) => Math.hypot(c[0] - x, c[1] - z) < 60);
       const KIT = { hesco: [2.05, .68, 1.45], sand: [1.75, .42, 1.05], block: [1.5, .32, 1], hog: [0, 0, 1.3, .85], tent: [4, 2.5, 3], watch: [0, 0, 8, 1.7], wagon: [1.45, 6.4, 3.4], armor: [1.75, 3.5, 2] };
       const put = (t, x, z, ry, near = 0) => { const [a, b, h, r = 0] = KIT[t], e = Math.hypot(a, b) + r; if (!clear(x, z, e) || !free(x, z, near ? r || .5 : e, near ? .2 : 1.5)) return false; prop(t, x, z, ry, 1, null, rnd() * 4 | 0); solid(t === 'hog' || t === 'watch' ? 'post' : t === 'armor' ? 'wreck' : 'block', x, z, a, b, ry, h, r); return true; };
@@ -90,7 +95,7 @@
         const c = Math.cos(f), s = Math.sin(f), P = (u, v) => [x + u * c + v * s, z - u * s + v * c], set = (t, u, v, ry = 0, n = 0) => put(t, ...P(u, v), f + ry, n);
         if (k === 0) { set('sand', 0, 3.2, 0, 1); set('sand', -3.1, 1.9, -.75, 1); set('sand', 3.1, 1.9, .75, 1); for (const u of [-7, -2.4, 2.4, 7]) set('hog', u, 11 + (rnd() - .5) * 2, rnd() * 3); wire(...P(-4, 15), f); wire(...P(3, 15.4), f); }
         else if (k === 1) { for (const u of [-4.3, 0, 4.3]) set('hesco', u, 7, 0, 1); set('hesco', -7.2, 4.4, 1.571, 1); set('hesco', 7.2, 4.4, 1.571, 1); set('tent', 0, 0); set('watch', 9.5, 9); }
-        else if (k === 2) { const [a, b] = P(0, 0); if (put('armor', a, b, f + (rnd() - .5))) { w.scars.push([a, b, 6.5]); w.smokes.push([a, b, 1]); } for (const [u, v, r] of [[9, 5, 4], [-7, 11, 5.5], [3, -12, 3.4]]) w.scars.push([...P(u, v), r]); }
+        else if (k === 2) { const [a, b] = P(0, 0); if (put('armor', a, b, f + (rnd() - .5))) { w.scars.push([a, b, 6.5]); w.smokes.push([a, b, 1]); w.fires.push([a, b, 1.1, vary(1, 1.7)]); } for (const [u, v, r] of [[9, 5, 4], [-7, 11, 5.5], [3, -12, 3.4]]) w.scars.push([...P(u, v), r]); }
         else { for (const u of [-6.6, -3.3, 0, 3.3, 6.6]) if (rnd() < .85) set('block', u, 5, (rnd() - .5) * .3, 1); set('sand', -2, 1.5, 0, 1); set('hesco', 9.5, 3, 1.2, 1); }
       };
       // The depot: three lines of rail through the middle, and the wagons that were left on them.
@@ -111,6 +116,11 @@
       }
       // and out in the open
       for (let k = 0, t = 0; k < 22 && t < 400; t++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * 960, x = Math.sin(a) * d, z = Math.cos(a) * d; if (PLACES.some((p) => Math.hypot(p.x - x, p.z - z) < p.r) || !free(x, z, 6, 3) || !clear(x, z, 5) || Math.abs(w.height(x + 5, z) - w.height(x - 5, z)) + Math.abs(w.height(x, z + 5) - w.height(x, z - 5)) > 4) continue; post(x, z, rnd() * 6.283, [0, 2, 3, 2][k % 4]); w.tracks.push([x + 6, z, rnd() * 6.283, (rnd() - .5) * .03, 80 + rnd() * 60]); k++; }
+
+      // Along every road: wrecks on the shoulder, some still burning, and shell holes that reach into the asphalt.
+      for (const r of w.roads) for (let k = 5; k < r.p.length - 5; k += 3 + (rnd() * 5 | 0)) { const q = r.p[k], s = rnd() < .5 ? -1 : 1, o = q.w + vary(1.4, 4.5), x = q.x + q.dz * s * o, z = q.z - q.dx * s * o; if (Math.hypot(x, z) > 1150 || EXITS.some((e) => Math.hypot(e[0] - x, e[1] - z) < 60)) continue; if (rnd() < .6) w.scars.push([q.x + q.dz * vary(-9, 9), q.z - q.dx * vary(-9, 9), vary(1.6, 4)]); if (rnd() < .55 && free(x, z, 2.6, -1.5) && clear(x, z, 3)) { const ry = Math.atan2(q.dx, q.dz) + vary(-.9, .9); prop('wreck', x, z, ry, 1, null, rnd() * 5 | 0); solid('wreck', x, z, 1, 2.1, ry, 1.4); if (rnd() < .42) w.fires.push([x, z, .7, vary(.7, 1.15)]); } }
+      // The big works burn too.
+      for (const [x, z, y, s] of [[366, 178, 12, 4.5], [140, 368, 13, 4], [-90, -98, 12, 3.4], [125, 38, 11, 3], [205, 700, 0, 2.2], [160, 158, 12, 3.4], [250, 812, 10, 3]]) { w.fires.push([x, z, y, s]); w.smokes.unshift([x, z, 1]); }
 
       // Where the helicopter can land: a clear, even spot with a ring of posts lit at night.
       w.exits = EXITS.map(([ax, az], i) => { let b = null, bd = 1e9; for (let r = 0; r < 260; r += 14) for (let k = 0, m = Math.max(1, Math.round(r / 8)); k < m; k++) { const a = k / m * 6.283, x = ax + Math.sin(a) * r, z = az + Math.cos(a) * r, y = w.height(x, z); if (y < 5) continue; let e = 0; for (let q = 0; q < 8; q++) e = Math.max(e, Math.abs(w.height(x + Math.sin(q * .785) * 15, z + Math.cos(q * .785) * 15) - y)); const cost = r + e * 60; if (e > 2.6 || cost >= bd || !free(x, z, 17, 2) || w.crates.some((c) => Math.hypot(c.x - x, c.z - z) < 24)) continue; b = [x, z, y]; bd = cost; } b = b || [ax, az, w.height(ax, az)]; for (let k = 0; k < 8; k++) { const a = k * .785 + .39; solid('post', b[0] + Math.sin(a) * 19, b[1] + Math.cos(a) * 19, 0, 0, 0, 1.2, .2); } return { i, x: b[0], z: b[1], y: b[2], r: 16 }; });
