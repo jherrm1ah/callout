@@ -42,7 +42,7 @@
   // the season pass. Coins: upgrades, helmets, every other skin, weapon, skill and racer.
   // Cars: gems for each; the ones that cost nothing are there from the start.
   const CARS = { concept: 0, brute: 0, kestrel: 0, auron: 60, mantis: 70, fiend: 80, vanta: 90, grudge: 100, razor: 120, anvil: 130, b8z: 150, b8k: 170, b8v: 200, mastodon: 220, veyronis: 260 };
-  // Avatars from the Market. Animals and dragons: ten for coins, the rest for a few gems. Hoods: ten plain ones for the coins
+  // Avatars to buy (in the Vault). Animals and dragons: ten for coins, the rest for a few gems. Hoods: ten plain ones for the coins
   // that 15 gems are worth, the rest for gems.
   const AVATARS = { greyhunter: [800, 'coins'], timberwolf: [800, 'coins'], brownwolf: [800, 'coins'], silverwolf: [800, 'coins'], crow: [900, 'coins'], nightwolf: [1000, 'coins'], redwolf: [1000, 'coins'], snowwolf: [1000, 'coins'], fullmoon: [1200, 'coins'], mossdragon: [1500, 'coins'],
     whitewolf: [10, 'gems'], tealdragon: [10, 'gems'], silverdragon: [10, 'gems'], copperdragon: [10, 'gems'], duskdragon: [10, 'gems'], hooded: [10, 'gems'], warhelm: [10, 'gems'],

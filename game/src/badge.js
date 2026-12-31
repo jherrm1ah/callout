@@ -1,5 +1,5 @@
 // The Ten Star badge: for whoever took a Police Chase to ten stars and still got away. It is kept with the chase's own record (apex-chase),
-// so it stays with the account. Shown beside the name on Home, on the avatar page and on the Missions page. Exposes window.BADGE.
+// so it stays with the account. Shown beside the name on Home, in the Vault under Avatars and on the Missions page. Exposes window.BADGE.
 (() => {
   if (!window.police || !window.MODES) return;
   const st = police.st, star = (x, y, r, k = .42) => Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * k : r; return `${(x + Math.cos(a) * q).toFixed(1)},${(y + Math.sin(a) * q).toFixed(1)}`; }).join(' ');
@@ -11,7 +11,7 @@
 <path d="M50 1 62 9 84 8 94 26 92 62C90 86 72 104 50 115 28 104 10 86 8 62L6 26 16 8 38 9Z" fill="url(#${id}a)"/><path d="M50 8 61 15 80 14.500 88 28 86.500 61C85 82 69 98 50 108 31 98 15 82 13.500 61L12 28 20 14.500 39 15Z" fill="url(#${id}b)" stroke="#0009" stroke-width="1.500"/><g fill="#ffd97a">${ring}</g><polygon points="${star(50, 53, 23, .47)}" fill="url(#${id}c)" stroke="#5c3a08" stroke-width="1.200" stroke-linejoin="round"/><text x="50" y="59.500" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-weight="900" font-style="italic" font-size="17" fill="#2a1a04">10</text></svg>`;
   }
   const has = () => st.tens > 0, when = () => st.tenAt ? new Date(st.tenAt).toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' }) : '';
-  /** One line about it for the avatar page. */
+  /** One line about it for the Vault. */
   const line = () => `<div style="display:flex;align-items:center;gap:9px;margin-left:auto;text-align:left">${svg(38)}<div style="line-height:1.25"><b style="font-size:13px">Ten Star</b><br><span style="opacity:.8">${has() ? `${when()}${st.tens > 1 ? `, ${st.tens} times` : ''}` : 'Not won yet'}</span></div></div>`;
   function draw() { if (garage) gDraw(); }
   const g0 = gDraw; gDraw = function () { const r = g0.apply(this, arguments), p = document.getElementById('pfp'); if (p && has()) { const b = document.createElement('span'); b.innerHTML = svg(27); b.style.cssText = 'margin-left:2px'; b.setAttribute('role', 'img'); b.setAttribute('aria-label', 'Ten Star badge'); p.parentElement.appendChild(b); } return r; };

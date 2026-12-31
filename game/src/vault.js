@@ -6,7 +6,7 @@
   if (!window.SKINS || !window.LOOKS || typeof gDraw !== 'function') return;
   const SK = window.SKINS, T = SK.D.TIERS, PIC = (window.PICS || {}).skins, A = 'pointer-events:auto;';
   const LOCK = '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M3.5 7h9v7h-9zM5.5 7V4.8a2.5 2.5 0 0 1 5 0V7" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg>';
-  const CATS = [['Cars', 'CARS'], ['Skins', 'SKINS'], ['Wheels', 'WHEELS'], ['Body', 'BODY'], ['Weapons', 'WEAPONS'], ['Skills', 'SKILLS'], ['Drivers', 'RIFTBORN'], ['Avatars', 'AVATARS']], SHOP = [['Offers', 'OFFERS'], ['Cars', 'CARS'], ['Mythic', 'MYTHIC'], ['Skins', 'SKINS'], ['Weapons', 'WEAPONS'], ['Hands', 'ON FOOT'], ['Skills', 'SKILLS'], ['Upgrades', 'UPGRADES'], ['Drivers', 'RIFTBORN'], ['Outfits', 'OUTFITS'], ['Avatars', 'AVATARS']], MY = window.MYTHICDATA;
+  const CATS = [['Cars', 'CARS'], ['Skins', 'SKINS'], ['Wheels', 'WHEELS'], ['Body', 'BODY'], ['Weapons', 'WEAPONS'], ['Skills', 'SKILLS'], ['Drivers', 'RIFTBORN'], ['Avatars', 'AVATARS']], SHOP = [['Offers', 'OFFERS'], ['Cars', 'CARS'], ['Mythic', 'MYTHIC'], ['Skins', 'SKINS'], ['Weapons', 'WEAPONS'], ['Hands', 'ON FOOT'], ['Skills', 'SKILLS'], ['Upgrades', 'UPGRADES'], ['Drivers', 'RIFTBORN'], ['Outfits', 'OUTFITS']], MY = window.MYTHICDATA;
   let sel = '', msg = '', shop = 'Offers', tier = 'all', geared = false; const CS = window.CARSHOP, AR = window.ARMS, GUNS = AR.D.WEAPONS;
   const css = document.createElement('style'); css.textContent = `.vc{flex:1 1 0;min-height:28px;max-height:36px;position:relative;border:0;border-left:4px solid #fff3;background:#121314c4;color:#fff;text-align:left;padding:0 10px;font:italic 800 12px Inter,system-ui,sans-serif;letter-spacing:.06em;border-radius:0 8px 8px 0}.vc.on{background:#fff;color:#121314;border-color:#d6201f}
 .sk{position:relative;overflow:hidden;border-radius:9px;padding:0;border:2px solid #ffffff2a;background-color:#2b2d31;color:#fff;text-align:left;flex:0 0 118px;height:68px}.sk.on{border-color:#fff}.sk b{position:absolute;left:0;right:0;bottom:0;padding:12px 7px 4px;font-size:11.5px;font-weight:800;line-height:1.15;background:linear-gradient(#0000,#000c);white-space:nowrap}.sk i{position:absolute;left:0;top:0;bottom:0;width:3px}
@@ -51,7 +51,7 @@
     const C = E('div', A + `position:absolute;left:var(--l);top:calc(58px + var(--t));bottom:calc(56px + var(--b));width:108px;display:flex;flex-direction:column;gap:${L.length > 8 ? 1 : L.length > 7 ? 3 : 5}px;overflow-y:auto;touch-action:pan-y`, null, GU);
     for (const [k, n] of L) { const b = E('button', '', n, C); b.className = 'vc' + (k === on ? ' on' : ''); b.dataset.vc = k; if (L.length > 8) { b.style.minHeight = '21px'; b.style.fontSize = '11.5px'; } if (L === CATS && k === 'Skins' && SK.st.fresh.length) E('span', '', null, b).className = 'dot'; b.onclick = () => { leave(); note = ''; go(k); }; }
   }
-  const cats = (GU, E, on) => rail(GU, E, CATS, on, (k) => { if (k === 'Avatars') return window.AVATAR && AVATAR.open(); if (k === 'Drivers') return go2('drivers'); gtab = k; if (lscr !== 'garage') go2('garage'); else gDraw(); });
+  const cats = (GU, E, on) => rail(GU, E, CATS, on, (k) => { if (k === 'Drivers') return go2('drivers'); gtab = k; if (lscr !== 'garage') go2('garage'); else gDraw(); });
   const LEFT = 'calc(122px + var(--l))';
   const strip = (GU, E) => E('div', A + `touch-action:pan-x;position:absolute;left:${LEFT};right:calc(12px + var(--r));bottom:calc(54px + var(--b));display:flex;gap:8px;overflow-x:auto`, null, GU);
   const side = (GU, E, low, w = 236) => E('div', A + `touch-action:pan-y;position:absolute;top:calc(56px + var(--t));${low ? `bottom:calc(${low}px + var(--b))` : 'max-height:calc(100% - 130px)'};right:calc(12px + var(--r));width:${w}px;box-sizing:border-box;overflow:auto;background:#121314d6;border:1px solid #fff2;border-radius:10px;padding:10px`, null, GU);
@@ -107,9 +107,25 @@
     
   }
 
+  // ---- avatars: one small panel in the Vault, to choose from and to buy in
+  function avatars(GU, E) {
+    const V = window.AVATAR, now = V.mine(), a = V.D.of(sel) || V.D.of(now), id = a.id, F = 'Inter,system-ui,sans-serif';
+    const P0 = E('div', A + 'position:absolute;right:calc(12px + var(--r));top:calc(56px + var(--t));bottom:calc(56px + var(--b));width:min(312px,38%);box-sizing:border-box;display:flex;flex-direction:column;background:#121314e0;border:1px solid #fff2;border-radius:10px;overflow:hidden', null, GU);
+    const P = E('div', 'touch-action:pan-y;flex:1 1 0;min-height:0;overflow-y:auto;padding:2px 10px 10px', null, P0); P.dataset.keep = 'Avatars';
+    for (const [t, L] of V.groups()) {
+      E('div', `font:italic 900 12px ${F};margin:9px 0 5px`, t, P); const g = E('div', 'display:grid;grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:6px', null, P);
+      for (const q of L) { const has = V.own(q.id), b = E('button', A + `position:relative;width:100%;aspect-ratio:1;padding:0;overflow:hidden;border-radius:8px;border:2px solid ${q.id === id ? '#fff' : q.id === now ? '#d6201f' : '#ffffff26'};${V.css(q.id)};${has || q.kind === 'shop' ? '' : 'filter:grayscale(.75) brightness(.6)'}`, null, g); b.dataset.av = q.id; b.setAttribute('aria-label', q.name + (q.id === now ? ', yours now' : has ? '' : ', locked')); if (q.id === now) b.setAttribute('aria-current', 'true'); b.onclick = () => { sel = q.id; msg = ''; sure = ''; if (has && q.id !== now) { V.wear(q.id); clunk(); } gDraw(); }; }
+    }
+    // Which one it is, how to get it, and the one button.
+    const B = E('div', 'padding:8px 10px;border-top:1px solid #fff2;background:#1a1b1e;display:flex;gap:9px;align-items:center', null, P0), has = V.own(id), t = E('div', 'flex:1;min-width:0', null, B);
+    E('div', `font:italic 900 14px/1.15 ${F}`, a.name, t); const m = msg || (id === now ? 'Your avatar' : has ? '' : a.kind === 'shop' ? '' : V.how(a)); if (m) E('div', 'font-size:11.5px;line-height:1.25;opacity:.92;margin-top:2px', m, t).setAttribute('role', 'status');
+    if (!has && a.kind === 'shop') { const [p, cur] = V.price(id), b = E('button', A + 'flex:none;width:auto;min-height:36px;padding:0 12px;font-size:13px', '', B); b.className = 'vbuy r'; b.dataset.abuy = id; if (WALLET.have(cur) < p) b.style.background = '#5b5c63'; b.innerHTML = `${sure === id ? 'TAP AGAIN' : 'BUY'} &nbsp;${big(p, cur)}`; b.onclick = () => { try { audio(); } catch (e) {} if (cur === 'gems' && WALLET.gems >= p && sure !== id) { sure = id; return gDraw(); } sure = ''; const lack = V.buy(id); if (lack < 0) return; if (lack) msg = WALLET.short(lack, cur); else { V.wear(id); clunk(); } gDraw(); }; }
+    if (window.BADGE) { const q = E('div', `position:absolute;left:${LEFT};top:calc(60px + var(--t));font-size:12px;text-shadow:0 1px 6px #000`, null, GU); q.innerHTML = BADGE.line(); q.firstChild.style.marginLeft = 0; }
+  }
+
   // ---- the Vault
   function vault(GU, E, BT) {
-    cats(GU, E, gtab); const AB = '#fff;color:#121314';
+    cats(GU, E, gtab); if (gtab === 'Avatars') return window.AVATAR && avatars(GU, E); const AB = '#fff;color:#121314';
     if (gtab === 'Cars') {
       const R0 = side(GU, E, 130), cc = CARS.find((c) => c.id === curCar), cl = (x) => Math.max(0, Math.min(1, x)), tp = E('div', 'display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:4px', null, R0), nm = E('div', '', null, tp); E('div', 'font-size:20px;font-weight:900;font-style:italic;line-height:1.05', CN[curCar].toUpperCase(), nm); E('div', 'font-size:10px;opacity:.8;letter-spacing:1px', cc.cls.toUpperCase(), nm); if (CS.own(curCar)) E('button', BT('padding:7px 10px;background:#fff;color:#121314;font-weight:800'), 'Upgrade', tp).onclick = () => VAULT.open('', 'Upgrades');
       for (const [n, f, t] of [['Acceleration', (7 - SV.z) / 4, SV.z + ' s'], ['Top speed', (SV.top - 200) / 200, SV.top + ' km/h'], ['Braking', (60 - SV.bd) / 30, SV.bd + ' m'], ['Power', SV.hp / 900, Math.round(SV.hp) + ' hp']]) { const r = E('div', 'margin:4px 0', null, R0), t0 = E('div', 'display:flex;justify-content:space-between;font-size:11px', null, r); E('span', '', n, t0); E('span', '', t, t0); const b = E('div', 'height:4px;background:#fff3;border-radius:2px;margin-top:2px', null, r); E('div', 'height:4px;border-radius:2px;background:#fff;width:' + Math.round(cl(f) * 100) + '%', null, b); }
@@ -200,22 +216,6 @@
     setTimeout(() => { const c = g.querySelector(`[data-hand=${id}]`), p = c && c.closest('[data-keep]'); if (!p) return; const q = c.getBoundingClientRect(), o = p.getBoundingClientRect(), low = Math.min(o.bottom, B.getBoundingClientRect().top); if (q.top < o.top + 36 || q.top + 40 > low) p.scrollTop += q.top - o.top - 48; }, 0);        // the chosen one is in sight
   }
 
-  /** The avatar shelf: pictures to show other players, for coins or a few gems. */
-  function avatars(E, { grid, foot, say }) {
-    const V = window.AVATAR, dearA = (a) => window.MARKETDATA.worth(...V.price(a.id)), L = V.D.LIST.filter((a) => a.kind === 'shop').sort((a, b) => V.own(a.id) - V.own(b.id) || dearA(a) - dearA(b)), a = L.find((q) => q.id === sel) || L[0], id = a.id, g = grid(84);
-    for (const q of L) {
-      const b = E('button', A + `position:relative;width:100%;height:88px;padding:0;overflow:hidden;border-radius:9px;border:2px solid ${q.id === id ? '#fff' : '#ffffff2a'};color:#fff;${V.css(q.id)}`, null, g); b.dataset.shopav = q.id; b.setAttribute('aria-label', q.name);
-      E('b', 'position:absolute;left:0;right:0;bottom:0;padding:12px 4px 4px;font:800 11px/1.1 Inter,system-ui,sans-serif;background:linear-gradient(#0000,#000d);text-align:center', q.name, b); price(E('u', 'position:absolute;right:3px;top:3px;text-decoration:none;font:800 11px Inter,system-ui,sans-serif;background:#0d0e10d9;border-radius:5px;padding:2px 6px', '', b), V.own(q.id), ...V.price(q.id));
-      b.onclick = () => { sel = q.id; msg = ''; sure = ''; gDraw(); };
-    }
-    const B = foot(), [p, cur] = V.price(id), row = E('div', 'display:flex;gap:9px;align-items:center', null, B); E('div', `flex:none;width:44px;height:44px;border-radius:50%;box-shadow:0 0 0 2px #fff;${V.css(id)}`, null, row);
-    const t = E('div', 'flex:1;min-width:0', null, row); E('div', 'font-size:16px;font-weight:900;font-style:italic;line-height:1.1', a.name, t); E('div', 'font-size:11.5px;line-height:1.25;opacity:.92;margin-top:2px', msg || 'Everyone sees it in the lobby and in matches.', t).setAttribute('role', msg ? 'status' : 'note');
-    const b = E('button', A + 'flex:none;width:auto;min-width:118px;padding-left:10px;padding-right:10px;', '', row); b.className = 'vbuy'; b.dataset.abuy = id;
-    if (V.own(id)) { const on = V.mine() === id; b.textContent = on ? 'YOUR AVATAR' : 'USE IT'; b.disabled = on; b.onclick = () => { V.wear(id); clunk(); msg = 'This is your avatar now.'; gDraw(); }; }
-    else { b.className = 'vbuy r'; if (WALLET.have(cur) < p) b.style.background = '#5b5c63'; b.innerHTML = `${sure === id ? 'TAP AGAIN' : 'BUY'} &nbsp;${big(p, cur)}`; b.onclick = () => { try { audio(); } catch (e) {} if (cur === 'gems' && WALLET.gems >= p && sure !== id) { sure = id; return gDraw(); } sure = ''; const lack = V.buy(id); if (lack < 0) return; if (lack) msg = WALLET.short(lack, cur); else { V.wear(id); msg = 'It’s yours, and it’s on.'; clunk(); } gDraw(); }; }
-    say('Unlock more avatars by levelling up, beating the Rivals, in the season and Riftfall ranks.');
-  }
-
   // ---- the Market
   /** On a phone the panel is low. What a thing does is then told beside it, where there is room, and its buttons share a row, so that the cards can be seen. */
   function market(GU, E, BT) {
@@ -236,7 +236,6 @@
     if (shop === 'Offers') return window.OFFERS && OFFERS.shelf({ E, P, foot, say, gem, A, sel, msg, set: (id, m) => { sel = id; msg = m || ''; gDraw(); } });
     if (shop === 'Cars') return cars(E, BT, { P, grid, foot, say });
     if (shop === 'Outfits') return window.SUITS && outfits(E, { grid, foot, say });
-    if (shop === 'Avatars') return window.AVATAR && avatars(E, { grid, foot, say });
     if (shop === 'Weapons' || shop === 'Skills') {
       const gun = shop === 'Weapons', id = pickOf(gun); if (gun && slot && benchOf === id) { AR.show(id); return bench(E, id, NM(id), { grid, foot, say }); } closeBench(); const g = grid(108); for (const q of known(gun)) card2(E, q, q === id, g, 'width:100%;height:' + (gun ? 72 : 66) + 'px'); detail(E, BT, id, foot()); if (gun) AR.show(id); say(gun ? 'For the arena and Gun Race. Buy once, use on any car.' : 'For the arena. Every car comes with one. Buy more and use them on any car.'); return;
     }
@@ -268,7 +267,7 @@
   const g0 = gDraw; gDraw = function () { const o = GU.querySelector('[data-keep]'), at = o && [o.dataset.keep + tier, o.scrollTop], r = g0.apply(this, arguments); if (at && at[1]) { const n = GU.querySelector('[data-keep]'); if (n && n.dataset.keep + tier === at[0]) n.scrollTop = at[1]; } return r; };
 
   const u0 = ui; ui = function () { if (!(garage && (lscr === 'garage' || lscr === 'market'))) leave(); return u0.apply(this, arguments); };
-  window.VAULT = { vault, market, cats, tap, buy, pic, gunPic, wear, icon, gem, clunk, name: NM,
+  window.VAULT = { avatars(id) { leave(); gtab = 'Avatars'; sel = id || ''; go2('garage'); reveal(); }, vault, market, cats, tap, buy, pic, gunPic, wear, icon, gem, clunk, name: NM,
     /** Which picture the camera should make. */
     get shot() { return lscr === 'garage' ? gtab : shop === 'Weapons' ? 'Guns' : shop === 'Upgrades' ? 'Parts' : shop === 'Mythic' ? 'Mythic' : shop === 'Offers' ? 'Offers' : 'Market'; },
     /** The Market, open at one thing or one kind of thing. */
