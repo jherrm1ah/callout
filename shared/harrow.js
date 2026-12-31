@@ -1,5 +1,5 @@
 // Harrow Valley: the field of Last Protocol. No island one can see the edge of, but a valley between hills, some two kilometres long. The front runs through it
-// from the north-west to the south, one sector after the other: the gate under the pass, a village where the transports came down, a rail depot, fuel works and the fort. A lake lies to
+// from the north-west to the south, one sector after the other: the gate under the pass, a village where the transports came down, a rail depot, an old refinery and the fort. A lake lies to
 // the west of them, the highway goes round them in the east, and a watchpost looks down on it all. It runs on the same rules as the island of Riftfall
 // (riftworld.js); in here is only what is different: where things are, how the land lies and what stands on it.
 (function (root, factory) { if (typeof module === 'object' && module.exports) module.exports = factory(require('./riftworld')); else factory(root.RIFTWORLD); })(typeof self !== 'undefined' ? self : this, function (W) {
@@ -10,7 +10,7 @@
     { id: 'gate', n: 'North Gate', x: -590, z: -560, r: 190, tier: 2, zone: [[-780, -690], [-640, -760], [-470, -730], [-398, -636], [-442, -392], [-600, -400], [-790, -540]] },
     { id: 'harrow', n: 'Harrow', x: -270, z: -310, r: 200, tier: 2, zone: [[-380, -632], [-190, -520], [-58, -330], [-148, -188], [-250, -110], [-380, -130], [-470, -230], [-426, -392]] },
     { id: 'depot', n: 'Rail Depot', x: 10, z: -30, r: 190, tier: 3, flat: [160, 120, 12, 60], zone: [[-44, -318], [130, -260], [240, -120], [200, 88], [52, 110], [-160, 110], [-236, -10], [-236, -100], [-134, -176]] },
-    { id: 'works', n: 'Fuel Works', x: 250, z: 250, r: 200, tier: 3, flat: [140, 140, 11, 60], zone: [[56, 128], [214, 104], [262, 60], [410, 74], [474, 230], [440, 436], [240, 484], [84, 438]] },
+    { id: 'refinery', n: 'Old Refinery', x: 250, z: 250, r: 200, tier: 3, flat: [140, 140, 11, 60], zone: [[56, 128], [214, 104], [262, 60], [410, 74], [474, 230], [440, 436], [240, 484], [84, 438]] },
     { id: 'base', n: 'Fort Sentinel', x: 300, z: 700, r: 290, tier: 3, flat: [260, 160, 12, 70], zone: [[82, 456], [240, 502], [446, 452], [600, 560], [612, 800], [470, 906], [120, 890], [18, 760], [16, 560]] },
     { id: 'radar', n: 'Watchpost 9', x: 690, z: -150, r: 110, tier: 3, zone: [[590, -240], [720, -270], [800, -170], [760, -50], [620, -40], [566, -130]] },
   ];
@@ -21,7 +21,7 @@
   const off = (L, x, z) => { let b = 1e12; for (let k = 0; k < L.length - 1; k++) { const [ax, az] = L[k], [bx, bz] = L[k + 1], dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))), q = (x - ax - dx * t) ** 2 + (z - az - dz * t) ** 2; if (q < b) b = q; } return Math.sqrt(b); };
   const layout = {
     own: true, start: [-20, -40],
-    PLACES, BEST: { depot: 5, works: 6, base: 6, radar: 2, harrow: 2 }, CITY: 0, RAD: PLACES[5], RADY: 62,
+    PLACES, BEST: { depot: 5, refinery: 6, base: 6, radar: 2, harrow: 2 }, CITY: 0, RAD: PLACES[5], RADY: 62,
     RIVER: [[6000, 6000], [6100, 6000]], LAKE: [6000, 6000, 1],
     FLOORS: { depot: [-150, 170, -150, 90, 12], works: [110, 390, 110, 390, 11], base: [40, 560, 540, 860, 12] },
     SHEDS: [[-95, 330, 0, 12]],
@@ -83,9 +83,15 @@
       halls('harrow', ['plane', 'plane', 'truck']); { let b = null; for (let k = 0; k < 160 && !b; k++) { const x = V1.x - 60 + (k % 14) * 9, z = V1.z - 70 + (k / 14 | 0) * 10; if (free(x, z, 14, 2)) b = [x, z]; } if (b) bld('church', b[0], b[1], 6, 11, .35, 9); } camp(V1.x, V1.z, 195, { barn: 7, post: 6, ruin: 16, barrack: 7 }); camp(-790, -560, 110, { barn: 2, ruin: 3 }); camp(300, 480, 130, { post: 1, barn: 2, ruin: 3 }); lot(V1.x, V1.z, 3, 3, 6, 165);
       // The rail depot: goods sheds along the lines, containers, two cranes.
       bld('hall', -90, -105, 34, 15, 0, 12, 1); bld('hall', 110, -105, 30, 15, 0, 13, 0); bld('hall', 125, 45, 24, 16, 0, 12, 2); yard(-95, 20, 5, 5, .25); yard(20, 55, 4, 3, .3); yard(10, -125, 4, 2, .2); crane(-30, 70, .8); crane(75, -30, -2.1); for (const [x, z] of [[-125, -60], [-40, -85], [50, -80], [160, -60], [80, 10], [-40, 5], [-130, 75]]) crate(x, z, 3); station(125, -10); halls('depot', ['train', 'train', 'truck']);
-      // The fuel works: tanks in rows, the towers and stacks behind them, the pump halls.
-      for (const [x, z, r, h] of [[330, 140, 15, 13], [366, 140, 15, 13], [330, 178, 15, 13], [366, 178, 15, 13], [140, 340, 12, 15], [170, 340, 12, 15], [140, 368, 12, 15], [170, 368, 12, 15]]) tank(x, z, r, h, rnd() * 2 | 0); cool(330, 350); cool(330, 298 + 100); stack(290, 340); stack(290, 366); bld('hall', 160, 150, 26, 16, 0, 14, 1); bld('hall', 155, 215, 22, 13, 0, 12, 0); bld('control', 300, 215, 4.5, 4.5, 0, 24);
-      for (const [x, z] of [[205, 175], [300, 165], [348, 215], [210, 355], [255, 330], [130, 260], [370, 300], [190, 295]]) crate(x, z, 3); station(355, 250); halls('works', ['train', 'truck']);
+      // The old refinery: towers and furnaces round the flare that never went out, tanks rusted through, pipes carried over the roads.
+      { const round = (kind, x, z, r, h, v = 0, ry = 0) => { raw(kind, x, z, r, r, ry, h, v); solid('tank', x, z, 0, 0, 0, h, r); };
+        for (const [x, z, r, h] of [[272, 319, 2.2, 34], [284, 319, 2.9, 46], [297, 319, 2.2, 29], [309, 319, 1.8, 39], [190, 214, 2.4, 36], [190, 226, 1.9, 27]]) round('column', x, z, r, h, rnd() * 3 | 0);
+        for (const [x, z, r, h, v, a] of [[346, 140, 15, 13, 0, 0], [383, 140, 15, 13, 2, -1.68], [346, 178, 15, 13, 1, 0], [383, 178, 15, 13, 0, 1], [138, 340, 12, 14, 2, 2.24], [170, 340, 12, 14, 0, 2], [138, 372, 12, 14, 1, 0], [170, 372, 12, 14, 0, .5]]) round('oldtank', x, z, r, h, v, a);
+        for (const [x, z] of [[276, 148], [276, 170], [298, 159]]) round('sphere', x, z, 7, 17); round('flare', 374, 372, 1.5, 54);
+        bld('unit', 290, 347, 15, 8, 0, 20, 0); bld('unit', 336, 345, 10, 8, 0, 15, 1); bld('unit', 160, 220, 17, 9, 0, 20, 2); bld('furnace', 346, 316, 7, 5, 0, 32); bld('furnace', 368, 316, 7, 5, 0, 36); bld('hall', 160, 150, 26, 16, 0, 14, 0); for (let k = 0; k < 4; k++) bld('drum', 122 + k * 9, 292, 7, 1.9, Math.PI / 2, 4.6, k);
+        /** A bridge of pipes on steel legs, six metres clear underneath; no leg stands on a road. */
+        const rack = (x, z, a, ry) => { const c = Math.cos(ry), s = Math.sin(ry), b = 2.6, posts = [], n = Math.round(a / 5.5); for (let k = 0; k <= n; k++) { const u = -a + .5 + k * (2 * a - 1) / n, L = [-b, b].map((v) => [x + u * c + v * s, z - u * s + v * c]); if (L.some(([X, Z]) => { const q = w.roadAt(X, Z); return q.q && q.d < q.q.w + 1.6; })) continue; posts.push(u); for (const [X, Z] of L) solid('post', X, Z, 0, 0, 0, 8.6, .35); } raw('rack', x, z, a, b, ry, 9, 0); w.buildings[w.buildings.length - 1].posts = posts; }; rack(214, 300, 46, 0); rack(318, 300, 58, 0); rack(323, 224, 73, Math.PI / 2);
+        for (const [x, z] of [[205, 175], [300, 190], [296, 240], [210, 355], [262, 335], [130, 260], [352, 368], [190, 316]]) crate(x, z, 3); station(362, 236); halls('refinery', ['train', 'truck', 'truck']); }
       // Fort Sentinel: hangars, barracks in rows, a tower over the field, a transport that never got away.
       hangar(110, 610, 0); hangar(205, 610, 2); hangar(400, 610, 1); bld('control', 360, 660, 4.5, 4.5, 0, 30); for (let k = 0; k < 4; k++) for (const e of [0, 1]) bld('barrack', 90 + k * 40, 780 + e * 40, 12, 4.6, 0, 3.4, (k + e) % 4); bld('post', 410, 795, 8, 6.5, .1, 10.2, 1); yard(480, 800, 4, 4, .3); yard(500, 600, 4, 5, .3); bld('hall', 250, 820, 24, 13, 0, 12, 1);
       { const x = 180, z = 710, a = 1.15; raw('plane', x, z, 3, 21, a, 8); solid('plane', x, z, 2.1, 19, a, 6); } for (const [x, z] of [[90, 660], [255, 660], [70, 740], [340, 760], [450, 700], [520, 740], [400, 830], [150, 840], [530, 660]]) crate(x, z, 3); station(480, 660, .2); halls('base', ['plane', 'truck', 'truck']);
@@ -115,7 +121,7 @@
       // The fort is a camp in use: a wall of earth baskets along the side that faces the front, tents in rows, a field of barriers before the hangars.
       for (let x = 52; x < 552; x += 4.3) if ((x / 60 | 0) % 4 !== 3) put('hesco', x, 552, 0, 1); for (let z = 562; z < 850; z += 4.3) if ((z / 48 | 0) % 5 !== 4) put('hesco', 49, z, Math.PI / 2, 1);
       for (let i = 0; i < 6; i++) for (let k = 0; k < 3; k++) { put('tent', 380 + i * 13, 726 + k * 11, 0); put('tent', 74 + i * 13, 716 + k * 11, 0); } for (let k = 0; k < 7; k++) { put('block', 64 + k * 17, 668 + (k % 2) * 7, .2 * (k % 3 - 1), 1); put('block', 390 + k * 17, 672 + (k % 2) * 7, .2 * (k % 3 - 1), 1); } for (const [x, z, a] of [[300, 640, .4], [470, 624, 2], [262, 776, 1.2], [520, 800, .1]]) put('watch', x, z, a);
-      // The fuel works: baskets round the tanks, as far as they got with them.
+      // The old refinery: baskets round the tanks, as far as they got with them.
       for (const [x, z] of [[348, 159], [155, 354]]) for (let k = 0; k < 40; k++) { const a = k / 40 * 6.283, c = Math.cos(a), s = Math.sin(a), m = Math.max(Math.abs(c) / 44, Math.abs(s) / 44); if (k % 10 > 1) put('hesco', x + c / m, z + s / m, Math.abs(c) > Math.abs(s) ? Math.PI / 2 : 0, 1); }
       const id0 = (p) => p.id === 'gate' || p.id === 'harrow';      // open ground: a camp and what is left of the armour fill it
       for (const p of PLACES) {
@@ -134,7 +140,7 @@
       // Along every road: wrecks on the shoulder, some still burning, and shell holes that reach into the asphalt.
       for (const r of w.roads) for (let k = 5; k < r.p.length - 5; k += 3 + (rnd() * 5 | 0)) { const q = r.p[k], s = rnd() < .5 ? -1 : 1, o = q.w + vary(1.4, 4.5), x = q.x + q.dz * s * o, z = q.z - q.dx * s * o; if (Math.hypot(x, z) > 1150 || EXITS.some((e) => Math.hypot(e[0] - x, e[1] - z) < 60)) continue; if (rnd() < .6) w.scars.push([q.x + q.dz * vary(-9, 9), q.z - q.dx * vary(-9, 9), vary(1.6, 4)]); if (rnd() < .55 && free(x, z, 2.6, -1.5) && clear(x, z, 3)) { const ry = Math.atan2(q.dx, q.dz) + vary(-.9, .9); prop('wreck', x, z, ry, 1, null, rnd() * 5 | 0); solid('wreck', x, z, 1, 2.1, ry, 1.4); if (rnd() < .42) w.fires.push([x, z, .7, vary(.7, 1.15)]); } }
       // The big works burn too.
-      for (const [x, z, y, s] of [[366, 178, 12, 4.5], [140, 368, 13, 4], [-90, -98, 12, 3.4], [125, 38, 11, 3], [205, 700, 0, 2.2], [160, 158, 12, 3.4], [250, 812, 10, 3]]) { w.fires.push([x, z, y, s]); w.smokes.unshift([x, z, 1]); }
+      for (const [x, z, y, s] of [[346, 178, 3, 5], [383, 140, 1, 3.4], [-90, -98, 12, 3.4], [125, 38, 11, 3], [205, 700, 0, 2.2], [160, 158, 12, 3.4], [250, 812, 10, 3]]) { w.fires.push([x, z, y, s]); w.smokes.unshift([x, z, 1]); } w.fires.push([374, 372, 54.5, 6]);
 
       // Where the helicopter can land: a clear, even spot with a ring of posts lit at night.
       w.exits = EXITS.map(([ax, az], i) => { let b = null, bd = 1e9; for (let r = 0; r < 260; r += 14) for (let k = 0, m = Math.max(1, Math.round(r / 8)); k < m; k++) { const a = k / m * 6.283, x = ax + Math.sin(a) * r, z = az + Math.cos(a) * r, y = w.height(x, z); if (y < 5) continue; let e = 0; for (let q = 0; q < 8; q++) e = Math.max(e, Math.abs(w.height(x + Math.sin(q * .785) * 15, z + Math.cos(q * .785) * 15) - y)); const cost = r + e * 60; if (e > 2.6 || cost >= bd || !free(x, z, 17, 2) || w.crates.some((c) => Math.hypot(c.x - x, c.z - z) < 24)) continue; b = [x, z, y]; bd = cost; } b = b || [ax, az, w.height(ax, az)]; for (let k = 0; k < 8; k++) { const a = k * .785 + .39; solid('post', b[0] + Math.sin(a) * 19, b[1] + Math.cos(a) * 19, 0, 0, 0, 1.2, .2); } return { i, x: b[0], z: b[1], y: b[2], r: 16 }; });
