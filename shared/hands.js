@@ -7,7 +7,7 @@
     { ...G, id: 'sentry', name: 'Sentry', what: 'Carbine', kind: 'bullet', price: 0, line: 'Every Riftborn starts with it. Steady at any distance.', cd: .12, hit: .75, use: .75, reach: 80, fan: .006, snd: 'shot' },
     { ...G, id: 'wasp', name: 'Wasp', what: 'Submachine gun', kind: 'bullet', price: 2000, line: 'Small, loud and very fast. Best up close.', cd: .07, hit: .5, use: .5, reach: 48, fan: .02, snd: 'shot', pitch: 1.35 },
     { ...G, id: 'gatekeeper', name: 'Gatekeeper', what: 'Pump shotgun', kind: 'pellet', price: 3500, line: 'Walnut and steel. One pump, eight pellets.', cd: .85, n: 8, hit: .95, use: 8, speed: .85, reach: 30, fan: .05, push: .4, casing: .5, unit: 'shells', snd: 'scatter', pump: 1 },
-    { ...G, id: 'longwatch', name: 'Longwatch', what: 'Marksman rifle', kind: 'shell', price: 90, cur: 'gems', line: 'A long barrel and a big scope. One shot at a time, across the whole street.', cd: 1.1, hit: 8, use: 8, speed: 1.6, reach: 140, push: .8, snd: 'cannon', pitch: 1.25 },
+    { ...G, id: 'longwatch', off: 1, name: 'Longwatch', what: 'Marksman rifle', kind: 'shell', price: 90, cur: 'gems', line: 'A long barrel and a big scope. One shot at a time, across the whole street.', cd: 1.1, hit: 8, use: 8, speed: 1.6, reach: 140, push: .8, snd: 'cannon', pitch: 1.25 },
     { id: 'nightfall', name: 'Nightfall', what: 'Long katana', kind: 'blade', hue: 0xcfe4ff, price: 6000, line: 'Bright steel, black silk. Never runs out of bullets.', cd: .62, hit: 5.6, reach: 3.4 },
     { id: 'redvow', name: 'Red Vow', what: 'Long katana', kind: 'blade', hue: 0xff5040, price: 110, cur: 'gems', line: 'Dark steel with a red edge line, in a red lacquered sheath.', cd: .58, hit: 5.6, reach: 3.6 },
     { id: 'dragontongue', name: 'Dragon Tongue', what: 'Long katana', kind: 'blade', hue: 0xff7a2a, price: 190, cur: 'gems', line: 'The edge glows like a forge. Made to go with Dragonborn.', cd: .6, hit: 6.2, reach: 3.8, glow: 1 },
@@ -50,13 +50,14 @@
   ];
   /** One tap with a two-handed blade is three cuts; a second tap right after it three others: [how hard against `hit`, how long against `cd`]. */
   const COMBO = [[.6, .5], [.6, .5], [.95, 1.1], [.6, .5], [.6, .5], [1.2, 1.3]];
+  // off: taken out of the game. It keeps its place in the list, because the pictures are found by it, but nobody can buy, own or find it.
   const FREE = 'sentry', is = (id) => ITEMS.some((w) => w.id === id), of = (id) => ITEMS.find((w) => w.id === id) || ITEMS[0], cur = (id) => of(id).cur || 'coins';
   /** Harm in a second with the trigger held, everything hitting. */
   const pace = (w) => (w.n || 1) * w.hit / w.cd;
   /** Bars for the shop, 0 to 1. */
   const bars = (w) => ({ Power: Math.min(1, .15 + (w.n || 1) * w.hit / 9.5), Speed: Math.min(1, .12 + .06 / w.cd), Reach: Math.max(.05, w.reach / 140) });
   /** Whatever was saved, made safe: {got, on}, {two} for the second one a driver takes along (two and no more). */
-  function clean(s) { s = s && typeof s === 'object' && !Array.isArray(s) ? s : {}; const got = [...new Set([FREE, ...(Array.isArray(s.got) ? s.got : []).filter((i) => typeof i === 'string' && is(i))])]; const on = got.includes(s.on) ? s.on : FREE, two = got.includes(s.two) && s.two !== on ? s.two : got.filter((i) => i !== on).pop(); return Object.assign({ got, on }, two ? { two } : null); }
+  function clean(s) { s = s && typeof s === 'object' && !Array.isArray(s) ? s : {}; const got = [...new Set([FREE, ...(Array.isArray(s.got) ? s.got : []).filter((i) => typeof i === 'string' && is(i) && !of(i).off)])]; const on = got.includes(s.on) ? s.on : FREE, two = got.includes(s.two) && s.two !== on ? s.two : got.filter((i) => i !== on).pop(); return Object.assign({ got, on }, two ? { two } : null); }
   // Which recorded gun each of them sounds like (tools/gunsounds.py), and how much higher or lower it is played. `snd` is what is heard while the recordings are still on their way.
   const VOICE = { sentry: ['carbine', 1], wasp: ['smg', 1.04], gatekeeper: ['pump', 1], longwatch: ['sniper', 1.04], blackscale: ['rifle', 1], frostfang: ['carbine', 1.07], goldmane: ['rifle', .93], anvil: ['heavy', 1.02], dune: ['carbine', .93], emberdrum: ['auto', 1.05], bluejay: ['marksman', 1.1], ghostline: ['carbine', 1.12], redkite: ['sniper', .9], pinewood: ['sniper', 1], thunderclap: ['revolver', .92], fourfold: ['pump', .84], doorman: ['pump', 1.07], badger: ['smg', 1.1], mossback: ['sniper', .97], redliner: ['auto', 1.11], timberline: ['heavy', .94], wraith: ['carbine', 1.03], vulcan: ['sniper', .84], sandviper: ['smg', 1.14], kodiak: ['rifle', .97], cinder: ['revolver', 1], outlaw: ['lever', 1], hammerhead: ['heavy', 1.07], bulwark: ['pump', .93], solstice: ['marksman', 1.17] };
   for (const w of ITEMS) if (VOICE[w.id]) [w.rec, w.tune] = VOICE[w.id];

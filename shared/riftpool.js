@@ -4,7 +4,7 @@
   'use strict';
   const KINDS = {
     rifle: ['dune', 'timberline', 'frostfang', 'kodiak', 'blackscale', 'goldmane'], smg: ['wasp', 'badger', 'sandviper', 'ghostline', 'wraith'],
-    katana: ['nightfall', 'redvow', 'dragontongue', 'fourleaf', 'nightbloom'], axe: ['nightwing', 'sunbreaker'], bat: ['slugger'], sniper: ['redkite', 'pinewood', 'mossback', 'longwatch', 'vulcan'],
+    katana: ['nightfall', 'redvow', 'dragontongue', 'fourleaf', 'nightbloom'], axe: ['nightwing', 'sunbreaker'], bat: ['slugger'], sniper: ['redkite', 'pinewood', 'mossback', 'vulcan'],
     shotgun: ['gatekeeper', 'doorman', 'bulwark', 'redliner', 'emberdrum'], pistol: ['thunderclap', 'cinder'],
   };
   // A normal match: four weapons for the car and twenty for the driver, so many of each kind.

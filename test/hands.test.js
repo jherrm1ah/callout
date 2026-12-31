@@ -20,3 +20,7 @@ test('saved things are cleaned', () => {
   assert.equal(H.clean({ got: ['slugger'], on: 'slugger', tint: { slugger: 3 } }).tint, undefined);   // no colours to pick any more
   assert.equal(H.clean({ got: [], on: 'redvow' }).on, 'sentry'); assert.equal(H.of('nuke').id, 'sentry');
 });
+test('a weapon taken out of the game cannot be owned or found', () => {
+  const P = require('../shared/riftpool'), gone = H.ITEMS.filter((w) => w.off).map((w) => w.id), kinds = Object.values(P.KINDS).flat(); assert.deepEqual(gone, ['longwatch']);
+  for (const id of gone) { assert.deepEqual(H.clean({ got: [id, 'wasp'], on: id, two: id }), { got: ['sentry', 'wasp'], on: 'sentry', two: 'wasp' }); assert.ok(!kinds.includes(id)); }
+});

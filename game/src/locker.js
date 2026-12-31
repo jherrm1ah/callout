@@ -12,14 +12,9 @@
   { const a = new X.Mesh(new X.CylinderGeometry(.17, .21, .84, 48), pm); a.position.y = .42; a.castShadow = a.receiveShadow = true; plinth.add(a); const b = new X.Mesh(new X.TorusGeometry(.172, .005, 8, 64).rotateX(Math.PI / 2), gm); b.position.y = .842; plinth.add(b); plinth.position.set(HAT.x, 200, HAT.z); stage.add(plinth); }
   // A plain wall behind the driver, lit in the colour of their suit, so that nothing in the garage competes with them.
   const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 512; const wt = new X.CanvasTexture(cv); wt.encoding = X.sRGBEncoding; const wall = new X.Mesh(new X.PlaneGeometry(16, 8), new X.MeshBasicMaterial({ map: wt, fog: false, toneMapped: false })); wall.position.set(AT.x, 201.2, AT.z - 1.05); stage.add(wall); let wk = '';
-  /** Behind the driver: smoke in combat red, hotter on the left, deeper on the right, brightest behind the head and shoulders. */
+  /** Behind the driver: a plain wall in combat red, a little darker towards the floor. Nothing on it, so nothing pulls the eye off them. */
   function paint(d) {
-    if (wk) return; wk = d.id; const w = 384, h = 192, f = GARAGE.smoke(w, w, 90210), s = document.createElement('canvas'); s.width = w; s.height = h; const g = s.getContext('2d'), im = g.createImageData(w, h), o = im.data, soft = (a) => a <= 0 ? 0 : a >= 1 ? 1 : a * a * (3 - 2 * a);
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const u = (x / w - .5) * 4, v = (y / h - .5) * 4, n = f[y * 2 * w + x * 2 % w] * .72 + f[(y + 60) * w + x] * .28, warm = soft((-u - .02) / .85), vio = soft((u - .12) / .95), blue = 1 - Math.max(warm, vio) * .9, halo = Math.exp(-(u * u * 1.5 + (v + .25) * (v + .25) * 1.1)), k = (.04 + 1.45 * Math.pow(n, 2.5)) * (.42 + .50 * halo), i = (y * w + x) * 4, e = (Math.random() - .5) * 5;
-      o[i] = 30 + k * (blue * 217 + warm * 236 + vio * 176) + e; o[i + 1] = 11 + k * (blue * 74 + warm * 100 + vio * 38) + e; o[i + 2] = 12 + k * (blue * 56 + warm * 58 + vio * 36) + e; o[i + 3] = 255;
-    }
-    g.putImageData(im, 0, 0); const c = cv.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(s, 0, 0, cv.width, cv.height); wt.needsUpdate = true;
+    if (wk) return; wk = d.id; const c = cv.getContext('2d'), g = c.createLinearGradient(0, 0, 0, cv.height); g.addColorStop(0, '#7e2d23'); g.addColorStop(.5, '#74291f'); g.addColorStop(.72, '#4a1a15'); g.addColorStop(1, '#1c0b0a'); c.fillStyle = g; c.fillRect(0, 0, cv.width, cv.height); wt.needsUpdate = true;
   }
   let hel = null, hk = '', rel = null, real = null, asked = '', bad = ''; const W = () => window.SUITS; let yaw = -2.5, tilt = .10, vy = 0, vt = 0, at = null; const onStand = () => tab === 'piece', standing = () => tab !== 'helmet' && !onStand();
   const drop = (o) => { if (!o) return; if (o.parent) o.parent.remove(o); o.traverse((m) => { if (m.isMesh) m.geometry.dispose(); }); };
@@ -53,7 +48,7 @@
     plinth.visible = tab === 'helmet'; if (window.SHOWPIECE && SHOWPIECE.ready()) { const b = onStand() || desk ? desk = SHOWPIECE.stand() : null; if (b) { if (!b.parent) { b.position.set(AT.x, 200.88, AT.z); stage.add(b); } b.visible = onStand(); } } paint(D.of(id));
   }
   // A hard light from behind in the driver's colour (the car's own headlamp, which is dark in the garage) and sparks that rise around them.
-  const id0 = () => pv || me.sel, sp = (() => { const n = 46, p = new Float32Array(n * 3), c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'), g = x.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, '#fff'); g.addColorStop(.35, '#ffffff90'); g.addColorStop(1, '#fff0'); x.fillStyle = g; x.fillRect(0, 0, 32, 32); const G = new X.BufferGeometry(); G.setAttribute('position', new X.BufferAttribute(p, 3)); const o = new X.Points(G, new X.PointsMaterial({ map: new X.CanvasTexture(c), size: .022, transparent: true, depthWrite: false, blending: X.AdditiveBlending, toneMapped: false, fog: false })); o.frustumCulled = false; o.position.copy(AT); stage.add(o); return o; })(); let lamp = null, was = null, sun = null, dome = null, cut = null, ck = 9;
+  const id0 = () => pv || me.sel; let lamp = null, was = null, sun = null, dome = null, cut = null, ck = 9;
   function aura(on, id, dt) {
     if (!lamp) { lamp = S.children.find((o) => o.isSpotLight); sun = S.children.find((o) => o.isDirectionalLight); dome = S.children.find((o) => o.isHemisphereLight); if (!lamp || !sun || !dome) { lamp = null; return; } }
     if (!on) { if (was) { lamp.intensity = was.i; lamp.color.copy(was.c); lamp.position.copy(was.p); lamp.angle = was.a; lamp.penumbra = was.n; lamp.distance = was.d; lamp.target.position.copy(was.t); if (garage) { sun.position.copy(was.sp); sun.intensity = was.si; dome.intensity = was.di; } was = null; } return; }
@@ -61,7 +56,6 @@
     // The key comes low from the side, so that a face has a light and a dark half.
     const st = standing() || onStand(); sun.position.set(st ? 4.6 : was.sp.x, st ? 203.4 : was.sp.y, st ? 5.2 : was.sp.z).sub(sun.target.position).normalize().multiplyScalar(9).add(sun.target.position); if (!st) sun.position.copy(was.sp); sun.intensity = st ? 1.45 : was.si; dome.intensity = st ? .30 : was.di;
     lamp.color.set(D.of(id).suit.c).lerp(WHITE, .35); lamp.intensity = 5; lamp.distance = 9; lamp.angle = .7; lamp.penumbra = .6; lamp.position.set(AT.x + 1.5, 202.5, AT.z - .95); lamp.target.position.set(AT.x, 201.25, AT.z); lamp.target.updateMatrixWorld();
-    sp.visible = standing(); sp.material.color.set(D.of(id).suit.c).lerp(WHITE, .25); const p = sp.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const r = (k) => { const q = Math.sin(i * 12.9 + k * 78.2) * 43758.5; return q - Math.floor(q); }, y = (r(1) * 2.3 + t * (.06 + .16 * r(2))) % 2.3; p.setXYZ(i, (r(3) - .5) * 2.6 + Math.sin(t * (.4 + r(4)) + i) * .06, y, (r(5) - .72) * 1.1); } p.needsUpdate = true;
   }
   const WHITE = new X.Color(0xffffff);
   /** Behind the loading screen: the driver in use, so the first visit opens at once. */

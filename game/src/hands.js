@@ -4,14 +4,16 @@
 (() => {
   if (typeof THREE === 'undefined' || !window.HANDDATA) return;
   const X = THREE, D = window.HANDDATA, PI = Math.PI, V3 = X.Vector3, KEY = 'apex-hands', clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-  const st = D.clean((() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })()), save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
+  const raw = (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { return {}; } })(), st = D.clean(raw), save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
+  // Whoever had bought a weapon that is no longer in the game gets the price back, once.
+  for (const w of D.ITEMS) if (w.off && Array.isArray(raw.got) && raw.got.includes(w.id)) { if (window.WALLET) { WALLET.give(D.cur(w.id), w.price, 'hand-back-' + w.id, 'hand-back-' + w.id); save(); } }
   let lent = null; const own = (id) => st.got.includes(id), cur = () => D.of((lent || st).on); function use(id) { if (!own(id)) return false; if (id !== st.on) { st.two = st.on; st.on = id; } save(); return true; }
   /** Two weapons go along on foot: the one in hand and a second. swap() changes them over; second(fn) does something as if the second were in hand. */
   const two = () => lent ? lent.two ? D.of(lent.two) : null : st.two && own(st.two) && st.two !== st.on ? D.of(st.two) : null, swap = () => { if (!two()) return false; if (lent) [lent.on, lent.two] = [lent.two, lent.on]; else use(st.two); return true; }, second = (fn) => { const q = lent || st, a = q.on; q.on = q.two; try { return fn(); } finally { q.on = a; } };
   /** For one match: {on, two} in place of what is owned and saved, or nothing to go back to that. */
   const lend = (v) => { lent = v ? { on: v.on, two: v.two || null } : null; };
   /** Buys and takes along. 0: done. More: that much short. -1: nothing to buy. */
-  function buy(id) { if (!D.is(id) || own(id)) return -1; const w = D.of(id), c = D.cur(id), lack = w.price - WALLET.have(c); if (lack > 0) return lack; if (!WALLET.take(c, w.price, 'hand-' + id)) return -1; st.got.push(id); use(id); return 0; }
+  function buy(id) { if (!D.is(id) || own(id) || D.of(id).off) return -1; const w = D.of(id), c = D.cur(id), lack = w.price - WALLET.have(c); if (lack > 0) return lack; if (!WALLET.take(c, w.price, 'hand-' + id)) return -1; st.got.push(id); use(id); return 0; }
 
   // ---------------------------------------------------------------- surfaces
   const canvas = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); return c; };
