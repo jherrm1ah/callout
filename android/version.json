@@ -1,9 +1,9 @@
 {
-  "n": 35,
-  "name": "2.9.15",
+  "n": 36,
+  "name": "2.9.16",
   "native": 14,
   "news": [
-    "Standing still looks real: drivers rest on one leg, change over and look around, from motion capture",
-    "The same in the lobby, calmer"
+    "Fixed: armour outfits did not work properly on foot",
+    "Jumps and landings look real: push off, reach for the ground, knees give, from motion capture"
   ]
 }
