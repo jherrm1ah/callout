@@ -29,9 +29,18 @@ vec2 ey=vec2(ax-.315,b.y-7.29);float er=length(ey*vec2(1.,1.9));c*=1.-.22*exp(-p
 c*=1.-.6*smoothstep(1.,.35,length(vec2(ax-.075,b.y-6.872)*vec2(18.,34.)))*front;
 if(uStub>0.){float jl=mix(6.78,7.12,smoothstep(.28,.74,ax)),bd=smoothstep(jl+.07,jl-.14,b.y)*smoothstep(5.90,6.3,b.y)*smoothstep(-.1,.45,b.z);bd=max(bd,smoothstep(.32,.22,ax)*smoothstep(6.67,6.73,b.y)*smoothstep(6.87,6.79,b.y)*front)*(1.-lip);c=mix(c,mix(c*.6,uHairC,.4),bd*uStub*(.35+.55*smoothstep(.45,.7,n4)));}
 float sc=smoothstep(-.14,.06,v_hm+(vn(b*26.)-.5)*.12);c=mix(c,uHairC*(.35+.65*lu)*(uScalp>.95?mix(1.,.22,smoothstep(7.8,8.05,b.y)):1.),sc*uScalp);
+float fair=dot(c,vec3(.3,.59,.11)),hot=exp(-dot(vec2(ax-.42,b.y-6.95)*vec2(4.6,5.),vec2(ax-.42,b.y-6.95)*vec2(4.6,5.)))*front+exp(-dot(vec2(ax,b.y-6.93)*vec2(8.,8.),vec2(ax,b.y-6.93)*vec2(8.,8.)))*front+smoothstep(.76,.86,ax)*step(6.75,b.y)*step(b.y,7.5);
+// Living skin: never paper white, redder where blood is near, uneven in small patches, with pores that fade before they flicker.
+c*=mix(1.,.66,smoothstep(.10,.42,fair)*(1.-sc*uScalp));c=max(mix(vec3(dot(c,vec3(.3,.59,.11))),c,mix(.92,1.10,smoothstep(.05,.25,fair))),0.);c*=mix(vec3(1.),vec3(1.10,.86,.82),clamp(hot,0.,1.)*mix(.25,.75,smoothstep(.05,.25,fair))*(1.-lip));c*=mix(vec3(.95,.93,.93),vec3(1.05,1.04,1.02),vn(b*13.));
+float far=length(fwidth(b)),fine=1.-smoothstep(.006,.022,far);vec3 pb=b*vec3(78.,78.,60.),pc=floor(pb);float pore=0.;for(int i=0;i<2;i++){vec3 o=vec3(float(i)*.5);vec3 f=fract(pb+o)-.5-(vec3(h31(floor(pb+o)),h31(floor(pb+o)+7.),h31(floor(pb+o)+13.))-.5)*.5;pore=max(pore,smoothstep(.30,.05,length(f)));}pore*=fine*(1.-sc*uScalp)*(1.-lip);c*=1.-.13*pore;
 diffuseColor.rgb=c;float oil=exp(-pow(ax*3.6,2.))*front*smoothstep(6.6,6.9,b.y);
-rg=.56+.10*n2-.13*oil-.16*lip+.25*sc;bh=((n3*.5+n4*.35)*(1.-.5*lip)+lu*.9)*.00011;ao=.72+.28*smoothstep(5.75,6.35,b.y+max(0.,-b.z)*.6);`;
-  const POST = `float fr=pow(1.-clamp(dot(normalize(vViewPosition),normal),0.,1.),2.5);outgoingLight+=diffuseColor.rgb*vec3(.55,.20,.12)*fr*.25*(.3+outgoingLight);`;
+rg=.56+.10*n2-.13*oil-.16*lip+.25*sc;bh=((n3*.5+n4*.35)*(1.-.5*lip)+lu*.9)*.00011-pore*.00009+lip*vn(b*vec3(120.,18.,40.))*.00012*fine;ao=.72+.28*smoothstep(5.75,6.35,b.y+max(0.,-b.z)*.6);`;
+  // Light goes into skin and comes out again beside where it went in: red just past the edge of the shadow, and through the thin rim of the ears.
+  const POST = `
+#if NUM_DIR_LIGHTS > 0
+{vec3 L0=directionalLights[0].direction;float nl=dot(normal,L0),edge=smoothstep(-.42,.02,nl)*(1.-smoothstep(.04,.46,nl)),thru=pow(clamp(dot(normalize(vViewPosition),-L0),0.,1.),2.)*smoothstep(.76,.88,abs(v_bp.x))*step(6.7,v_bp.y);outgoingLight+=diffuseColor.rgb*directionalLights[0].color*(edge*vec3(.17,.035,.018)+thru*vec3(.45,.07,.03))*.6;}
+#endif
+float fr=pow(1.-clamp(dot(normalize(vViewPosition),normal),0.,1.),2.5);outgoingLight+=diffuseColor.rgb*vec3(.55,.20,.12)*fr*.25*(.3+outgoingLight);`;
   const STRAND = 'vec4 t=texture2D(uMap,v_suv);if(uHas<.5)discard;float a=clamp(t.a*uFull,0.,1.);if(uSoft>.5?(a<.04||a>=uCut):a<uCut)discard;vec3 tx=pow(t.rgb,vec3(2.2));float l=dot(tx,vec3(.3,.59,.11))/uLum;diffuseColor.rgb=mix(tx*uGain,uHairC*(.25+.75*min(l,3.2)),uDye);diffuseColor.a=uSoft>.5?a/min(uCut,1.):1.;rg=uRough;bh=min(l,2.)*uBump;';
   const LUM = { 'short01': .012, 'ponytail01': .10, 'bob01': .010, 'short02': .055, 'braid01': .010, 'long01': .045, 'short03': .07, 'short04': .012, 'afro01': .006, bob02: .33, brow: .012 };
   const rnd = (s) => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };

@@ -421,7 +421,7 @@
   /** What the body of that player is right now. While the model of an outfit is on its way there is a simpler one, with ~ behind its name. */
   const armed = (c) => { const w = c.hand && window.HANDS && HANDS.D.of(c.hand); return w && w.kind === 'blade' ? (suitOf(c) ? '.' : '..') + w.id : ''; };       // a blade is seen in their hands; every gun looks like the Sentry
   const dress = (c) => { const s = suitOf(c); return looks(c) + armed(c) + (s && window.ARMOUR && ARMOUR.has(s) && !ARMOUR.ready(s) ? '~' : ''); };
-  function shed(w) { G.walkers.splice(G.walkers.indexOf(w), 1); if (w.trail) { G.root.remove(w.trail); w.trail.geometry.dispose(); } G.root.remove(w.g); w.g.traverse((o) => { if (o.isSkinnedMesh) o.skeleton.dispose(); else if (o.isMesh) o.geometry.dispose(); }); }
+  function shed(w) { G.walkers.splice(G.walkers.indexOf(w), 1); if (w.trail) { G.root.remove(w.trail); w.trail.geometry.dispose(); } G.root.remove(w.g); w.g.traverse((o) => { if (o.isSkinnedMesh) { o.skeleton.dispose(); if (o.name === 'kit') o.geometry.dispose(); } else if (o.isMesh) o.geometry.dispose(); }); }
   function walker(key) { if (G.walkers.length >= BODIES) { const old = G.walkers.filter((w) => !w.c).sort((a, b) => a.t - b.t)[0]; if (!old) return null; shed(old); } const g = makeFootDriver(key.replace('~', '')); g.visible = false; G.root.add(g); const w = { g, key, t: G.t, c: null, F: null, x: 0, y: 0, z: 0 }; G.walkers.push(w); return w; }
   /** What is under the feet of somebody who stands at (x0, y0, z0). */
   function soil(F, x0, y0, z0) { const s = Math.sin(F.by), c = Math.cos(F.by); F.under = (a, b) => ground(x0 + a * c + b * s, z0 - a * s + b * c, y0 + 1) - y0; }
@@ -615,7 +615,7 @@
       const real = armoured() && ARMOUR.make(SUITS.cur().id, me.sel, gun(), false, !!other); if (real) return real;            // an outfit with a model of its own
       // HELMET: off while we build the character, so the face is visible (flip FOOT_HELMET back to 1 when the look is finished).
       const FOOT_HELMET = 0;
-      const g = new X.Group(), F = D.figure(me.sel, { helm: FOOT_HELMET, dense: 1, gaunt: 1 }), r = RIG.make(F, g); r.who = me.sel;
+      const g = new X.Group(), F = D.figure(me.sel, { helm: FOOT_HELMET, dense: 1, gaunt: 1 }), r = RIG.make(F, g); r.who = me.sel; { const q = window.SUITS && SUITS.cur(); if (window.KIT && !(q && q.kind === 'outfit')) KIT.wear(r, { vest: !q }); }
       if (FOOT_HELMET) {
         const helm = D.buildHelmet(F.d, me.lvl | 0, D.shell || 0, D.glow || 0, 0);   // full detailed helmet (not the through-glass dome)
         helm.position.set(0, r.J.head.y + .04 - r.rest.head.y, r.J.head.z + .008 - r.rest.head.z); helm.scale.setScalar(.95); r.B.head.add(helm);
@@ -752,18 +752,28 @@
     const w = po.palm && !A.blade ? po.palm.w * (1 - A.up) : 0; if (w < .001) return 0; const L = grip.L, g = grip.hands.L.g, k = po.palm.k, P = po.palm; pX.fromArray(po.palm.p).sub(arm.at); pX.setLength(Math.min(pX.length(), arm.l * .97)).add(arm.at); L.p.lerp(pX, w);
     if (P.f) { pX.fromArray(P.f).normalize(); pZ.fromArray(P.n); } else { pX.set(Math.sin(k), -.12, Math.cos(k)).normalize(); pZ.set(0, -1, 0); } pZ.addScaledVector(pX, -pX.dot(pZ)).normalize(); pY.crossVectors(pZ, pX); L.q.slerp(pQ.setFromRotationMatrix(pM.makeBasis(pX, pY, pZ)), w); g.position.copy(L.p); g.quaternion.copy(L.q); if (w > .4) GRIP.slack(grip.hands.L); return w;
   }
+  /**
+   * What hips and chest do over one stride, from recordings of real people (Carnegie Mellon motion capture 07_01, a walk, and 35_17, a run; tools/mocap.py):
+   * [size, phase, size, phase] of its first two waves. Left and right do the same half a stride apart, so what goes up and down or to and fro has two
+   * waves a stride, and what goes from side to side one and three. sway, up: metres on a leg of one; the rest radians. H: the hips, C: the chest, both in the world.
+   */
+  const GAIT = { walk: { sway: [.023, -2.17, 0, 0], up: [.027, 2.16], Hy: [.116, 2.66, .024, -1.88], Hp: [.016, .06], Hr: [.096, -2.72, .037, 2.56], Cy: [.075, -.25, .026, -2.60], Cp: [.017, -.11], Cr: [.026, 2.15, .008, .07] },
+    run: { sway: [.010, -2.71, 0, 0], up: [.054, .60], Hy: [.102, -.52, .008, 3.1], Hp: [.024, 1.23], Hr: [.066, -2.46, .028, 2.59], Cy: [.180, -.11, .010, -2.17], Cp: [.038, -2.6], Cr: [.030, 2.11, .007, -1.01] } };
+  /** All of them at phase ph (0: the left foot comes down), q: 0 a walk to 1 a run. */
+  function gait(ph, q, out) { const a = (ph + .06) * PI * 2, at = (w) => w.length > 2 ? w[0] * Math.cos(a + w[1]) + w[2] * Math.cos(3 * a + w[3]) : w[0] * Math.cos(2 * a + w[1]); for (const k in GAIT.run) out[k] = at(GAIT.walk[k]) * (1 - q) + at(GAIT.run[k]) * q; return out; }
+  const gt = {};
   /** On the move and in the air. */
   function going(r, F, t) {
-    const R = r.rest, H = R.hips.y, fy = R.foL.y, w0 = Math.abs(R.thL.x) || .14, s = Math.sin, c = Math.cos, v = hyp(F.vx, F.vz), go = clamp(v / 1.2, 0, 1), ph = F.ph, hy = F.hip, lx = c(hy), lz = -s(hy), dx = s(F.dir), dz = c(F.dir), quick = clamp((v - 2) / 4, 0, 1), run = F.run, Y = wayOf(r);
-    const po = footPose(r, 0, t, false), D = F.duck || 0, air = F.fly || 0, rise = air * clamp(F.up / 4.7, 0, 1), fall = air * clamp(-F.up / 4.5, 0, 1), b = c(ph * PI * 4);
+    const R = r.rest, H = R.hips.y, fy = R.foL.y, w0 = Math.abs(R.thL.x) || .14, s = Math.sin, c = Math.cos, v = hyp(F.vx, F.vz), go = clamp(v / 1.2, 0, 1), ph = F.ph, hy = F.hip, lx = c(hy), lz = -s(hy), dx = s(F.dir), dz = c(F.dir), quick = clamp((v - 2) / 4, 0, 1), run = F.run, Y = wayOf(r), g0 = gait(ph, clamp((v - 1.8) / 1.8, 0, 1), gt), fw = c(F.dir - hy), leg = r.len.cL + r.len.dL, soles = go * (1 - (F.fly || 0));
+    const po = footPose(r, 0, t, false), D = F.duck || 0, air = F.fly || 0, rise = air * clamp(F.up / 4.7, 0, 1), fall = air * clamp(-F.up / 4.5, 0, 1);
     const out = {}; for (const [q, k, sg] of [['L', 0, 1], ['R', .5, -1]]) {
       const f = FW.foot(v, ph + k, F.trim), wide = w0 * (.95 - .35 * quick) * Y.wide * sg; let e = f[0] * go, up = f[1] * go * Y.knee, tilt = f[2] * go * (F.back ? -.45 : 1) * Math.max(.35, Math.abs(c(F.dir - hy)));
       if (air > .01) {      // off the back foot with the other knee up, both legs drawn in at the top, then reaching for the ground
         const g = sg > 0 ? .24 - .12 * fall : -.18 - .14 * rise + .14 * fall, u2 = sg > 0 ? .36 - .26 * fall : .26 - .22 * rise - .20 * fall; e = e * (1 - air) + g * air; up = up * (1 - air) + u2 * air; tilt = tilt * (1 - air) + (sg > 0 ? .15 - .25 * fall : .75 + .25 * rise - .75 * fall) * air; }
       out['fo' + q] = [lx * wide + dx * e, fy + up, lz * wide + dz * e]; out['f' + q] = [tilt, hy, 0]; out['kn' + q] = [s(hy) + lx * .12 * sg, .25, c(hy) + lz * .12 * sg];
     }
-    const lean = (.05 + .05 * quick + .17 * run) * go * Y.lean, bob = (-b * (.012 + .013 * quick)) * go * (F.air ? 0 : 1) * Y.bob, sway = s(ph * PI * 2) * .02 * go * Y.roll, roll = s(ph * PI * 2) * .05 * go * Y.roll, tw = s(ph * PI * 2) * (.07 + .08 * quick) * go * Y.twist, low = (.014 + .012 * quick) * go + Y.low * go * (1 - D) + F.bend + H * .32 * D, la = clamp(F.ax * .012, -.20, .16) * (1 - D), lb = clamp(F.ay * .016, -.20, .20);
-    return Object.assign(po, out, { moves: true, hips: [sway, H - low + bob, 0], turn: [lean * dz * .6 + la + .26 * D + .10 * rise + .05 * fall, hy + tw, -lean * dx * .6 + roll * .5 - lb], chest: [lean * .75 + .04 + la * .5 + .08 * D + Y.chest * go, -hy - tw * 1.7, -roll - lb * .3], head: [-lean * .9 - la * 1.3 - .32 * D - Y.chest * .8 * go, tw * .7, lb * .9 + Y.tip * go], carry: run * go, lift: -low * .9 + bob * .8, swing: s(ph * PI * 2) * .025 * (quick + run) });
+    const lean = (.05 + .05 * quick + .17 * run) * go * Y.lean, bob = g0.up * leg * .72 * soles * Y.bob * (1 - .5 * D), sway = g0.sway * leg * soles * Y.roll, roll = g0.Hr * .85 * soles * Y.roll, tw = g0.Hy * fw * soles * Y.twist, ct = g0.Cy * .62 * fw * soles * Y.twist, cr = g0.Cr * soles * Y.roll, low = (.014 + .012 * quick) * go + Y.low * go * (1 - D) + F.bend + H * .32 * D, la = clamp(F.ax * .012, -.20, .16) * (1 - D), lb = clamp(F.ay * .016, -.20, .20);
+    return Object.assign(po, out, { moves: true, hips: [sway, H - low + bob, 0], turn: [lean * dz * .6 + g0.Hp * soles + la + .26 * D + .10 * rise + .05 * fall, hy + tw, -lean * dx * .6 + roll - lb], chest: [lean * .75 + .04 + la * .5 + .08 * D + Y.chest * go + (g0.Cp - g0.Hp) * soles, -hy - tw + ct, -roll + cr - lb * .3], head: [-lean * .9 - la * 1.3 - .32 * D - Y.chest * .8 * go - g0.Cp * .8 * soles, -ct * .9, lb * .9 - cr * .9 + Y.tip * go], carry: run * go, lift: -low * .9 + bob * .8, swing: s(ph * PI * 2) * .025 * (quick + run) });
   }
   /** Stand-and-walk pose for the on-foot driver. `ph` grows with distance (so feet plant, no sliding), `t` is time, `mv` whether moving. */
   function footPose(r, ph, t, mv) {
