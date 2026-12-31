@@ -1,10 +1,9 @@
 {
-  "n": 33,
-  "name": "2.9.13",
+  "n": 34,
+  "name": "2.9.14",
   "native": 14,
   "news": [
-    "New faces: every driver has a jaw, cheeks and brow of their own",
-    "Finer hair and real haircuts, with a proper bob for Yuki",
-    "Calmer, more natural skin and new portraits on the Drivers screen"
+    "Legs move like real people: running, walking and going backwards, from motion capture",
+    "Heels come up behind in a run, and feet roll from heel to toe in a walk"
   ]
 }
