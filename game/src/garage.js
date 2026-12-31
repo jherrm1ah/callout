@@ -192,7 +192,7 @@
   }
   let ringOn = 1;
   function stop() { show = null; lit = 1; API.playing = API.fire = false; API.revs = 0; GU.style.opacity = ''; if (beamsM) beamsM.visible = false; if (under) under.position.z = under.userData.glow.position.z = 0; paintLights(() => 1); }
-  function paintLights(f) { HEX.forEach((m, i) => m.color.setRGB(.72, .82, .96).multiplyScalar(f('hex', i))); ringOn = f('ring'); for (const [m, c, g] of dim) m.color.copy(c).multiplyScalar(f(g) * (g === 'room' ? 1.55 : 1)); }
+  function paintLights(f) { HEX.forEach((m, i) => m.color.setScalar(f('hex', i))); ringOn = f('ring'); for (const [m, c, g] of dim) m.color.copy(c).multiplyScalar(f(g)); }
   function once(k, at, fn) { if (show.t >= at && !show.done[k]) { show.done[k] = 1; fn(); } }
   function play(dt) {
     if (!show) return; if (!ROOMS.test(lscr) || view2 === 4) return stop();
