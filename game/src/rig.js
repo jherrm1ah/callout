@@ -31,10 +31,11 @@
     }
     G.setAttribute('skinIndex', new X.BufferAttribute(sk, 4)); G.setAttribute('skinWeight', new X.BufferAttribute(sw, 4)); suit.material.skinning = true;
     const body = new X.SkinnedMesh(G, suit.material); body.castShadow = body.receiveShadow = true; body.frustumCulled = false; body.add(B.hips); g.add(body); body.updateMatrixWorld(true); body.bind(new X.Skeleton(names.map((k) => B[k])));
+    const fold = suit.material.cloth; if (fold) CLOTH.joints(body, fold, [['upL', 'loL', 'haL', .215], ['upR', 'loR', 'haR', .215], ['thL', 'shL', 'foL', .21], ['thR', 'shR', 'foR', .21], [null, 'thL', 'shL', .27], [null, 'thR', 'shR', .27]].map(([a, b, c, f]) => [a && B[a], B[b], B[c], f]));
     // Everything rigid rides on its bone.
     for (const o of F.g.children.slice()) { if (o === suit) continue; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); const c = o.geometry.boundingBox.getCenter(v(0, 0, 0)).add(o.position), s = c.x > 0 ? 'L' : 'R', k = c.y > J.neck.y * .9 ? 'head' : c.y < .3 ? 'fo' + s : 'ha' + s; o.position.sub(R[k]); o.frustumCulled = false; B[k].add(o); }
     const len = {}; for (const s of ['L', 'R']) for (const [a, b, k] of [['up', 'lo', 'a'], ['lo', 'ha', 'b'], ['th', 'sh', 'c'], ['sh', 'fo', 'd']]) len[k + s] = R[a + s].distanceTo(R[b + s]);
-    return { g, B, rest: R, names, body, J, F, len };
+    return { g, B, rest: R, names, body, J, F, len, fold };
   }
 
   const e = new X.Euler(), a1 = v(0, 0, 0), a2 = v(0, 0, 0), a3 = v(0, 0, 0), d1 = v(0, 0, 0), d2 = v(0, 0, 0), r1 = v(0, 0, 0), Qi = new Q4(), Qh = new Q4(), Qc = new Q4(), Qa = new Q4(), Qb = new Q4(), Qt = new Q4();

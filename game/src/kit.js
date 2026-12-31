@@ -48,7 +48,7 @@ c+=vec3(.050,.045,.038)*smoothstep(.52,.72,fbm(b*5.+2.))*.35;c*=v_sh;diffuseColo
           C[ax] = s * (E[ax] - R); C[i] = si1 * (E[i] - R); C[j] = sj * (E[j] - R); a.set(...A).normalize(); c.set(...C); q.copy(c).addScaledVector(a, R); if (taper) { const t = 1 - taper * (.5 - q.y / H); q.x *= t; q.z = (q.z + Z / 2) * t - Z / 2; } q.z += Z / 2 + z0; const b = v(q.x * 10, q.y * 10, q.z * 10).add(off), low = .62 + .38 * sm(z0, z0 + Z * .7, q.z); put(q.clone().applyMatrix4(M), a.clone().applyMatrix3(N3).normalize(), b, w, m, low * (o.sh || 1)); }
         for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) { const k = base + i * 6 + j; if (s > 0) idx.push(k, k + 6, k + 1, k + 1, k + 6, k + 7); else idx.push(k, k + 1, k + 6, k + 1, k + 7, k + 6); } }
     }
-    function done(r, mat, known) { const G = known || new X.BufferGeometry(); if (!known) { for (const [k, a, s] of [['position', pos, 3], ['normal', nor, 3], ['bp', bp, 3], ['mt', mt, 1], ['sh', sh, 1], ['skinWeight', sw, 4]]) G.setAttribute(k, new X.Float32BufferAttribute(a, s)); G.setAttribute('skinIndex', new X.Uint16BufferAttribute(si, 4)); G.setIndex(idx); } mat.skinning = true; const m = new X.SkinnedMesh(G, mat); m.name = 'kit'; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.bind(r.body.skeleton, r.body.bindMatrix); return m; }
+    function done(r, mat, known) { const G = known || new X.BufferGeometry(); if (!known) { for (const [k, a, s] of [['position', pos, 3], ['normal', nor, 3], ['bp', bp, 3], ['mt', mt, 1], ['sh', sh, 1], ['skinWeight', sw, 4]]) G.setAttribute(k, new X.Float32BufferAttribute(a, s)); G.setAttribute('skinIndex', new X.Uint16BufferAttribute(si, 4)); G.setIndex(idx); } mat.skinning = true; const m = new X.SkinnedMesh(G, mat); m.name = 'kit'; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.bind(r.body.skeleton, r.body.bindMatrix); m.onBeforeRender = r.body.onBeforeRender; return m; }
     return { cloth, box, done, get size() { return mt.length; } };
   }
 
@@ -66,6 +66,7 @@ c+=vec3(.050,.045,.038)*smoothstep(.52,.72,fbm(b*5.+2.))*.35;c*=v_sh;diffuseColo
     for (let j = 0; j < K.length - 1; j++) if (K[j][0] !== K[j + 1][0]) for (let i = 0; i < n; i++) { const a = j * n + i, b = j * n + (i + 1) % n; idx.push(a, b, a + n, b, b + n, a + n); }
     // Laces: short dark bars up the front.
     const bar = (y, z, w, h) => { const o = mt.length, N = 8; for (let i = 0; i <= 6; i++) for (let j = 0; j < N; j++) { const t = i / 3 - 1, a = j / N * 2 * PI; pos.push(t * w * k, (y + Math.cos(a) * h) * k, (z - t * t * .010 + Math.sin(a) * h) * k); bp.push(t, y * 10, z * 10); mt.push(3); sh.push(2.6); } for (let i = 0; i < 6; i++) for (let j = 0; j < N; j++) { const a = o + i * N + j, b = o + i * N + (j + 1) % N; idx.push(a, b, a + N, b, b + N, a + N); } };
+    { const o = mt.length; pos.push(0, .001, .05 * k); bp.push(0, 0, .5); mt.push(3); sh.push(.8); for (let i = 0; i < n; i++) idx.push(o, (i + 1) % n, i); }                       // the sole is closed
     for (const [y, z] of [[.073, .140], [.088, .110], [.105, .088], [.123, .078], [.142, .073], [.161, .070], [.180, .070]]) bar(y, z, .024, .0032);
     const G = new X.BufferGeometry(); G.setAttribute('position', new X.Float32BufferAttribute(pos, 3)); G.setAttribute('bp', new X.Float32BufferAttribute(bp, 3)); G.setAttribute('mt', new X.Float32BufferAttribute(mt, 1)); G.setAttribute('sh', new X.Float32BufferAttribute(sh, 1)); G.setIndex(idx); G.computeVertexNormals(); return G;
   }
@@ -75,7 +76,7 @@ c+=vec3(.050,.045,.038)*smoothstep(.52,.72,fbm(b*5.+2.))*.35;c*=v_sh;diffuseColo
   const cut = new Map();
   /** rig: from RIG.make, before anything else is hung on it. o.vest: with the plate carrier and the pack. o.only: nothing but those two, over the driving suit in the lobby. */
   function wear(r, o = {}) {
-    const d = r.F.d, key = r.F.id + (o.vest ? '+' : '') + (o.only ? '!' : ''), known = cut.get(key), S = known ? null : skin(r), K = sewing(), mats = (kind) => D.shade({ key: kind, m: { side: X.DoubleSide, envMapIntensity: .35 } }, { bp: 'vec3', mt: 'float', sh: 'float' }, { uK: u('vec3', D.lin(o.cloth || 0x25282b)), uC: u('vec3', D.lin(d.suit.c)) }, STUFF);
+    const d = r.F.d, key = r.F.id + (o.vest ? '+' : '') + (o.only ? '!' : ''), known = cut.get(key), S = known ? null : skin(r), K = sewing(), mats = (kind) => D.shade({ key: kind, cloth: r.fold, m: { side: X.DoubleSide, envMapIntensity: .35 } }, { bp: 'vec3', mt: 'float', sh: 'float' }, { uK: u('vec3', D.lin(o.cloth || 0x25282b)), uC: u('vec3', D.lin(d.suit.c)) }, STUFF);
     const F = v(0, 0, 1), B = v(0, 0, -1), size = r.J.hipL.y / .95, arm = (q) => Math.abs(q.b.x) > 1.72 && q.b.y > 2;
     const front = shape(1.42, 1.16, .34), back = shape(1.50, 1.22, .34), hang = (q) => q.w;
     if (!known) { if (o.vest) {
