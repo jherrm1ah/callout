@@ -17,7 +17,7 @@
   // ---- merged geometry: one mesh per material ---------------------------------------------
   const MAT = {
     steel: std(0x8d9299, .32, .9), dark: std(0x17191d, .45, .6), red: std(0x8f0f14, .28, .35), rubber: std(0x0b0b0c, .85, 0), wood: std(0x6b4a2c, .55, 0), rim: std(0xb4b8be, .25, .9), yellow: std(0xc79a10, .4, .3), grey: std(0x3d4148, .5, .4),
-    lamp: basic({ color: 0xffffff, toneMapped: false }), cool: basic({ color: 0xcfe4ff, toneMapped: false }), amber: basic({ color: 0xf1f5ff, toneMapped: false }), blue: basic({ color: 0xfff1d6, toneMapped: false })
+    lamp: basic({ color: 0xffffff, toneMapped: false }), cool: basic({ color: 0xcfe4ff, toneMapped: false }), amber: basic({ color: 0xf1f5ff, toneMapped: false }), blue: basic({ color: 0x7fa6e0, toneMapped: false })
   };
   const HEX = Array.from({ length: 7 }, (_, i) => MAT['hex' + i] = basic({ color: 0xffffff, toneMapped: false })), dim = []; // dim: [material, own colour, group]
   const lamp = (m, group) => { dim.push([m, m.color.clone(), group || 'room']); return m; };
@@ -50,9 +50,9 @@
 
     // ---- back wall (-z): dark panels, the sign, the tool line
     const back = canvas(2048, 460, (g, w, h) => {
-      const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, '#2c2d30'); q.addColorStop(.6, '#1f2022'); q.addColorStop(1, '#131415'); g.fillStyle = q; g.fillRect(0, 0, w, h); speck(g, w, h, 9000, .10);
+      const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, '#1c212d'); q.addColorStop(.6, '#141823'); q.addColorStop(1, '#0b0e15'); g.fillStyle = q; g.fillRect(0, 0, w, h); speck(g, w, h, 9000, .10);
       for (let x = 0; x <= w; x += 204.8) { g.fillStyle = '#090a0b'; g.fillRect(x - 2, 0, 4, h); g.fillStyle = '#ffffff10'; g.fillRect(x + 2, 0, 1.5, h); } g.fillStyle = '#090a0b'; g.fillRect(0, 232, w, 4);
-      for (let x = 102; x < w; x += 204.8) pool(g, x, 0, 120, 330, '255,240,215', .30); pool(g, w / 2, 130, 620, 200, '190,212,255', .22);
+      for (let x = 102; x < w; x += 204.8) pool(g, x, 0, 120, 330, '150,180,245', .20); pool(g, w / 2, 130, 620, 200, '120,150,240', .14); pool(g, w * .16, 250, 430, 330, '112,72,235', .26); pool(g, w * .9, 330, 380, 260, '255,122,44', .13);
     }); panel(lamp(basic({ map: back })), W * 2, H, 0, H / 2, -D);
     const sign = canvas(1024, 220, (g, w, h) => { g.font = 'italic 900 150px "Arial Black",Arial,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; for (const [b, c, l] of [[46, '#ff3a2c', 6], [18, '#ffd9d2', 6], [0, '#ffffff', 5]]) { g.shadowBlur = b; g.shadowColor = '#ff5a48'; g.strokeStyle = c; g.lineWidth = l; g.strokeText('RIFT3', w / 2, h / 2, w - 90); } });
     panel(lamp(basic({ map: sign, transparent: true, blending: X.AdditiveBlending, depthWrite: false, toneMapped: false }), 'sign'), 7.4, 1.6, 0, 3.55, -D + .08);
@@ -75,18 +75,18 @@
 
     // ---- left (-x): concrete, wheels on racks
     const conc = (f) => canvas(2048, 512, (g, w, h) => {
-      const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, '#6d6a66'); q.addColorStop(.7, '#4b4946'); q.addColorStop(1, '#2b2a29'); g.fillStyle = q; g.fillRect(0, 0, w, h); for (let i = 0; i < 60; i++) pool(g, rnd() * w, rnd() * h, 80 + rnd() * 220, 40 + rnd() * 120, rnd() < .5 ? '0,0,0' : '255,250,240', .07); speck(g, w, h, 14000, .13);
+      const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, '#363d4c'); q.addColorStop(.7, '#242a37'); q.addColorStop(1, '#12161f'); g.fillStyle = q; g.fillRect(0, 0, w, h); for (let i = 0; i < 60; i++) pool(g, rnd() * w, rnd() * h, 80 + rnd() * 220, 40 + rnd() * 120, rnd() < .5 ? '0,0,0' : '205,222,255', .06); speck(g, w, h, 14000, .13);
       g.fillStyle = '#0005'; for (let x = 0; x <= w; x += 256) g.fillRect(x - 1, 0, 3, h); g.fillRect(0, 250, w, 3); for (let x = 32; x < w; x += 64) for (const y of [40, 210, 300, 470]) if (((x - 32) / 64) % 4 === 0 || ((x - 32) / 64) % 4 === 3) { g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill(); }
-      for (let x = 170; x < w; x += 340) pool(g, x, 20, 190, 380, '255,238,210', .26); if (f) f(g, w, h);
+      for (let x = 170; x < w; x += 340) pool(g, x, 20, 190, 380, '140,175,250', .22); if (f) f(g, w, h);
     });
-    panel(lamp(basic({ map: conc((g, w, h) => { g.font = 'italic 900 250px "Arial Black",Arial,sans-serif'; g.fillStyle = '#f2f4f8'; g.globalAlpha = .85; g.fillText('01', 1560, 300); g.globalAlpha = 1; }) })), D * 2, H, -W, H / 2, 0, PI / 2);
+    panel(lamp(basic({ map: conc((g, w, h) => { g.font = 'italic 900 250px "Arial Black",Arial,sans-serif'; pool(g, 420, 330, 560, 260, '64,120,255', .16); g.fillStyle = '#c9d6ee'; g.globalAlpha = .5; g.fillText('01', 1560, 300); g.globalAlpha = 1; }) })), D * 2, H, -W, H / 2, 0, PI / 2);
     for (const y of [.75, 1.6, 2.45]) { for (const q of [-.18, .18]) box('steel', .05, .05, 7.2, -W + .42 + q, y - .33, -3.4); for (let i = 0; i < 9; i++) if (rnd() > .1) wheelAt(-W + .42, y, -6.6 + i * .8, PI / 2); } for (const z of [-7, -3.4, .2]) for (const q of [.12, .74]) box('dark', .06, 2.9, .06, -W + q, 1.45, z); blobs.push([-W + .5, -3.4, 1.0, 4.1, .8]);
     for (const [x, z, n] of [[-W + .9, 2.2, 4], [-W + .95, 3.1, 3]]) { for (let i = 0; i < n; i++) put('rubber', new X.TorusGeometry(.25, .11, 10, 28).rotateX(PI / 2), x, .11 + i * .21, z); blobs.push([x, z, .65, .65, .9]); }
     tube('red', .28, .9, -W + .8, .48, 4.6, 24); tube('steel', .285, .04, -W + .8, .78, 4.6, 24); blobs.push([-W + .8, 4.6, .5, .5, .8]);
 
     // ---- right (+x): shutters and the two-post lift
     panel(lamp(basic({ map: conc((g, w, h) => {
-      const k = w / (D * 2); for (const [x0, n] of [[1.2, '02'], [13.4, '03']]) { const a = x0 * k, b = 5.6 * k, t = h * .20; const s = g.createLinearGradient(0, t, 0, h); s.addColorStop(0, '#404146'); s.addColorStop(1, '#1f2022'); g.fillStyle = s; g.fillRect(a, t, b, h - t); for (let y = t; y < h; y += 13) { g.fillStyle = '#0007'; g.fillRect(a, y, b, 3); g.fillStyle = '#ffffff12'; g.fillRect(a, y + 4, b, 2); } g.strokeStyle = '#0c0d0e'; g.lineWidth = 12; g.strokeRect(a, t, b, h); g.fillStyle = '#f2f4f8'; g.font = 'italic 900 150px "Arial Black",Arial,sans-serif'; g.textAlign = 'center'; g.globalAlpha = .8; g.fillText(n, a + b / 2, h * .66); g.globalAlpha = 1; pool(g, a + b / 2, t, b * .55, 200, '255,236,205', .22); }
+      const k = w / (D * 2); for (const [x0, n] of [[1.2, '02'], [13.4, '03']]) { const a = x0 * k, b = 5.6 * k, t = h * .20; const s = g.createLinearGradient(0, t, 0, h); s.addColorStop(0, '#2b303c'); s.addColorStop(1, '#141822'); g.fillStyle = s; g.fillRect(a, t, b, h - t); for (let y = t; y < h; y += 13) { g.fillStyle = '#0007'; g.fillRect(a, y, b, 3); g.fillStyle = '#ffffff12'; g.fillRect(a, y + 4, b, 2); } g.strokeStyle = '#0c0d0e'; g.lineWidth = 12; g.strokeRect(a, t, b, h); g.fillStyle = '#f2f4f8'; g.font = 'italic 900 150px "Arial Black",Arial,sans-serif'; g.textAlign = 'center'; g.globalAlpha = .8; g.fillText(n, a + b / 2, h * .66); g.globalAlpha = 1; pool(g, a + b / 2, t, b * .55, 200, '255,138,62', .17); }
       g.fillStyle = '#d6d2c8'; g.font = 'italic 800 34px Arial,sans-serif'; g.textAlign = 'center'; g.globalAlpha = .75; g.fillText('VIRT TECHNOLOGIES', w / 2, 60); g.globalAlpha = 1;
     }) })), D * 2, H, W, H / 2, 0, -PI / 2);
     for (const z of [-7.0, -3.6]) { box('red', .34, 3.7, .30, 8.6, 1.85, z); box('dark', .7, .05, .6, 8.6, .03, z); box('yellow', .36, .16, .32, 8.6, .5, z); for (const q of [-1, 1]) box('dark', 1.35, .09, .12, 8.6 + q * .6, 1.60, z + (z < -5 ? .55 : -.55), (z < -5 ? -1 : 1) * q * .7); blobs.push([8.6, z, .7, .6, .8]); } box('red', .3, .22, 3.7, 8.6, 3.75, -5.3);
@@ -95,7 +95,7 @@
     { const o = new X.Mesh(new X.PlaneGeometry(W * 2, D * 2).rotateX(PI / 2), lamp(basic({ color: 0x0b0c0e }))); o.position.y = Y + H; room.add(o); }
 
     // ---- turntable edge
-    { const r = new X.Mesh(new X.RingGeometry(3.30, 3.335, 128).rotateX(-PI / 2), lamp(basic({ color: 0xaeb8c4 }), 'ring')); r.position.y = Y + .004; r.name = 'ring'; room.add(r); }
+    { const r = new X.Mesh(new X.RingGeometry(3.30, 3.335, 128).rotateX(-PI / 2), ringM = basic({ color: 0xaeb8c4 })); r.position.y = Y + .004; r.name = 'ring'; room.add(r); }
     for (const k in bins) { const g = new X.BufferGeometry(); g.setAttribute('position', new X.Float32BufferAttribute(bins[k].p, 3)); g.setAttribute('normal', new X.Float32BufferAttribute(bins[k].n, 3)); room.add(new X.Mesh(g, MAT[k])); delete bins[k]; }
     for (const [x, z, rot, up] of PARK) blobs.push(up ? [x, z, 1.7, 2.6, .5] : [x, z, 1.25, 2.55, .97, rot]);
     lamp(MAT.cool, 'strip'); lamp(MAT.amber, 'sign'); floor();
@@ -104,14 +104,27 @@
 
   // ---- floor: polished concrete, painted light and shadow, mirror ---------------------------
   let fl = null, mir = null, under = null, beamsM = null; const mcam = new X.PerspectiveCamera(), U = { mr: { value: null }, mm: { value: new X.Matrix4() }, on: { value: 0 } };
+  let ringM = null, glowM = null;
+  // The light under the car, in the colour of what is chosen. A new choice dims it and the lamps for a moment, then they come up in the new colour.
+  const ICE = '#5a98ff', BLUE = '#3d86ff', VIOLET = '#8a5cff', ORANGE = '#ff7a2c', mood = { now: new X.Color(BLUE), to: new X.Color(BLUE), css: '', dip: 0, tone: '', at: '' };
+  const hue = (c, or) => { const q = new X.Color(c || '#fff').getHSL({}); return q.s < .25 || q.l > .93 ? or || BLUE : c; };
+  const rank = (id) => { const p = window.MARKETDATA && MARKETDATA.CARS[id] || 0; return p >= 200 ? ORANGE : p >= 100 ? VIOLET : p ? BLUE : ICE; };
+  const rgb = (c) => { const q = new X.Color(c); return [q.r, q.g, q.b].map((v) => Math.round(v * 255)).join(); };
+  function light(dt) {
+    const want = mood.at && mood.at === GU.at ? hue(mood.tone, rank(curCar)) : rank(curCar);
+    if (want !== mood.css) { if (mood.css) mood.dip = 1; mood.css = want; mood.to.set(want); GU.style.setProperty('--mood', rgb(want)); }
+    mood.dip = Math.max(0, mood.dip - dt * 1.7); mood.now.lerp(mood.to, 1 - Math.exp(-dt * 4.5)); if (!glowM) return;
+    const a = (1 - .7 * Math.sin(mood.dip * PI)) * Math.max(.05, lit); glowM.color.copy(mood.now).multiplyScalar(.80 * a); ringM.color.copy(mood.now).lerp(WHITE, .45).multiplyScalar(.8 * ringOn * (1 - .5 * Math.sin(mood.dip * PI)));
+  }
+  const WHITE = new X.Color(0xffffff);
   function floor() {
     const map = canvas(2048, 1792, (g, w, h) => {
-      const k = w / (W * 2), px = (x) => (x + W) * k, pz = (z) => (z + D) * k; g.fillStyle = '#34363a'; g.fillRect(0, 0, w, h);
+      const k = w / (W * 2), px = (x) => (x + W) * k, pz = (z) => (z + D) * k; g.fillStyle = '#242932'; g.fillRect(0, 0, w, h);
       for (let i = 0; i < 160; i++) pool(g, rnd() * w, rnd() * h, 60 + rnd() * 260, 60 + rnd() * 200, rnd() < .55 ? '0,0,0' : '210,220,235', .08); speck(g, w, h, 30000, .11);
       g.strokeStyle = '#0d0e0f'; g.lineWidth = 2.5; for (let x = -W; x <= W; x += 4) { g.beginPath(); g.moveTo(px(x), 0); g.lineTo(px(x), h); g.stroke(); } for (let z = -D; z <= D; z += 3.5) { g.beginPath(); g.moveTo(0, pz(z)); g.lineTo(w, pz(z)); g.stroke(); }
-      g.lineWidth = .1 * k; g.strokeStyle = '#d98a2b'; g.globalAlpha = .55; for (const [x, z, r] of PARK) { g.save(); g.translate(px(x), pz(z)); g.rotate(-r); g.strokeRect(-1.45 * k, -2.8 * k, 2.9 * k, 5.6 * k); g.restore(); } g.globalAlpha = 1;
-      g.fillStyle = '#26282c'; g.beginPath(); g.arc(px(0), pz(0), 3.3 * k, 0, 7); g.fill(); g.save(); g.clip(); for (let r = .2; r < 3.3; r += .035) { g.strokeStyle = `rgba(${rnd() < .5 ? '0,0,0' : '255,255,255'},${.05 * rnd()})`; g.lineWidth = 1.5; g.beginPath(); g.arc(px(0), pz(0), r * k, 0, 7); g.stroke(); } g.restore();
-      pool(g, px(0), pz(0), 7.5 * k, 6.5 * k, '235,242,255', .34); for (const x of [-9.4, 9.4]) pool(g, px(x), pz(0), 2.6 * k, 8.5 * k, '205,225,255', .18); pool(g, px(0), pz(-D), 6 * k, 3 * k, '190,212,255', .16); pool(g, px(0), pz(D), 11 * k, 2.4 * k, '90,130,210', .16);
+      g.lineWidth = .1 * k; g.strokeStyle = '#d98a2b'; g.globalAlpha = .38; for (const [x, z, r] of PARK) { g.save(); g.translate(px(x), pz(z)); g.rotate(-r); g.strokeRect(-1.45 * k, -2.8 * k, 2.9 * k, 5.6 * k); g.restore(); } g.globalAlpha = 1;
+      g.fillStyle = '#191d26'; g.beginPath(); g.arc(px(0), pz(0), 3.3 * k, 0, 7); g.fill(); g.save(); g.clip(); for (let r = .2; r < 3.3; r += .035) { g.strokeStyle = `rgba(${rnd() < .5 ? '0,0,0' : '255,255,255'},${.05 * rnd()})`; g.lineWidth = 1.5; g.beginPath(); g.arc(px(0), pz(0), r * k, 0, 7); g.stroke(); } g.restore();
+      pool(g, px(0), pz(0), 6.6 * k, 5.8 * k, '120,150,215', .15); for (const x of [-9.4, 9.4]) pool(g, px(x), pz(0), 2.6 * k, 8.5 * k, '120,165,255', .16); pool(g, px(-7), pz(-D), 6 * k, 3.6 * k, '112,72,235', .20); pool(g, px(9), pz(-6), 3.6 * k, 5 * k, '255,122,44', .11); pool(g, px(0), pz(D), 11 * k, 2.4 * k, '90,130,210', .16);
       for (const [x, z, a, b, s, r] of blobs) { g.save(); g.translate(px(x), pz(z)); g.rotate(-(r || 0)); pool(g, 0, 0, a * 1.5 * k, b * 1.35 * k, '0,0,0', s); g.restore(); }
       const e = 60; for (const [x, y, a, b] of [[0, 0, w, 0], [0, h, w, 0], [0, 0, 0, h], [w, 0, 0, h]]) { const c = b ? g.createLinearGradient(x, 0, x ? w - e : e, 0) : g.createLinearGradient(0, y, 0, y ? h - e : e); c.addColorStop(0, 'rgba(0,0,0,.6)'); c.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = c; g.fillRect(0, 0, w, h); }
     });
@@ -127,6 +140,8 @@
     };
     const sh = canvas(512, 896, (g, w, h) => { const k = w / 4, cx = w / 2, cy = h / 2; pool(g, cx, cy, 1.75 * k, 3.1 * k, '0,0,0', 1); g.save(); g.filter = 'blur(10px)'; g.fillStyle = 'rgba(0,0,0,.86)'; g.fillRect(cx - .86 * k, cy - 2.1 * k, 1.72 * k, 4.2 * k); g.restore(); for (const x of [-.84, .84]) for (const z of [-1.4, 1.38]) pool(g, cx + x * k, cy + z * k, .3 * k, .34 * k, '0,0,0', 1); });
     under = new X.Mesh(new X.PlaneGeometry(4, 7).rotateX(-PI / 2), basic({ map: sh, transparent: true, depthWrite: false })); under.position.y = Y + .006; under.renderOrder = 1; room.add(under);
+    const gl = canvas(512, 640, (g, w, h) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'lighter'; pool(g, w / 2, h / 2, w * .5, h * .5, '255,255,255', .40); pool(g, w / 2, h / 2, w * .30, h * .34, '255,255,255', .75); });
+    { const o = new X.Mesh(new X.PlaneGeometry(8.6, 10.6).rotateX(-PI / 2), glowM = basic({ map: gl, transparent: true, blending: X.AdditiveBlending, depthWrite: false, toneMapped: false })); o.position.y = Y + .005; o.renderOrder = .5; room.add(o); under.userData.glow = o; }
     const hl = canvas(256, 384, (g, w, h) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'lighter'; for (const x of [.36, .64]) { pool(g, w * x, h * .60, w * .26, h * .40, '255,244,220', .75); pool(g, w * x, h * .80, w * .13, h * .20, '255,250,236', .8); } });
     beamsM = new X.Mesh(new X.PlaneGeometry(4.2, 6.4).rotateX(-PI / 2).rotateY(PI), basic({ map: hl, transparent: true, blending: X.AdditiveBlending, depthWrite: false, toneMapped: false })); beamsM.position.y = Y + .008; beamsM.renderOrder = 2; beamsM.visible = false; room.add(beamsM);
     fl = new X.Mesh(new X.PlaneGeometry(W * 2, D * 2).rotateX(-PI / 2), m); fl.position.y = Y; room.add(fl);
@@ -150,8 +165,10 @@
   function env() {
     if (envT) return envT;
     const s = new X.Scene(), mk = (c, k) => basic({ color: new X.Color(c).multiplyScalar(k), side: X.DoubleSide }), q = (m, w, h, d, x, y, z, ry) => { const o = new X.Mesh(new X.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.rotation.y = ry || 0; s.add(o); };
-    const y0 = -.7; q(mk(0x24262b, 1), W * 2, .1, D * 2, 0, y0, 0); q(mk(0x101216, 1), W * 2, .1, D * 2, 0, y0 + H, 0); q(mk(0x2a2b2f, 1), W * 2, H, .1, 0, y0 + H / 2, -D); q(mk(0x44423f, 1), .1, H, D * 2, -W, y0 + H / 2, 0); q(mk(0x3a3c40, 1), .1, H, D * 2, W, y0 + H / 2, 0); q(mk(0x3a3c40, 1), W * 2, H, .1, 0, y0 + H / 2, D);
-    const L = mk(0xffffff, 6.5), C = mk(0xcfe4ff, 5); hexes((x, z, w, ry) => q(L, w * .95, .05, .11, x, y0 + H - .5, z, ry)); for (const x of [-9.4, 9.4]) q(C, .3, .06, 13, x, y0 + H - .6, 0); q(mk(0xeaf2ff, 2.0), 7, .8, .1, 0, 2.9, -D + .2);
+    const y0 = -.7; q(mk(0x24262b, 1), W * 2, .1, D * 2, 0, y0, 0); q(mk(0x101216, 1), W * 2, .1, D * 2, 0, y0 + H, 0); q(mk(0x2a2b2f, 1), W * 2, H, .1, 0, y0 + H / 2, -D); q(mk(0x262c38, 1), .1, H, D * 2, -W, y0 + H / 2, 0); q(mk(0x3a3c40, 1), .1, H, D * 2, W, y0 + H / 2, 0); q(mk(0x3a3c40, 1), W * 2, H, .1, 0, y0 + H / 2, D);
+    const L = mk(0xe6efff, 4.8), C = mk(0xa9c8ff, 4);
+    // long soft panels at the sides: blue on the left, violet at the back, a little orange on the right
+    q(mk(0x2f74ff, 4.2), .1, .9, 10, -W + .3, 1.7, 0); q(mk(0x7a48ff, 3.2), 6, .9, .1, -7, 1.9, -D + .3); q(mk(0xff7426, 2.6), .1, .7, 7, W - .3, 1.3, -3); hexes((x, z, w, ry) => q(L, w * .95, .05, .11, x, y0 + H - .5, z, ry)); for (const x of [-9.4, 9.4]) q(C, .3, .06, 13, x, y0 + H - .6, 0); q(mk(0xeaf2ff, 2.0), 7, .8, .1, 0, 2.9, -D + .2);
     for (let i = 0; i < 16; i++) q(mk(i % 3 ? 0xffc27a : 0xcfe2ff, 1.6), .5, .3, .1, -11 + i * 1.45, .2 + (i * 7 % 5) * .45, D - .2);
     const p = new X.PMREMGenerator(R), t = p.fromScene(s, 0, .05, 60).texture; p.dispose(); s.traverse((o) => { if (o.isMesh) o.geometry.dispose(); }); return envT = t;
   }
@@ -173,8 +190,9 @@
     show = { t: 0, full, id, done: {} }; API.playing = full; API.fire = false; API.revs = 0; idle = 0;
     if (full && !view2 && (lscr !== 'garage' || gtab === 'Cars')) { aim = null; spin = .62; }
   }
-  function stop() { show = null; lit = 1; API.playing = API.fire = false; API.revs = 0; GU.style.opacity = ''; if (beamsM) beamsM.visible = false; if (under) under.position.z = 0; paintLights(() => 1); }
-  function paintLights(f) { HEX.forEach((m, i) => m.color.setScalar(f('hex', i))); for (const [m, c, g] of dim) m.color.copy(c).multiplyScalar(f(g)); }
+  let ringOn = 1;
+  function stop() { show = null; lit = 1; API.playing = API.fire = false; API.revs = 0; GU.style.opacity = ''; if (beamsM) beamsM.visible = false; if (under) under.position.z = under.userData.glow.position.z = 0; paintLights(() => 1); }
+  function paintLights(f) { HEX.forEach((m, i) => m.color.setRGB(.56, .66, .82).multiplyScalar(f('hex', i))); ringOn = f('ring'); for (const [m, c, g] of dim) m.color.copy(c).multiplyScalar(f(g)); }
   function once(k, at, fn) { if (show.t >= at && !show.done[k]) { show.done[k] = 1; fn(); } }
   function play(dt) {
     if (!show) return; if (!ROOMS.test(lscr) || view2 === 4) return stop();
@@ -187,7 +205,7 @@
     GU.style.transition = 'opacity .35s'; GU.style.opacity = t < STOP - .3 ? .3 : 1;
     once('off', .01, () => snap(.7, 240, .25)); once('head', .35, () => snap(.45, 2400, .06)); once('crank', .45, () => { if (show.id !== 'b8z') crank(); }); once('sign', 2.35, () => snap(.3, 3200, .12));
     API.fire = t > .95; API.revs = t < .95 ? 0 : t < 1.6 ? .5 * Math.sin((t - .95) / .65 * PI) : t < STOP + .15 ? .12 * (1 - ease(STOP - .5, STOP, t)) : .85 * Math.pow(Math.sin(Math.min(1, (t - STOP - .15) / .8) * PI), .8);
-    const go = ease(1.2, STOP, t), z = Z0 * (1 - go), dz = z - (show.z == null ? Z0 : show.z); show.z = z; car.position.z = z; under.position.z = z; for (const w of wheels) w.rotation.x += dz / .36;
+    const go = ease(1.2, STOP, t), z = Z0 * (1 - go), dz = z - (show.z == null ? Z0 : show.z); show.z = z; car.position.z = z; under.position.z = under.userData.glow.position.z = z; for (const w of wheels) w.rotation.x += dz / .36;
     if (bodyM) { const a = t - STOP; bodyM.rotation.x = a < 0 ? -.008 * Math.sin(go * PI) : .016 * Math.exp(-5 * a) * Math.cos(a * 11); if (API.revs > .3) bodyM.rotation.z = .0035 * Math.sin(t * 60) * API.revs; }
     const q = window.CARLAB && CARLAB.SPEC[show.id], zf = q ? q.zF : 2.2, on = t < .35 ? 0 : t < .40 ? .8 : t < .45 ? .2 : 1; beamsM.visible = true; beamsM.position.z = z + zf + 3.0; beamsM.material.color.setScalar(on * (1 - .9 * lit) * (1 - ease(STOP, END, t)));
   }
@@ -195,13 +213,21 @@
   R.domElement.addEventListener('pointerdown', () => { if (show && show.full && show.t > .3) stop(); });
   { const lab = () => 'Car entrance: ' + (want ? 'On' : 'Off'), b = btn(lab(), $('m'), () => { want = !want; save('apex-show', want ? '1' : '0'); b.textContent = lab(); if (!want && show) stop(); }); }
   const keep = new Set([room, car, sky]); let back = null;
+  /** The car's own headlamp, which has nothing to do in here, lights the edge of the car from behind, whichever side one looks from. */
+  function rim(k) {
+    back.rim = { p: beam.position.clone(), t: beam.target.position.clone(), c: beam.color.clone(), a: beam.angle, n: beam.penumbra, d: beam.distance, k: beam.decay };
+    const x = car.position.x - cam.position.x, z = car.position.z - cam.position.z, l = Math.hypot(x, z) || 1, a = x / l, b = z / l; beam.position.set(car.position.x + a * 4.6 - b * 2.6, Y + 3.6, car.position.z + b * 4.6 + a * 2.6); beam.target.position.set(car.position.x, Y + .6, car.position.z);
+    beam.color.copy(mood.now).lerp(WHITE, .4); beam.intensity = k; beam.angle = .75; beam.penumbra = .9; beam.distance = 16; beam.decay = 1; beam.updateMatrixWorld(); beam.target.updateMatrixWorld();
+  }
   S.onBeforeRender = function () {
     if (show && !garage) stop(); // left for a race halfway through
     if (!garage || !built || back) return; const hid = []; for (const o of S.children) if (o.visible && !o.isLight && !keep.has(o) && !o.userData.garage && !(o.children.length === 1 && o.children[0].isLight)) { let lit = false; o.traverse((q) => { if (q.isLight) lit = true; }); if (!lit) { o.visible = false; hid.push(o); } }
     const alt = API.alt || null; if (alt) { alt.visible = true; room.visible = false; if (API.altTick) { const t = performance.now(); API.altTick(Math.min(.05, (t - (API.altAt || t)) / 1000)); API.altAt = t; } } // the Mythic page brings a stage of its own
-    back = { hid, alt, e: S.environment, s: sun.intensity, c: sun.color.getHex(), h: hemi.intensity, b: beam.intensity, sky: sky.visible }; S.environment = env(); shine(true); sun.intensity = .8 * lit; sun.color.set(0xf4f7ff); hemi.intensity = .32 * lit; beam.intensity = 0; sky.visible = false; if (alt) { sun.intensity = 1.9; hemi.intensity = .75; }
+    back = { hid, alt, e: S.environment, s: sun.intensity, c: sun.color.getHex(), h: hemi.intensity, b: beam.intensity, sky: sky.visible }; S.environment = env(); shine(true); sky.visible = false; const dim = lit * (1 - .45 * Math.sin(mood.dip * PI));
+    if (lscr === 'drivers' && !alt) { back.own = true; sun.color.set(0xfff1e2); } else {                          // the Drivers screen (locker.js) sets lamps of its own
+      sun.intensity = 1.05 * dim; sun.color.set(0xf2f6ff); hemi.intensity = .2 * lit; if (alt || view2 === 4) beam.intensity = 0; else rim(1.9 * dim); } if (alt) { sun.intensity = 1.9; hemi.intensity = .75; }
   };
-  S.onAfterRender = function () { if (!back) return; if (back.alt) { back.alt.visible = false; room.visible = true; } for (const o of back.hid) o.visible = true; S.environment = back.e; shine(false); sun.intensity = back.s; sun.color.setHex(back.c); hemi.intensity = back.h; beam.intensity = back.b; sky.visible = back.sky; back = null; };
+  S.onAfterRender = function () { if (!back) return; if (back.alt) { back.alt.visible = false; room.visible = true; } for (const o of back.hid) o.visible = true; S.environment = back.e; shine(false); sun.intensity = back.s; sun.color.setHex(back.c); hemi.intensity = back.h; beam.intensity = back.b; if (back.rim) { const q = back.rim; beam.position.copy(q.p); beam.target.position.copy(q.t); beam.color.copy(q.c); beam.angle = q.a; beam.penumbra = q.n; beam.distance = q.d; beam.decay = q.k; beam.target.updateMatrixWorld(); } sky.visible = back.sky; back = null; };
 
   // ---- camera: glides to what you are changing, zooms with the wheel or a pinch ---------------
   const SHOT = { // a: angle, r: distance, y: height, t: point looked at (car frame), fov
@@ -220,7 +246,7 @@
   garageCam = function (dt) {
     const first = !built; if (first) { build(); built = true; for (const o of S.children) if (o === car.parent) keep.add(o); }
     if (!cars) { peers = []; const src = (ALL.length ? ALL : bots).filter((b) => b.g); cars = PARK.map(([x, z, r, up], i) => { const b = src[[0, 2, 3][i] % src.length]; if (!b) return null; const c = b.g.clone(true); c.visible = true; c.position.set(x, Y + up, z); c.rotation.set(0, r, 0); room.add(c); return c; }); }
-    if (show && !garage) stop(); if (first && ROOMS.test(lscr)) start(curCar); const s0 = spin; gc(dt); play(dt);
+    if (show && !garage) stop(); if (first && ROOMS.test(lscr)) start(curCar); const s0 = spin; gc(dt); play(dt); light(dt);
     if (lscr === 'drivers' || view2 === 4) { shot = ''; mirror(); return; }
     const name = lscr === 'garage' || lscr === 'market' ? window.VAULT ? VAULT.shot : gtab : 'home', q = SHOT[name] || SHOT.home, k = shot ? 1 - Math.exp(-dt * 5) : 1;
     if (name !== shot) { if (shot && q.a != null) aim = q.a; else if (!shot && q.a != null) spin = q.a; zoom = 1; shot = name; if (view2 && q.a != null) aim = null; }
@@ -237,5 +263,5 @@
     if (lscr === 'market' && name !== 'Mythic' && innerHeight <= 430 && !view2) { cam.projectionMatrix.elements[8] += name === 'Guns' ? .16 : .1; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); }          // a low phone: the middle of what the panel leaves free
     sky.position.copy(cam.position); mirror();
   };
-  window.GARAGE = Object.assign(API, { face: (a) => { aim = a == null ? .82 : a; idle = 0; }, SHOT, env, room, start, stop, seen }); Object.defineProperty(API, 'show', { get: () => show });
+  window.GARAGE = Object.assign(API, { hue, rank, rgb, tone: (c) => { mood.tone = c; mood.at = GU.at; }, face: (a) => { aim = a == null ? .82 : a; idle = 0; }, SHOT, env, room, start, stop, seen }); Object.defineProperty(API, 'show', { get: () => show }); Object.defineProperty(API, 'mood', { get: () => mood.css });
 })();
