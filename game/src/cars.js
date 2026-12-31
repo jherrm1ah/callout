@@ -231,6 +231,14 @@ if(uMyW>-8.)skE+=uMyC*(5.*exp(-abs(vP.z-uMyW)*16.));`;
     },
   };
 
+  // The front wing stays high past the wheel and only then rounds down to the nose, so there is a body in front of the tyre
+  // and not just its arch. The bonnet between the wings comes up with it, a little less.
+  for (const [id, full] of Object.entries({ vanta: 1, razor: .9, mantis: 1, kestrel: .8, b8v: 1, b8k: .8, b8z: 1, veyronis: .75, auron: 1 })) {
+    const q = SPEC[id], ys = curve1(q.yS), yc = curve1(q.yC), a = ys(q.wf), n = ys(q.zF) + .15 * full, S1 = [], C1 = []; for (let k = 0; k <= 6; k++) { const t = k / 6, z = q.wf + (q.zF - q.wf) * t, up = Math.max(0, a - (a - n) * Math.pow(t, 3.1) - ys(z)) * full; S1.unshift([z, ys(z) + up]); C1.unshift([z, yc(z) + up * .62]); }
+    q.nose = { bow: q.nose.bow * .68, lean: q.nose.lean * .6 }; q.podZ = .06;
+    q.yS = S1.concat(q.yS.filter((k) => k[0] < q.wf - .02)); q.yC = C1.concat(q.yC.filter((k) => k[0] < q.wf - .02));
+  }
+
   // Zones shared by the family, tuned by the spec.
   function zones(q) {
     const f = q.wf, r = q.wr, z = { arch: q.R ? [[f, q.archR], [r, q.archR]] : [[f, .428], [r, .432]], polys: [], lines: [] }, S = 'ax>.55', P = z.polys, T = 'vP.y>.45&&ax<.8';
@@ -573,7 +581,7 @@ if(uMyW>-8.)skE+=uMyC*(5.*exp(-abs(vP.z-uMyW)*16.));`;
     const W = led(0xeaf3ff, 2.6), A2 = led(0xeaf3ff, 1.2), tail = std({ name: 'Brakelight', color: 0x300000, emissive: 0xff1005, emissiveIntensity: 1, roughness: .3 }); tail.userData = { mine: true };
     for (const s of [-1, 1]) {
       const m = (a) => a.map(([x, y]) => [x * s, y]);
-      if (q.lamps === 'round') { const p = top(s * .74, 1.74), a = new X.Group(); a.position.copy(p).add(new V3(0, -.05, .005)); a.rotation.set(-.55, s * .3, 0); a.quaternion.setFromUnitVectors(new V3(0, 0, 1), new V3(s * .28, .62, 1).normalize()); a.translateZ(id === 'b8k' ? .092 : .064); root.add(a); roundLamp(add, a, paint, W); }
+      if (q.lamps === 'round') { const p = top(s * .73, 1.84), a = new X.Group(); a.position.copy(p).add(new V3(0, -.05, .005)); a.rotation.set(-.55, s * .3, 0); a.quaternion.setFromUnitVectors(new V3(0, 0, 1), new V3(s * .22, .42, 1).normalize()); a.translateZ(id === 'b8k' ? .05 : .035); root.add(a); roundLamp(add, a, paint, W); }
     }
     const both = (f) => { for (const s of [-1, 1]) f((a) => a.map(([x, y]) => [x * s, y]), s); };
     if (pod) for (const s of [-1, 1]) lampUnit(add, root, pod, s, W, A2);
