@@ -155,7 +155,7 @@
     by.set(0, 0, 0); for (let n = 0; n < 6; n++) for (const s of ['L', 'R']) { t1.subVectors(A[s].at, G[s].p).sub(by); const d = t1.length(), over = d - A[s].l * .985; if (over > 0) by.addScaledVector(t1, over / d); }
     for (const s of ['L', 'R']) { const p = G[s].p.add(by), d = p.distanceTo(A[s].at), l = A[s].l * .995; if (d > l) p.sub(A[s].at).multiplyScalar(l / d).add(A[s].at); G.hands[s].g.position.copy(p); } return by;
   }
-  /** A hand that holds nothing and hangs at a side: the fingers a little bent, more so to the little one. */
-  function slack(H) { const q = set(), pts = four(); for (let i = 1; i < 5; i++) bend(H.J[i], (2.5 - i) * -.03 * H.s, [.20 + i * .06, .34 + i * .06, .22], q.slice(i * 3, i * 3 + 3), pts); thumb(H.J[0], H.s, THUMB.side, [.25, .3, .3], q.slice(0, 3), pts); H.set(q); return H; }
+  /** A hand that holds nothing and hangs at a side: the fingers a little bent, more so to the little one. c: how far it closes, 1 is a loose fist. */
+  function slack(H, c = 0) { const q = set(), pts = four(); for (let i = 1; i < 5; i++) bend(H.J[i], (2.5 - i) * -.03 * H.s, [.20 + i * .06 + c * .85, .34 + i * .06 + c * 1.0, .22 + c * .55], q.slice(i * 3, i * 3 + 3), pts); thumb(H.J[0], H.s, THUMB[c > .5 ? 'wrap' : 'side'], [.25 + c * .4, .3 + c * .4, .3 + c * .3], q.slice(0, 3), pts); H.set(q); return H; }
   window.GRIP = { near, cuff, hand, slack, pair, G };
 })();

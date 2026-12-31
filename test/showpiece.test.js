@@ -11,4 +11,4 @@ test('it is as large as a real one beside a driver, and lies straight', () => {
 });
 test('it cannot be bought, carried, fitted or fired', () => { assert.ok(!H.is('meridian')); assert.ok(!P.GUNS.meridian); assert.ok(!fs.existsSync(at('game/assets/guns/meridian.glb'))); assert.ok(!/\b(cd|hit|reach|speed|price)\s*:/.test(src)); });
 test('it turns with the finger: no buttons for the views', () => { const l = fs.readFileSync(at('game/src/locker.js'), 'utf8'); assert.ok(/function swing\(/.test(l)); assert.ok(!/view-/.test(l + src)); });
-test('the drivers fold their arms in the lobby: no weapon in the hands', () => { const h = fs.readFileSync(at('game/src/hero.js'), 'utf8'); assert.ok(/const FOLD = /.test(h)); assert.ok(!/HANDS|FORGE|SHOWPIECE/.test(h)); });
+test('in the lobby every driver rests their hands in a way there is: no weapon in them', () => { const h = fs.readFileSync(at('game/src/hero.js'), 'utf8'); const way = [...h.matchAll(/rest: '(\w+)'/g)].map((m) => m[1]); assert.equal(way.length, 6); for (const w of way) assert.ok(new RegExp(`\\n    ${w}: \\{ (both|over)`).test(h), w); assert.ok(!/HANDS|FORGE|SHOWPIECE/.test(h)); });

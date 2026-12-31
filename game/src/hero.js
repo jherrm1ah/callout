@@ -1,37 +1,43 @@
-// How a driver stands on the Drivers screen: arms folded, a stance of their own, eyes on whoever looks. The body moves on RIG's bones,
+// How a driver stands on the Drivers screen: a stance of their own, eyes on whoever looks. The body moves on RIG's bones,
 // the hands are GRIP's. The same stance works on the outfits' own models (game/src/armour.js).
 // Exposes window.HERO {of(id), make(id), hold(root, id, size)}.
 (() => {
   if (typeof THREE === 'undefined' || !window.RIG || !window.GRIP) return;
   const X = THREE, V3 = X.Vector3, Q4 = X.Quaternion, D = DRIVERS, v = (x, y, z) => new V3(x, y, z), clamp = (a, b, c) => Math.min(c, Math.max(b, a));
-  // turn, chest, head: how the body stands, hip: which leg bears it. over: the arm that lies on top.
+  // turn, chest, head: how the body stands, hip: which leg bears it. rest: what the hands do (REST). over: the arm that lies on top.
   const WAY = {
-    ace: { over: 'L', turn: [0, -.22, -.03], chest: [-.05, -.04, 0], head: [.13, .22, -.05], hip: .03 },
-    nova: { over: 'R', turn: [0, .24, .04], chest: [-.04, .05, -.03], head: [.12, -.27, .06], hip: -.035 },
-    blaze: { over: 'L', turn: [0, .16, 0], chest: [-.08, .06, 0], head: [.16, -.20, .03], hip: 0 },
-    yuki: { over: 'R', turn: [0, -.24, .03], chest: [.02, -.08, .02], head: [.13, .30, -.05], hip: .035 },
-    bear: { over: 'L', turn: [0, .12, 0], chest: [-.06, .04, 0], head: [.17, -.15, -.05], hip: -.02 },
-    zuri: { over: 'R', turn: [0, -.10, 0], chest: [-.05, 0, 0], head: [.15, .10, .04], hip: .025 },
+    ace: { rest: 'fold', over: 'L', turn: [0, -.22, -.03], chest: [-.05, -.04, 0], head: [.13, .22, -.05], hip: .03 },
+    nova: { rest: 'pocket', over: 'R', turn: [0, .24, .04], chest: [-.04, .05, -.03], head: [.12, -.27, .06], hip: -.035 },
+    blaze: { rest: 'back', over: 'L', turn: [0, .16, 0], chest: [-.08, .06, 0], head: [.16, -.20, .03], hip: 0 },
+    yuki: { rest: 'hips', over: 'R', turn: [0, -.24, .03], chest: [.02, -.08, .02], head: [.13, .30, -.05], hip: .035 },
+    bear: { rest: 'fist', over: 'L', turn: [0, .12, 0], chest: [-.06, .04, 0], head: [.17, -.15, -.05], hip: -.02 },
+    zuri: { rest: 'fold', over: 'R', turn: [0, -.10, 0], chest: [-.05, 0, 0], head: [.15, .10, .04], hip: .025 },
   };
   const of = (id) => WAY[id] || WAY.ace;
 
   const M = new X.Matrix4(), a = v(0, 0, 0), b = v(0, 0, 0), c0 = v(0, 0, 0), sL = v(0, 0, 0), sR = v(0, 0, 0), mid = v(0, 0, 0), left = v(0, 0, 0), fore = v(0, 0, 0);
-  // Folded arms, in lengths of an arm from the middle between the shoulders: x across, to the other side of the body, y up, z ahead of the chest. The upper arm of `over` lies on the other one; its hand rests on the
-  // other arm above the elbow, and the other hand goes in under it. way: where the fingers point, palm: where the palm looks (x: across).
-  const FOLD = { over: { at: [.22, -.37, .56], way: [.78, .24, -.58], palm: [-.55, -.35, -.75], el: [-1, -.9, .4] }, under: { at: [.14, -.46, .45], way: [.92, .28, -.30], palm: [-.25, -.1, -.95], el: [-1, -.7, .6] } };
+  // Where the hands are, in lengths of an arm from the middle between the shoulders: x out to the arm's own side, below 0 across to the other one, y up, z ahead of the chest.
+  // way: where the fingers point, palm: where the palm looks, el: where the elbow points, shut: how far the hand closes. Folded arms and hands behind the back have one on top (`over`).
+  const REST = {
+    fold: { over: { at: [-.22, -.37, .56], way: [-.78, .24, -.58], palm: [.55, -.35, -.75], el: [1, -.9, .4] }, under: { at: [-.14, -.46, .45], way: [-.92, .28, -.30], palm: [.25, -.1, -.95], el: [1, -.7, .6] } },
+    pocket: { both: { at: [.36, -.88, .12], way: [-.22, -.96, .18], palm: [-.95, .2, -.2], el: [.8, 0, -.8] } },
+    back: { over: { at: [.05, -.83, -.43], way: [-.80, -.60, .05], palm: [.1, 0, 1], el: [1, 0, -.5], shut: .62 }, under: { at: [.00, -.90, -.33], way: [-.72, -.68, 0], palm: [0, .1, -1], el: [1, 0, -.5], shut: .5 } },
+    hips: { both: { at: [.50, -.72, .08], way: [-.45, -.40, .80], palm: [-.85, -.2, -.5], el: [1, 0, -.45] } },
+    fist: { both: { at: [.52, -.93, .10], way: [-.06, -1, .14], palm: [-1, 0, -.1], el: [.5, 0, -1], shut: 1 } },
+  };
   /**
    * Both hands, in `root`. o: {size of the hands, len: of an arm, wide: further out on a bulky outfit}.
    * step(dt, up) moves them on and gives {R, L}: where the wrists are; up(side, out) says where that arm begins. el: where the elbows point.
    */
   function hold(root, id, o) {
-    const c = of(id), hand = {}, out = { R: v(0, 0, 0), L: v(0, 0, 0), k: 1, el: {}, dress, again() {} }; let T = 0;
-    for (const s of ['R', 'L']) { hand[s] = GRIP.slack(GRIP.hand(s, id, { scale: o.size })); root.add(hand[s].g); const e = FOLD[s === c.over ? 'over' : 'under'].el; out.el[s] = [e[0] * (s === 'L' ? -1 : 1), e[1], e[2]]; }
+    const c = of(id), H = REST[c.rest], as = (s) => H.both || (s === c.over ? H.over : H.under), hand = {}, out = { R: v(0, 0, 0), L: v(0, 0, 0), k: 1, el: {}, dress, again() {} }; let T = 0;
+    for (const s of ['R', 'L']) { hand[s] = GRIP.slack(GRIP.hand(s, id, { scale: o.size }), as(s).shut); root.add(hand[s].g); const e = as(s).el; out.el[s] = [e[0] * (s === 'L' ? 1 : -1), e[1], e[2]]; }
     function dress() { for (const s of ['R', 'L']) hand[s].m.material = D.palm(id, s).mat; }
     out.step = (dt, up) => {
       T += dt; const br = Math.sin(T * 1.7), w = o.wide || 0; up('L', sL); up('R', sR); mid.addVectors(sL, sR).multiplyScalar(.5); left.subVectors(sL, sR).setY(0).normalize(); fore.set(-left.z, 0, left.x);
       const way = (out, q, p) => out.set(0, p[1], 0).addScaledVector(left, q * p[0]).addScaledVector(fore, p[2]);
       for (const s of ['R', 'L']) {
-        const f = FOLD[s === c.over ? 'over' : 'under'], q = s === 'L' ? -1 : 1, p = out[s]; way(p, q, f.at).multiplyScalar(o.len).add(mid).addScaledVector(fore, w + br * .002); p.y += br * .003;
+        const f = as(s), q = s === 'L' ? 1 : -1, p = out[s]; way(p, q, f.at).multiplyScalar(o.len).add(mid).addScaledVector(fore, (f.at[2] < 0 ? -w : w * (f.at[2] > .3)) + br * .002); p.y += br * .003;
         way(a, q, f.way).normalize(); way(b, q, f.palm); b.addScaledVector(a, -b.dot(a)).normalize(); c0.crossVectors(b, a); hand[s].g.position.copy(p); hand[s].g.quaternion.setFromRotationMatrix(M.makeBasis(a, c0, b));
       }
       return out;
@@ -70,5 +76,5 @@
     const dress = (q) => { const k = q ? q.id : ''; if (wears === k) return; wears = k; F.dress(q); h.dress(); sleeve(); };
     g.traverse((o) => { o.frustumCulled = false; }); g.updateMatrixWorld(true); inv.copy(g.matrixWorld).invert(); h.R.set(R.haR.x, R.haR.y, R.haR.z); h.L.set(R.haL.x, R.haL.y, R.haL.z); RIG.solve(r, pose(0)); g.updateMatrixWorld(true); g.userData = { tick, dress, y: F.y, F, hold: h, id }; tick(0.0001); return g;
   }
-  window.HERO = { FOLD, WAY, STERN, stern, of, make, hold };
+  window.HERO = { REST, WAY, STERN, stern, of, make, hold };
 })();

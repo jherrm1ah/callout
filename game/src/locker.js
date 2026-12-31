@@ -78,8 +78,8 @@
     pose(); t += dt; if (drag) rot += ls - spin; ls = spin; for (const o of glass) o.visible = true;
     const h = tab === 'helmet'; k += ((h ? 1 : 0) - k) * Math.min(1, dt * 6);
     const who = lone(); if (rel && !real) rot = Math.max(-.62, Math.min(.8, rot)); if (who) who.userData.tick(Math.min(dt, .05), 0); aura(a, id0(), dt); (who || real || hero || shown.g).rotation.y = -.12 + (h ? 0 : rot) + Math.sin(t * .6) * .025; if (h && hel) { if (!drag) rot += dt * .35; hel.rotation.set(0, rot, 0); }
-    // Up close on the first page, head to foot for the suits; a little right of centre, between the cards and the words.
-    z += ((tab === 'suit' ? 0 : tab === 'piece' ? .82 : 1) - z) * Math.min(1, dt * 6); const as = innerWidth > innerHeight ? innerWidth / innerHeight : innerHeight / innerWidth, y = (lone() || real || hero || {}).userData ? (lone() || real || hero).userData.y : shown.y, far = 4.2 - 2.25 * z, side = (tab === 'piece' ? .045 : -.026) * far * as, look = y * .455 * (1 - z) + (y - .375) * z - (tab === 'piece' ? .11 : 0);
+    // Down to the hands on the first page, head to foot for the suits; a little right of centre, between the cards and the words.
+    z += ((tab === 'suit' ? 0 : tab === 'piece' ? .82 : .70) - z) * Math.min(1, dt * 6); const as = innerWidth > innerHeight ? innerWidth / innerHeight : innerHeight / innerWidth, y = (lone() || real || hero || {}).userData ? (lone() || real || hero).userData.y : shown.y, far = 4.2 - 2.25 * z, side = (tab === 'piece' ? .045 : -.026) * far * as, look = y * .455 * (1 - z) + (y - .375) * z - (tab === 'piece' ? .11 : 0);
     const A = new X.Vector3(AT.x + side, 200 + look + .06 * y, AT.z + far), B = new X.Vector3(AT.x + side, 200 + look, AT.z), C = new X.Vector3(HAT.x - .22, HAT.y + .10, HAT.z + 1.15), E = new X.Vector3(HAT.x - .22, HAT.y - .02, HAT.z);
     cam.position.lerpVectors(A, C, k); cam.lookAt(B.lerp(E, k)); if (tab === 'piece') swing(dt, as); cam.fov = 32 - k; cam.near = .05; cam.updateProjectionMatrix(); sky.position.copy(cam.position);
   };
