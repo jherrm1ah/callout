@@ -73,9 +73,9 @@ c+=vec3(.050,.045,.038)*smoothstep(.52,.72,fbm(b*5.+2.))*.35;c*=v_sh;diffuseColo
   const shape = (h, w, r) => (x, y) => { const a = Math.abs(x) - w + r, b = Math.abs(y) - h + r; return r - Math.hypot(Math.max(a, 0), Math.max(b, 0)) - Math.min(Math.max(a, b), 0); }, any = Math.max, both = Math.min;
   /** What was sewn before: the same driver gets the same again at once. */
   const cut = new Map();
-  /** rig: from RIG.make, before anything else is hung on it. o.vest: with the plate carrier and the pack (not over a race suit somebody has paid for). */
+  /** rig: from RIG.make, before anything else is hung on it. o.vest: with the plate carrier and the pack. o.only: nothing but those two, over the driving suit in the lobby. */
   function wear(r, o = {}) {
-    const d = r.F.d, key = r.F.id + (o.vest ? '+' : ''), known = cut.get(key), S = known ? null : skin(r), K = sewing(), mats = (kind) => D.shade({ key: kind, m: { side: X.DoubleSide, envMapIntensity: .35 } }, { bp: 'vec3', mt: 'float', sh: 'float' }, { uK: u('vec3', D.lin(o.cloth || 0x25282b)), uC: u('vec3', D.lin(d.suit.c)) }, STUFF);
+    const d = r.F.d, key = r.F.id + (o.vest ? '+' : '') + (o.only ? '!' : ''), known = cut.get(key), S = known ? null : skin(r), K = sewing(), mats = (kind) => D.shade({ key: kind, m: { side: X.DoubleSide, envMapIntensity: .35 } }, { bp: 'vec3', mt: 'float', sh: 'float' }, { uK: u('vec3', D.lin(o.cloth || 0x25282b)), uC: u('vec3', D.lin(d.suit.c)) }, STUFF);
     const F = v(0, 0, 1), B = v(0, 0, -1), size = r.J.hipL.y / .95, arm = (q) => Math.abs(q.b.x) > 1.72 && q.b.y > 2;
     const front = shape(1.42, 1.16, .34), back = shape(1.50, 1.22, .34), hang = (q) => q.w;
     if (!known) { if (o.vest) {
@@ -87,7 +87,7 @@ c+=vec3(.050,.045,.038)*smoothstep(.52,.72,fbm(b*5.+2.))*.35;c*=v_sh;diffuseColo
       { const [M, w] = at(.78, 3.72, F), t = (x, y, z) => M.clone().multiply(new X.Matrix4().makeTranslation(x, y, z)); K.box(M, [.056, .098, .032], w, 0, { r: .008 }); K.box(t(0, .040, .003), [.048, .060, .026], w, 2, { r: .006 }); K.box(t(.014, .125, .010), [.009, .130, .009], w, 3, { r: .004 }); K.box(t(-.012, .076, .010), [.012, .018, .012], w, 2, { r: .004 }); }
       { const [M, w] = at(0, 3.45, B), t = (x, y, z) => M.clone().multiply(new X.Matrix4().makeTranslation(x, y, z)); K.box(M, [.235, .315, .090], w, 1, { r: .030, z: -.004 }); K.box(t(0, -.050, .080), [.185, .165, .036], w, 0, { r: .016 }); K.box(t(0, .020, .100), [.176, .010, .020], w, 2, { r: .004 }); for (const x of [-.072, .072]) { K.box(t(x, .02, .083), [.020, .300, .008], w, 0, { r: .003, sh: 1.3 }); K.box(t(x, .070, .088), [.028, .022, .010], w, 2, { r: .004 }); } K.box(t(0, .095, .084), [.110, .034, .006], w, 4, { r: .002 }); }
     }
-    K.cloth(S, (q) => arm(q) ? -1 : .24 - Math.abs(q.b.y - 1.02), .016, 0, 2);
+    if (!o.only) { K.cloth(S, (q) => arm(q) ? -1 : .24 - Math.abs(q.b.y - 1.02), .016, 0, 2);
     { const q = spot(S, 0, 1.02, F), M = frame(q, F, .015); K.box(M, [.052, .040, .010], q.w, 2, { r: .005 }); }
     for (const [x, y, w] of [[.95, 1.0, [.075, .090, .042]], [-.62, 1.0, [.060, .080, .034]]]) { const dir = v(x, 0, x > 0 ? -.75 : -1).normalize(), q = spot(S, x, y, dir), M = frame(q, dir, .012, 0, -.012); K.box(M, w, q.w, 0, { r: .010 }); K.box(M.clone().multiply(new X.Matrix4().makeTranslation(0, w[1] * .30, .001)), [w[0] + .005, w[1] * .42, w[2] + .005], q.w, 0, { r: .008, sh: 1.25 }); }
     // A pistol on the right thigh, hung from the belt.
@@ -95,8 +95,8 @@ c+=vec3(.050,.045,.038)*smoothstep(.52,.72,fbm(b*5.+2.))*.35;c*=v_sh;diffuseColo
     { const dir = v(-1, 0, .15).normalize(), q = spot(S, -1.35, -1.45, dir), M = frame(q, dir, .008), t = (x, y, z) => M.clone().multiply(new X.Matrix4().makeTranslation(x, y, z)), w = q.w; K.box(t(0, .010, 0), [.085, .190, .012], w, 0, { r: .005 }); K.box(t(0, -.010, .010), [.056, .165, .036], w, 2, { r: .010, taper: .22 }); const g = t(-.016, .090, .016).multiply(new X.Matrix4().makeRotationZ(.32)); K.box(g, [.034, .085, .024], w, 3, { r: .008, sh: 1.6 }); K.box(t(.012, .076, .014), [.036, .030, .026], w, 2, { r: .005, sh: 1.3 }); K.box(t(0, .130, 0), [.040, .110, .008], w, 0, { r: .003 }); }
     // Knees: a strap round, a pad, and a hard cap on it.
     const leg = (q) => q.b.y < 0 && !arm(q); for (const y of [-3.72, -4.62]) K.cloth(S, (q) => leg(q) && Math.abs(q.b.y - y) < .8 ? .10 - Math.abs(q.b.y - y) : -1, .009, 0, 0, 'rp', 'rn');
-    const cap = (h, w) => { const f = shape(h, w, .28); return (q) => leg(q) && q.m.z > -.2 && Math.abs(q.b.y + 4.17) < 1.2 ? f(Math.atan2(q.m.x, q.m.z) * .62, q.b.y + 4.17) : -1; }; K.cloth(S, cap(.72, .56), .016, 0, 0, 'rp', 'rn'); K.cloth(S, cap(.52, .40), .033, 2); }
-    const m = K.done(r, mats('kit'), known); cut.set(key, m.geometry); r.g.add(m);
+    const cap = (h, w) => { const f = shape(h, w, .28); return (q) => leg(q) && q.m.z > -.2 && Math.abs(q.b.y + 4.17) < 1.2 ? f(Math.atan2(q.m.x, q.m.z) * .62, q.b.y + 4.17) : -1; }; K.cloth(S, cap(.72, .56), .016, 0, 0, 'rp', 'rn'); K.cloth(S, cap(.52, .40), .033, 2); } }
+    const m = K.done(r, mats('kit'), known); cut.set(key, m.geometry); r.g.add(m); if (o.only) return m;
     // Boots in place of the driving shoes, and the headset.
     const hard = mats('kit'), feet = r.F.parts.slice(1, 3); for (const [i, s] of [[0, 'L'], [1, 'R']]) { const old = feet[i], b = new X.Mesh(boot((r.F.y - .2) / 1.62, s === 'L' ? 1 : -1), hard); if (!old || !old.parent) continue; b.position.copy(old.position); b.quaternion.copy(old.quaternion); b.castShadow = b.receiveShadow = true; b.name = 'boot'; old.parent.add(b); old.parent.remove(old); old.geometry.dispose(); }
     return m;
