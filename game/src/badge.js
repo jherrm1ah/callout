@@ -24,7 +24,7 @@
   const line = () => `<div style="position:relative;isolation:isolate;display:flex;align-items:center;gap:52px;width:max-content;height:50px;padding:0 9px 0 13px;box-sizing:border-box;text-align:left">${plate(has())}<div style="line-height:1.25;min-width:112px"><b style="font:italic 900 15px Inter,system-ui,sans-serif">TEN STAR</b><br><span style="font-size:11px;opacity:.85">${has() ? `${when()}${st.tens > 1 ? `, ${st.tens} times` : ''}` : 'Not won yet'}</span></div>${svg(38)}</div>`;
   function draw() { if (garage) gDraw(); }
   const g0 = gDraw; gDraw = function () {
-    const r = g0.apply(this, arguments), p = document.getElementById('pfp'); if (!p || !has()) return r;
+    const r = g0.apply(this, arguments), p = document.getElementById('pfp'); if (!p || !has() || window.BANNER && !BANNER.ten()) return r;
     const q = p.parentElement, b = document.createElement('span'); q.style.cssText += ';position:relative;isolation:isolate;margin:-2px 0 -2px -8px;padding:2px 9px 2px 10px'; q.insertAdjacentHTML('afterbegin', plate()); p.style.borderRadius = '7px';
     b.innerHTML = svg(31); b.style.cssText = 'margin-left:62px'; b.setAttribute('role', 'img'); b.setAttribute('aria-label', 'Ten Star badge'); q.appendChild(b); return r;
   };
