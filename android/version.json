@@ -1,12 +1,12 @@
 {
-  "n": 37,
-  "name": "2.9.17",
+  "n": 38,
+  "name": "2.9.18",
   "native": 14,
   "news": [
+    "A Shield button in Riftfall: it shows when you carry a portable shield, one tap puts it up",
     "Cars wear armour vests on the bonnet and doors in Riftfall: three levels, by your plating",
     "Suits bend and hang like real cloth, and boots stay joined to the legs",
     "A free vest on every plain driving suit, and a new posture for each driver",
-    "Better slides and vaults",
-    "Fixed: sometimes you saw under the map in Riftfall"
+    "Better slides and vaults"
   ]
 }
