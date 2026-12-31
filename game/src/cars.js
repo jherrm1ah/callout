@@ -398,16 +398,32 @@ if(uMyW>-8.)skE+=uMyC*(5.*exp(-abs(vP.z-uMyW)*16.));`;
 
   // Wheel designs: the scanned tyre and brake stay, the spokes are ours. Outer face at +x for the right side.
   const WHEELS = {
-    split: (add, m) => { for (let i = 0; i < 10; i++) for (const o of [-.055, .055]) spoke(add, m, i / 10 * 2 * PI, o, .024, .035, .05); },
-    multi: (add, m) => { for (let i = 0; i < 22; i++) spoke(add, m, i / 22 * 2 * PI, 0, .014, .03, .045); },
+    split: (add, m) => { for (let i = 0; i < 7; i++) for (const o of [-1, 1]) spoke(add, m, (i + o * .13) / 7 * 2 * PI, o * .035, .03, .036, .05); },
+    multi: (add, m) => { for (let i = 0; i < 10; i++) for (const o of [-1, 1]) spoke(add, m, (i + o * .1) / 10 * 2 * PI, o * .055, .017, .034, .05); },
     disc: (add, m) => { const d = add(new X.CylinderGeometry(.268, .285, .02, 48).rotateZ(-PI / 2), m); d.position.x = .095; for (let i = 0; i < 6; i++) { const s = add(new X.BoxGeometry(.006, .13, .012), shared.alu); s.position.set(.107, Math.cos(i * PI / 3) * .17, Math.sin(i * PI / 3) * .17); s.rotation.x = i * PI / 3; } },
-    turbine: (add, m) => { for (let i = 0; i < 14; i++) spoke(add, m, i / 14 * 2 * PI, 0, .05, .014, .05, .5); },
-    mono: (add, m) => { for (let i = 0; i < 5; i++) { spoke(add, m, i / 5 * 2 * PI, 0, .05, .05, .06); for (const s of [-1, 1]) spoke(add, m, i / 5 * 2 * PI + s * .2, s * .05, .02, .035, .05); } },
+    turbine: (add, m) => { for (let i = 0; i < 14; i++) spoke(add, m, i / 14 * 2 * PI, .03, .046, .02, .05, .42); },
+    mono: (add, m) => { for (let i = 0; i < 5; i++) for (const s of [-1, 1]) { spoke(add, m, i / 5 * 2 * PI + s * .125, s * .02, .042, .046, .058); spoke(add, m, i / 5 * 2 * PI + s * .19, s * .17, .016, .03, .045); } },
   };
   WHEELS.star = (add, m) => { for (let i = 0; i < 5; i++) for (const o of [-1, 1]) { spoke(add, m, i / 5 * 2 * PI + o * .10, o * .10, .030, .045, .05); spoke(add, m, i / 5 * 2 * PI + o * .045, o * .02, .016, .03, .035); } add(new X.TorusGeometry(.285, .010, 8, 48).rotateY(PI / 2), shared.alu).position.x = .118; for (let i = 0; i < 20; i++) { const a = i / 20 * 2 * PI; add(new X.CylinderGeometry(.006, .006, .012, 8).rotateZ(PI / 2), shared.chrome).position.set(.126, Math.cos(a) * .272, Math.sin(a) * .272); } };
+  /** One spoke: a bevelled bar that is widest at the hub, thins out, and flares where it meets the rim. a: which way it points. off: how far it leans to the side. w, d: how wide and deep. dish: how far its end stands out. */
   function spoke(add, m, a, off, w, d, dish, tw = 0) {
-    const g = new X.BoxGeometry(d, .215, w, 1, 4, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i), u = (y + .1075) / .215; p.setX(i, p.getX(i) + dish * u * u); p.setZ(i, p.getZ(i) * (.75 + .5 * u) + off * (u - .2)); }
-    g.rotateY(tw); g.translate(.05, .155, 0); g.rotateX(a); g.computeVertexNormals(); add(g, m);
+    const N = 5, S = [[-1, -1], [-1, .3], [-.55, 1], [.55, 1], [1, .3], [1, -1]], pos = [], at = (i, k) => { const u = i / N, r = .04 + .226 * u, f = 1 + .55 * Math.pow(1 - u, 3) + .3 * Math.pow(u, 5), z = S[k][0] * w * .5 * f + off * (u - .2), x = .05 + dish * u * u + S[k][1] * d * .5; return [x, Math.sqrt(Math.max(1e-4, r * r - z * z)), z]; };
+    for (let i = 0; i < N; i++) for (let k = 0; k < 5; k++) { const A = at(i, k), B = at(i, k + 1), C = at(i + 1, k + 1), D = at(i + 1, k); pos.push(...A, ...C, ...B, ...A, ...D, ...C); }
+    const g = new X.BufferGeometry(); g.setAttribute('position', new X.Float32BufferAttribute(pos, 3)); if (tw) { g.translate(-.05, 0, 0); g.rotateY(tw); g.translate(.05, 0, 0); } g.rotateX(a); g.computeVertexNormals(); add(g, m);
+  }
+  /** The scan's tyres carry the names of who made the scan's example. Ours carry the game's. The picture is the tyre seen from the side, so the letters go round its middle. */
+  function tyres(root) {
+    root.traverse((o) => { const M = o.isMesh && o.material; if (!M || M.name !== 'Tireside' || M.userData.ours) return; M.userData.ours = true;
+      for (const [t, bump] of [[M.map, 0], [M.normalMap, 1]]) { const im = t && t.image; if (!im || !im.width) continue; const n = Math.max(im.width, bump ? 0 : 1024), c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'); g.drawImage(im, 0, 0, n, n); const p = g.getImageData(n >> 1, n >> 1, 1, 1).data; g.translate(n / 2, n / 2);
+        g.strokeStyle = `rgb(${p[0]},${p[1]},${p[2]})`; g.lineWidth = n * (bump ? .054 : .1); for (const [a, w] of [[PI, .36], [0, .24]]) { g.beginPath(); g.arc(0, 0, n * (bump ? .461 : .45), a - w, a + w); g.stroke(); }
+        if (!bump) { g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `italic 900 ${n * .05 | 0}px Inter,system-ui,sans-serif`; for (const a0 of [-PI / 2, PI / 2]) [...'RIFT3'].forEach((ch, i) => { g.save(); g.rotate(a0 + (i - 2) * .095); g.fillStyle = ch === '3' ? '#c8281e' : '#c9cbce'; g.fillText(ch, 0, -n * .457); g.restore(); }); }
+        t.image = c; t.needsUpdate = true; } });
+  }
+  /** What every rim has: a stepped lip, a barrel, a hub with five bolts and a cap. */
+  function hub(add, rim) {
+    add(new X.LatheGeometry([[.262, -.09], [.254, .02], [.262, .07], [.264, .1], [.274, .106], [.277, .124], [.286, .13], [.289, .122], [.289, .1]].reverse().map(([r, x]) => new X.Vector2(r, x)), 48).rotateZ(-PI / 2), rim);
+    add(new X.CylinderGeometry(.058, .07, .04, 30).rotateZ(-PI / 2), rim).position.x = .062; add(new X.CylinderGeometry(.024, .027, .018, 24).rotateZ(-PI / 2), shared.well).position.x = .088; add(new X.TorusGeometry(.026, .0028, 6, 24).rotateY(PI / 2), shared.chrome).position.x = .094;
+    for (let i = 0; i < 5; i++) { const b = i / 5 * 2 * PI + .3; add(new X.CylinderGeometry(.0065, .0075, .02, 6).rotateZ(-PI / 2), shared.chrome).position.set(.086, Math.cos(b) * .044, Math.sin(b) * .044); }
   }
   function wheelSet(kind, q) {
     mats(); if (q.lug) return lugSet(kind, q); const rim = std({ name: 'Rim1', color: q.rim != null ? q.rim : 0x101113, metalness: .75, roughness: .32 }); rim.userData = { mine: true };
@@ -417,9 +433,7 @@ if(uMyW>-8.)skE+=uMyC*(5.*exp(-abs(vP.z-uMyW)*16.));`;
       p.traverse((o) => { if (!o.isMesh) return; o.castShadow = true; if (kind && /^Rim/.test(o.material.name)) o.visible = false; else if (o.material.name === 'Brake') o.material = cal; else if (/^Rim/.test(o.material.name)) { o.material = o.material.clone(); o.material.userData = { mine: true }; } });
       if (kind) {
         const h = new X.Group(); h.scale.set(sx, 1.13, 1.13); const add = (g, m) => { const o = new X.Mesh(g, m); o.castShadow = true; h.add(o); return o; };
-        add(new X.TorusGeometry(.262, .013, 8, 44).rotateY(PI / 2), rim).position.x = .115; add(new X.CylinderGeometry(.27, .27, .2, 40, 1, true).rotateZ(PI / 2), shared.well).position.x = .01;
-        add(new X.CylinderGeometry(.2, .2, .012, 36).rotateZ(PI / 2), shared.alu).position.x = -.01;
-        add(new X.CylinderGeometry(.036, .05, .05, 20).rotateZ(-PI / 2), rim).position.x = .07; add(new X.CylinderGeometry(.02, .02, .06, 12).rotateZ(-PI / 2), shared.chrome).position.x = .075;
+        add(new X.CylinderGeometry(.262, .262, .17, 40, 1, true).rotateZ(PI / 2), shared.well).position.x = -.01; hub(add, rim);
         WHEELS[kind](add, rim); p.add(h); mergeParts(p);
       }
       return p;
@@ -448,14 +462,14 @@ if(uMyW>-8.)skE+=uMyC*(5.*exp(-abs(vP.z-uMyW)*16.));`;
 
   function plateTex(big, small, dark) { const c = document.createElement('canvas'); c.width = 256; c.height = 112; const g = c.getContext('2d'); g.fillStyle = dark ? '#090a0b' : '#0c0d0e'; g.fillRect(0, 0, 256, 112); g.fillStyle = '#edeef0'; g.textAlign = 'center'; g.font = `900 ${big.length > 3 ? Math.min(64, 330 / big.length | 0) : 64}px Inter,system-ui,sans-serif`; g.fillText(big, 128, 66); g.font = '700 20px Inter,system-ui,sans-serif'; g.fillStyle = '#a2a3a5'; g.fillText(small.split('').join(' '), 128, 97); const t = new X.CanvasTexture(c); t.encoding = X.sRGBEncoding; t.anisotropy = 4; return t; }
 
-  // Bakes every plain part under `root` into one mesh per material.
+  // Bakes every plain part under `root` into one mesh per material. Tangents and the second set of picture coordinates come along: without them the scanned tyres turn black.
   function mergeParts(root, skip = () => false) {
     root.updateMatrixWorld(true); const inv = root.matrixWorld.clone().invert(), by = new Map(), dead = [], v = new V3(), nm = new X.Matrix3();
-    root.traverse((o) => { if (!o.isMesh || !o.visible || skip(o)) return; const k = o.material.uuid + (o.userData.roof ? 'r' : ''); if (!by.has(k)) by.set(k, { mat: o.material, roof: !!o.userData.roof, sh: false, pos: [], nor: [], uv: ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap'].some((t) => o.material[t]) && o.geometry.attributes.uv ? [] : null, idx: [] }); const q = by.get(k), g = o.geometry, M = new X.Matrix4().multiplyMatrices(inv, o.matrixWorld), p = g.attributes.position, n = g.attributes.normal, u = g.attributes.uv, b = q.pos.length / 3, ua = u && (u.array || (u.data && u.data.array)), uk = u && u.normalized && ua ? 1 / ({ Uint16Array: 65535, Int16Array: 32767, Uint8Array: 255, Int8Array: 127 }[ua.constructor.name] || 1) : 1; nm.getNormalMatrix(M); q.sh = q.sh || o.castShadow;
-      for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(M); q.pos.push(v.x, v.y, v.z); v.fromBufferAttribute(n, i).applyMatrix3(nm).normalize(); q.nor.push(v.x, v.y, v.z); if (q.uv) q.uv.push(u ? u.getX(i) * uk : 0, u ? u.getY(i) * uk : 0); }
+    root.traverse((o) => { if (!o.isMesh || !o.visible || skip(o)) return; const k = o.material.uuid + (o.userData.roof ? 'r' : ''); if (!by.has(k)) by.set(k, { mat: o.material, roof: !!o.userData.roof, sh: false, pos: [], nor: [], tan: o.material.vertexTangents ? [] : null, uv2: o.material.aoMap && o.geometry.attributes.uv2 ? [] : null, uv: ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap'].some((t) => o.material[t]) && o.geometry.attributes.uv ? [] : null, idx: [] }); const q = by.get(k), g = o.geometry, M = new X.Matrix4().multiplyMatrices(inv, o.matrixWorld), p = g.attributes.position, n = g.attributes.normal, u = g.attributes.uv, b = q.pos.length / 3, ua = u && (u.array || (u.data && u.data.array)), uk = u && u.normalized && ua ? 1 / ({ Uint16Array: 65535, Int16Array: 32767, Uint8Array: 255, Int8Array: 127 }[ua.constructor.name] || 1) : 1; nm.getNormalMatrix(M); q.sh = q.sh || o.castShadow;
+      for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(M); q.pos.push(v.x, v.y, v.z); v.fromBufferAttribute(n, i).applyMatrix3(nm).normalize(); q.nor.push(v.x, v.y, v.z); if (q.tan) { const t = g.attributes.tangent; if (t) { v.set(t.getX(i), t.getY(i), t.getZ(i)).transformDirection(M); q.tan.push(v.x, v.y, v.z, M.determinant() < 0 ? -t.getW(i) : t.getW(i)); } else q.tan.push(0, 0, 1, 1); } if (q.uv2) { const t = g.attributes.uv2; q.uv2.push(t ? t.getX(i) : 0, t ? t.getY(i) : 0); } if (q.uv) q.uv.push(u ? u.getX(i) * uk : 0, u ? u.getY(i) * uk : 0); }
       const flip = M.determinant() < 0, I = g.index, c = I ? I.count : p.count; for (let i = 0; i < c; i += 3) { const a = [0, 1, 2].map((k2) => b + (I ? I.getX(i + k2) : i + k2)); q.idx.push(a[0], a[flip ? 2 : 1], a[flip ? 1 : 2]); } dead.push(o); });
     dead.forEach((o) => o.parent.remove(o));
-    for (const q of by.values()) { const g = new X.BufferGeometry(); g.setAttribute('position', new X.Float32BufferAttribute(q.pos, 3)); g.setAttribute('normal', new X.Float32BufferAttribute(q.nor, 3)); if (q.uv) g.setAttribute('uv', new X.Float32BufferAttribute(q.uv, 2)); g.setIndex(q.idx); const o = new X.Mesh(g, q.mat); o.castShadow = q.sh; o.userData.roof = q.roof; root.add(o); }
+    for (const q of by.values()) { const g = new X.BufferGeometry(); g.setAttribute('position', new X.Float32BufferAttribute(q.pos, 3)); g.setAttribute('normal', new X.Float32BufferAttribute(q.nor, 3)); if (q.uv) g.setAttribute('uv', new X.Float32BufferAttribute(q.uv, 2)); if (q.uv2) g.setAttribute('uv2', new X.Float32BufferAttribute(q.uv2, 2)); if (q.tan) g.setAttribute('tangent', new X.Float32BufferAttribute(q.tan, 4)); g.setIndex(q.idx); const o = new X.Mesh(g, q.mat); o.castShadow = q.sh; o.userData.roof = q.roof; root.add(o); }
     for (const c of root.children.slice()) if (!c.isMesh && !c.name && !c.userData.keep) { let any = false; c.traverse((o) => { if (o.isMesh) any = true; }); if (!any) root.remove(c); }
     return root;
   }
@@ -610,7 +624,7 @@ if(uMyW>-8.)skE+=uMyC*(5.*exp(-abs(vP.z-uMyW)*16.));`;
     if (q.up) st.position.y += q.up; return { m: root, w, g: [cab], b: [tail], s: st, e: new V3(.3, .96 + (q.up || 0), -.02) };
   }
 
-  const ids = Object.keys(SPEC); window.CARLAB = { OWN, lens, glow, slitLamps,  zoneMat, skin, mats, led, std, axisRays, curve1, SKINHEAD, SKINFX, SKT, MYT, skinU, bindSkin, build, SPEC, WHEELS, wheelSet, plateTex, mergeParts, addAero, LIVERY, geoCache, bodyGeo: (id) => geoCache[id] || (build(id), geoCache[id]) };
+  const ids = Object.keys(SPEC); window.CARLAB = { OWN, lens, glow, slitLamps,  zoneMat, skin, mats, led, std, axisRays, curve1, SKINHEAD, SKINFX, SKT, MYT, skinU, bindSkin, build, SPEC, WHEELS, wheelSet, tyres, plateTex, mergeParts, addAero, LIVERY, geoCache, bodyGeo: (id) => geoCache[id] || (build(id), geoCache[id]) };
   for (const id of ids) B8[id] = () => build(id);
   // Rivals: MERCER, BRANDT, COLE, HARLOW, ROURKE drive the car whose skill they use in the arena.
   const RIVALS = ['b8k', 'auron', 'b8v', 'veyronis', 'b8z'];
