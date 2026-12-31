@@ -1,21 +1,33 @@
 // The banner behind the player's name: three of the owner's twenty (tools/banners.py), free, drawn at random the first time and
-// kept from then on with the account (apex-banner). They are chosen from in the Vault, under Avatars; whoever won the Ten Star badge has
+// kept from then on with the account (apex-banner). More are for sale for gems. They are chosen from in the Vault, under Avatars; whoever won the Ten Star badge has
 // that banner too (game/src/badge.js). Exposes window.BANNER.
 (() => {
   if (!window.PICS || !PICS.banners) return;
-  const BASE = 'e6f0fa e3f0e0 fdece2 f0e5f5 feefcf fbeae9 def0ee eae6e2 d8e4f5 e2e9d9 fae9e1 ebe6f1 e7efe7 e0e9f0 faeae8 f7f2d8 d6e3eb fae5d9 deefeb f0e5f2'.split(' '), N = BASE.length, HAND = 3;
-  /** {got: the three that were drawn, sel: the one in use or 'ten', ten: the Ten Star banner has been put up once} */
-  const st = (() => { let s = null; try { s = JSON.parse(load('apex-banner')); } catch (e) {} const ok = (n) => Number.isInteger(n) && n >= 0 && n < N, got = [...new Set(s && Array.isArray(s.got) ? s.got.filter(ok) : [])].slice(0, HAND); while (got.length < HAND) { const n = Math.random() * N | 0; if (!got.includes(n)) got.push(n); } return { got, sel: s && (s.sel === 'ten' || got.includes(s.sel)) ? s.sel : got[0], ten: s && s.ten ? 1 : 0 }; })(), keep = () => save('apex-banner', JSON.stringify(st)); keep();
+  // The plain twenty, then the four sheets of premium ones (tools/banners-premium.py), twenty each: the colour of every one.
+  const BASE = ('e6f0fa e3f0e0 fdece2 f0e5f5 feefcf fbeae9 def0ee eae6e2 d8e4f5 e2e9d9 fae9e1 ebe6f1 e7efe7 e0e9f0 faeae8 f7f2d8 d6e3eb fae5d9 deefeb f0e5f2'
+    + ' fcf4f6 d5b8ed def0ea fdd4e1 e7c9f3 e8f1f0 fcd3e0 b6b9e7 fcebf0 e2f0ed d2abe2 fce6f0 dff1ed decaf4 fbf7f9 d4e1e9 fbd4e3 d1b6e8 dff0ec edd6ed'
+    + ' e11e24 0c75db fae01a 66269d 0aae74 d25d17 0b9296 1f1f1f 24a5e4 132e5c f64297 8ad231 ffa313 4a2bc2 cb1734 00dbee ece5d5 4d596f 2f793c 046cdb'
+    + ' faf6f2 4e423e 595b6b fbe1e1 c09e8d 29356d 88644b 543c87 f9f4f0 364a76 363734 376063 b4b6e9 af5240 975a57 315880 927a71 3a4853 fbf7f2 160b3f'
+    + ' 97373a bceae8 e5d5a9 be8ef0 f2f5f7 e44e50 cfdbc9 c2c5ca cd5b5d 71bfe0 ebddb5 776ee6 f9f8f8 92e9e6 ea7b6a c4ccd8 4ea8e5 eed594 f24d49 78ddcf').split(' '), N = BASE.length, HAND = 3, SHEET = [PICS.banners, ...(PICS.banners2 || [])], FREE = [...Array(20).keys()], PRICE = 40;
+  /** Taken out again by the owner, counted from 1 on the premium sheets; their places in the pictures are empty. */
+  const OUT = [21, 23, 33, 37, 38, 39, 40, 44, 48].map((n) => n + 19);
+  const free = (n) => FREE.includes(n), ok = (n) => Number.isInteger(n) && n >= 0 && n < N && !OUT.includes(n);
+  /** {got: the three that were drawn, own: those that were bought, sel: the one in use or 'ten', ten: the Ten Star banner has been put up once} */
+  const st = (() => { let s = null; try { s = JSON.parse(load('apex-banner')); } catch (e) {} const only = (L, f) => [...new Set(Array.isArray(L) ? L.filter((n) => ok(n) && f(n)) : [])], got = only(s && s.got, free).slice(0, HAND), own = only(s && s.own, (n) => !free(n)); while (got.length < HAND) { const n = FREE[Math.random() * FREE.length | 0]; if (!got.includes(n)) got.push(n); } return { got, own, sel: s && (s.sel === 'ten' || got.includes(s.sel) || own.includes(s.sel)) ? s.sel : got[0], ten: s && s.ten ? 1 : 0 }; })(), keep = () => save('apex-banner', JSON.stringify(st)); keep();
   /** Is the Ten Star banner up? It goes up by itself when it is won; after that the player chooses. */
   const won = () => !!window.BADGE && BADGE.has(), ten = () => { if (!won()) return false; if (!st.ten) { st.ten = 1; st.sel = 'ten'; keep(); } return st.sel === 'ten'; };
-  const mine = () => st.got.includes(st.sel) ? st.sel : st.got[0], list = () => won() ? ['ten', ...st.got] : st.got.slice(), now = () => ten() ? 'ten' : mine();
+  const mine = () => st.got.includes(st.sel) || st.own.includes(st.sel) ? st.sel : st.got[0], list = () => [...(won() ? ['ten'] : []), ...st.own, ...st.got], shop = () => BASE.map((_, i) => i).filter((i) => ok(i) && !free(i) && !st.own.includes(i)), now = () => ten() ? 'ten' : mine();
   function wear(k) { if (!list().includes(k)) return false; st.sel = k; keep(); return true; }
+  /** Buys one for gems. Returns 0, how many are missing, or -1 when there is nothing to buy. */
+  function buy(k) { if (!shop().includes(k)) return -1; const lack = PRICE - WALLET.have('gems'); if (lack > 0) return lack; if (!WALLET.take('gems', PRICE, 'banner-' + k)) return -1; st.own.push(k); st.sel = k; keep(); return 0; }
+  /** Is dark writing easier to read on it than white? */
+  const pale = (i) => { const [r, g, b] = [0, 2, 4].map((k) => { const v = parseInt(BASE[i].substr(k, 2), 16) / 255; return v <= .04 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }), l = .2126 * r + .7152 * g + .0722 * b; return l > .24; };
   /** The picture at the right end, its own colour for the rest. It fills whatever holds it. */
-  const plate = (i) => `<span aria-hidden="true" style="position:absolute;inset:0;z-index:-1;overflow:hidden;border-radius:7px;background:#${BASE[i]};box-shadow:0 1px 5px #0007"><i style="position:absolute;right:0;top:0;bottom:0;aspect-ratio:3;background:url(${PICS.banners}) ${i % 4 * 100 / 3}% ${(i >> 2) * 25}%/400% 500%;-webkit-mask:linear-gradient(90deg,#0000,#000 35%);mask:linear-gradient(90deg,#0000,#000 35%)"></i></span>`;
+  const plate = (i) => `<span aria-hidden="true" style="position:absolute;inset:0;z-index:-1;overflow:hidden;border-radius:7px;background:#${BASE[i]};box-shadow:0 1px 5px #0007"><i style="position:absolute;right:0;top:0;bottom:0;aspect-ratio:3;background:url(${SHEET[i / 20 | 0]}) ${i % 4 * 100 / 3}% ${(i % 20 >> 2) * 25}%/400% 500%;-webkit-mask:linear-gradient(90deg,#0000,#000 35%);mask:linear-gradient(90deg,#0000,#000 35%)"></i></span>`;
   const g0 = gDraw; gDraw = function () {
     const r = g0.apply(this, arguments), p = document.getElementById('pfp'); if (!p || ten()) return r;
-    const q = p.parentElement, t = p.nextElementSibling; q.style.cssText += ';position:relative;isolation:isolate;margin:-2px 0 -2px -8px;padding:2px 62px 2px 8px;color:#15171c'; q.insertAdjacentHTML('afterbegin', plate(mine())); p.style.borderRadius = '7px';
-    if (t) { if (t.children[1]) t.children[1].style.cssText += ';opacity:.85;font-weight:600'; if (t.children[2]) t.children[2].style.filter = 'invert(1)'; } return r;
+    const q = p.parentElement, t = p.nextElementSibling, n = mine(), dark = pale(n), ink = dark ? '#15171c' : '#fff'; q.style.cssText += `;position:relative;isolation:isolate;margin:-2px 0 -2px -8px;padding:2px ${n < 20 ? 62 : 104}px 2px 8px;color:${ink};text-shadow:0 0 4px #${BASE[n]},0 0 4px #${BASE[n]}`; q.insertAdjacentHTML('afterbegin', plate(n)); p.style.borderRadius = '7px';
+    if (t) { if (t.children[1]) t.children[1].style.cssText += ';opacity:.9;font-weight:600'; if (dark && t.children[2]) t.children[2].style.filter = 'invert(1)'; } return r;
   };
-  window.BANNER = { N, st, mine, now, list, wear, ten, plate };
+  window.BANNER = { N, FREE, PRICE, st, shop, buy, pale, mine, now, list, wear, ten, plate };
 })();

@@ -107,14 +107,29 @@
     
   }
 
+  // ---- banners: the ones you have, and the ones for sale
+  let face = '', ban = null;
+  const ten = (GU, E) => { const q = E('div', `position:absolute;left:${LEFT};top:calc(60px + var(--t));font-size:12px;text-shadow:0 1px 6px #000`, null, GU); q.innerHTML = BADGE.line(); q.firstChild.style.marginLeft = 0; };
+  function banners(P, P0, E, F) {
+    const N = window.BANNER, up = N.now(), at = ban === null ? up : ban, mine = N.list(), has = mine.includes(at), nm = (k) => k === 'ten' ? 'Ten Star' : k < 20 ? `Banner ${k + 1}` : `Premium ${k - 19}`;
+    for (const [t, L] of [['Your banners', mine], [`Premium, ${N.PRICE} gems each`, N.shop()]]) {
+      if (!L.length) continue; E('div', `font:italic 900 12px ${F};margin:9px 0 5px${L === mine ? '' : ';color:#f0c264'}`, t, P); const g = E('div', 'display:grid;grid-template-columns:1fr 1fr;gap:6px', null, P);
+      for (const k of L) { const b = E('button', A + `position:relative;isolation:isolate;height:38px;padding:0;overflow:hidden;border-radius:8px;border:2px solid ${k === at ? '#fff' : k === up ? '#d6201f' : L === mine ? '#ffffff26' : '#d9a441'}`, null, g); b.innerHTML = k === 'ten' ? BADGE.plate() : N.plate(k); b.dataset.ban = k; b.setAttribute('aria-label', nm(k) + (k === up ? ', yours now' : L === mine ? '' : ', for sale')); b.onclick = () => { ban = k; msg = ''; sure = ''; if (L === mine && k !== up) { N.wear(k); clunk(); } gDraw(); }; }
+    }
+    const B = E('div', 'padding:8px 10px;border-top:1px solid #fff2;background:#1a1b1e;display:flex;gap:9px;align-items:center', null, P0), t = E('div', 'flex:1;min-width:0', null, B);
+    E('div', `font:italic 900 14px/1.15 ${F}`, nm(at), t); const m = msg || (at === up ? 'Your banner' : ''); if (m) E('div', 'font-size:11.5px;line-height:1.25;opacity:.92;margin-top:2px', m, t).setAttribute('role', 'status');
+    if (!has) { const b = E('button', A + 'flex:none;width:auto;min-height:36px;padding:0 12px;font-size:13px', '', B), id = 'ban' + at; b.className = 'vbuy r'; b.dataset.bbuy = at; if (WALLET.gems < N.PRICE) b.style.background = '#5b5c63'; b.innerHTML = `${sure === id ? 'TAP AGAIN' : 'BUY'} &nbsp;${big(N.PRICE, 'gems')}`; b.onclick = () => { try { audio(); } catch (e) {} if (WALLET.gems >= N.PRICE && sure !== id) { sure = id; return gDraw(); } sure = ''; const lack = N.buy(at); if (lack < 0) return; if (lack) msg = WALLET.short(lack, 'gems'); else clunk(); gDraw(); }; }
+  }
+
   // ---- avatars: one small panel in the Vault, to choose from and to buy in
   function avatars(GU, E) {
     const V = window.AVATAR, now = V.mine(), a = V.D.of(sel) || V.D.of(now), id = a.id, F = 'Inter,system-ui,sans-serif';
     const P0 = E('div', A + 'position:absolute;right:calc(12px + var(--r));top:calc(56px + var(--t));bottom:calc(56px + var(--b));width:min(312px,38%);box-sizing:border-box;display:flex;flex-direction:column;background:#121314e0;border:1px solid #fff2;border-radius:10px;overflow:hidden', null, GU);
     const P = E('div', 'touch-action:pan-y;flex:1 1 0;min-height:0;overflow-y:auto;padding:2px 10px 10px', null, P0); P.dataset.keep = 'Avatars';
     if (window.BANNER) {
-      E('div', `font:italic 900 12px ${F};margin:9px 0 5px`, 'Your banners', P); const g = E('div', 'display:grid;grid-template-columns:1fr 1fr;gap:6px', null, P), up = BANNER.now();
-      for (const k of BANNER.list()) { const b = E('button', A + `position:relative;isolation:isolate;height:34px;padding:0;overflow:hidden;border-radius:8px;border:2px solid ${k === up ? '#d6201f' : '#ffffff26'}`, null, g); b.innerHTML = k === 'ten' ? BADGE.plate() : BANNER.plate(k); b.dataset.ban = k; b.setAttribute('aria-label', (k === 'ten' ? 'Ten Star banner' : `Banner ${BANNER.st.got.indexOf(k) + 1}`) + (k === up ? ', yours now' : '')); b.onclick = () => { if (BANNER.wear(k)) clunk(); gDraw(); }; }
+      const g = E('div', 'display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:8px 10px 6px'); P0.insertBefore(g, P);
+      for (const [k, n] of [['', 'AVATARS'], ['b', 'BANNERS']]) { const b = E('button', A + `height:28px;padding:0;border-radius:6px;font:italic 800 12px ${F};${k === face ? 'background:#fff;color:#121314' : 'background:#ffffff17;color:#fff'}`, n, g); b.dataset.face = k || 'a'; b.setAttribute('aria-pressed', k === face); b.onclick = () => { face = k; ban = null; msg = ''; sure = ''; gDraw(); }; }
+      if (face) { P.dataset.keep = 'Banners'; banners(P, P0, E, F); if (!BADGE.has()) ten(GU, E); return; }
     }
     for (const [t, L] of V.groups()) {
       E('div', `font:italic 900 12px ${F};margin:9px 0 5px${t === 'Premium' ? ';color:#f0c264' : ''}`, t, P); const g = E('div', 'display:grid;grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:6px', null, P);
@@ -124,7 +139,7 @@
     const B = E('div', 'padding:8px 10px;border-top:1px solid #fff2;background:#1a1b1e;display:flex;gap:9px;align-items:center', null, P0), has = V.own(id), t = E('div', 'flex:1;min-width:0', null, B);
     E('div', `font:italic 900 14px/1.15 ${F}`, a.name, t); const m = msg || (id === now ? 'Your avatar' : has ? '' : a.kind === 'shop' ? '' : V.how(a)); if (m) E('div', 'font-size:11.5px;line-height:1.25;opacity:.92;margin-top:2px', m, t).setAttribute('role', 'status');
     if (!has && a.kind === 'shop') { const [p, cur] = V.price(id), b = E('button', A + 'flex:none;width:auto;min-height:36px;padding:0 12px;font-size:13px', '', B); b.className = 'vbuy r'; b.dataset.abuy = id; if (WALLET.have(cur) < p) b.style.background = '#5b5c63'; b.innerHTML = `${sure === id ? 'TAP AGAIN' : 'BUY'} &nbsp;${big(p, cur)}`; b.onclick = () => { try { audio(); } catch (e) {} if (cur === 'gems' && WALLET.gems >= p && sure !== id) { sure = id; return gDraw(); } sure = ''; const lack = V.buy(id); if (lack < 0) return; if (lack) msg = WALLET.short(lack, cur); else { V.wear(id); clunk(); } gDraw(); }; }
-    if (window.BADGE && !BADGE.has()) { const q = E('div', `position:absolute;left:${LEFT};top:calc(60px + var(--t));font-size:12px;text-shadow:0 1px 6px #000`, null, GU); q.innerHTML = BADGE.line(); q.firstChild.style.marginLeft = 0; }
+    if (window.BADGE && !BADGE.has()) ten(GU, E);
   }
 
   // ---- the Vault
