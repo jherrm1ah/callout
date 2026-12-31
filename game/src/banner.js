@@ -10,12 +10,12 @@
     + ' faf6f2 4e423e 595b6b fbe1e1 c09e8d 29356d 88644b 543c87 f9f4f0 364a76 363734 376063 b4b6e9 af5240 975a57 315880 927a71 3a4853 fbf7f2 160b3f'
     + ' 97373a bceae8 e5d5a9 be8ef0 f2f5f7 e44e50 cfdbc9 c2c5ca cd5b5d 71bfe0 ebddb5 776ee6 f9f8f8 92e9e6 ea7b6a c4ccd8 4ea8e5 eed594 f24d49 78ddcf').split(' '), N = BASE.length, HAND = 3, SHEET = [PICS.banners, ...(PICS.banners2 || [])], FREE = [...Array(20).keys()], PRICE = 40;
   const NAMES = (`Blue Drift|Green Peak|Coral Sun|Lilac Line|Amber Point|Red Ring|Aqua Loop|Sand Peaks|Blue Scatter|Olive Peak|Coral Orbit|Violet Prism|Teal Turn|Steel Point|Pink Loop|Yellow Sun|Twin Rings|Copper Point|Mint Rise|Purple Grid|`
-    + `Rosewater|Violet Edge|Cat Nap|Rose Beret|Neon Heart|Clover Captain|Cherry Wink|Moonbraid|Sand Signal|Snow Hood|Dusk Petals|Pink Static|Ink Ribbon|Soft Crown|Ash Cat|Purple Veil|Sweetheart|Moon Edge|Cloud Nine|Silver Scope|`
-    + `|Frostbound||Night Witch|Yellow Feather|Little Wing|Tide Mirror|Black Blade|Pink Wings|Sea Dragon|Rose Crystal|Green Flame||Amethyst|Red Phoenix|Riptide|||||`
-    + `White Noise|Front Line|Dead City||Last Ronin|Blue Streak|Dust Runner||Long Walk|White Lightning|Night Patrol|Two Ghosts|Flower Song|Red Mountain|Red Shift|Northern Lights|Stillness|Iron Mule|Fresh Air|Neon Rider|`
+    + `Rosewater||Cat Nap|Rose Beret|Neon Heart|Clover Captain|Cherry Wink|Moonbraid|Sand Signal|Snow Hood|Dusk Petals|Pink Static|Ink Ribbon|Soft Crown|Ash Cat|Purple Veil|Sweetheart||Cloud Nine|Silver Scope|`
+    + `|Frostbound||Night Witch|||Tide Mirror||Pink Wings|Sea Dragon|Rose Crystal|Green Flame||Amethyst|Red Phoenix|Riptide|||||`
+    + `White Noise|Front Line|Dead City||Last Ronin|Blue Streak|Dust Runner||Long Walk||Night Patrol|Two Ghosts|Flower Song|Red Mountain|Red Shift|Northern Lights|Stillness|Iron Mule|Fresh Air|Neon Rider|`
     + `Blood Sun|Cold Steel|Shrine Guard|Violet Storm|White Shadow|Red Duel|Morning Watch|Behind the Blade|Red Dusk|Sky Cutter|Gold Halo|Moon Reaper|Crimson Scarf|Jade Stance|Fire Gate|Iron Samurai|Blue Summit|Golden Strike|Red General|Jade Arc`).split('|'), name = (n) => NAMES[n] || '';
   /** Taken out again by the owner, counted from 1 on the premium sheets; their places in the pictures are empty. */
-  const OUT = [21, 23, 33, 37, 38, 39, 40, 44, 48].map((n) => n + 19);
+  const OUT = [2, 18, 21, 23, 25, 26, 28, 33, 37, 38, 39, 40, 44, 48, 50].map((n) => n + 19);
   const free = (n) => FREE.includes(n), ok = (n) => Number.isInteger(n) && n >= 0 && n < N && !OUT.includes(n);
   /** {got: the three that were drawn, own: those that were bought, sel: the one in use or 'ten', ten: the Ten Star banner has been put up once} */
   const st = (() => { let s = null; try { s = JSON.parse(load('apex-banner')); } catch (e) {} const only = (L, f) => [...new Set(Array.isArray(L) ? L.filter((n) => ok(n) && f(n)) : [])], got = only(s && s.got, free).slice(0, HAND), own = only(s && s.own, (n) => !free(n)); while (got.length < HAND) { const n = FREE[Math.random() * FREE.length | 0]; if (!got.includes(n)) got.push(n); } return { got, own, sel: s && (s.sel === 'ten' || got.includes(s.sel) || own.includes(s.sel)) ? s.sel : got[0], ten: s && s.ten ? 1 : 0 }; })(), keep = () => save('apex-banner', JSON.stringify(st)); keep();

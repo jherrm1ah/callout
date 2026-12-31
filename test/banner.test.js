@@ -12,10 +12,10 @@ test('only your own can be put up, and Ten Star goes up by itself once', () => {
   w.BADGE = { has: () => true }; assert.equal(b.now(), 'ten'); assert.equal(b.list().length, 4); assert.equal(b.wear(g[1]), true); assert.equal(b.now(), g[1]); assert.equal(player(box, w).now(), g[1]); assert.equal(b.wear('ten'), true); assert.equal(b.now(), 'ten');
 });
 test('premium ones are only bought, never drawn, and stay', () => {
-  const box = {}, w = { WALLET: { n: 90, have() { return this.n; }, take(c, p) { assert.equal(c, 'gems'); if (this.n < p) return false; this.n -= p; return true; } } }, b = player(box, w); assert.equal(b.shop().length, 71); assert.equal(b.wear(60), false);
-  assert.equal(b.buy(60), 0); assert.equal(w.WALLET.n, 50); assert.equal(b.now(), 60); assert.equal(b.buy(60), -1); assert.equal(b.buy(b.st.got[0]), -1); assert.equal(b.buy(500), -1); assert.equal(b.buy(21), 0); assert.equal(b.buy(22), 30); assert.equal(w.WALLET.n, 10);
-  const again = player(box, w); assert.deepEqual([...again.st.own], [60, 21]); assert.equal(again.now(), 21); assert.equal(again.shop().length, 69); for (const n of [40, 42, 52, 56, 57, 58, 59, 63, 67]) { assert.ok(!again.shop().includes(n)); assert.equal(again.buy(n), -1); }
+  const box = {}, w = { WALLET: { n: 90, have() { return this.n; }, take(c, p) { assert.equal(c, 'gems'); if (this.n < p) return false; this.n -= p; return true; } } }, b = player(box, w); assert.equal(b.shop().length, 65); assert.equal(b.wear(60), false);
+  assert.equal(b.buy(60), 0); assert.equal(w.WALLET.n, 50); assert.equal(b.now(), 60); assert.equal(b.buy(60), -1); assert.equal(b.buy(b.st.got[0]), -1); assert.equal(b.buy(500), -1); assert.equal(b.buy(22), 0); assert.equal(b.buy(23), 30); assert.equal(w.WALLET.n, 10);
+  const again = player(box, w); assert.deepEqual([...again.st.own], [60, 22]); assert.equal(again.now(), 22); assert.equal(again.shop().length, 63); for (const n of [21, 37, 44, 45, 47, 69, 40, 42, 52, 56, 57, 58, 59, 63, 67]) { assert.ok(!again.shop().includes(n)); assert.equal(again.buy(n), -1); }
 });
 test('every banner has a name of its own', () => {
-  const b = player({}), all = [...b.FREE, ...b.shop()], n = all.map(b.name); assert.equal(n.length, 91); assert.ok(n.every(Boolean)); assert.equal(new Set(n).size, 91); assert.equal(b.name(39), 'Silver Scope'); assert.equal(b.name(65), 'Blue Streak'); assert.equal(b.name(99), 'Jade Arc'); assert.equal(b.name(40), '');
+  const b = player({}), all = [...b.FREE, ...b.shop()], n = all.map(b.name); assert.equal(n.length, 85); assert.ok(n.every(Boolean)); assert.equal(new Set(n).size, 85); assert.equal(b.name(39), 'Silver Scope'); assert.equal(b.name(65), 'Blue Streak'); assert.equal(b.name(99), 'Jade Arc'); assert.equal(b.name(40), '');
 });

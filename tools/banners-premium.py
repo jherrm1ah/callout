@@ -5,7 +5,7 @@ the car in them, and packs each sheet four across, five down."""
 import os, sys
 from PIL import Image, ImageFilter
 K, W, H = 1080 / 973, 312, 104
-OUT = {21, 23, 33, 37, 38, 39, 40, 44, 48}  # the owner took these out again (counted from 1 over all four)
+OUT = {2, 18, 21, 23, 25, 26, 28, 33, 37, 38, 39, 40, 44, 48, 50}  # the owner took these out again (counted from 1 over all four)
 def even(a, b, n): return [a + (b - a) * i / (n - 1) for i in range(n)]
 # name: (left edges, top edges, width and height of a card, how far down the strip begins: one for all, then the exceptions)
 S = {'soft': (even(48.5, 757.5, 5), [585.5, 689, 794.5, 898], 166, 91, 6, {}),
