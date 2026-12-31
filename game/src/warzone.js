@@ -14,8 +14,8 @@
 
   /** Fires that never go out: aF = where, and how big. */
   function fires(T, L) {
-    const a = new Float32Array(L.flatMap(([x, z, y, s]) => [x, T.w.height(x, z) + y, z, s]));
-    const flame = cards(L.length, { aF: a }, `void main(){vU=uv;vec3 at=aF.xyz;${FACE}vA=vec4(aF.x+aF.z,aF.w,0.,0.);float s=vD>500.?0.:aF.w;vec3 p=at+r*position.x*s*2.7+vec3(s*.5*uv.y*uv.y,position.y*s*3.2,0.);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
+    const a = new Float32Array(L.flatMap(([x, z, y, s]) => [x, T.w.height(x, z) + y, z, y > 30 ? -s : s]));
+    const flame = cards(L.length, { aF: a }, `void main(){vU=uv;vec3 at=aF.xyz;${FACE}vA=vec4(aF.x+aF.z,aF.w,0.,0.);float s=vD>500.?0.:aF.w<0.?-aF.w*(1.-smoothstep(230.,330.,vD)):aF.w;vec3 p=at+r*position.x*s*2.7+vec3(s*.5*uv.y*uv.y,position.y*s*3.2,0.);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
       `void main(){float t=uT*1.5+vA.x,h=vU.y;vec2 p=vec2((vU.x-.5)*3.6,h*3.);float n=N(p*1.5+vec2(vA.x,-t*1.9))*.5+N(p*3.7+vec2(-vA.x,-t*3.6))*.32+N(p*8.5+vec2(vA.x,-t*5.5))*.18,x=abs(vU.x-.5+(N(vec2(h*3.-t*1.6,vA.x))-.5)*.5*h)*2.;float k=smoothstep(.0,.34,n*1.5-.28-x*x*1.15-h*1.02+.32*(1.-h))*smoothstep(.0,.05,h);vec3 c=mix(vec3(.62,.07,.01),vec3(1.,.42,.06),smoothstep(.15,.75,k));c=mix(c,vec3(1.,.84,.42),smoothstep(.72,1.,k)*(1.-h*1.25)*smoothstep(.4,.62,n));float f=exp(-vD*.0026);gl_FragColor=vec4(c*k*(.35+.65*f)*1.25,k*.55);
       #include <encodings_fragment>
       }`, { blending: X.CustomBlending, blendSrc: X.OneFactor, blendDst: X.OneMinusSrcAlphaFactor }); flame.renderOrder = 4; T.G.add(flame);

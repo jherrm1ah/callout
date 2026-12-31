@@ -56,3 +56,10 @@ test('alone one comes back twice, then the raid is lost', () => {
 test('after fifteen minutes it is over', () => { const M = make(7); run(M, 8); M.deploy(0); still(M); M.t = P.LIMIT - 1; run(M, 3); assert.strictEqual(M.raid.why, 'time'); assert.strictEqual(M.raid.won, false); });
 test('a won raid pays more than a lost one', () => { const a = P.reward({ won: true, tasks: 3, kos: 5, squad: 4 }).coins, b = P.reward({ won: false, tasks: 1, kos: 5, squad: 4 }).coins; assert.ok(a > b && b > 0); });
 test('Riftfall itself knows nothing of it', () => { W.use('island'); const M = R.create({ seed: 2, squad: 1, route: 0, cars: Array.from({ length: 20 }, (_, i) => ({ id: i, name: 'c' + i, car: 'vanta' })), world: first }); assert.strictEqual(M.raid, undefined); for (let t = 0; t < 30; t += .05) M.tick(.05); assert.ok(M.zone.i >= 0); W.use('harrow'); });
+
+test('the army places have what makes them so, and every road through a gate is open', () => {
+  const RW = require('../shared/riftworld'); require('../shared/harrow'); const was = RW.map.id; RW.use('harrow'); const w = RW.build(), p = w.props;
+  assert.strictEqual(p.gate.length, 3); assert.strictEqual(p.radome.length, 1); assert.strictEqual(p.pad.length, 1); assert.ok(p.apc.length > 12 && p.twall.length > 50 && p.bunker.length > 5 && p.mast.length > 2 && p.fence.length > 50);
+  for (const g of p.gate) for (let v = -14; v <= 14; v += 1) for (const u of [-5, 0, 5]) { const x = g.x + u * Math.cos(g.ry) + v * Math.sin(g.ry), z = g.z - u * Math.sin(g.ry) + v * Math.cos(g.ry); for (const s of w.solids) if (Math.abs(s.x - x) < 12 && Math.abs(s.z - z) < 12) assert.ok(RW.dist(s, x, z) > 1.3, g.n + ' ' + s.k); }
+  for (const m of p.mast) for (const a of [0, 2, 4]) assert.ok(Math.abs(w.height(m.x + Math.sin(a) * 13, m.z + Math.cos(a) * 13) - m.y) < 3.5); if (was) RW.use(was);
+});
