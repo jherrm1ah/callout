@@ -65,8 +65,8 @@
       T += dt; if (!gun && warm(id, dt ? 7 : 1e9)) { gun = model(id); root.add(gun); grip = GRIP.pair(root, gun, { id, size: o.size, scale: 1, span: .3 }); out.ready = true; out.gun = gun; } if (gun) t += dt; const k = out.k = ease(t / .62), br = Math.sin(T * 1.7);
       if (gun) {
         // It comes up from below, the point last, and then moves with the breath.
-        spot(c.at, P); P.y += br * .0035 - (1 - k) * .30; P.z += (1 - k) * .10; aim(c.to, c.edge, Q); low.setFromAxisAngle(a.set(1, 0, 0), (1 - k) * 1.3 + br * .006); Q.premultiply(low); gun.position.copy(P); gun.quaternion.copy(Q); const H = gun.userData.hold; b.fromArray(H.R).applyQuaternion(Q); gun.position.sub(b); gun.updateMatrix(); m1.copy(gun.matrix);
-        if (H.twin && c.off) { spot(c.off.at, pB); pB.y += br * .0035 - (1 - k) * .30; pB.z += (1 - k) * .10; aim(c.off.to, c.off.edge, qB).premultiply(low); const inv = new X.Matrix4().copy(m1).invert(), f = H.twin.off; f.position.copy(pB).applyMatrix4(inv); f.quaternion.copy(q2.copy(gun.quaternion).invert().multiply(qB)); f.updateMatrix(); H.twin.hang(inv, gun.position, gun.quaternion, pB, qB, br * .02); }
+        spot(c.at, P); P.x += (out.sway || 0) * .8; P.y += br * .0035 - (1 - k) * .30; P.z += (1 - k) * .10; aim(c.to, c.edge, Q); low.setFromAxisAngle(a.set(1, 0, 0), (1 - k) * 1.3 + br * .006); Q.premultiply(low); gun.position.copy(P); gun.quaternion.copy(Q); const H = gun.userData.hold; b.fromArray(H.R).applyQuaternion(Q); gun.position.sub(b); gun.updateMatrix(); m1.copy(gun.matrix);
+        if (H.twin && c.off) { spot(c.off.at, pB); pB.x += (out.sway || 0) * .8; pB.y += br * .0035 - (1 - k) * .30; pB.z += (1 - k) * .10; aim(c.off.to, c.off.edge, qB).premultiply(low); const inv = new X.Matrix4().copy(m1).invert(), f = H.twin.off; f.position.copy(pB).applyMatrix4(inv); f.quaternion.copy(q2.copy(gun.quaternion).invert().multiply(qB)); f.updateMatrix(); H.twin.hang(inv, gun.position, gun.quaternion, pB, qB, br * .02); }
         gun.updateMatrixWorld(true); grip.tick(dt || 1, { hot: 0, open: 0 }, (s, e) => { up(s, e); e.x *= 1.35; e.y -= .26; e.z -= .04; }, m1); out.R.copy(grip.R.p); out.L.copy(grip.L.p);
       }
       const both = gun && (!c.free); for (const s of ['R', 'L']) {
@@ -78,6 +78,8 @@
     return out;
   }
 
+  /** How much each of them moves while they stand in the menu (1: as recorded, for a big calm picture). */
+  const STILL = { ace: 1, nova: .55, blaze: .75, yuki: 1.2, bear: .7, zuri: .9 };
   const STERN = { ace: .72, yuki: .3, bear: .8 };
   /** A hard look: the lids come down over the eyes, the brows go down and together, the corners of the mouth with them. `head` holds the parts of the head, J the joints of the same figure. */
   function stern(head, J, k = 1) {
@@ -98,10 +100,10 @@
   function make(id) {
     const g = new X.Group(), F = D.figure(id, { hero: 1, suit: D.of(id).suit }), r = (stern(F.g, F.J, STERN[id]), RIG.make(F, g)), c = of(id), R = r.rest, H = R.hips.y, size = r.J.wristR.distanceTo(r.J.fingR) / D.palm(id, 'R').size, cuffs = {}, eyes = []; if (window.ARMOUR) ARMOUR.trim(r.B.head, r.J.neck.clone().sub(R.head)); r.B.head.traverse((o) => { if (o.name === 'eye') eyes.push(o); });
     RIG.sleeves(r); const sleeve = () => { for (const s of ['L', 'R']) { if (cuffs[s]) r.B['lo' + s].remove(cuffs[s]); r.B['lo' + s].add(cuffs[s] = GRIP.cuff(id, R['ha' + s].clone().sub(R['lo' + s]), size)); } }; sleeve();
-    const h = hold(g, id, { size, H, S: R.upL.y, len: r.len.aL + r.len.bL }), hx = Math.abs(R.thL.x), fy = R.foL.y, inv = new X.Matrix4(); let T = 0, wears; const up = (s, o) => { o.setFromMatrixPosition(r.B['up' + s].matrixWorld).applyMatrix4(inv); };
+    const h = hold(g, id, { size, H, S: R.upL.y, len: r.len.aL + r.len.bL }), hx = Math.abs(R.thL.x), fy = R.foL.y, inv = new X.Matrix4(), t0 = (DRIVERS.CAST.findIndex((e) => e.id === id) + 1) * 3.7, sd = {}; let T = 0, wears; const up = (s, o) => { o.setFromMatrixPosition(r.B['up' + s].matrixWorld).applyMatrix4(inv); };
     function pose(k) {
-      const br = Math.sin(T * 1.7), sw = Math.sin(T * .55), n = (p, e = 1) => p.map((x) => x * k * e); const turn = n(c.turn), chest = n(c.chest), head = n(c.head); chest[0] += br * .012; chest[1] += sw * .012; head[0] -= br * .008; head[1] -= sw * .02; turn[2] += sw * .006;
-      return { hips: [c.hip * k + sw * .004, H - .014 * k, 0], turn, chest, head, foL: [hx * (1 + .75 * k), fy, .05 * k], foR: [-hx * (1 + .75 * k), fy, -.05 * k], knL: [.25, .3, 1], knR: [-.25, .3, 1], fL: [0, .30, 0], fR: [0, -.34, 0], elL: c.elL, elR: c.elR, haL: h.L.toArray(), haR: h.R.toArray() };
+      const br = Math.sin(T * 1.7), m = STANDING.at(T + t0, sd), q = k * (STILL[id] || .8), sw = m.x * .55 * q, n = (p, e = 1) => p.map((x) => x * k * e); const turn = n(c.turn), chest = n(c.chest), head = n(c.head); const Hy = clamp(m.Hy * .35 * q, -.08, .08), Cy = clamp(m.Cy * .4 * q, -.12, .12); turn[1] += Hy; turn[2] += clamp(m.Hr * .7 * q, -.07, .07); chest[0] += br * .012 + clamp(m.Cp * .15 * q, -.03, .04); chest[1] += Cy - Hy; chest[2] = (chest[2] || 0) + clamp((m.Cr - m.Hr) * .4 * q, -.05, .05); head[0] += clamp(m.Np * .2 * q, -.05, .07) - br * .008; head[1] += clamp(m.Ny * .38 * q, -.30, .30) - Cy * .8; head[2] = (head[2] || 0) + clamp(m.Nr * .2 * q, -.06, .06); h.sway = sw;
+      return { hips: [c.hip * k + sw, H - .014 * k, m.z * .3 * q], turn, chest, head, foL: [hx * (1 + .75 * k), fy, .05 * k], foR: [-hx * (1 + .75 * k), fy, -.05 * k], knL: [.25, .3, 1], knR: [-.25, .3, 1], fL: [0, .30, 0], fR: [0, -.34, 0], elL: c.elL, elR: c.elR, haL: h.L.toArray(), haR: h.R.toArray() };
     }
     function tick(dt) { T += dt; inv.copy(g.matrixWorld).invert(); h.step(dt, up); RIG.solve(r, pose(h.k)); g.updateMatrixWorld(true); inv.copy(g.matrixWorld).invert(); for (const e of eyes) e.rotation.set(-c.head[0] * h.k * .9, 0, 0); }
     const dress = (q) => { const k = q ? q.id : ''; if (wears === k) return; wears = k; F.dress(q); h.dress(); sleeve(); };
