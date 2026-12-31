@@ -14,7 +14,7 @@
   /** The season a day falls in: {n, from, to, left}. Days before the first season count as the first. */
   function season(day) { const d = Math.max(0, num(day) - num(SEASON.first)), n = Math.floor(d / SEASON.days), from = num(SEASON.first) + n * SEASON.days, iso = (k) => new Date(k * DAY).toISOString().slice(0, 10); return { n: n + 1, from: iso(from), to: iso(from + SEASON.days), left: SEASON.days - d % SEASON.days }; }
   const tier = (points) => Math.min(SEASON.tiers, Math.floor(whole(points) / SEASON.step));
-  const FREE = { 2: { suit: 1 }, 5: { gems: 10 }, 7: { suit: 2 }, 8: { av: 'blackgold' }, 10: { skin: 'nightcamo' }, 12: { suit: 3 }, 15: { gems: 15 }, 17: { suit: 4 }, 18: { av: 'redshield' }, 20: { skin: 'ink' }, 22: { suit: 5 }, 25: { gems: 15 }, 30: { gems: 40 } };
+  const FREE = { 2: { suit: 1 }, 5: { gems: 10 }, 7: { suit: 2 }, 8: { av: 'lionheart' }, 10: { skin: 'nightcamo' }, 12: { suit: 3 }, 15: { gems: 15 }, 17: { suit: 4 }, 18: { av: 'redshield' }, 20: { skin: 'ink' }, 22: { suit: 5 }, 25: { gems: 15 }, 30: { gems: 40 } };
   // suit: 1 to 5 of the player's own five race suits (shared/suits.js), so the free row differs from player to player.
   const PASS = { 1: { mythic: 1 }, 10: { gun: 'hornets' }, 15: { mythic: 1 }, 20: { skin: 'shatter' }, 25: { mythic: 1 }, 30: { skin: 'openline' } };
   /** What a tier gives on the free row (pass false) or the pass row (pass true). */
@@ -42,9 +42,10 @@
   // the season pass. Coins: upgrades, helmets, every other skin, weapon, skill and racer.
   // Cars: gems for each; the ones that cost nothing are there from the start.
   const CARS = { concept: 0, brute: 0, kestrel: 0, auron: 60, mantis: 70, fiend: 80, vanta: 90, grudge: 100, razor: 120, anvil: 130, b8z: 150, b8k: 170, b8v: 200, mastodon: 220, veyronis: 260 };
-  // Avatars to buy (in the Vault). Animals and dragons: ten for coins, the rest for a few gems. Hoods: ten plain ones for the coins
+  // Avatars to buy (in the Vault). Animals and dragons: the plainer ones for coins, the rest for a few gems. Hoods: ten plain ones for the coins
   // that 15 gems are worth, the rest for gems.
-  const AVATARS = { greyhunter: [800, 'coins'], timberwolf: [800, 'coins'], brownwolf: [800, 'coins'], silverwolf: [800, 'coins'], crow: [900, 'coins'], nightwolf: [1000, 'coins'], redwolf: [1000, 'coins'], snowwolf: [1000, 'coins'], fullmoon: [1200, 'coins'], mossdragon: [1500, 'coins'],
+  const AVATARS = { greyhunter: [800, 'coins'], timberwolf: [800, 'coins'], brownwolf: [800, 'coins'], silverwolf: [800, 'coins'], nightprince: [900, 'coins'], bluebell: [800, 'coins'], fairy: [900, 'coins'], violetveil: [1000, 'coins'], frostbeard: [1000, 'coins'], oldoak: [1200, 'coins'], crystal: [1200, 'coins'], snowleopard: [1500, 'coins'], wizard: [1500, 'coins'], nightwolf: [1000, 'coins'], redwolf: [1000, 'coins'], snowwolf: [1000, 'coins'], fullmoon: [1200, 'coins'], mossdragon: [1500, 'coins'],
+    warmaiden: [10, 'gems'], moonlady: [10, 'gems'], halo: [10, 'gems'], thecount: [10, 'gems'], amethystdragon: [15, 'gems'], foxfire: [15, 'gems'], redmoon: [15, 'gems'], goldenqueen: [15, 'gems'],
     whitewolf: [10, 'gems'], tealdragon: [10, 'gems'], silverdragon: [10, 'gems'], copperdragon: [10, 'gems'], duskdragon: [10, 'gems'], hooded: [10, 'gems'], warhelm: [10, 'gems'],
     redeye: [15, 'gems'], bluefire: [15, 'gems'], magmadragon: [15, 'gems'], sundragon: [15, 'gems'], crimsondragon: [15, 'gems'], irondragon: [15, 'gems'], stormdragon: [15, 'gems'], violeteyes: [15, 'gems'],
     ...Object.fromEntries(['crimsonhood', 'foresthood', 'ashhood', 'paleeyes', 'violethood', 'deserthood', 'redscarf', 'greyhood', 'purplehood', 'olivehood'].map((k) => [k, [1500, 'coins']])),

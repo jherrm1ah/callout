@@ -2,7 +2,7 @@
 // Some are free, some come with a driver, your level, the career, rewards or a Riftfall rank, and some are bought. They are chosen and bought in the Vault (vault.js). Exposes window.AVATAR.
 (() => {
   const D = window.AVATARDATA; if (!D || !window.DRIVERS || !window.PICS) return;
-  const st = (() => { try { const s = JSON.parse(load('apex-avatar') || '{}') || {}; return { sel: D.clean(s.sel) || '', got: Array.isArray(s.got) ? s.got.filter((k) => D.clean(k)) : [] }; } catch (e) { return { sel: '', got: [] }; } })(), keep = () => save('apex-avatar', JSON.stringify(st));
+  const st = (() => { try { const s = JSON.parse(load('apex-avatar') || '{}') || {}; return { sel: D.clean(s.sel) || '', got: Array.isArray(s.got) ? [...new Set(s.got.map(D.clean).filter(Boolean))] : [] }; } catch (e) { return { sel: '', got: [] }; } })(), keep = () => save('apex-avatar', JSON.stringify(st));
   /** The highest Riftfall rank this player has ever had, 0 to 6. */
   const top = () => { try { const r = JSON.parse(load('apex-rift') || '{}') || {}; return RIFTSIM.tier(Math.max(+r.top || 0, +r.pts || 0)).i; } catch (e) { return 0; } };
   const beaten = () => { try { return Math.min(6, Math.max(0, (JSON.parse(load('apex-career') || '{}') || {}).c | 0)); } catch (e) { return 0; } };
@@ -22,8 +22,8 @@
 
   { const c = document.createElement('style'); c.textContent = '.ava{display:inline-block;flex:none;border-radius:50%;vertical-align:middle}'; document.head.appendChild(c); }
   const CARDS = ['HARLOW', 'COLE', 'BRANDT', 'MERCER', 'ROURKE', 'KANE'], RANKS = () => window.RIFTSIM ? RIFTSIM.RANKS : [], how = (a) => a.kind === 'driver' ? `Comes with ${a.name}, in the Market under Riftborn.` : a.kind === 'level' ? `Yours at level ${a.from}. You are level ${window.LEVEL ? LEVEL.n : 1}.` : a.kind === 'career' ? `Yours when you beat ${CARDS[a.from - 1]} under Rivals, in the Arena.` : a.kind === 'rank' ? `Yours when you reach ${RANKS()[a.from]} in ranked Riftfall.` : a.kind === 'gift' ? `From: ${a.from}.` : '';
-  /** The cards in the order they are shown, under their headings; those for sale from the cheapest up. */
-  const groups = () => { const worth = (id) => MARKETDATA.worth(...price(id)); return [['Yours from the start', 'free'], ['Your level', 'level'], ['Rivals', 'career'], ['Rewards', 'gift'], ['Riftfall ranks', 'rank'], ['To buy', 'shop'], ['Your Riftborn', 'driver']].map(([t, k]) => [t, D.LIST.filter((a) => a.kind === k).sort((a, b) => k === 'shop' ? worth(a.id) - worth(b.id) : (+a.from || 0) - (+b.from || 0))]); };
+  /** The cards in the order they are shown, under their headings; the fifty characters first, those for sale from the cheapest up. */
+  const groups = () => { const worth = (id) => MARKETDATA.worth(...price(id)); return [['Yours from the start', 'free'], ['Your level', 'level'], ['Rivals', 'career'], ['Rewards', 'gift'], ['Riftfall ranks', 'rank'], ['To buy', 'shop'], ['Your Riftborn', 'driver']].map(([t, k]) => [t, D.LIST.filter((a) => a.kind === k).sort((a, b) => (k === 'shop' || k === 'free') && (b.sheet === 'legends') - (a.sheet === 'legends') || (k === 'shop' ? worth(a.id) - worth(b.id) : (+a.from || 0) - (+b.from || 0)))]); };
   /** They live in the Vault, and nowhere else. */
   const open = () => VAULT.avatars();
   window.AVATAR = { D, css, img, who, mine, own, give, wear, buy, price, how, groups, open, get st() { return st; } };
