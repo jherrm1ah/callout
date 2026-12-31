@@ -63,6 +63,11 @@ def make(gid, src, out):
     turn = lambda p: np.stack([p[:, 2], p[:, 1], -p[:, 0]], 1)                       # muzzle from -x to +z
     move = np.array([0, SPOT[1] - up / 100, SPOT[0] - ahead / 100]); sets = {}
     for n, o, p, nn, uv, ix in parts: sets.setdefault(MOVES.get(n, 'body'), []).append((turn(o[None])[0] + move, turn(p) + move, turn(nn), uv, ix))
+    return write(gid, sets, pics, out)
+
+
+def write(gid, sets, pics, out):
+    """One file from parts {name: [(pivot, corners, normals, uv, order), ...]} in the game's axes and the pictures BaseColor, ORM, Normal (Emissive)."""
     blob = bytearray(); J = dict(asset=dict(version='2.0', generator='tools/guns.py'), extensionsUsed=['KHR_mesh_quantization', 'EXT_texture_webp'], extensionsRequired=['KHR_mesh_quantization', 'EXT_texture_webp'], scene=0, scenes=[dict(nodes=[])], nodes=[], meshes=[], accessors=[], bufferViews=[], materials=[], textures=[], images=[], samplers=[dict(wrapS=10497, wrapT=10497, magFilter=9729, minFilter=9987)])
     def view(b, target=None, stride=None):
         while len(blob) % 4: blob.append(0)

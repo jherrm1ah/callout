@@ -7,7 +7,7 @@
   if (typeof THREE === 'undefined' || !window.DRIVERS || !DRIVERS.palm) return;
   const X = THREE, V3 = X.Vector3, Q4 = X.Quaternion, PI = Math.PI, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), v = (x, y, z) => new V3(x, y, z), ease = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
   // Per gun, in cm: t the trigger [y, z], k how far the grip leans back, R where the middle of the grip is if `hold.R` is not it, L the furthest back the left hand may go,
-  // s how the left hand holds ('under' the barrel, 'post' round an upright grip, 'cup' round the right hand).
+  // th: 'ahead' lays the left thumb forward along it, roll: how far that palm goes round from below to the left side, tr: 'lay' lays the right thumb along the left side, up, rr: how high and how far from the wrist the grip lies in the right palm, rest: where the pad of the right index finger lies while it does not shoot [out, up, ahead in metres], tw: how far the right palm goes round behind the grip (-.50), ref: how far from the wrist that palm is laid under it (.106), s how the left hand holds ('under' the barrel, 'post' round an upright grip, 'cup' round the right hand).
   const G = {
     sentry: { t: [-3.6, 3.6], k: .36, L: 22, M: 23 }, wasp: { t: [-2.4, 8.8], k: .16, L: 16.8, s: 'post' }, gatekeeper: { t: [-3, -2.8], k: 1.0, R: [-3.2, -12] }, longwatch: { t: [-4.4, -12.2], k: .24, R: [-6.8, -18.6], L: 15 },
     blackscale: { t: [-3.5, 2.9], k: .34, L: 25 }, frostfang: { t: [-3.5, 2.9], k: .34, L: 25 }, goldmane: { t: [-3.5, 2.9], k: .34, L: 25 }, anvil: { t: [-3.9, 1.5], k: .34, L: 24 }, dune: { t: [-3.5, 1.5], k: .36, L: 23 }, emberdrum: { t: [-3.7, -4.2], k: .34, L: 24 },
@@ -16,7 +16,8 @@
   };
   const RATE = { fist: [1, 1.05, .7], flat: [1, .16, .1] }, TOP = [1.55, 1.8, 1.2], RAD = [.0098, .0088, .0080];
   // Where the three bones of the thumb point when it is closed (to the fingers, to the index side, out of the palm).
-  const THUMB = { wrap: [[.42, .40, .82], [.80, .08, .60], [.92, -.16, .36]], side: [[.12, .66, .74], [.20, .78, .60], [.30, .86, .40]] };
+  const THUMB = { wrap: [[.42, .40, .82], [.80, .08, .60], [.92, -.16, .36]], side: [[.12, .66, .74], [.20, .78, .60], [.30, .86, .40]], lay: [[.02, .46, .89], [.12, .04, .99], [.34, -.12, .93]] };
+  const AHEAD = [[.45, .30, .84], [.06, .16, .98], [-.22, .06, .97]];                  // the left thumb forward along the side, in the weapon's own axes
 
   // ---------------------------------------------------------------- the hand itself
   /** o: {scale}. Gives {g, bones, J (joints of the five fingers), s, set(quaternions)}. */
@@ -61,10 +62,12 @@
    */
   function take(H, gun, c, at, Q, size, o) {
     let n = 0; gun.traverse((m) => { if (m.isMesh && m.visible) n += m.geometry.attributes.position.count; });
-    const key = [H.side, n, size, ...H.J[2][0].toArray(), ...at.toArray(), ...Q.toArray(), o.ref, o.up, o.thumb, o.fist, ...(o.trig ? o.trig.toArray() : [])].map((q) => typeof q === 'number' ? q.toFixed(4) : q).join(); let R = KNOWN.get(key);
+    const key = [H.side, n, size, ...H.J[2][0].toArray(), ...at.toArray(), ...Q.toArray(), o.ref, o.up, o.thumb, o.fist, ...(o.trig ? o.trig.toArray() : []), ...(o.rest ? o.rest.toArray() : [])].map((q) => typeof q === 'number' ? q.toFixed(4) : q).join(); let R = KNOWN.get(key);
     if (!R) { R = fit(H, field(gun, c), at, Q, size, o); if (KNOWN.size > 60) KNOWN.delete(KNOWN.keys().next().value); KNOWN.set(key, R); } return Object.assign({}, R, { p: R.p.clone(), q: R.q.clone() });
   }
   function fit(H, near, at, Q, size, o) {
+    // How high a palm sits behind a grip: as high as it can without the frame above keeping it off the grip (small hands sit lower).
+    if (o.seat) { const P = v(0, 0, 1).applyQuaternion(Q), w = v(0, 0, 0), deep = []; for (let u = o.up; u < .0245; u += .003) { const ref = v(o.ref, u * H.s, 0).multiplyScalar(size).applyQuaternion(Q); let k = -.12; for (; k < .05; k += .002) { let hit = 0; for (const c of H.palm) if (near(w.set(c[0], c[1] * H.s, c[2]).multiplyScalar(size).applyQuaternion(Q).add(at).sub(ref).addScaledVector(P, k), .0035) && ++hit > 4) break; if (hit > 4) break; } deep.push([u, k]); } const far = Math.max(...deep.map((q) => q[1])); o = Object.assign({}, o, { up: deep.find((q) => q[1] >= far - .0045)[0] }); }
     const p = v(0, 0, 0), P = v(0, 0, 1).applyQuaternion(Q), w = v(0, 0, 0), ref = v(o.ref || .080, (o.up || 0) * H.s, 0).multiplyScalar(size).applyQuaternion(Q), pal = H.palm.map((c) => v(c[0], c[1] * H.s, c[2]).multiplyScalar(size).applyQuaternion(Q)); let k = -.12, hit = 0, most = 0, mk = -.03;
     for (; k < .05; k += .002) { p.copy(at).sub(ref).addScaledVector(P, k); hit = 0; for (const c of pal) if (near(w.copy(c).add(p), .0035) && ++hit > 4) break; if (hit > most) { most = hit; mk = k; } if (hit > 4) break; } if (hit <= 4) k = mk; p.copy(at).sub(ref).addScaledVector(P, k + .003);
     const shut = set(), open = set(), pts = four(), touch = (j, r) => { for (let e = j ? .3 : .45; e <= 1; e += .23) { w.lerpVectors(pts[j], pts[j + 1], e).multiplyScalar(size).applyQuaternion(Q).add(p); if (near(w, r * size)) return true; } return false; };
@@ -72,7 +75,13 @@
     const as = []; for (let i = 1; i < 5; i++) { as[i - 1] = close(i, i === 1 && o.trig ? RATE.flat : RATE.fist, shut); bend(H.J[i], (2.5 - i) * -.05 * H.s, [.12, .22, .14], open.slice(i * 3, i * 3 + 3), pts); }
     // A thorn or a ribbon in the way of one finger does not leave it standing out from the fist.
     if (o.fist) { const mid = as.map((a) => a[0] + a[1]).sort((x, y) => x - y)[2]; as.forEach((a, n) => { if (a[0] + a[1] < mid * .75) { const b = as.find((q) => q[0] + q[1] === mid); bend(H.J[n + 1], 0, b, shut.slice(n * 3 + 3, n * 3 + 6), pts); } }); }
-    { const t = [0, 0, 0], d = THUMB[o.thumb || 'wrap']; let free = 0; for (let step = 0; step < 34 && free < 3; step++) { for (let j = free; j < 3; j++) t[j] = Math.min(1, t[j] + .03); thumb(H.J[0], H.s, d, t, shut.slice(0, 3), pts); for (let j = 2; j >= free; j--) if (touch(j, .0092)) { free = j + 1; break; } } thumb(H.J[0], H.s, d, [0, 0, 0], open.slice(0, 3), pts); }
+    if (o.thumb === 'lay' || o.thumb === 'ahead') {
+      // Laid along the side: from fully closed back to open, the first way in which neither of its two outer bones is in anything; then the tip comes down onto the surface.
+      const d = THUMB[o.thumb] || AHEAD.map((q) => { t1.fromArray(q).applyQuaternion(Q.clone().invert()); return [t1.x, t1.y * H.s, t1.z]; }), back = v(-1, 0, 0).applyQuaternion(Q.clone().invert()), out = shut.slice(0, 3), t = [1, 1, 1], hits = (r) => touch(1, r) || touch(2, r); thumb(H.J[0], H.s, d, t, out, pts); while (t[0] > 0 && hits(.0088)) { t[0] = Math.max(0, t[0] - .04); t[1] = Math.max(0, t[1] - .04); t[2] = t[1]; thumb(H.J[0], H.s, d, t, out, pts); }
+      const e = d.map((q) => q.slice()); for (let n = 0; n < 24 && !hits(.0100); n++) { for (const j of [1, 2]) { if (o.thumb === 'lay') e[j][0] += .05 * j; else { e[j][0] += back.x * .05 * j; e[j][1] += back.y * H.s * .05 * j; e[j][2] += back.z * .05 * j; } } thumb(H.J[0], H.s, e, t, out, pts); } thumb(H.J[0], H.s, d, [0, 0, 0], open.slice(0, 3), pts);
+    } else { const t = [0, 0, 0], d = THUMB[o.thumb || 'wrap']; let free = 0; for (let step = 0; step < 34 && free < 3; step++) { for (let j = free; j < 3; j++) t[j] = Math.min(1, t[j] + .03); thumb(H.J[0], H.s, d, t, shut.slice(0, 3), pts); for (let j = 2; j >= free; j--) if (touch(j, .0092)) { free = j + 1; break; } } thumb(H.J[0], H.s, d, [0, 0, 0], open.slice(0, 3), pts); }
+    // The index finger laid straight along the frame, its pad on a given spot.
+    if (o.rest) { const want = o.rest.clone().sub(p).applyQuaternion(Q.clone().invert()).divideScalar(size), a = [0, 0, 0]; let best = 9, B = null; for (let s = -.7; s <= .71; s += .07) for (let i = -.5; i < 1.2; i += .06) for (let j = 0; j < .9; j += .08) { a[0] = i; a[1] = j; a[2] = j * .5; bend(H.J[1], s, a, open.slice(3, 6), pts); t1.lerpVectors(pts[2], pts[3], .8); const e = t1.distanceTo(want) + .006 * j; if (e < best) { best = e; B = [s, a.slice()]; } } bend(H.J[1], B[0], B[1], shut.slice(3, 6), pts); bend(H.J[1], 1.5 * -.05 * H.s, [.12, .22, .14], open.slice(3, 6), pts); }
     let trig = null, miss = 0;
     if (o.trig) {
       // The pad of the index finger goes to the front of the trigger, past the guard on the driver's right.
@@ -99,13 +108,13 @@
     if (!blade) {
       const R = v().fromArray(c.R ? [0, c.R[0] / 100, c.R[1] / 100] : H.R), k = c.k || .35, tr = v(0, c.t[0] / 100, c.t[1] / 100 + .008); if (c.R) H.R = R.toArray();
       // Fingers go forward along the driver's right side and round the front of the grip.
-      const a = v(0, Math.cos(k * .62), Math.sin(k * .62)), m = v(0, -Math.sin(k * .62), Math.cos(k * .62)).applyAxisAngle(a, k > .8 ? -.30 : -.50), Q = axes(-1, m, a), up = clamp(tr.clone().sub(R).dot(a) / size - .036, -.03, .022);
-      T.R = take(hands.R, gun, R, R, Q, size, { trig: tr, up: -up, ref: .078 });
+      const a = v(0, Math.cos(k * .62), Math.sin(k * .62)), m = v(0, -Math.sin(k * .62), Math.cos(k * .62)).applyAxisAngle(a, c.tw || (k > .8 ? -.30 : -.50)), Q = axes(-1, m, a), up = clamp(tr.clone().sub(R).dot(a) / size - .036, -.03, .022);
+      T.R = take(hands.R, gun, R, R, Q, size, { trig: tr, up: -(c.up == null ? up : c.up), ref: c.rr || .078, thumb: c.tr, seat: c.up != null, rest: c.rest && v().fromArray(c.rest) });
       if (c.P) H.L[2] = c.P / 100; if (style !== 'cup' && !H.pump && !post && c.L) H.L[2] = Math.max(c.L / 100, Math.min(H.L[2], c.M / 100 || 9, H.R[2] + (o.span || .29)));
       const L = v().fromArray(H.L), nl = L.clone(); let QL, e = {};
       if (style === 'post') { const r = c.a || 0, al = v(0, Math.cos(r), Math.sin(r)); QL = axes(1, v(0, -Math.sin(r), Math.cos(r)).applyAxisAngle(al, .62), al); }
       else if (style === 'cup') { QL = axes(1, v(-.45, -.15, .88), v(0, .97, .24)); L.set(.004, H.R[1] - .012, H.R[2] + .030); e = { ref: .092, thumb: 'side' }; }
-      else { QL = axes(1, v(-.87, .30, .38), v(.38, .12, .92)); e = { ref: .106, thumb: 'side', fan: .14 }; }
+      else { QL = axes(1, v(-.87, .30, .38), v(.38, .12, .92)); e = { ref: c.ref || .106, thumb: c.th || 'side', fan: c.roll ? .05 : .14 }; if (c.roll) QL.premultiply(new Q4().setFromAxisAngle(v(0, 0, 1), c.roll)); }
       T.L = take(hands.L, gun, nl, L, QL, size, e);
       // Taking a magazine: the palm from the left, the thumb up.
       const q = axes(1, v(-.42, -.10, .90), v(0, 1, .1)); T.L.grab = { q, p: v().fromArray(H.L).sub(v(.080, 0, .030).multiplyScalar(size).applyQuaternion(q)) };

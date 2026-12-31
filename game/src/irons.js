@@ -42,9 +42,10 @@
     }
     for (const k of ['map', 'normalMap', 'roughnessMap', 'emissiveMap']) if (mat[k]) mat[k].anisotropy = 4; return { parts, mat };
   }
+  const load = async (url) => { const r = await fetch(url); if (!r.ok) throw new Error('gun ' + r.status); const b = ASSETS.glb(await unzip(r)); return open(await new Promise((ok, no) => new X.GLTFLoader().parse(b, '', ok, no))); };
   /** Fetches a gun, once. Gives null when it does not arrive; the next one who asks tries again. */
   function get(id) {
-    if (!has(id)) return Promise.resolve(null); return got[id] = got[id] || (async () => { const r = await fetch(PICS.guns[id]); if (!r.ok) throw new Error('gun ' + r.status); const b = ASSETS.glb(await unzip(r)); return ready[id] = open(await new Promise((ok, no) => new X.GLTFLoader().parse(b, '', ok, no))); })().catch((e) => { console.warn('gun', id, e); delete got[id]; lost[id] = Date.now(); return null; });
+    if (!has(id)) return Promise.resolve(null); return got[id] = got[id] || (async () => { return ready[id] = await load(PICS.guns[id]); })().catch((e) => { console.warn('gun', id, e); delete got[id]; lost[id] = Date.now(); return null; });
   }
   /** For the turntable: true when there is something to show, be it the stand-in. */
   function warm(id) { if (!has(id) || ready[id]) return true; if (lost[id] && Date.now() - lost[id] < 8000) return true; get(id); return false; }
@@ -77,5 +78,5 @@
     }
     return A;
   }
-  window.IRONS = { GUN, has, get, ready: (id) => !!ready[id], warm, make, like: (id) => GUN[id].like, cross: (id) => ready[id] && GUN[id].cross || '' };
+  window.IRONS = { load, GUN, has, get, ready: (id) => !!ready[id], warm, make, like: (id) => GUN[id].like, cross: (id) => ready[id] && GUN[id].cross || '' };
 })();

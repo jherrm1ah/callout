@@ -55,14 +55,14 @@
    * step(dt, up) moves them on and gives {R, L}: where the wrists are; up(side, out) says where that arm begins.
    */
   function hold(root, id, o) {
-    const c = of(id), y0 = { s: o.S, h: o.H, f: 0 }, w = o.wide || 0, spot = (p, out) => out.set(p[1] + Math.sign(p[1]) * w * .55, y0[p[0]] + p[2] * (p[0] === 'f' ? o.S / 1.45 : 1) + (p[0] === 's' ? w * .8 : 0), p[3] + w), P = v(0, 0, 0), Q = new Q4(), pB = v(0, 0, 0), qB = new Q4(), low = new Q4(); let t = 0; const out = { R: v(0, 0, 0), L: v(0, 0, 0), ready: false, k: 0, dress, again() { t = 0; } }, free = {};
+    const c = o.show ? SHOWPIECE.WAY : of(id), y0 = { s: o.S, h: o.H, f: 0 }, w = o.wide || 0, spot = (p, out) => out.set(p[1] + Math.sign(p[1]) * w * .55, y0[p[0]] + p[2] * (p[0] === 'f' ? o.S / 1.45 : 1) + (p[0] === 's' ? w * .8 : 0), p[3] + w), P = v(0, 0, 0), Q = new Q4(), pB = v(0, 0, 0), qB = new Q4(), low = new Q4(); let t = 0; const out = { R: v(0, 0, 0), L: v(0, 0, 0), ready: false, k: 0, dress, again() { t = 0; } }, free = {};
     for (const s of ['R', 'L']) { free[s] = GRIP.slack(GRIP.hand(s, id, { scale: o.size })); root.add(free[s].g); } let gun = null, grip = null, T = 0;
     function dress() { for (const s of ['R', 'L']) { const m = D.palm(id, s).mat; free[s].m.material = m; if (grip) grip.hands[s].m.material = m; } }
     /** A hand by the side or on the hip: where the fingers and the palm look. */
     function rest(s, p, on) { const q = s === 'L' ? 1 : -1, g = free[s].g; g.position.copy(p); a.set(q * .10, -1, .16).lerp(c0.set(-q * .62, -.45, .66), on).normalize(); b.set(-q, -.08, -.30).lerp(M4b.set(-q * .55, -.15, -.80), on); b.addScaledVector(a, -b.dot(a)).normalize(); c0.crossVectors(b, a); g.quaternion.setFromRotationMatrix(M.makeBasis(a, c0, b)); }
     const M4b = v(0, 0, 0), side = v(0, 0, 0);
     out.step = (dt, up) => {
-      T += dt; if (!gun && warm(id, dt ? 7 : 1e9)) { gun = model(id); root.add(gun); grip = GRIP.pair(root, gun, { id, size: o.size, scale: 1, span: .3 }); out.ready = true; out.gun = gun; } if (gun) t += dt; const k = out.k = ease(t / .62), br = Math.sin(T * 1.7);
+      T += dt; if (!gun && (o.show ? SHOWPIECE.ready() : warm(id, dt ? 7 : 1e9))) { gun = o.show ? SHOWPIECE.make(true) : model(id); root.add(gun); grip = GRIP.pair(root, gun, { id, size: o.size, scale: 1, span: .3 }); out.ready = true; out.gun = gun; } if (gun) t += dt; const k = out.k = ease(t / .62), br = Math.sin(T * 1.7);
       if (gun) {
         // It comes up from below, the point last, and then moves with the breath.
         spot(c.at, P); P.x += (out.sway || 0) * .8; P.y += br * .0035 - (1 - k) * .30; P.z += (1 - k) * .10; aim(c.to, c.edge, Q); low.setFromAxisAngle(a.set(1, 0, 0), (1 - k) * 1.3 + br * .006); Q.premultiply(low); gun.position.copy(P); gun.quaternion.copy(Q); const H = gun.userData.hold; b.fromArray(H.R).applyQuaternion(Q); gun.position.sub(b); gun.updateMatrix(); m1.copy(gun.matrix);
@@ -96,11 +96,11 @@
       P.needsUpdate = true;
     });
   }
-  /** The driver in a race suit or the team's colours. Gives a group: soles at y 0, looking along +z. userData {tick(dt), dress(q), y, F}. */
-  function make(id) {
-    const g = new X.Group(), F = D.figure(id, { hero: 1, suit: D.of(id).suit }), r = (stern(F.g, F.J, STERN[id]), RIG.make(F, g)), c = of(id), R = r.rest, H = R.hips.y, size = r.J.wristR.distanceTo(r.J.fingR) / D.palm(id, 'R').size, cuffs = {}, eyes = []; if (window.ARMOUR) ARMOUR.trim(r.B.head, r.J.neck.clone().sub(R.head)); r.B.head.traverse((o) => { if (o.name === 'eye') eyes.push(o); });
+  /** The driver in a race suit or the team's colours, with their own weapon, or `show`: with the piece on display. Gives a group: soles at y 0, looking along +z. userData {tick(dt), dress(q), y, F}. */
+  function make(id, show) {
+    const g = new X.Group(), F = D.figure(id, { hero: 1, suit: D.of(id).suit }), r = (stern(F.g, F.J, STERN[id]), RIG.make(F, g)), c = show ? SHOWPIECE.WAY : of(id), R = r.rest, H = R.hips.y, size = r.J.wristR.distanceTo(r.J.fingR) / D.palm(id, 'R').size, cuffs = {}, eyes = []; if (window.ARMOUR) ARMOUR.trim(r.B.head, r.J.neck.clone().sub(R.head)); r.B.head.traverse((o) => { if (o.name === 'eye') eyes.push(o); });
     RIG.sleeves(r); const sleeve = () => { for (const s of ['L', 'R']) { if (cuffs[s]) r.B['lo' + s].remove(cuffs[s]); r.B['lo' + s].add(cuffs[s] = GRIP.cuff(id, R['ha' + s].clone().sub(R['lo' + s]), size)); } }; sleeve();
-    const h = hold(g, id, { size, H, S: R.upL.y, len: r.len.aL + r.len.bL }), hx = Math.abs(R.thL.x), fy = R.foL.y, inv = new X.Matrix4(), t0 = (DRIVERS.CAST.findIndex((e) => e.id === id) + 1) * 3.7, sd = {}; let T = 0, wears; const up = (s, o) => { o.setFromMatrixPosition(r.B['up' + s].matrixWorld).applyMatrix4(inv); };
+    const h = hold(g, id, { size, H, S: R.upL.y, len: r.len.aL + r.len.bL, show }), hx = Math.abs(R.thL.x), fy = R.foL.y, inv = new X.Matrix4(), t0 = (DRIVERS.CAST.findIndex((e) => e.id === id) + 1) * 3.7, sd = {}; let T = 0, wears; const up = (s, o) => { o.setFromMatrixPosition(r.B['up' + s].matrixWorld).applyMatrix4(inv); };
     function pose(k) {
       const br = Math.sin(T * 1.7), m = STANDING.at(T + t0, sd), q = k * (STILL[id] || .8), sw = m.x * .55 * q, n = (p, e = 1) => p.map((x) => x * k * e); const turn = n(c.turn), chest = n(c.chest), head = n(c.head); const Hy = clamp(m.Hy * .35 * q, -.08, .08), Cy = clamp(m.Cy * .4 * q, -.12, .12); turn[1] += Hy; turn[2] += clamp(m.Hr * .7 * q, -.07, .07); chest[0] += br * .012 + clamp(m.Cp * .15 * q, -.03, .04); chest[1] += Cy - Hy; chest[2] = (chest[2] || 0) + clamp((m.Cr - m.Hr) * .4 * q, -.05, .05); head[0] += clamp(m.Np * .2 * q, -.05, .07) - br * .008; head[1] += clamp(m.Ny * .38 * q, -.30, .30) - Cy * .8; head[2] = (head[2] || 0) + clamp(m.Nr * .2 * q, -.06, .06); h.sway = sw;
       return { hips: [c.hip * k + sw, H - .014 * k, m.z * .3 * q], turn, chest, head, foL: [hx * (1 + .75 * k), fy, .05 * k], foR: [-hx * (1 + .75 * k), fy, -.05 * k], knL: [.25, .3, 1], knR: [-.25, .3, 1], fL: [0, .30, 0], fR: [0, -.34, 0], elL: c.elL, elR: c.elR, haL: h.L.toArray(), haR: h.R.toArray() };
