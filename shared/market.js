@@ -44,12 +44,14 @@
   const CARS = { concept: 0, brute: 0, kestrel: 0, auron: 60, mantis: 70, fiend: 80, vanta: 90, grudge: 100, razor: 120, anvil: 130, b8z: 150, b8k: 170, b8v: 200, mastodon: 220, veyronis: 260 };
   // Avatars to buy (in the Vault). Animals and dragons: the plainer ones for coins, the rest for a few gems. Hoods: ten plain ones for the coins
   // that 15 gems are worth, the rest for gems.
-  const AVATARS = { greyhunter: [800, 'coins'], timberwolf: [800, 'coins'], silverwolf: [800, 'coins'], nightprince: [900, 'coins'], bluebell: [800, 'coins'], fairy: [900, 'coins'], violetveil: [1000, 'coins'], frostbeard: [1000, 'coins'], oldoak: [1200, 'coins'], crystal: [1200, 'coins'], snowleopard: [1500, 'coins'], wizard: [1500, 'coins'], 
-    warmaiden: [10, 'gems'], moonlady: [10, 'gems'], halo: [10, 'gems'], thecount: [10, 'gems'], amethystdragon: [15, 'gems'], foxfire: [15, 'gems'], redmoon: [15, 'gems'], goldenqueen: [15, 'gems'],
-    tealdragon: [10, 'gems'], silverdragon: [10, 'gems'], 
+  // The premium ones, chosen by the owner: only for gems, and dearer than the others. {how many gems: which}
+  const PREMIUM = { 30: 'luna beanie dunerider warowl bluebeat wink orc redriot flora fairy violetveil', 40: 'tealdragon silverdragon ronin steelface runebear frostelf moonlady thecount whitehood ghost viking', 50: 'shogun foxfire bluereaper reddragon greendragon redmoon goldenqueen blueskull' };
+  const AVATARS = { greyhunter: [800, 'coins'], timberwolf: [800, 'coins'], silverwolf: [800, 'coins'], nightprince: [900, 'coins'], bluebell: [800, 'coins'], frostbeard: [1000, 'coins'], oldoak: [1200, 'coins'], crystal: [1200, 'coins'], snowleopard: [1500, 'coins'], wizard: [1500, 'coins'], 
+    warmaiden: [10, 'gems'], amethystdragon: [15, 'gems'], 
     redeye: [15, 'gems'], bluefire: [15, 'gems'], 
     ...Object.fromEntries(['crimsonhood', 'paleeyes', 'purplehood', 'olivehood'].map((k) => [k, [1500, 'coins']])),
-    ...Object.fromEntries(['royalhood', 'tealhood'].map((k) => [k, [10, 'gems']])), ...Object.fromEntries(['whitehood', 'hornedone', 'keykeeper', 'hornedlord', 'skullhood', 'iceprince'].map((k) => [k, [15, 'gems']])) };
+    ...Object.fromEntries(['royalhood', 'tealhood'].map((k) => [k, [10, 'gems']])), ...Object.fromEntries(['hornedone', 'keykeeper', 'hornedlord', 'skullhood', 'iceprince'].map((k) => [k, [15, 'gems']])),
+    ...Object.fromEntries(Object.entries(PREMIUM).flatMap(([n, l]) => l.split(' ').map((k) => [k, [+n, 'gems']]))) };
   /** What the player owns out of a saved list. played: this phone had a game before cars were sold, so nothing is taken away. */
   function cars(list, played) { const all = Object.keys(CARS); if (!Array.isArray(list) && played) return all; return all.filter((id) => !CARS[id] || (Array.isArray(list) && list.includes(id))); }
   /** A price in coins, only to compare things that are paid with different money. */
@@ -65,5 +67,5 @@
   function bundlePrice(b, value, has) { let all = 0, rest = 0; for (const r of b.has) { const v = value(r); all += v; if (r.coins || !has(r)) rest += v; } const left = b.has.some((r) => !r.coins && !has(r)); return !left ? 0 : b.cur === 'gems' ? Math.max(5, Math.round(b.price * rest / all / 5) * 5) : Math.max(50, Math.round(b.price * rest / all / 50) * 50); }
   const ADS = Object.freeze({ on: false, coins: 150, day: 5 }); // a rewarded advert, by choice, never in a race
   const PACKS = Object.freeze({ on: false, list: Object.freeze([{ id: 'g100', gems: 100 }, { id: 'g550', gems: 550 }, { id: 'g1200', gems: 1200 }]) });
-  return { levelGems, SEASON, season, tier, reward, mine, ready, INSTEAD, bundlePrice, ADS, SPIN, odds, land, racer, cut, CARS, AVATARS, cars, worth, BUNDLES, bundle, PACKS };
+  return { levelGems, SEASON, season, tier, reward, mine, ready, INSTEAD, bundlePrice, ADS, SPIN, odds, land, racer, cut, CARS, PREMIUM, AVATARS, cars, worth, BUNDLES, bundle, PACKS };
 });

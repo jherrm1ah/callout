@@ -8,12 +8,12 @@ test('every reward card can really be got, and says where', () => {
 });
 test('levels, the career and the ranks each hand out theirs, one at a time', () => {
   const from = (k) => kind(k).map((a) => a.from).sort((a, b) => a - b);
-  assert.deepEqual(from('rank'), [3, 4, 6], 'the owner took out those of the ranks 1, 2 and 5'); assert.deepEqual(from('career'), [1, 2, 3, 4, 5, 6]);
-  const lv = from('level'); assert.equal(new Set(lv).size, lv.length); assert.ok(lv[0] === 2 && lv[lv.length - 1] <= L.TOP); assert.ok(lv.every((n, i) => !i || n - lv[i - 1] <= 3), 'never long without a new one');
+  assert.deepEqual(from('rank'), [3, 6]); assert.deepEqual(from('career'), [1, 2, 5, 6], 'the others are premium now, or gone');
+  const lv = from('level'); assert.equal(new Set(lv).size, lv.length); assert.ok(lv[0] === 2 && lv[lv.length - 1] <= L.TOP); assert.ok(lv.every((n, i) => !i || n - lv[i - 1] <= 10), 'never long without a new one');
 });
-test('the Market: every avatar has a price, sixteen of them in coins, the rest 10 or 15 gems', () => {
-  assert.deepEqual(kind('shop').map((a) => a.id).sort(), Object.keys(M.AVATARS).sort()); const P = Object.values(M.AVATARS); assert.equal(P.filter((p) => p[1] === 'coins').length, 16); for (const k of ['whitehood', 'hornedone', 'hornedlord']) assert.deepEqual(M.AVATARS[k], [15, 'gems']); assert.equal(M.AVATARS.crimsonhood[0], M.worth(15, 'gems'));
-  for (const [n, cur] of P) assert.ok(cur === 'coins' ? n >= 500 && n <= 2000 : cur === 'gems' && (n === 10 || n === 15));
+test('the Market: every avatar has a price, fourteen of them in coins, the plain rest 10 or 15 gems, the thirty premium ones 30 to 50', () => {
+  assert.deepEqual(kind('shop').map((a) => a.id).sort(), Object.keys(M.AVATARS).sort()); const P = Object.values(M.AVATARS); assert.equal(P.filter((p) => p[1] === 'coins').length, 14); for (const k of ['hornedone', 'hornedlord']) assert.deepEqual(M.AVATARS[k], [15, 'gems']); assert.equal(M.AVATARS.crimsonhood[0], M.worth(15, 'gems'));
+  for (const [n, cur] of P) assert.ok(cur === 'coins' ? n >= 500 && n <= 2000 : cur === 'gems' && [10, 15, 30, 40, 50].includes(n)); const pre = Object.values(M.PREMIUM).flatMap((l) => l.split(' ')); assert.equal(new Set(pre).size, 30); for (const k of Object.keys(M.AVATARS)) assert.equal(pre.includes(k), M.AVATARS[k][1] === 'gems' && M.AVATARS[k][0] >= 30, k);
 });
 test('no name twice, and every card on its sheet', () => {
   assert.equal(new Set(A.LIST.map((a) => a.id)).size, A.LIST.length); assert.equal(new Set(A.LIST.map((a) => a.name)).size, A.LIST.length); assert.ok(kind('free').length >= 10);
@@ -21,7 +21,7 @@ test('no name twice, and every card on its sheet', () => {
 });
 test('who may use what', () => {
   assert.ok(A.has('eagle', me())); assert.ok(!A.has('ghost', me())); assert.ok(A.has('ghost', me({ got: ['ghost'] }))); assert.ok(!A.has('icefang', me({ rank: 2 }))); assert.ok(A.has('icefang', me({ rank: 3 })));
-  assert.ok(!A.has('viking', me({ level: 19 }))); assert.ok(A.has('viking', me({ level: 20 }))); assert.ok(!A.has('shadowwolf', me({ career: 5 }))); assert.ok(A.has('shadowwolf', me({ career: 6 }))); assert.ok(!A.has('foxfire', me({ level: 60, career: 6, rank: 6 }))); assert.ok(A.has('foxfire', me({ got: ['foxfire'] }))); assert.ok(!A.has('viking', { got: ['viking'] }));
+  assert.ok(!A.has('cybereye', me({ level: 19 }))); assert.ok(A.has('cybereye', me({ level: 20 }))); assert.ok(!A.has('shadowwolf', me({ career: 5 }))); assert.ok(A.has('shadowwolf', me({ career: 6 }))); assert.ok(!A.has('foxfire', me({ level: 60, career: 6, rank: 6 }))); assert.ok(A.has('foxfire', me({ got: ['foxfire'] }))); assert.ok(!A.has('viking', me({ level: 60 })));
   assert.ok(!A.has('kane', me({ got: ['kane'], rank: 6 }))); assert.ok(!A.has('nobody', me()));
 });
 test('a face for every name, and only known ones travel', () => {
@@ -31,6 +31,7 @@ test('a face for every name, and only known ones travel', () => {
 test('nobody loses a card that is gone: another one stands in for it', () => {
   const cost = (k) => M.worth(...M.AVATARS[k]); assert.equal(Object.keys(A.OLD).length, 68); for (const [a, b] of Object.entries(A.OLD)) { assert.equal(A.of(a), null, a); assert.ok(A.of(b), b); assert.equal(A.clean(a), b); assert.equal(A.clean(b), b); }
   const sold = Object.keys(A.OLD).filter((k) => A.of(A.OLD[k]).kind === 'shop'), all = A.renew(sold, cost); assert.equal(all.length, sold.length, 'as many as before'); assert.deepEqual(A.renew(all, cost), all, 'and once only');
-  const two = A.renew(['foxfire', 'crimsondragon', 'ghost', 'pearl', 'foxfire', 7, 'nonsense'], cost); assert.deepEqual(two.slice(0, 2), ['foxfire', 'ghost']); assert.equal(two.length, 3); assert.ok(cost(two[2]) >= 1500);
+  for (const k of sold) assert.ok(M.AVATARS[A.OLD[k]][1] === 'coins' || M.AVATARS[A.OLD[k]][0] < 30 || A.EARNED[A.OLD[k]], k + ' stands for no premium card'); for (const k of Object.keys(A.EARNED)) assert.ok(M.AVATARS[k][0] >= 30);
+  const two = A.renew(['amethystdragon', 'crimsondragon', 'halo', 'pearl', 'amethystdragon', 7, 'nonsense'], cost); assert.deepEqual(two.slice(0, 2), ['amethystdragon', 'halo']); assert.equal(two.length, 3); assert.ok(cost(two[2]) >= 1500);
   assert.equal(A.SHEETS.legends.length, 50); assert.equal(A.LIST.length, 84);
 });
