@@ -277,5 +277,5 @@
     if (lscr === 'market' && name !== 'Mythic' && innerHeight <= 430 && !view2) { cam.projectionMatrix.elements[8] += name === 'Guns' ? .16 : .1; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); }          // a low phone: the middle of what the panel leaves free
     sky.position.copy(cam.position); mirror();
   };
-  window.GARAGE = Object.assign(API, { smoke, hue, rank, rgb, tone: (c) => { mood.tone = c; mood.at = GU.at; }, face: (a) => { aim = a == null ? .82 : a; idle = 0; }, SHOT, env, room, start, stop, seen }); Object.defineProperty(API, 'show', { get: () => show }); Object.defineProperty(API, 'mood', { get: () => mood.css });
+  window.GARAGE = Object.assign(API, { smoke, hue, rank, rgb, tone: (c) => { mood.tone = c; mood.at = GU.at; }, face: (a) => { aim = a == null ? .82 : a; idle = 0; }, SHOT, env, room, start, stop, seen }); Object.defineProperty(API, 'cars', { get: () => cars }); Object.defineProperty(API, 'show', { get: () => show }); Object.defineProperty(API, 'mood', { get: () => mood.css });
 })();

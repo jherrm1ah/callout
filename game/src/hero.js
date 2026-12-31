@@ -24,13 +24,15 @@
     back: { over: { at: [.05, -.83, -.43], way: [-.80, -.60, .05], palm: [.1, 0, 1], el: [1, 0, -.5], shut: .62 }, under: { at: [.00, -.90, -.33], way: [-.72, -.68, 0], palm: [0, .1, -1], el: [1, 0, -.5], shut: .5 } },
     hips: { both: { at: [.50, -.72, .08], way: [-.45, -.40, .80], palm: [-.85, -.2, -.5], el: [1, 0, -.45] } },
     fist: { both: { at: [.52, -.93, .10], way: [-.06, -1, .14], palm: [-1, 0, -.1], el: [.5, 0, -1], shut: 1 } },
+    lap: { both: { at: [.33, -.70, .50], way: [-.25, -.30, .92], palm: [0, -1, -.3], el: [.9, 0, -.6] } },      // sitting: on the thighs, just above the knees
+    prop: { both: { at: [.62, -.90, -.30], way: [.55, -.15, -.80], palm: [0, -1, 0], el: [.4, 0, -1] } },       // sitting: leaning back on both hands
   };
   /**
    * Both hands, in `root`. o: {size of the hands, len: of an arm, wide: further out on a bulky outfit}.
    * step(dt, up) moves them on and gives {R, L}: where the wrists are; up(side, out) says where that arm begins. el: where the elbows point.
    */
   function hold(root, id, o) {
-    const c = of(id), H = REST[c.rest], as = (s) => H.both || (s === c.over ? H.over : H.under), hand = {}, out = { R: v(0, 0, 0), L: v(0, 0, 0), k: 1, el: {}, dress, again() {} }; let T = 0;
+    const c = of(id), H = REST[o.rest || c.rest], as = (s) => H.both || (s === c.over ? H.over : H.under), hand = {}, out = { R: v(0, 0, 0), L: v(0, 0, 0), k: 1, el: {}, dress, again() {} }; let T = 0;
     for (const s of ['R', 'L']) { hand[s] = GRIP.slack(GRIP.hand(s, id, { scale: o.size }), as(s).shut); root.add(hand[s].g); const e = as(s).el; out.el[s] = [e[0] * (s === 'L' ? 1 : -1), e[1], e[2]]; }
     function dress() { for (const s of ['R', 'L']) hand[s].m.material = D.palm(id, s).mat; }
     out.step = (dt, up) => {
@@ -63,18 +65,25 @@
       P.needsUpdate = true;
     });
   }
-  /** The driver in a race suit or the team's colours. Gives a group: soles at y 0, looking along +z. userData {tick(dt), dress(q), y, F}. */
-  function make(id) {
+  /** The driver in a race suit or the team's colours. Gives a group: soles at y 0, looking along +z. userData {tick(dt), dress(q), y, F, seat(h, z)}.
+   *  sit: what the hands do ('lap', 'prop', 'fold') for somebody who sits. seat() then says how high the seat is and how far in front of it the feet stand. */
+  function make(id, sit) {
     const g = new X.Group(), F = D.figure(id, { hero: 1, suit: D.of(id).suit }), r = (stern(F.g, F.J, STERN[id]), RIG.make(F, g)), c = of(id), R = r.rest, H = R.hips.y, size = r.J.wristR.distanceTo(r.J.fingR) / D.palm(id, 'R').size, cuffs = {}, eyes = []; if (window.ARMOUR) ARMOUR.trim(r.B.head, r.J.neck.clone().sub(R.head)); r.B.head.traverse((o) => { if (o.name === 'eye') eyes.push(o); });
     if (window.KIT) KIT.wear(r, { vest: true, only: true }); RIG.sleeves(r); const sleeve = () => { for (const s of ['L', 'R']) { if (cuffs[s]) r.B['lo' + s].remove(cuffs[s]); r.B['lo' + s].add(cuffs[s] = GRIP.cuff(id, R['ha' + s].clone().sub(R['lo' + s]), size)); } }; sleeve();
-    const h = hold(g, id, { size, len: r.len.aL + r.len.bL }), hx = Math.abs(R.thL.x), fy = R.foL.y, inv = new X.Matrix4(), t0 = (DRIVERS.CAST.findIndex((e) => e.id === id) + 1) * 3.7, sd = {}; let T = 0, wears; const up = (s, o) => { o.setFromMatrixPosition(r.B['up' + s].matrixWorld).applyMatrix4(inv); };
+    const h = hold(g, id, { size, len: r.len.aL + r.len.bL, rest: sit }), hx = Math.abs(R.thL.x), fy = R.foL.y, inv = new X.Matrix4(), t0 = (DRIVERS.CAST.findIndex((e) => e.id === id) + 1) * 3.7, sd = {}, leg = r.len.cL + r.len.dL; let T = 0, wears, sat = [H * .62, .5]; const up = (s, o) => { o.setFromMatrixPosition(r.B['up' + s].matrixWorld).applyMatrix4(inv); };
+    /** Sitting: weight on the seat, knees up and a little apart, one foot further out than the other, the back not quite straight. */
+    function perch() {
+      const m = STANDING.at(T + t0, sd), br = Math.sin(T * 1.7), back = sit === 'prop' ? -.26 : sit === 'lap' ? .20 : .06, [hy, out] = sat, w = id === 'zuri' || id === 'nova' || id === 'yuki' ? .75 : 1, ny = clamp(m.Ny * .5, -.4, .4);
+      return { hips: [0, hy, 0], turn: [back * .55, 0, 0], chest: [back * .6 + br * .012, clamp(m.Cy * .3, -.08, .08), 0], head: [-back * .8 + clamp(m.Np * .2, -.05, .07), ny, clamp(m.Nr * .2, -.06, .06)], foL: [hx * 1.35 * w, fy, out + .05], foR: [-hx * 1.55 * w, fy, out - .07], knL: [.22 * w, .5, 1], knR: [-.26 * w, .5, 1], fL: [0, .22, 0], fR: [0, -.26, 0], elL: h.el.L, elR: h.el.R, haL: h.L.toArray(), haR: h.R.toArray() };
+    }
     function pose(k) {
+      if (sit) return perch();
       const br = Math.sin(T * 1.7), m = STANDING.at(T + t0, sd), q = k * (STILL[id] || .8), sw = m.x * .55 * q, n = (p, e = 1) => p.map((x) => x * k * e); const turn = n(c.turn), chest = n(c.chest), head = n(c.head); const Hy = clamp(m.Hy * .35 * q, -.08, .08), Cy = clamp(m.Cy * .4 * q, -.12, .12); turn[1] += Hy; turn[2] += clamp(m.Hr * .7 * q, -.07, .07); chest[0] += br * .012 + clamp(m.Cp * .15 * q, -.03, .04); chest[1] += Cy - Hy; chest[2] = (chest[2] || 0) + clamp((m.Cr - m.Hr) * .4 * q, -.05, .05); head[0] += clamp(m.Np * .2 * q, -.05, .07) - br * .008; head[1] += clamp(m.Ny * .38 * q, -.30, .30) - Cy * .8; head[2] = (head[2] || 0) + clamp(m.Nr * .2 * q, -.06, .06);
       return { hips: [c.hip * k + sw, H - .014 * k, m.z * .3 * q], turn, chest, head, foL: [hx * (1 + .40 * k), fy, .05 * k], foR: [-hx * (1 + .40 * k), fy, -.05 * k], knL: [.25, .3, 1], knR: [-.25, .3, 1], fL: [0, .30, 0], fR: [0, -.34, 0], elL: h.el.L, elR: h.el.R, haL: h.L.toArray(), haR: h.R.toArray() };
     }
     function tick(dt) { T += dt; inv.copy(g.matrixWorld).invert(); h.step(dt, up); RIG.solve(r, pose(h.k)); g.updateMatrixWorld(true); inv.copy(g.matrixWorld).invert(); for (const e of eyes) e.rotation.set(-c.head[0] * h.k * .9, 0, 0); }
     const dress = (q) => { const k = q ? q.id : ''; if (wears === k) return; wears = k; F.dress(q); h.dress(); sleeve(); };
-    g.traverse((o) => { o.frustumCulled = false; }); g.updateMatrixWorld(true); inv.copy(g.matrixWorld).invert(); h.R.set(R.haR.x, R.haR.y, R.haR.z); h.L.set(R.haL.x, R.haL.y, R.haL.z); RIG.solve(r, pose(0)); g.updateMatrixWorld(true); g.userData = { tick, dress, y: F.y, F, hold: h, id }; tick(0.0001); return g;
+    g.traverse((o) => { o.frustumCulled = false; }); g.updateMatrixWorld(true); inv.copy(g.matrixWorld).invert(); h.R.set(R.haR.x, R.haR.y, R.haR.z); h.L.set(R.haL.x, R.haL.y, R.haL.z); RIG.solve(r, pose(0)); g.updateMatrixWorld(true); g.userData = { tick, dress, y: F.y, F, hold: h, id, leg, hip: H, seat(y, z) { sat = [y, z]; } }; tick(0.0001); return g;
   }
   window.HERO = { REST, WAY, STERN, stern, of, make, hold };
 })();
