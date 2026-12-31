@@ -44,11 +44,11 @@
   const CARS = { concept: 0, brute: 0, kestrel: 0, auron: 60, mantis: 70, fiend: 80, vanta: 90, grudge: 100, razor: 120, anvil: 130, b8z: 150, b8k: 170, b8v: 200, mastodon: 220, veyronis: 260 };
   // Avatars to buy (in the Vault). Animals and dragons: the plainer ones for coins, the rest for a few gems. Hoods: ten plain ones for the coins
   // that 15 gems are worth, the rest for gems.
-  const AVATARS = { greyhunter: [800, 'coins'], timberwolf: [800, 'coins'], silverwolf: [800, 'coins'], nightprince: [900, 'coins'], bluebell: [800, 'coins'], fairy: [900, 'coins'], violetveil: [1000, 'coins'], frostbeard: [1000, 'coins'], oldoak: [1200, 'coins'], crystal: [1200, 'coins'], snowleopard: [1500, 'coins'], wizard: [1500, 'coins'], fullmoon: [1200, 'coins'], 
+  const AVATARS = { greyhunter: [800, 'coins'], timberwolf: [800, 'coins'], silverwolf: [800, 'coins'], nightprince: [900, 'coins'], bluebell: [800, 'coins'], fairy: [900, 'coins'], violetveil: [1000, 'coins'], frostbeard: [1000, 'coins'], oldoak: [1200, 'coins'], crystal: [1200, 'coins'], snowleopard: [1500, 'coins'], wizard: [1500, 'coins'], 
     warmaiden: [10, 'gems'], moonlady: [10, 'gems'], halo: [10, 'gems'], thecount: [10, 'gems'], amethystdragon: [15, 'gems'], foxfire: [15, 'gems'], redmoon: [15, 'gems'], goldenqueen: [15, 'gems'],
     tealdragon: [10, 'gems'], silverdragon: [10, 'gems'], 
     redeye: [15, 'gems'], bluefire: [15, 'gems'], 
-    ...Object.fromEntries(['crimsonhood', 'paleeyes', 'violethood', 'redscarf', 'purplehood', 'olivehood'].map((k) => [k, [1500, 'coins']])),
+    ...Object.fromEntries(['crimsonhood', 'paleeyes', 'purplehood', 'olivehood'].map((k) => [k, [1500, 'coins']])),
     ...Object.fromEntries(['royalhood', 'tealhood'].map((k) => [k, [10, 'gems']])), ...Object.fromEntries(['whitehood', 'hornedone', 'keykeeper', 'hornedlord', 'skullhood', 'iceprince'].map((k) => [k, [15, 'gems']])) };
   /** What the player owns out of a saved list. played: this phone had a game before cars were sold, so nothing is taken away. */
   function cars(list, played) { const all = Object.keys(CARS); if (!Array.isArray(list) && played) return all; return all.filter((id) => !CARS[id] || (Array.isArray(list) && list.includes(id))); }
