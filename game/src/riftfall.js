@@ -379,6 +379,8 @@
     const M = G.sim, t = M.raid.tasks[e.i]; switch (e.k) {
       case 'done': H.msg('TASK COMPLETE', H.esc(t.n), '#4dff88', 2400); GU.own('ping', .7); break;
       case 'case': GU.own('clamp', .8); if (e.n < e.of) H.msg(`CASE ${e.n} OF ${e.of}`, '', '#ffd23a', 1300); break;
+      case 'freed': GU.own('clamp', .6, 1.2); if (e.n < e.of) H.msg(`HOSTAGE ${e.n} OF ${e.of}`, '', '#ffd23a', 1300); break;
+      case 'intel': GU.own('clamp', .7); if (e.n < e.of) H.msg(`INTEL ${e.n} OF ${e.of}`, '', '#ffd23a', 1300); break;
       case 'charge': GU.own('ratchet', .7); if (e.n < e.of) H.msg(`CHARGE ${e.n} OF ${e.of}`, '', '#ffd23a', 1300); break;
       case 'boom': { G.sys.burst(e.x, e.y + 1, e.z, 3.4); G.imp.wreck(e.x, e.y + 1, e.z, true); const d = hyp(G.view.x - e.x, G.view.z - e.z); GU.own('blast', Math.min(.9, 40 / Math.max(40, d))); if (d < 90) shake = Math.max(shake, .5 * (1 - d / 100)); if (window.RAIDVIEW) RAIDVIEW.boom(e.x, e.z); break; }
       case 'exit': { const p = WD.placeAt(M.raid.exit.x, M.raid.exit.z); H.msg('EXTRACTION OPEN', p ? p.n : '', '#4dff88', 3200); GU.own('hall', .8); break; }

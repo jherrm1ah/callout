@@ -488,7 +488,7 @@
       if (S.later.length) S.later = S.later.filter(([t, f]) => t > S.t || f());
       for (const c of cars) {
         if (hoist(c, dt)) continue; if (c.state === 'live') { if (!c.human) { const x0 = c.x, z0 = c.z; drive(c, dt); if (hyp(c.x - x0, c.z - z0) < 8) { const g = through(x0, z0, c.x, c.z, c.y); if (g >= 0) gate(c.id, g); } } else if (c.far) trail(c, dt); c.cd = Math.max(0, c.cd - dt); c.on = Math.max(0, c.on - dt); c.emp = Math.max(0, c.emp - dt); if (c.kitT > 0) { c.kitT -= dt; if (c.kitT <= 0) { c.kitT = 0; c.kits--; c.hp = Math.min(c.max, c.hp + KIT); say('fixed', { id: c.id }); } }
-          if (c.foot > 0) { c.foot = Math.max(0, c.foot - dt); hurt(c, FOOTBLEED * dt, null, 'bleed'); if (c.state === 'live' && c.foot <= 0) { reclaim(c); hurt(c, 10, null, 'bleed'); say('caught', { id: c.id }); } }
+          if (c.foot > 0 && !raid) { c.foot = Math.max(0, c.foot - dt); hurt(c, FOOTBLEED * dt, null, 'bleed'); if (c.state === 'live' && c.foot <= 0) { reclaim(c); hurt(c, 10, null, 'bleed'); say('caught', { id: c.id }); } }
           if (c.mend > 0) { const n = Math.min(c.mend, LOOT.DO.mend * dt); c.mend -= n; c.hp = Math.min(c.max, c.hp + n); }
           for (const b of crates) if (!b.open && !(b.fall > 0)) { if (c.human) { if (b.hold && Math.abs(b.x - c.x) < 5.5 && Math.abs(b.z - c.z) < 5.5 && Math.abs(b.y - c.y) < 3.5) gather(c, b); continue; } if (c.sentry || busy(c, b)) continue; const dx = b.x - c.x, dz = b.z - c.z; if (dx * dx + dz * dz < (b.tier > 3 ? 30 : 13) && Math.abs(b.y - c.y) < 3.5) open(c, b); }
           if (c.hp < c.max && Math.abs(c.v) < 9) for (const s of stations) if (s.left > 0 && hyp(s.x - c.x, s.z - c.z) < s.r) { const n = Math.min(16 * dt, c.max - c.hp, s.left); c.hp += n; s.left -= n; c.fix = S.t; }

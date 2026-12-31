@@ -14,10 +14,10 @@ test('every place and every way out can be reached by road', () => {
   for (const c of world.crates) assert.ok(world.height(c.x, c.z) > 1.5); for (const r of world.roads) for (let i = 1; i < r.p.length; i++) assert.ok(Math.abs(r.p[i].y - r.p[i - 1].y) < 4.2, r.id);
 });
 test('three different tasks at three different places, the same for the same number', () => {
-  for (let s = 1; s < 9; s++) { const T = make(s, 4).raid.tasks; assert.strictEqual(new Set(T.map((t) => t.k)).size, 3); assert.strictEqual(new Set(T.map((t) => t.p)).size, 3); assert.deepStrictEqual(T, make(s, 4).raid.tasks); for (const t of T) for (const q of t.spots) assert.ok(W.path(world, -20, -40, q.x, q.z)); }
+  for (let s = 1; s < 9; s++) { const T = make(s, 4).raid.tasks; assert.strictEqual(new Set(T.map((t) => t.k)).size, 3); assert.strictEqual(new Set(T.map((t) => t.p)).size, 3); assert.deepStrictEqual(T, make(s, 4).raid.tasks); for (const t of T) for (const q of t.spots) assert.ok(W.path(world, -20, -40, (q.gate || q).x, (q.gate || q).z)); assert.ok(T.some((t) => t.k === 'rescue' && t.need === 3) && T.some((t) => t.k === 'search' && t.need > 1)); }
 });
 test('no task lies inside a hangar, where only one end is open', () => {
-  const H = world.buildings.filter((b) => b.kind === 'hangar'); assert.ok(H.length); for (let s = 1; s < 60; s++) for (const t of make(s, 4).raid.tasks) for (const q of t.spots) for (const b of H) assert.ok(Math.abs(q.x - b.x) > b.a || Math.abs(q.z - b.z) > b.b, s + ' ' + t.k);
+  const H = world.buildings.filter((b) => b.kind === 'hangar'); assert.ok(H.length); for (let s = 1; s < 60; s++) for (const t of make(s, 4).raid.tasks) for (const q of t.spots) if (!q.gate) for (const b of H) assert.ok(Math.abs(q.x - b.x) > b.a || Math.abs(q.z - b.z) > b.b, s + ' ' + t.k);
 });
 test('the sentries wait at their posts, there is no zone and no hundred cars', () => {
   const M = make(3, 4), G = M.cars.filter((c) => c.sentry); assert.strictEqual(G.length, 24); assert.strictEqual(G.filter((c) => c.state === 'live').length, 18); run(M, 20); assert.strictEqual(M.zone.i, -1); assert.strictEqual(M.over, false); assert.ok(M.cars.slice(0, 4).every((c) => c.state === 'truck'));
@@ -25,10 +25,24 @@ test('the sentries wait at their posts, there is no zone and no hundred cars', (
 test('the squad jumps right after the person', () => { const M = make(5, 4); run(M, 12); assert.ok(M.truck.open); assert.ok(M.cars[1].state === 'truck'); assert.ok(M.deploy(0)); run(M, 3.2); assert.ok(M.cars.slice(0, 4).every((c) => c.state === 'live')); });
 test('tasks done, then the way out: fifteen seconds in the circle and the raid is won', () => {
   const M = make(4), me = M.cars[0]; run(M, 8); M.deploy(0); still(M); const seen = []; me.hp = me.max;
-  for (const t of M.raid.tasks) { if (t.done) continue; for (const q of t.spots) { put(me, q); for (let i = 0; i < 30 && !q.done && !t.done; i++) { put(me, q); still(M); seen.push(...run(M, 1)); } } }
+  for (const t of M.raid.tasks) { if (t.done) continue; for (const q of t.spots) { if (q.gate && !(me.foot > 0)) { put(me, q.gate); assert.ok(M.exit(0)); } put(me, q); for (let i = 0; i < 30 && !q.done && !t.done; i++) { put(me, q); still(M); seen.push(...run(M, 1)); } } }
   assert.ok(M.raid.tasks.every((t) => t.done), JSON.stringify(M.raid.tasks.map((t) => [t.k, t.have]))); assert.strictEqual(M.raid.phase, 'exit'); assert.ok(seen.some((e) => e.t === 'raid' && e.k === 'exit')); assert.ok(M.cars.some((c) => c.post && c.post.p === 'exit'));
   const e = M.raid.exit; still(M); put(me, e); run(M, 10); assert.strictEqual(M.over, false); put(me, { x: e.x + 40, z: e.z }); run(M, 2); assert.ok(M.raid.hold < 10); put(me, e); still(M); const L = run(M, 20); assert.strictEqual(M.over, true); assert.strictEqual(M.raid.won, true); assert.strictEqual(M.winner, 0); assert.ok(L.some((q) => q.t === 'end'));
 });
+/** Walks in a straight line the way a person on foot does, and says where they get to. */
+const walk = (p, q, y) => { let [x, z] = p, n = 0; while (Math.hypot(q[0] - x, q[1] - z) > .25 && n++ < 900) { const d = Math.hypot(q[0] - x, q[1] - z); [x, z] = W.push(world, x + (q[0] - x) / d * .08, z + (q[1] - z) / d * .08, y, .45, () => {}); const f = W.floor(world, x, z, y + 1).y; if (f - y > 1.05) return null; y = f; } return n < 900 ? [x, z, y] : null; };
+test('a train, a plane and a truck: one walks up the ramp, through the door and to everything inside, and no car gets in', () => {
+  assert.strictEqual(new Set(world.halls.map((h) => h.t)).size, 3); for (const p of world.places) assert.ok(world.halls.filter((h) => h.p === p.id).length > 1, p.id);
+  for (const h of world.halls) {
+    assert.ok(W.path(world, -20, -40, h.gate.x, h.gate.z), h.p); const s = Math.sin(h.ry), c = Math.cos(h.ry), g = [h.gate.x, h.gate.z];
+    for (const o of [...h.seats, h.end]) { const A = walk(g, [h.x - s * (h.b - 1), h.z - c * (h.b - 1)], world.height(...g)); assert.ok(A, 'the door of ' + h.t + ' at ' + h.p); const v = o === h.end ? o.v - 1.2 : o.v, B = walk(A, [h.x + s * v, h.z + c * v], A[2]); assert.ok(B, h.t + ' inside'); assert.ok(Math.abs(B[2] - o.y) < .1 && Math.hypot(B[0] - o.x, B[1] - o.z) < 2.3, 'reach'); }
+let x = h.gate.x, z = h.gate.z; for (let k = 0; k < 200; k++) { [x, z] = W.push(world, x + s * .15, z + c * .15, W.floor(world, x, z, h.y + 1).y, 1.45, () => {}); } assert.ok((x - h.x) * s + (z - h.z) * c < -h.b - 1 || Math.abs((x - h.x) * c - (z - h.z) * s) > h.a, 'a car stays out');
+  }
+});
+test('the hostages are free within seconds of going in, only on foot, and nobody bleeds on the way', () => {
+  for (let s = 1; s < 7; s++) { const M = make(s), me = M.cars[0]; run(M, 8); M.deploy(0); still(M); const t = M.raid.tasks.find((q) => q.k === 'rescue'); me.air = false; put(me, t.spots[0]); run(M, 3); assert.strictEqual(t.have, 0); put(me, t.spots[0].gate); assert.ok(M.exit(0)); me.hp = me.max; run(M, 25); assert.ok(me.foot > 0); assert.strictEqual(me.hp, me.max); let n = 0; for (const q of t.spots) { while (!q.done && n++ < 200) { put(me, q); run(M, .05); } } assert.ok(t.done); assert.ok(n * .05 < 6, 'seconds ' + n * .05); }
+});
+test('with nobody of flesh and blood left the others get the people out from the door', () => { const M = make(2, 2, 0), t = M.raid.tasks.find((q) => q.k === 'rescue'); run(M, 60); still(M); for (const c of M.cars.slice(0, 2)) if (c.state === 'live') { put(c, t.spots[0].gate); c.hp = c.max; } for (let i = 0; i < 600 && !t.done; i++) { still(M); for (const c of M.cars.slice(0, 2)) if (c.state === 'live') put(c, t.spots[0].gate); run(M, .05); } assert.ok(t.done); });
 test('alone one comes back twice, then the raid is lost', () => {
   const M = make(6), me = M.cars[0]; run(M, 8); M.deploy(0); for (let k = 0; k < 2; k++) { still(M); run(M, 7); me.guard = 0; M.hurt(0, 999, null, 'crash'); assert.strictEqual(M.over, false); assert.ok(me.ret > 0); run(M, 16); assert.strictEqual(me.state, 'live'); } still(M); run(M, 8); me.guard = 0; M.hurt(0, 999, null, 'crash'); assert.strictEqual(M.over, true); assert.strictEqual(M.raid.won, false); assert.strictEqual(M.raid.why, 'lost');
 });

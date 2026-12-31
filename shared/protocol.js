@@ -1,14 +1,16 @@
 // Last Protocol: the rules of the raid in Harrow Valley, on top of the match of riftsim.js. One squad (alone or four) is dropped by the carrier, gets
-// three tasks at three different places, and has to reach the way out when they are done. Sentries hold the places. No zone, no hundred cars.
+// three tasks at three different places (people held in a wreck, papers left in others, and one more), and has to reach the way out when they are done. Sentries hold the places. No zone, no hundred cars.
 // riftsim.js calls begin() when a match is made with opts.raid and asks what comes back at a few points. No pictures in here.
 (function (root, factory) { const api = factory(); if (typeof module === 'object' && module.exports) module.exports = api; else root.PROTOCOL = api; })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   const hyp = Math.hypot, SQUAD = 0, SENTRY = 1;
   const LIMIT = 900, WARN = 120, HOLD = 15, BACKS = 2;      // seconds for the whole raid, when it is called, seconds in the circle, how often somebody alone comes back
+  const FREE = 1.5, TAKE = 1.8, ARM = 2.3;                  // on foot, inside a train, a plane or a truck: seconds to cut somebody loose and to grab what lies there, metres one reaches
   const DATA = 20, PLANT = 3, SEE = 105, CALM = 9;          // seconds at the terminal and for a charge, metres a sentry sees, seconds until they lose somebody
   /** How many sentries there are, and how many more come for the way out. */
   const size = (squad) => squad > 1 ? { posts: 18, wave: 6 } : { posts: 12, wave: 3 };
   const KINDS = {
+    rescue: { n: (p) => `Free the hostages at ${p}`, tip: 'They are held inside. Get out of the car and go in' }, search: { n: (p) => `Recover the intel at ${p}`, tip: 'It was left inside. Get out of the car and go in' },
     clear: { n: (p) => `Clear ${p}`, tip: 'Take out every sentry there' }, data: { n: (p) => `Download the data at ${p}`, tip: 'Stay in the ring until it is done' },
     cases: { n: (p) => `Recover the cases at ${p}`, tip: 'Drive over all three' }, charges: { n: (p) => `Plant charges at ${p}`, tip: 'Stop at each mark for three seconds' },
   };
@@ -25,8 +27,8 @@
     const FROM = W.map.start || [0, -105];
     const spot = (p, r, off = [], far = 45) => { let b = null; for (let t = 0; t < 260; t++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * p.r * (t < 200 ? .62 : .9), x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d; if (!open(x, z, r) || w.crates.some((c) => hyp(c.x - x, c.z - z) < 8)) continue; b = b || { x, z }; if (off.every((o) => hyp(o.x - x, o.z - z) > (t < 120 ? far : far / 2)) && W.path(w, ...FROM, x, z)) { b = { x, z }; break; } } b = b || { x: p.x, z: p.z }; return { x: b.x, z: b.z, y: w.height(b.x, b.z), done: false, t: 0 }; };
     const mix = (L) => { L = L.slice(); for (let i = L.length - 1; i > 0; i--) { const j = rnd() * (i + 1) | 0; [L[i], L[j]] = [L[j], L[i]]; } return L; };
-    const kinds = mix(['clear', 'data', 'cases', 'charges']).slice(0, 3), at = mix(w.places).slice(0, 3);
-    const tasks = kinds.map((k, i) => { const p = at[i], n = k === 'cases' || k === 'charges' ? 3 : 1, L = []; for (let j = 0; j < n; j++) L.push(spot(p, k === 'data' ? 7 : 5, L)); return { i, k, p: p.id, place: p.n, n: KINDS[k].n(p.n), tip: KINDS[k].tip, x: L[0].x, z: L[0].z, y: L[0].y, spots: L, have: 0, need: k === 'data' ? DATA : n, done: false }; });
+    const kinds = mix(['rescue', 'search', any(['clear', 'data', 'cases', 'charges'])]), at = mix(w.places).slice(0, 3);
+    const tasks = kinds.map((k, i) => { const p = at[i], L = []; let n = k === 'cases' || k === 'charges' ? 3 : 1; if (k === 'rescue' || k === 'search') { const H = mix(w.halls.filter((q) => q.p === p.id)), put = (q, o) => L.push({ x: o.x, z: o.z, y: o.y, done: false, t: 0, hall: w.halls.indexOf(q), gate: q.gate, long: k === 'rescue' ? FREE : TAKE }); if (k === 'rescue') for (const o of H[0].seats) put(H[0], o); else for (const q of H.slice(0, 2)) put(q, q.end); n = L.length; } else for (let j = 0; j < n; j++) L.push(spot(p, k === 'data' ? 7 : 5, L)); return { i, k, p: p.id, place: p.n, n: KINDS[k].n(p.n), tip: KINDS[k].tip, x: L[0].x, z: L[0].z, y: L[0].y, spots: L, have: 0, need: k === 'data' ? DATA : n, done: false }; });
     const Q = S.raid = { tasks, phase: 'tasks', exit: null, hold: 0, need: HOLD, limit: LIMIT, left: LIMIT, won: null, why: '', alarm: 0, backs: BACKS };
 
     // ---- the sentries: more of them where there is something to do, the rest at the other places
@@ -37,6 +39,8 @@
     for (const c of ours) { Object.assign(c.ai, { been: true, home: null }); c.armour = 60; c.kits = 3; if (!c.human) c.weapon = h.arm(any(['breaker', 'hammer', 'cutter', 'furnace'])); }
 
     const live = (c) => c.state === 'live', near = (q, r) => ours.filter((c) => live(c) && !c.air && hyp(c.x - q.x, c.z - q.z) < r && Math.abs(c.y - q.y) < 6);
+    /** Who is inside with it, on foot. With nobody of flesh and blood left, the others do it from the door, and take longer. */
+    const inside1 = (q) => { const L = ours.filter((c) => live(c) && c.foot > 0 && hyp(c.x - q.x, c.z - q.z) < ARM && Math.abs(c.y - q.y) < 1.3); return L.length || ours.some((c) => c.human && live(c)) ? L : near(q.gate, 9).filter((c) => Math.abs(c.v) < 3); };
     /** Every sentry within r of a place in trouble comes to look. */
     function alarm(x, z, r) { for (const c of them) if (live(c) && hyp(c.x - x, c.z - z) < r) { c.ai.know = S.t; c.ai.kx = x; c.ai.kz = z; c.ai.think = Math.min(c.ai.think, .3); } }
     function finish(t) { t.done = true; t.have = t.need; for (const c of ours) if (live(c)) c.objectives++; say('raid', { k: 'done', i: t.i }); if (tasks.every((q) => q.done)) leaveNow(); }
@@ -53,6 +57,7 @@
         if (t.done) continue;
         if (t.k === 'clear') { t.have = t.need - posts.filter((c) => c.post.p === t.p && live(c)).length; if (t.have >= t.need) finish(t); else { const c = posts.find((q) => q.post.p === t.p && live(q)); t.x = c.x; t.z = c.z; t.y = c.y; } }
         else if (t.k === 'data') { const In = near(t.spots[0], 13); t.on = In.length > 0; if (t.on) { if (!t.rung) { t.rung = true; say('raid', { k: 'data', i: t.i }); } if ((t.ring = (t.ring || 0) - dt) <= 0) { t.ring = 6; alarm(t.x, t.z, 330); } t.have = Math.min(t.need, t.have + dt); if (t.have >= t.need) finish(t); } }
+        else if (t.k === 'rescue' || t.k === 'search') { for (const q of t.spots) { if (q.done) continue; const In = inside1(q); q.on = In.length > 0; if (!q.on) { q.t = Math.max(0, q.t - dt * .5); continue; } q.t += dt * (In[0].foot > 0 ? 1 : .3); if (q.t < q.long) break; q.on = false; q.done = true; q.at = S.t; t.have++; if (t.have === 1) alarm(q.gate.x, q.gate.z, 170); say('raid', { k: t.k === 'rescue' ? 'freed' : 'intel', i: t.i, n: t.have, of: t.need, id: In[0].id }); if (t.have >= t.need) finish(t); else { const o = t.spots.find((e) => !e.done); t.x = o.x; t.z = o.z; t.y = o.y; } break; } }
         else for (const q of t.spots) { if (q.done) continue; const In = near(q, t.k === 'cases' ? 5.5 : 7); q.on = false; if (!In.length) { q.t = 0; continue; } if (t.k === 'charges') { if (!In.some((c) => Math.abs(c.v) < 3)) { q.t = Math.max(0, q.t - dt); continue; } q.on = true; q.t += dt; if (q.t < PLANT) continue; S.later.push([S.t + 7, () => { say('raid', { k: 'boom', x: q.x, y: q.y, z: q.z }); alarm(q.x, q.z, 260); }]); } q.done = true; t.have++; say('raid', { k: t.k === 'cases' ? 'case' : 'charge', i: t.i, n: t.have, of: t.need, id: In[0].id }); const next = t.spots.find((o) => !o.done); if (next) { t.x = next.x; t.z = next.z; t.y = next.y; } if (t.have >= t.need) { finish(t); break; } }
       } } else {
         const e = Q.exit, L = ours.filter(live), men = L.filter((c) => c.human), need = men.length ? men : L, In = need.length > 0 && need.every((c) => hyp(c.x - e.x, c.z - e.z) < e.r && Math.abs(c.y - e.y) < 7); if (In && !Q.in) { alarm(e.x, e.z, 420); say('raid', { k: 'hold' }); } Q.in = In; Q.hold = In ? Q.hold + dt : Math.max(0, Q.hold - dt * .5); if (Q.hold >= HOLD) end(true, 'out');
@@ -69,7 +74,7 @@
     /** What a driver of the squad does when nothing more pressing is on: into the circle with the others, or, with no person left at a wheel, on with the tasks. */
     function mission(c, lead) {
       if (Q.phase === 'exit') { const e = Q.exit; if (lead && lead.human && hyp(lead.x - e.x, lead.z - e.z) > 90) return false; if (hyp(c.x - e.x, c.z - e.z) > 11) { goal(c, 'exit', e.x + (c.i - 1.5) * 5, e.z + (c.i % 2 ? 4 : -4)); return true; } c.ai.goal = 'watch'; c.ai.path = null; return true; }
-      if (lead && lead.human) return false; const t = tasks.find((q) => !q.done); if (!t) return false; if (hyp(c.x - t.x, c.z - t.z) > 5) goal(c, 'mate', t.x, t.z); else { c.ai.goal = 'watch'; c.ai.path = null; } return true;
+      if (lead && lead.human) return false; const t = tasks.find((q) => !q.done); if (!t) return false; const at = (t.spots.find((q) => !q.done) || {}).gate || t; if (hyp(c.x - at.x, c.z - at.z) > 5) goal(c, 'mate', at.x, at.z); else { c.ai.goal = 'watch'; c.ai.path = null; } return true;
     }
     /** The others of the squad jump right after the person does. */
     function jump(c) { const men = ours.filter((q) => q.human); if (!men.length) return S.truck.s > S.truck.span * .4 + c.i * 20; const m = men.find((q) => q.state !== 'truck'); return !!m && S.t - (m.at || 0) > .7 + c.i * .5; }
