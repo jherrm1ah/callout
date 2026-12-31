@@ -34,7 +34,5 @@
   }
   pg.el.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.go) { pg.shut(); return void setTimeout(() => MODES.go(b.dataset.go), 30); } if (b.dataset.ev == null) return; const i = +b.dataset.ev; turn(); if (D.ready(st).includes(i)) { const s = give(i); keep(); VAULT.clunk(); gDraw(); return open(s + '.'); } open(`${GIFT.name(D.reward(st.n, i))}. ${st.got.includes(i) ? 'You have this one.' : `${T[i][0] - st.tok} tokens to go.`}`); });
 
-  // On Home it is one of the turning banners, right behind the daily reward.
-  if (window.LOGIN) LOGIN.news.splice(1, 0, () => { turn(); const a = D.at(today()), n = D.ready(st).length; return { k: `EVENT · ${a.left > 1 ? `${a.left} DAYS LEFT` : 'LAST DAY'}`, t: a.e.name, s: n ? `${n} reward${n > 1 ? 's' : ''} to take` : `${st.p.filter((p, i) => p < D.tasks(today())[i][2]).length || 'No'} tasks left today`, pic: art(a.e) === 'none' ? '' : `<div style="position:absolute;inset:0;background:${art(a.e)} 70% 40%/cover"></div>`, go: () => open() }; });
   window.EVENTS = { open, turn, D, get now() { return D.at(today()); }, get st() { return st; }, get waiting() { return D.ready(st).length; } };
 })();

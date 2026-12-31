@@ -32,7 +32,6 @@
   const NEWS = [
     () => wait() && { k: 'TODAY', t: 'Daily reward', s: 'Waiting for you', go: () => open() },
     () => { const d = SK.deal(), s = SK.of(d.id); return SK.own(d.id) ? null : { k: 'IN THE MARKET', t: s.name, s: `30% off, ${left(night())}`, pic: VAULT.pic(d.id, '-30%'), go: () => VAULT.open(d.id) }; },
-    () => G && window.trial && { k: 'RACE OF THE WEEK', t: G.TRACKS[G.weekMap(G.week())].n, s: left(G.weekEnds(G.week()) - Date.now()), go: () => trial.openWeek() },
     () => window.BADGE && !BADGE.has() ? { k: 'MOST WANTED', t: 'Ten stars', s: 'Get there, get away, get the badge', go: () => CHALLENGES.open('wanted') } : null,
     () => { const C = window.CHALLENGES; if (!C) return null; const n = C.LIST.filter((c) => C.st[c.id]).length; return n < C.LIST.length ? { k: 'CHALLENGES', t: `${n} of ${C.LIST.length} done`, s: '900 coins for each new one', go: () => CHALLENGES.open('chal') } : null; },
   ];
