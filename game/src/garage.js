@@ -75,7 +75,7 @@
 
     // ---- left (-x): concrete, wheels on racks
     const conc = (f) => canvas(2048, 512, (g, w, h) => {
-      const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, '#363d4c'); q.addColorStop(.7, '#242a37'); q.addColorStop(1, '#12161f'); g.fillStyle = q; g.fillRect(0, 0, w, h); for (let i = 0; i < 60; i++) pool(g, rnd() * w, rnd() * h, 80 + rnd() * 220, 40 + rnd() * 120, rnd() < .5 ? '0,0,0' : '205,222,255', .06); speck(g, w, h, 14000, .13);
+      const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, '#414a5e'); q.addColorStop(.7, '#30384a'); q.addColorStop(1, '#1e2534'); g.fillStyle = q; g.fillRect(0, 0, w, h); for (let i = 0; i < 60; i++) pool(g, rnd() * w, rnd() * h, 80 + rnd() * 220, 40 + rnd() * 120, rnd() < .5 ? '0,0,0' : '205,222,255', .06); speck(g, w, h, 14000, .13);
       g.fillStyle = '#0005'; for (let x = 0; x <= w; x += 256) g.fillRect(x - 1, 0, 3, h); g.fillRect(0, 250, w, 3); for (let x = 32; x < w; x += 64) for (const y of [40, 210, 300, 470]) if (((x - 32) / 64) % 4 === 0 || ((x - 32) / 64) % 4 === 3) { g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill(); }
       for (let x = 170; x < w; x += 340) pool(g, x, 20, 190, 380, '140,175,250', .22); if (f) f(g, w, h);
     });
@@ -98,7 +98,7 @@
     { const r = new X.Mesh(new X.RingGeometry(3.30, 3.335, 128).rotateX(-PI / 2), ringM = basic({ color: 0xaeb8c4 })); r.position.y = Y + .004; r.name = 'ring'; room.add(r); }
     for (const k in bins) { const g = new X.BufferGeometry(); g.setAttribute('position', new X.Float32BufferAttribute(bins[k].p, 3)); g.setAttribute('normal', new X.Float32BufferAttribute(bins[k].n, 3)); room.add(new X.Mesh(g, MAT[k])); delete bins[k]; }
     for (const [x, z, rot, up] of PARK) blobs.push(up ? [x, z, 1.7, 2.6, .5] : [x, z, 1.25, 2.55, .97, rot]);
-    lamp(MAT.cool, 'strip'); lamp(MAT.amber, 'sign'); floor();
+    lamp(MAT.cool, 'strip'); lamp(MAT.amber, 'sign'); floor(); haze();
   }
   const PARK = [[-7.6, -6.6, .75, 0], [8.6, -5.3, 0, 1.68], [-7.4, 6.6, 2.35, 0]];
 
@@ -115,11 +115,25 @@
     if (want !== mood.css) { if (mood.css) mood.dip = 1; mood.css = want; mood.to.set(want); GU.style.setProperty('--mood', rgb(want)); }
     mood.dip = Math.max(0, mood.dip - dt * 1.7); mood.now.lerp(mood.to, 1 - Math.exp(-dt * 4.5)); if (!glowM) return;
     const a = (1 - .7 * Math.sin(mood.dip * PI)) * Math.max(.05, lit); glowM.color.copy(mood.now).multiplyScalar(.95 * a); ringM.color.copy(mood.now).lerp(WHITE, .45).multiplyScalar(.8 * ringOn * (1 - .5 * Math.sin(mood.dip * PI)));
+    hazeM.color.copy(mood.now).lerp(WHITE, .62).multiplyScalar(.54 * a); hazeO.rotation.y += dt * .012;
   }
   const WHITE = new X.Color(0xffffff);
+  /** Drifting smoke, 0 to 1 for every point of a picture w by h that joins up left to right: slow clouds bent by other clouds, so that it has wisps and not blots. */
+  function smoke(w, h, seed) {
+    let s = seed; const rn = () => (s = (s * 16807) % 2147483647) / 2147483647, L = []; for (let o = 0; o < 6; o++) { const n = 4 << o, g = new Float32Array(n * n); for (let i = 0; i < n * n; i++) g[i] = rn(); L.push([n, g]); }
+    const at = (x, y, a, b) => { let v = 0, k = .5, t = 0; for (let o = a; o < b; o++) { const [n, g] = L[o], X1 = (x - Math.floor(x)) * n, Y1 = (y - Math.floor(y)) * n, i = X1 | 0, j = Y1 | 0, i1 = (i + 1) % n, j1 = (j + 1) % n; let p = X1 - i, q = Y1 - j; p = p * p * (3 - 2 * p); q = q * q * (3 - 2 * q); v += k * ((g[j * n + i] * (1 - p) + g[j * n + i1] * p) * (1 - q) + (g[j1 * n + i] * (1 - p) + g[j1 * n + i1] * p) * q); t += k; k *= .52; } return v / t; };
+    const out = new Float32Array(w * h), r = h / w; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const u = x / w, v = y / h * Math.max(.5, r), a = at(u, v, 0, 3) - .5, b = at(u + .37, v + .71, 0, 3) - .5; out[y * w + x] = Math.max(0, Math.min(1, (at(u + a * .34, v + b * .34, 0, 6) - .27) * 2.1)); } return out;
+  }
+  // Lit haze that stands behind the car, whichever side one looks from: the dark stays dark, but the car, the racks and the walls come clear of each other.
+  let hazeM = null, hazeO = null;
+  function haze() {
+    const w = 512, h = 128, f = smoke(w, h, 4711), TINT = [[96, 140, 235], [120, 104, 240], [150, 92, 214], [226, 128, 92], [120, 132, 214], [84, 146, 232]];
+    const map = canvas(w, h, (g) => { const im = g.createImageData(w, h), d = im.data; for (let y = 0; y < h; y++) { const t = y / (h - 1), fade = Math.min(1, t / .45) * Math.min(1, (1 - t) / .10), low = .45 + .55 * t; for (let x = 0; x < w; x++) { const q = x / w * TINT.length, i = q | 0, p = q - i, A = TINT[i], B = TINT[(i + 1) % TINT.length], k = (.22 + .78 * f[y * w + x]) * fade * low; for (let c = 0; c < 3; c++) d[(y * w + x) * 4 + c] = (A[c] * (1 - p) + B[c] * p) * k; d[(y * w + x) * 4 + 3] = 255; } } g.putImageData(im, 0, 0); });
+    hazeO = new X.Mesh(new X.CylinderGeometry(5.9, 5.9, 4.2, 64, 1, true), hazeM = basic({ map, transparent: true, blending: X.AdditiveBlending, depthWrite: false, toneMapped: false, side: X.BackSide })); hazeO.position.y = Y + 2.1; hazeO.renderOrder = 2; room.add(hazeO);
+  }
   function floor() {
     const map = canvas(2048, 1792, (g, w, h) => {
-      const k = w / (W * 2), px = (x) => (x + W) * k, pz = (z) => (z + D) * k; g.fillStyle = '#242932'; g.fillRect(0, 0, w, h);
+      const k = w / (W * 2), px = (x) => (x + W) * k, pz = (z) => (z + D) * k; g.fillStyle = '#2e3542'; g.fillRect(0, 0, w, h);
       for (let i = 0; i < 160; i++) pool(g, rnd() * w, rnd() * h, 60 + rnd() * 260, 60 + rnd() * 200, rnd() < .55 ? '0,0,0' : '210,220,235', .08); speck(g, w, h, 30000, .11);
       g.strokeStyle = '#0d0e0f'; g.lineWidth = 2.5; for (let x = -W; x <= W; x += 4) { g.beginPath(); g.moveTo(px(x), 0); g.lineTo(px(x), h); g.stroke(); } for (let z = -D; z <= D; z += 3.5) { g.beginPath(); g.moveTo(0, pz(z)); g.lineTo(w, pz(z)); g.stroke(); }
       g.lineWidth = .1 * k; g.strokeStyle = '#d98a2b'; g.globalAlpha = .38; for (const [x, z, r] of PARK) { g.save(); g.translate(px(x), pz(z)); g.rotate(-r); g.strokeRect(-1.45 * k, -2.8 * k, 2.9 * k, 5.6 * k); g.restore(); } g.globalAlpha = 1;
@@ -225,7 +239,7 @@
     const alt = API.alt || null; if (alt) { alt.visible = true; room.visible = false; if (API.altTick) { const t = performance.now(); API.altTick(Math.min(.05, (t - (API.altAt || t)) / 1000)); API.altAt = t; } } // the Mythic page brings a stage of its own
     back = { hid, alt, e: S.environment, s: sun.intensity, c: sun.color.getHex(), h: hemi.intensity, b: beam.intensity, sky: sky.visible }; S.environment = env(); shine(true); sky.visible = false; const dim = lit * (1 - .45 * Math.sin(mood.dip * PI));
     if (lscr === 'drivers' && !alt) { back.own = true; sun.color.set(0xfff1e2); } else {                          // the Drivers screen (locker.js) sets lamps of its own
-      sun.intensity = 1.6 * dim; sun.color.set(0xf2f6ff); hemi.intensity = .42 * lit; if (alt || view2 === 4) beam.intensity = 0; else rim(2.4 * dim); } if (alt) { sun.intensity = 1.9; hemi.intensity = .75; }
+      sun.intensity = 1.6 * dim; sun.color.set(0xf2f6ff); hemi.intensity = .55 * lit; if (alt || view2 === 4) beam.intensity = 0; else rim(2.4 * dim); } if (alt) { sun.intensity = 1.9; hemi.intensity = .75; }
   };
   S.onAfterRender = function () { if (!back) return; if (back.alt) { back.alt.visible = false; room.visible = true; } for (const o of back.hid) o.visible = true; S.environment = back.e; shine(false); sun.intensity = back.s; sun.color.setHex(back.c); hemi.intensity = back.h; beam.intensity = back.b; if (back.rim) { const q = back.rim; beam.position.copy(q.p); beam.target.position.copy(q.t); beam.color.copy(q.c); beam.angle = q.a; beam.penumbra = q.n; beam.distance = q.d; beam.decay = q.k; beam.target.updateMatrixWorld(); } sky.visible = back.sky; back = null; };
 
@@ -263,5 +277,5 @@
     if (lscr === 'market' && name !== 'Mythic' && innerHeight <= 430 && !view2) { cam.projectionMatrix.elements[8] += name === 'Guns' ? .16 : .1; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); }          // a low phone: the middle of what the panel leaves free
     sky.position.copy(cam.position); mirror();
   };
-  window.GARAGE = Object.assign(API, { hue, rank, rgb, tone: (c) => { mood.tone = c; mood.at = GU.at; }, face: (a) => { aim = a == null ? .82 : a; idle = 0; }, SHOT, env, room, start, stop, seen }); Object.defineProperty(API, 'show', { get: () => show }); Object.defineProperty(API, 'mood', { get: () => mood.css });
+  window.GARAGE = Object.assign(API, { smoke, hue, rank, rgb, tone: (c) => { mood.tone = c; mood.at = GU.at; }, face: (a) => { aim = a == null ? .82 : a; idle = 0; }, SHOT, env, room, start, stop, seen }); Object.defineProperty(API, 'show', { get: () => show }); Object.defineProperty(API, 'mood', { get: () => mood.css });
 })();

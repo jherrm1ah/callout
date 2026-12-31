@@ -12,12 +12,14 @@
   { const a = new X.Mesh(new X.CylinderGeometry(.17, .21, .84, 48), pm); a.position.y = .42; a.castShadow = a.receiveShadow = true; plinth.add(a); const b = new X.Mesh(new X.TorusGeometry(.172, .005, 8, 64).rotateX(Math.PI / 2), gm); b.position.y = .842; plinth.add(b); plinth.position.set(HAT.x, 200, HAT.z); stage.add(plinth); }
   // A plain wall behind the driver, lit in the colour of their suit, so that nothing in the garage competes with them.
   const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 512; const wt = new X.CanvasTexture(cv); wt.encoding = X.sRGBEncoding; const wall = new X.Mesh(new X.PlaneGeometry(16, 8), new X.MeshBasicMaterial({ map: wt, fog: false, toneMapped: false })); wall.position.set(AT.x, 201.2, AT.z - 1.05); stage.add(wall); let wk = '';
-  /** The wall of the garage, out of focus: dark navy panels, one soft lamp behind the driver, a little violet and orange at the sides. */
+  /** Behind the driver: night smoke lit from three sides, warm on the left, blue in the middle, violet on the right, thickest behind the head and shoulders. */
   function paint(d) {
-    if (wk) return; wk = d.id; const c = cv.getContext('2d'), W1 = cv.width, H1 = cv.height; let g = c.createLinearGradient(0, 0, 0, H1); g.addColorStop(0, '#111725'); g.addColorStop(.5, '#0f1521'); g.addColorStop(1, '#080b12'); c.fillStyle = g; c.fillRect(0, 0, W1, H1);
-    const pool = (x, y, rx, ry, col, a) => { c.save(); c.translate(x, y); c.scale(rx, ry); const q = c.createRadialGradient(0, 0, 0, 0, 0, 1); q.addColorStop(0, `rgba(${col},${a})`); q.addColorStop(.5, `rgba(${col},${a * .4})`); q.addColorStop(1, `rgba(${col},0)`); c.fillStyle = q; c.fillRect(-1, -1, 2, 2); c.restore(); };
-    pool(512, 235, 210, 210, '70,122,245', .20); pool(512, 215, 95, 120, '150,182,250', .10); pool(760, 240, 170, 230, '112,72,235', .15); pool(290, 330, 150, 150, '255,122,44', .07);
-    c.filter = 'blur(1px)'; for (let x = 32; x <= W1; x += 64) { c.fillStyle = '#04060b66'; c.fillRect(x - .5, 0, 1.2, H1); } c.fillStyle = '#04060b66'; c.fillRect(0, 318, W1, 1.4); c.filter = 'none'; wt.needsUpdate = true;
+    if (wk) return; wk = d.id; const w = 384, h = 192, f = GARAGE.smoke(w, w, 90210), s = document.createElement('canvas'); s.width = w; s.height = h; const g = s.getContext('2d'), im = g.createImageData(w, h), o = im.data, soft = (a) => a <= 0 ? 0 : a >= 1 ? 1 : a * a * (3 - 2 * a);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const u = (x / w - .5) * 4, v = (y / h - .5) * 4, n = f[y * 2 * w + x * 2 % w] * .72 + f[(y + 60) * w + x] * .28, warm = soft((-u - .02) / .85), vio = soft((u - .12) / .95), blue = 1 - Math.max(warm, vio) * .9, halo = Math.exp(-(u * u * 1.5 + (v + .25) * (v + .25) * 1.1)), k = (.04 + 1.45 * Math.pow(n, 2.5)) * (.42 + .50 * halo), i = (y * w + x) * 4, e = (Math.random() - .5) * 5;
+      o[i] = 15 + k * (blue * 66 + warm * 214 + vio * 128) + e; o[i + 1] = 20 + k * (blue * 104 + warm * 104 + vio * 74) + e; o[i + 2] = 34 + k * (blue * 172 + warm * 78 + vio * 206) + e; o[i + 3] = 255;
+    }
+    g.putImageData(im, 0, 0); const c = cv.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(s, 0, 0, cv.width, cv.height); wt.needsUpdate = true;
   }
   let hel = null, hk = '', rel = null, real = null, asked = '', bad = ''; const W = () => window.SUITS; let yaw = -2.5, tilt = .10, vy = 0, vt = 0, at = null; const onStand = () => tab === 'piece', standing = () => tab !== 'helmet' && !onStand();
   const drop = (o) => { if (!o) return; if (o.parent) o.parent.remove(o); o.traverse((m) => { if (m.isMesh) m.geometry.dispose(); }); };
