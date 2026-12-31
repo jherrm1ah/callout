@@ -51,8 +51,8 @@
   const AVATARS = { greyhunter: [800, 'coins'], timberwolf: [800, 'coins'], silverwolf: [800, 'coins'], nightprince: [900, 'coins'], bluebell: [800, 'coins'], frostbeard: [1000, 'coins'], oldoak: [1200, 'coins'], crystal: [1200, 'coins'], snowleopard: [1500, 'coins'], wizard: [1500, 'coins'], 
     warmaiden: [10, 'gems'], amethystdragon: [15, 'gems'], 
     redeye: [15, 'gems'], bluefire: [15, 'gems'], 
-    ...Object.fromEntries(['crimsonhood', 'paleeyes', 'purplehood', 'olivehood'].map((k) => [k, [1500, 'coins']])),
-    ...Object.fromEntries(['royalhood', 'tealhood'].map((k) => [k, [10, 'gems']])), ...Object.fromEntries(['hornedone', 'keykeeper', 'hornedlord', 'skullhood', 'iceprince'].map((k) => [k, [15, 'gems']])),
+    ...Object.fromEntries(['crimsonhood', 'paleeyes'].map((k) => [k, [1500, 'coins']])),
+    ...Object.fromEntries(['hornedone', 'keykeeper', 'hornedlord', 'skullhood', 'iceprince'].map((k) => [k, [15, 'gems']])),
     ...Object.fromEntries(SHADOWS.split(' ').map((k) => [k, [1000, 'coins']])),
     ...Object.fromEntries(Object.entries(PREMIUM).flatMap(([n, l]) => l.split(' ').map((k) => [k, [+n, 'gems']]))) };
   /** What the player owns out of a saved list. played: this phone had a game before cars were sold, so nothing is taken away. */
