@@ -3,7 +3,7 @@
 
 Photographed skin, hair, brows and lashes for the six drivers. All of it is MakeHuman's core asset set, which its authors
 released under CC0. Everything is fitted to the same shapes build.py makes, so run that first.
-With --more it writes the hair the career rivals wear in their portraits to a file of its own (only tools/avatars.js needs it)."""
+With --more it writes the hair the career rivals wear in their portraits to a file of its own."""
 import sys, os, json, re
 import numpy as np
 from PIL import Image
