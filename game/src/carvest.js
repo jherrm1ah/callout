@@ -10,6 +10,8 @@
   const LOOK = [null, { c: 0x625d44, s: 0x2e2e26, t: .016, m: 0x202224 }, { c: 0x434a40, s: 0x2b302a, t: .026, m: 0x5b6064 }, { c: 0x24262a, s: 0x15161a, t: .036, m: 0x8b9197 }];
 
   // ---- the bodywork as a map of heights: seen from above (a = x, b = z) or from the left side (a = z, b = y)
+  // Cars whose headlights lie beside the bonnet: how far from the middle the front corners may reach there.
+  const LAMPS = { kestrel: .54, vanta: .62, razor: .60, auron: .60, mantis: .62, veyronis: .62 };
   const STEP = .02, maps = {};
   function chart(list, pick, a0, a1, b0, b1) {
     const W = Math.round((a1 - a0) / STEP) + 1, H = Math.round((b1 - b0) / STEP) + 1; let F = new Float32Array(W * H).fill(-9); const p = v(0, 0, 0), T = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
@@ -30,12 +32,12 @@
     if (maps[id]) return maps[id]; const list = GEARKIT.shell(id), q = LAB.SPEC[id] || { zF: 2.18, zR: -2.2, wf: 1.36, wr: -1.36 }, body = LAB.SPEC[id] ? [list[0]] : list, top = chart(body, (p, o) => { o[0] = p.x; o[1] = p.z; o[2] = p.y; }, -1.05, 1.05, .2, 2.7), all = chart(list, (p, o) => { o[0] = p.x; o[1] = p.z; o[2] = p.y; }, -1.05, 1.05, .2, 2.7);
     const side = chart(list, (p, o) => { o[0] = p.z; o[1] = p.y; o[2] = p.x; }, -1.6, 1.6, .1, 1.8), R = q.R || .36;
     // The bonnet runs from the foot of the windscreen to where the nose falls away, and is as wide as it is flat.
-    let z1 = q.cab ? q.cab.yr[0][0] + .05 : 0; if (!z1) { z1 = 1.5; while (z1 > .6 && all.raw(0, z1 - .06) - all.raw(0, z1) < .032) z1 -= .02; } let z0 = z1 + .3; while (z0 < q.zF - .10 && top.raw(0, z0 + .04) > -5 && top.raw(0, z0) - top.raw(0, z0 + .04) < .034 && top.raw(.36, z0) - top.raw(.36, z0 + .04) < .046) z0 += .02;
-    let half = .76; for (let z = z1 + .08; z < z0 - .12; z += .06) { const m = top.h(0, z); for (let x = .3; x < half; x += .02) if (Math.abs(top.h(x, z) - m) > .20 || Math.abs(top.h(x + .04, z) - top.h(x, z)) > .034) { half = Math.max(.50, x); break; } }
+    let z1 = q.cab ? q.cab.yr[0][0] + .05 : 0; if (!z1) { z1 = 1.5; while (z1 > .6 && all.raw(0, z1 - .06) - all.raw(0, z1) < .032) z1 -= .02; } let z0 = z1 + .3; while (z0 < q.zF - .10 && top.raw(0, z0 + .04) > -5 && top.raw(0, z0) - top.raw(0, z0 + .04) < .044 && top.raw(.36, z0) - top.raw(.36, z0 + .04) < .058) z0 += .02;
+    let half = .88; for (let z = z1 + .08; z < z0 - .12; z += .06) { const m = top.h(0, z); for (let x = .3; x < half; x += .02) if (Math.abs(top.h(x, z) - m) > .24 || Math.abs(top.h(x + .04, z) - top.h(x, z)) > .042) { half = Math.max(.58, x); break; } }
     // The door: between the wheel arches, from the sill to below the windows.
-    const d1 = Math.min(q.wf - R - .16, .86), d0 = Math.max(q.wr + R + .24, d1 - 1.24), zm = (d0 + d1) / 2; let out = 0, wide = .6; for (let y = .3; y < 1.2; y += .02) { const w = side.raw(zm, y); if (w > out) { out = w; wide = y; } }
+    const d1 = Math.min(q.wf - R - .10, .93), d0 = Math.max(q.wr + R + .16, d1 - 1.42), zm = (d0 + d1) / 2; let out = 0, wide = .6; for (let y = .3; y < 1.2; y += .02) { const w = side.raw(zm, y); if (w > out) { out = w; wide = y; } }
     let y0 = wide, y1 = wide; while (y0 > .16 && side.raw(zm, y0 - .02) > out - .20 && side.raw(d1 - .05, y0 - .02) > out - .36 && side.raw(zm, y0 - .02) - side.raw(zm, y0 - .06) < .06) y0 -= .02; while (y1 < 1.6 && side.raw(zm, y1 + .02) > out - .17 && side.raw(zm, y1) - side.raw(zm, y1 + .04) < .05) y1 += .02;
-    if (id === 'concept') { z1 = 1.54; z0 = 2.22; half = .62; y1 = .74; }      // the starter car is one piece, glass and all: measured by hand
+    if (id === 'concept') { z1 = 1.54; z0 = 2.22; half = .72; y0 = .24; y1 = .78; }      // the starter car is one piece, glass and all: measured by hand
     return maps[id] = { proud: id === 'mastodon' ? .055 : 0, top, side, z0, z1, half, d0, d1, y0: y0 + .02, y1 };
   }
 
@@ -94,7 +96,7 @@
 
     // On the bonnet: the waist to the front, the shoulder straps up to the windscreen. s: across, -1..1; t: 0 the waist, 1 the windscreen.
     {
-      const F = Z.face(lay(M.top, (x, z, y, dx, dz) => ({ p: v(x, y, z), n: v(-dx, 1, -dz).normalize() }))), len = M.z0 - M.z1, z = (t) => mix(M.z0 - [0, .05, .03, .0][l], M.z1 + [0, .05, .03, .015][l], t), A = Math.min(M.half, [0, .56, .61, .70][l]) - .015, hw = (t) => A * (1 - .10 * sm(0, .36, t) - .30 * sm(.34, .60, t)) * (1 - .10 * Math.pow(1 - clamp(t / .09, 0, 1), 2)), neck = (s) => mix(.60, .50, 1 - sm(.12, .52, Math.abs(s))), put = (s, t) => { const q = t * neck(s); return [s * hw(q), z(q)]; };
+      const F = Z.face(lay(M.top, (x, z, y, dx, dz) => ({ p: v(x, y, z), n: v(-dx, 1, -dz).normalize() }))), len = M.z0 - M.z1, z = (t) => mix(M.z0 - [0, .02, .01, 0][l], M.z1 + [0, .025, .015, .01][l], t), A = Math.min(M.half, [0, .67, .73, .82][l]) - .01, nip = Math.min(1, (LAMPS[id] || 9) / A), hw = (t) => A * mix(nip, 1, sm(.10, .46, t)) * (1 - .10 * sm(0, .36, t) - .30 * sm(.34, .60, t)) * (1 - .10 * Math.pow(1 - clamp(t / .09, 0, 1), 2)), neck = (s) => mix(.60, .50, 1 - sm(.12, .52, Math.abs(s))), put = (s, t) => { const q = t * neck(s); return [s * hw(q), z(q)]; };
       F.panel(26, 18, put, T); const sx = [mix(.44, .44, 0) * A, .52 * A], sw = [0, .115, .125, .145][l] * A;
       for (const s of [-1, 1]) {
         F.panel(4, 12, (a, t) => { const q = mix(.52, 1, t), x = s * mix(sx[0], sx[1], sm(.2, 1, t)); return [x + a * sw * (1 - .12 * t), z(q)]; }, T * .85, 0, .006);
@@ -113,8 +115,8 @@
 
     // On the doors. a: along the car, forwards; b: up. t: 0 the sill, 1 below the window; s: 1 to the front.
     for (const side of [1, -1]) {
-      const F = Z.face(lay(M.side, (a, b, h, da, db) => ({ p: v(side * (h + M.proud), b, a), n: v(side, -db, -da).normalize() })), side < 0), g = [0, .06, .02, -.02][l], a0 = M.d0 + g + .02, a1 = M.d1 - g, len = a1 - a0, y0 = M.y0 + [0, .05, .03, .02][l], y1 = M.y1 - [0, .01, .0, .0][l], hgt = y1 - y0, mid = (a0 + a1) / 2;
-      const rise = l > 1 ? .13 : 0, top = (s) => 1 + (l === 1 ? 0 : rise / hgt * sm(-.36, -.52, s) * (1 - .55 * sm(-.80, -1, s)) - .05 * sm(.45, 1, s)), hl = (t) => len / 2 * (1 - .10 * Math.pow(1 - clamp(t / .10, 0, 1), 2) - (l === 1 ? .10 * Math.pow(clamp((t - .90) / .10, 0, 1), 2) : .07 * sm(.55, 1, t))), put = (s, t) => [mid + s * hl(t), y0 + hgt * t * top(s)];
+      const F = Z.face(lay(M.side, (a, b, h, da, db) => ({ p: v(side * (h + M.proud), b, a), n: v(side, -db, -da).normalize() })), side < 0), g = [0, .03, 0, -.02][l], a0 = M.d0 + g + .02, a1 = M.d1 - g, len = a1 - a0, y0 = M.y0 + [0, .025, .015, .005][l], y1 = M.y1 + [0, .01, .02, .025][l], hgt = y1 - y0, mid = (a0 + a1) / 2;
+      const rise = l > 1 ? .15 : 0, top = (s) => 1 + (l === 1 ? 0 : rise / hgt * sm(-.36, -.52, s) * (1 - .55 * sm(-.80, -1, s)) - .05 * sm(.45, 1, s)), hl = (t) => len / 2 * (1 - .10 * Math.pow(1 - clamp(t / .10, 0, 1), 2) - (l === 1 ? .10 * Math.pow(clamp((t - .90) / .10, 0, 1), 2) : .07 * sm(.55, 1, t))), put = (s, t) => [mid + s * hl(t), y0 + hgt * t * top(s)];
       F.panel(26, 16, put, T); const row = (t, w, k, r, th) => { const L = []; for (let i = 0; i <= 16; i++) L.push(put(mix(-r, r, i / 16), t)); F.web(L, w, .004 + T, k, th); }, n = Math.max(3, Math.floor(hgt * .80 / .056));
       if (l === 1) for (let i = 0; i < n; i++) row(.16 + (i + .5) * .70 / n, .026, 1, .90, .003); else for (let i = 0; i < n; i++) row(.07 + (i + .5) * .88 / n, .030, 1, .95, .0045);
       const posts = l === 1 ? [-.52, .52] : [-.66, .48]; for (const s of posts) { const L = [], hi = l > 1 ? .97 : 1.02; for (let i = 0; i <= 10; i++) L.push(put(s, mix(-.05, hi, i / 10))); F.web(L, [0, .040, .042, .046][l], .009 + T, 3, .006); for (const [t, k] of l === 1 ? [[.24, 'clip'], [.74, 'lock']] : l === 2 ? [[.34, 'clip'], [.80, 'lock']] : [[.42, 'clip'], [.86, 'lock']]) for (const [G, m] of H[k]) F.thing(G, ...put(s, t), .015 + T, 0, m); }
