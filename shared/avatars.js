@@ -2,7 +2,7 @@
 // icons and helmets (tools/avatars-cut.py cuts them
 // from the finished art; market and hoods the same). Used by the game, the server and the tests.
 (function (root, factory) { const api = factory(); if (typeof module === 'object' && module.exports) module.exports = api; else root.AVATARDATA = api; })(typeof self !== 'undefined' ? self : this, function () {
-  const ACROSS = { icons: 6, helmets: 6, market: 5, hoods: 5, legends: 10 }, ROWS = { icons: 5, helmets: 5, market: 5, hoods: 5, legends: 5 };
+  const ACROSS = { icons: 6, helmets: 6, market: 5, hoods: 5, legends: 10, shadows: 10 }, ROWS = { icons: 5, helmets: 5, market: 5, hoods: 5, legends: 5, shadows: 5 };
   // Each sheet in the order of its picture: [id, name, kind, from]. Kinds: free;
   // gift, handed out by a reward (from says which); shop, bought in the Market
   // (shared/market.js has the prices); and three nobody has to hand out: level, yours from that player level;
@@ -30,6 +30,12 @@
       ['foxfire', 'Fox Fire', 'shop'], ['shogun', 'Shogun', 'shop'], ['luna', 'Luna', 'shop'], ['frostbeard', 'Frostbeard', 'shop'], ['astrocat', 'Astro Cat', 'free'], ['redmoon', 'Red Moon', 'shop'], ['coder', 'The Coder', 'free'], ['icefang', 'Ice Fang', 'rank', 3], ['nightprince', 'Night Prince', 'shop'], ['flora', 'Flora', 'shop'],
       ['oldoak', 'Old Oak', 'shop'], ['beanie', 'Beanie', 'shop'], ['steelface', 'Steel Face', 'shop'], ['phoenix', 'Phoenix', 'level', 50], ['goldenqueen', 'Golden Queen', 'shop'], ['fairy', 'Fairy', 'shop'], ['thecount', 'The Count', 'shop'], ['snowleopard', 'Snow Leopard', 'shop'], ['wizard', 'Wizard', 'shop'], ['bluebeat', 'Blue Beat', 'shop'],
       ['demon', 'Demon', 'career', 5], ['purplebeat', 'Purple Beat', 'level', 10], ['runebear', 'Rune Bear', 'shop'], ['dunerider', 'Dune Rider', 'shop'], ['ghost', 'Ghost', 'shop'], ['ronin', 'Ronin', 'shop'], ['warowl', 'War Owl', 'shop'], ['bluebell', 'Bluebell', 'shop'], ['crystal', 'Crystal', 'shop'], ['cybereye', 'Cyber Eye', 'level', 20]],
+    // The owner's second fifty: soldiers, ninjas and samurai (tools/avatars-shadows.py).
+    shadows: [['dustcloak', 'Dust Cloak', 'shop'], ['strawblade', 'Straw Blade', 'shop'], ['dispatch', 'Dispatch', 'shop'], ['redband', 'Red Band', 'shop'], ['gasmask', 'Gas Mask', 'shop'], ['signal', 'Signal', 'shop'], ['whiteoni', 'White Oni', 'shop'], ['overwatch', 'Overwatch', 'shop'], ['oldmaster', 'Old Master', 'shop'], ['arctic', 'Arctic', 'shop'],
+      ['eyepatch', 'Eyepatch', 'shop'], ['redwanderer', 'Red Wanderer', 'shop'], ['ambervisor', 'Amber Visor', 'shop'], ['blueninja', 'Blue Ninja', 'shop'], ['bonehood', 'Bone Hood', 'shop'], ['desertscout', 'Desert Scout', 'shop'], ['silentstep', 'Silent Step', 'shop'], ['redsamurai', 'Red Samurai', 'shop'], ['redvisor', 'Red Visor', 'shop'], ['kunoichi', 'Kunoichi', 'shop'],
+      ['marshwalker', 'Marsh Walker', 'shop'], ['pointman', 'Point Man', 'shop'], ['silverblade', 'Silver Blade', 'shop'], ['deadcalm', 'Dead Calm', 'shop'], ['orangecomms', 'Orange Comms', 'shop'], ['theelder', 'The Elder', 'shop'], ['blackwrap', 'Black Wrap', 'shop'], ['greycap', 'Grey Cap', 'shop'], ['moonsamurai', 'Moon Samurai', 'shop'], ['fieldmedic', 'Field Medic', 'shop'],
+      ['redoni', 'Red Oni', 'shop'], ['clearsight', 'Clear Sight', 'shop'], ['redribbon', 'Red Ribbon', 'shop'], ['snowpilot', 'Snow Pilot', 'shop'], ['nightrain', 'Night Rain', 'shop'], ['dunescout', 'Dune Scout', 'shop'], ['youngblade', 'Young Blade', 'shop'], ['specs', 'Specs', 'shop'], ['whiteshroud', 'White Shroud', 'shop'], ['emberband', 'Ember Band', 'shop'],
+      ['redpetals', 'Red Petals', 'shop'], ['breacher', 'Breacher', 'shop'], ['strawhat', 'Straw Hat', 'shop'], ['redalert', 'Red Alert', 'shop'], ['whiteband', 'White Band', 'shop'], ['quietone', 'Quiet One', 'shop'], ['bronzemask', 'Bronze Mask', 'shop'], ['polarunit', 'Polar Unit', 'shop'], ['whiteseal', 'White Seal', 'shop'], ['lastlight', 'Last Light', 'shop']],
   };
   const LIST = Object.keys(SHEETS).flatMap((sheet) => SHEETS[sheet].map((a, i) => a && { id: a[0], name: a[1], kind: a[2], from: a[3] || '', sheet, i }).filter(Boolean));
   const of = (id) => LIST.find((a) => a.id === id) || null, FACES = LIST.filter((a) => ['free', 'level', 'shop'].includes(a.kind));

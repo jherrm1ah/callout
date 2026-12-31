@@ -46,11 +46,14 @@
   // that 15 gems are worth, the rest for gems.
   // The premium ones, chosen by the owner: only for gems, and dearer than the others. {how many gems: which}
   const PREMIUM = { 30: 'luna beanie dunerider warowl bluebeat wink orc redriot flora fairy violetveil', 40: 'tealdragon silverdragon ronin steelface runebear frostelf moonlady thecount whitehood ghost viking', 50: 'shogun foxfire bluereaper reddragon greendragon redmoon goldenqueen blueskull' };
+  // The second fifty (soldiers, ninjas, samurai): one price in coins for all of them.
+  const SHADOWS = 'dustcloak strawblade dispatch redband gasmask signal whiteoni overwatch oldmaster arctic eyepatch redwanderer ambervisor blueninja bonehood desertscout silentstep redsamurai redvisor kunoichi marshwalker pointman silverblade deadcalm orangecomms theelder blackwrap greycap moonsamurai fieldmedic redoni clearsight redribbon snowpilot nightrain dunescout youngblade specs whiteshroud emberband redpetals breacher strawhat redalert whiteband quietone bronzemask polarunit whiteseal lastlight';
   const AVATARS = { greyhunter: [800, 'coins'], timberwolf: [800, 'coins'], silverwolf: [800, 'coins'], nightprince: [900, 'coins'], bluebell: [800, 'coins'], frostbeard: [1000, 'coins'], oldoak: [1200, 'coins'], crystal: [1200, 'coins'], snowleopard: [1500, 'coins'], wizard: [1500, 'coins'], 
     warmaiden: [10, 'gems'], amethystdragon: [15, 'gems'], 
     redeye: [15, 'gems'], bluefire: [15, 'gems'], 
     ...Object.fromEntries(['crimsonhood', 'paleeyes', 'purplehood', 'olivehood'].map((k) => [k, [1500, 'coins']])),
     ...Object.fromEntries(['royalhood', 'tealhood'].map((k) => [k, [10, 'gems']])), ...Object.fromEntries(['hornedone', 'keykeeper', 'hornedlord', 'skullhood', 'iceprince'].map((k) => [k, [15, 'gems']])),
+    ...Object.fromEntries(SHADOWS.split(' ').map((k) => [k, [1000, 'coins']])),
     ...Object.fromEntries(Object.entries(PREMIUM).flatMap(([n, l]) => l.split(' ').map((k) => [k, [+n, 'gems']]))) };
   /** What the player owns out of a saved list. played: this phone had a game before cars were sold, so nothing is taken away. */
   function cars(list, played) { const all = Object.keys(CARS); if (!Array.isArray(list) && played) return all; return all.filter((id) => !CARS[id] || (Array.isArray(list) && list.includes(id))); }
