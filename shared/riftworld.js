@@ -252,7 +252,7 @@
     { const lift = (x, z, ry, y, top) => { const c = Math.cos(ry), s = Math.sin(ry), { a, b } = LIFT; w.lifts.push({ x, z, ry, c, s, base: y + .14, y: y + .14, top }); for (const e of [-1, 1]) solid('post', x + e * (a + .35) * c + (b - .5) * s, z - e * (a + .35) * s + (b - .5) * c, 0, 0, 0, top - y + 2.2, .28);
         for (const k of ['bush', 'rock']) if (w.props[k]) w.props[k] = w.props[k].filter((q) => Math.hypot(q.x - x, q.z - z) > 9); };
       for (const q of w.sheds) { const u = q.a + LIFT.b - .3, v = -9; lift(q.x + u * q.c + v * q.s, q.z - u * q.s + v * q.c, Math.atan2(-q.c, q.s), q.y, q.top); }
-      for (const q of w.vaults) lift(q.x, q.z + q.b + LIFT.b - .3, Math.PI, q.y, q.y + q.h); }
+      for (const q of w.vaults) lift(q.x + (q.open ? 17 : 0), q.z + q.b + LIFT.b - .3, Math.PI, q.y, q.y + q.h * (q.open ? .92 : 1)); }      // beside the doors where a hangar is open at both ends
     // What a car can knock over: street lamps, traffic lights and cactuses.
     { const at = new Map(), key = (x, z) => `${Math.round(x * 20)},${Math.round(z * 20)}`; for (const k of ['lamp', 'street', 'signal', 'cactus']) for (const q of w.props[k] || []) at.set(key(q.x, q.z), k); for (const s of w.solids) if ((s.k === 'post' || s.k === 'tree') && !s.a && !s.b && s.r < .4) { const k = at.get(key(s.x, s.z)); if (k) s.loose = k; } }
     // Rift Gates, in pairs (0-1, 2-3, 4-5): each goes to the best spot near where it should be, with a clear run in front of it.

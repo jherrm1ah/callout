@@ -71,3 +71,11 @@ test('the transport holds four cars, the friends drive in by themselves, and not
   for (const e of world.exits) for (const q of world.solids) assert.ok(q.k === 'post' || q.k === 'ship' || Math.hypot(q.x - e.x, q.z - e.z) > 26 || q.a || q.b, 'nothing grows where it lands: ' + q.k + ' ' + e.i);
   make(10); assert.ok(!world.pads.some((p) => p.ship === 'raid')); assert.ok(!world.cells.some((c) => c.some((q) => q.ship === 'raid'))); assert.ok(world.pads.some((p) => p.ship === 'fort'));
 });
+test('the land between the places is not empty, and nothing of it stands in the way', () => {
+  const P = world.props; for (const [k, n] of [['pylon', 18], ['tele', 40], ['lorry', 15], ['char', 8], ['gun', 12], ['ward', 6], ['boat', 4], ['stone', 15]]) assert.ok((P[k] || []).length >= n, k + ' ' + (P[k] || []).length); assert.ok(world.signs.length >= 10); assert.strictEqual(W.id, 'harrow');
+  for (const [i, j] of world.wires.pylon) assert.ok(P.pylon[i] && P.pylon[j] && Math.hypot(P.pylon[i].x - P.pylon[j].x, P.pylon[i].z - P.pylon[j].z) < 200);
+  // down the middle of every road a car gets through
+  for (const r of world.roads) for (const q of r.p) { if (Math.hypot(q.x, q.z) > 1150) continue; for (const s of world.solids) if (Math.hypot(s.x - q.x, s.z - q.z) < 45 && !s.wide && s.top > q.y + .4 && s.y < q.y + 1.4) assert.ok(W.dist(s, q.x, q.z) > 2.1, `${r.id} ${q.x | 0},${q.z | 0} ${s.k}`); }
+  // and through the hangars of the fort, in at one end and out at the other
+  for (const [x, z] of [[110, 610], [205, 610], [400, 610]]) for (let v = z - 34; v < z + 50; v += 2) { const y = world.height(x, v); for (const s of world.solids) if (s.y < y + 1.4 && s.top > y + .4 && Math.hypot(s.x - x, s.z - v) < 50) assert.ok(W.dist(s, x, v) > 1.6, `hangar ${x} ${v} ${s.k}`); }
+});
