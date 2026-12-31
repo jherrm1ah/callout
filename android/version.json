@@ -1,9 +1,12 @@
 {
-  "n": 36,
-  "name": "2.9.16",
+  "n": 37,
+  "name": "2.9.17",
   "native": 14,
   "news": [
-    "Fixed: armour outfits did not work properly on foot",
-    "Jumps and landings look real: push off, reach for the ground, knees give, from motion capture"
+    "Cars wear armour vests on the bonnet and doors in Riftfall: three levels, by your plating",
+    "Suits bend and hang like real cloth, and boots stay joined to the legs",
+    "A free vest on every plain driving suit, and a new posture for each driver",
+    "Better slides and vaults",
+    "Fixed: sometimes you saw under the map in Riftfall"
   ]
 }
