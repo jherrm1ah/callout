@@ -108,3 +108,14 @@ test('a jump goes by the recordings: on the spot with both feet, out of a run on
   }
   const s = F.start(0); let y = 0, bend = 0; for (let k = 0; k < 160; k++) { F.step(s, { x: 0, y: 0, jump: k > 5 && k < 9 }, 1 / 60); y = F.grounded(s, y, 0, 1 / 60); bend = Math.max(bend, s.bend); } assert.ok(bend > .10 && bend < .18, `on the spot the knees give more: ${bend}`); assert.ok(s.bend < .005);
 });
+test('over something: both legs fold, go ahead together and come down almost at once; the body comes out of it on its way down', () => {
+  for (const f of [true, false]) { let was = F.across(0, f); for (let u = 0; u <= 1; u += .01) { const q = F.across(u, f); assert.ok(q.every(Number.isFinite)); assert.ok(q[1] > .5 && q[1] < 1.1); for (let k = 0; k < 2; k++) assert.ok(Math.abs(q[k] - was[k]) < .04); was = q; } }
+  assert.ok(F.across(0, true)[0] - F.across(0, false)[0] > .4); assert.ok(Math.abs(F.across(.95, true)[0] - F.across(.95, false)[0]) < .1); assert.ok(F.bow(.5) > F.bow(0) && F.bow(.5) > F.bow(1));
+  const s = F.start(0); go(s, { y: 1, run: 1 }, 1.5); F.vault(s, 0, 0, 0, 0, 1, { d: 1.6, h: 1, y: 0 }); while (s.over) F.vaulting(s, 1 / 60); assert.ok(F.through(s.up) > .9, 'reaching for the ground, not at the top of a jump');
+});
+test('a slide lies on the leg that was behind, whichever that is, and the run goes on from the one ahead', () => {
+  const seen = new Set(); for (let n = 0; n < 24; n++) {
+    const s = F.start(0); go(s, { y: 1, run: 1 }, 1.5 + n / 60); const p = s.ph % 1; F.step(s, { x: 0, y: 1, run: 1, low: true }, 1 / 60); assert.ok(s.slide > 0 && s.slt > 0); seen.add(s.ahead); assert.equal(s.ahead, p < .25 || p > .62 ? 1 : -1, String(p)); const a = s.ahead;
+    let k = 0; while (s.slide > 0 && k++ < 200) { F.step(s, { x: 0, y: 1 }, 1 / 60); assert.equal(s.ahead, a, 'the legs do not change in the middle of it'); } assert.ok(k > 30 && k < 140); const q = s.ph % 1; assert.ok(Math.abs(q - (a > 0 ? .08 : .58)) < .1, String(q)); F.step(s, { x: 0, y: 1 }, 1 / 60); assert.equal(s.slt, 0);
+  } assert.equal(seen.size, 2);
+});

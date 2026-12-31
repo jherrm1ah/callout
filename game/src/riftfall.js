@@ -683,7 +683,7 @@
   function stride(r, F, t) {
     const s = Math.sin, still = F.still == null ? 0 : F.still, lie = soft(F.lie || 0) * (1 - (F.fly || 0)); if (F.t0 == null) F.t0 = Math.random() * 60;
     let po = still < .999 ? going(r, F, t) : null; if (still > .001) { const st = standing(r, F, t); po = po ? blend(po, st, still) : st; } po.settle = still * (1 - lie); po.give = 1 - still;
-    if (lie > .001) blend(po, sliding(r, F, t), lie); if (F.over) { blend(po, vaulting(r, F), soft(F.over.t / F.over.T / .24) * soft((1 - F.over.t / F.over.T) / .26)); po.palm = palm(F); }
+    if (lie > .001) { blend(po, sliding(r, F, t), lie); if (F.slt > 0) po.palm = brace(r, F); } if (F.over) { blend(po, vaulting(r, F), soft(F.over.t / F.over.T / .19) * soft((1 - F.over.t / F.over.T) / .26)); po.palm = palm(F); }
     if (F.dead) { const w = soft(F.dead.t / .12); blend(po, dying(r, F), w); po.settle *= 1 - w; po.palm = { w: F.dead.rest, p: [.60, r.rest.hips.y + .40, -.04], f: [.9, .45, 0], n: [0, 0, -1] }; }
     if (F.under && !F.over && !F.dead) uneven(po, F, t, (1 - (F.fly || 0)) * (1 - lie));
     if (F.jolt) flinch(po, F);
@@ -704,15 +704,22 @@
     return Object.assign(po, { moves: true, look, hips: [W, H - .026 + .012 * I - .9 * W * W + br * .003 - dn, m.z * .5 * e - .05 * D], turn: [.025 + .22 * D, Hy, clamp(m.Hr * .8 * e, -.10, .10)], chest: [.045 + .016 * br + .06 * D + Y.chest + clamp(m.Cp * .3 * e, -.05, .09), Cy - Hy, clamp((m.Cr - m.Hr) * .6 * e, -.10, .10)], head: [.02 - .010 * br - .26 * D - Y.chest * .8 + clamp(m.Np * .35 * I * Y.eyes, -.08, .16), -Cy * .6, clamp(m.Nr * .3 * I, -.12, .12) + Y.tip],
       foL: [w0 * ws + P[0], fy + step(0) + .014 * fL + upL, .03 + .20 * D + .02 * fL + P[1]], foR: [-w0 * ws + P[2], fy + step(.5) + .05 * D + .014 * fR + upR, -.04 - .26 * D + .02 * fR + P[3]], fL: [.12 * fL + upL * 6, .20 + .10 * fL, 0], fR: [.75 * D + .12 * fR + upR * 6, -.20 - .10 * fR, 0], knL: [.25 + .1 * fL, .25, 1], knR: [-.25 - .1 * fR, .25, 1], lift: -dn * .95 + br * .004, swing: W * .8 });
   }
-  /** A slide: on one hip, a leg out ahead, the other folded under, the chest up so the gun still points where the eye goes. Fast, they lie back and the ground shakes them; as it runs out they come up over the bent leg. */
+  /** A slide: down over the leg behind, the other one shot out ahead; on one hip with the chest up, so the gun still points where the eye goes, and never still: the ground shakes them, the body gives and comes back. As it runs out the foot ahead takes hold and they rise over it. */
   function sliding(r, F, t) {
-    const s = Math.sin, H = r.rest.hips.y, fy = r.rest.foL.y, a = s(F.dir), b = Math.cos(F.dir), hy = F.hip, q = soft((hyp(F.vx, F.vz) - 3) / 5.5), e = 1 - q, sh = (s(t * 41) * .008 + s(t * 67) * .005) * q, P = (u, n, w) => [b * w + a * u, fy + n, -a * w + b * u], back = .48 + .24 * q;
-    return { moves: true, hips: [-a * .1, H * (.33 + .07 * e) + sh, -b * .1], turn: [-back * b, clamp(hy, -.7, .7) * .6, back * a + .10 * q], chest: [(back + .02 + .10 * e) * b, 0, -.8 * back * a - .10 * q], head: [.02 * q, 0, .05 * q], foL: P(.82 - .16 * e, .04 + .05 * q + sh * 1.5, .10), foR: P(.22 - .10 * e, .02 + .02 * e, -.26 + .06 * e), fL: [-.62 + .25 * e, hy, 0], fR: [.9, hy, 0], knL: [a + .1, .8, b], knR: [a - .9 + .5 * e, .5, b], lift: -H * (.60 - .07 * e) + sh, carry: 0, swing: 0 };
+    const s = Math.sin, H = r.rest.hips.y, fy = r.rest.foL.y, a = s(F.dir), b = Math.cos(F.dir), hy = F.hip, v = hyp(F.vx, F.vz), q = soft((v - 3) / 5.5), up = soft((4.9 - v) / 1.9), T = F.slt || 0, g = F.ahead || 1, Y = wayOf(r);
+    // Down: the hips drop a little too deep and spring back, the chest is thrown back and comes up again. Then the ground: small and quick, and a slower give of the whole body.
+    const drop = Math.exp(-T * 7) * s(Math.min(T, .6) * 12), back = (.46 + .16 * q + .30 * drop) * (1 - up) + .02 * up, sh = (s(t * 41) * .007 + s(t * 67) * .004) * q, w1 = (s(t * 7.3) * .6 + s(t * 11.9 + 1) * .4) * (.35 + .65 * q) * (1 - up), w2 = s(t * 5.1 + 2) * (.4 + .6 * q) * (1 - up), turn = clamp((F.turn || 0) * .05, -.16, .16);
+    const P = (u, n, w) => [b * w * g + a * u, fy + n, -a * w * g + b * u], reach = .84 - .10 * (1 - q) - .40 * up + .05 * drop, fold = .20 - .16 * up, lean = (.10 * q + .05 * w1) * (1 - up) * g + turn;
+    const ahead = { p: P(reach + .015 * w2, (.03 + .05 * q + .03 * w1 + sh * 1.5) * (1 - up) + .10 * Math.max(0, drop), .10 + .02 * w2), f: [-.60 * (1 - up) + .08 * w1, hy, 0], k: [a + .1 * g, .8, b] }, under = { p: P(fold, .02 + .03 * up, -.20 + .06 * up), f: [.9 - .15 * up, hy, 0], k: [a - (.72 - .5 * up) * g, .5 - .2 * up, b] }, L = g > 0 ? ahead : under, R = g > 0 ? under : ahead, y = H * (.33 + .05 * (1 - q) + .26 * up - .05 * drop) + sh + .008 * w1;
+    return { moves: true, hips: [-a * .1 + .012 * w2, y, -b * (.1 - .16 * up)], turn: [-back * b + .02 * w1, clamp(hy, -.7, .7) * .6 + .03 * w2, back * a + lean], chest: [(back + .03 - .10 * drop + .16 * up) * b - .02 * w1 + Y.chest, -.03 * w2, -.8 * back * a - lean * .75], head: [.02 * q - .12 * up - .06 * drop, 0, -lean * .15 + .05 * q], foL: L.p, foR: R.p, fL: L.f, fR: R.f, knL: L.k, knR: R.k, lift: y - H * .93 + .02 * w1, carry: 0, swing: .008 * w2 };
   }
-  /** Over something: the left hand on top of it takes the weight, the body leans out over that arm and both legs swing through on the other side. */
+  /** How long a leg may be on the way over, so the foot stays above the edge it passes: the free one goes up first, the push-off leg right after it, and they reach down again only on the far side. */
+  const high = (u, free) => .50 - .07 * soft(1 - Math.abs(u - .14) / .14) + .62 * (1 - soft(u / (free ? .10 : .17))) + .52 * soft((u - .60) / .24);
+  /** Over something: the left hand on top of it takes the weight and the body leans out over that arm; the legs go as recorded (OVER in shared/footwork.js), only folded more and to the free side, for what they go over is higher. */
   function vaulting(r, F) {
-    const R = r.rest, H = R.hips.y, fy = R.foL.y, w0 = Math.abs(R.thL.x) || .14, o = F.over, u = o.t / o.T, z = -.24 + .66 * soft((u - .12) / .7), up = Math.sin(PI * u);
-    return { moves: true, hips: [.02, H - .22 * up, -.04], turn: [.30 - .42 * soft((u - .3) / .5), -.12, -.58 * up], chest: [.14, .10, -.16 * up], head: [-.18, 0, .46 * up], foL: [w0 * .3 - .40 * up, fy + .34 * up, z + .08], foR: [-w0 * 1.1 - .38 * up, fy + .42 * up, z - .10 * up], fL: [.55 - .5 * u, 0, -.2 * up], fR: [.75 - .6 * u, 0, -.2 * up], knL: [-.1, .7, 1], knR: [-.55, .6, 1], lift: -.15 * up, carry: .35, swing: -.05 * up };
+    const R = r.rest, H = R.hips.y, fy = R.foL.y, w0 = Math.abs(R.thL.x) || .14, leg = r.len.cL + r.len.dL, o = F.over, u = o.t / o.T, up = Math.sin(PI * u), hips = H - .16 * up, l = F.lead || 1, bw = FW.bow(u), out = {};
+    for (const [n, g] of [['L', 1], ['R', -1]]) { const free = g === l, q = FW.across(u, free), e = .8 + .2 * u; out['fo' + n] = [w0 * g * (1 - .45 * up) - .30 * up, Math.max(fy + .35 * soft(u / (free ? .12 : .20)) * soft((.78 - u) / .16), hips - Math.min(q[1] * leg, high(u, free) * leg)), (free ? -.14 + (q[0] * .72 + .14) * soft((u - .04) / .24) : q[0] * .72 * e) * leg]; out['f' + n] = [q[2], 0, -.2 * up]; out['kn' + n] = [.12 * g - .35 * up, .55, 1]; }
+    return Object.assign(out, { moves: true, hips: [.02, hips, -.03], turn: [.12, -.12 * up, -.46 * up], chest: [bw - .06, .16 * up, -.14 * up], head: [-bw * .75, 0, .42 * up], lift: -.13 * up, carry: .35, swing: -.05 * up });
   }
   /** Hit: the shoulders go with the blow and twist, the head comes after, the hips give a little. */
   function flinch(po, F) {
@@ -745,6 +752,8 @@
       topple(g, F, f.x, f.y, f.z); g.visible = true; if (ud.tick) ud.tick(dt, 0, 0, 0, 0, F); else if (ud.rig) stance(ud, dt, 0, G.t || 0, false, 0, 0, F);
     }
   }
+  /** Going down into a slide the left hand leaves the gun for a moment and goes out and back for the balance. */
+  function brace(r, F) { const T = F.slt, w = soft(T / .10) * soft((.50 - T) / .26); return { p: [.62, r.rest.hips.y * .30, -.34], f: [.55, -.55, -.40], n: [-.2, -1, 0], w: w * .85, k: 0 }; }
   /** Where that hand is, in the figure's own space: it stays on the thing while the body goes past. w: how much the hand is there and not on the gun. */
   function palm(F) {
     const o = F.over, u = o.t / o.T, k = Math.atan2(o.dx, o.dz) - F.by, s = Math.sin(k), c = Math.cos(k), along = o.d * (.45 - u - .35 * Math.sin(2 * PI * u) / (2 * PI)), y = o.h + .25 + .045 - (o.to > 0 ? o.to * u : 0) - o.h * Math.pow(Math.sin(PI * u), .7);

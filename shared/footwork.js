@@ -9,7 +9,7 @@
   // a moment before the ground, or a moment after the edge, still counts. HARD: a landing that knocks the wind out.
   const LOW = 2.6, SLIDE = 9.4, DRAG = 7, REST = 1.7, EARLY = .14, LATE = .12, HARD = 7.5;
   /** Somebody who stands and looks along `yaw`. */
-  const start = (yaw) => ({ yaw, pitch: 0, by: yaw, vx: 0, vz: 0, vy: 0, air: false, run: 0, ph: 0, land: 0, back: false, hip: 0, dir: 0, turn: 0, rec: 0, held: false, foot: 0, low: false, lowHeld: false, duck: 0, slide: 0, sl: 0, rest: 0, buf: 0, off: 9, fly: 0, still: 1, idle: 0, up: 0, bend: 0, heavy: 0, ax: 0, ay: 0, trim: 1, over: null, down: 9, hard: 0, lead: 1, flew: false });
+  const start = (yaw) => ({ yaw, pitch: 0, by: yaw, vx: 0, vz: 0, vy: 0, air: false, run: 0, ph: 0, land: 0, back: false, hip: 0, dir: 0, turn: 0, rec: 0, held: false, foot: 0, low: false, lowHeld: false, duck: 0, slide: 0, sl: 0, rest: 0, buf: 0, off: 9, fly: 0, still: 1, idle: 0, up: 0, bend: 0, heavy: 0, ax: 0, ay: 0, trim: 1, over: null, down: 9, hard: 0, lead: 1, flew: false, slt: 0, ahead: 1 });
   /** Turns the look by dx to the right and dy down (radians). */
   function look(s, dx, dy) { s.yaw = ang(s.yaw - dx); s.pitch = clamp(s.pitch - dy, DOWN, UP); }
   const top = (x, y) => { const m = Math.hypot(x, y) || 1, f = y / m, a = x / m; return Math.hypot(a * SIDE, f * (f < 0 ? BACK : JOG)); };
@@ -38,7 +38,7 @@
     if ((press || s.buf > 0 && !s.air) && (!s.air || s.off <= LATE && s.vy <= 0)) { s.buf = 0; if (s.low && !s.slide) s.low = false; else { s.vy = JUMP; s.air = s.hop = true; s.off = 9; s.slide = 0; s.low = false; } } if (s.air) s.vy -= FALL * dt; s.land *= Math.exp(-dt * 7);
     if (s.air) s.up = (s.up || 0) + (s.vy - (s.up || 0)) * (1 - Math.exp(-dt * 20)); leaping(s, dt); { const g = .27 * s.hard * curve(GIVES, s.down / .75) * (1 - .45 * clamp(v0 / JOG, 0, 1)) + .12 * s.heavy; s.bend = (s.bend || 0) + (g - (s.bend || 0)) * (1 - Math.exp(-dt * 24)); }      // up or down as the legs show it, kept through the landing; and how far the knees give (m)
     s.fly = (s.fly || 0) + ((s.air ? 1 : 0) - (s.fly || 0)) * (1 - Math.exp(-dt * (s.air ? 16 : 20)));      // how much of the body is in the jump: the legs leave their stride and come back to it
-    s.duck += ((s.low ? 1 : 0) - s.duck) * (1 - Math.exp(-dt * 12)); s.lie = (s.lie || 0) + ((s.slide > 0 ? 1 : 0) - (s.lie || 0)) * (1 - Math.exp(-dt * 14));
+    s.duck += ((s.low ? 1 : 0) - s.duck) * (1 - Math.exp(-dt * 12)); s.lie = (s.lie || 0) + ((s.slide > 0 ? 1 : 0) - (s.lie || 0)) * (1 - Math.exp(-dt * (s.slide > 0 ? 11 : 9))); lying(s, dt);
     // What the speed does shows in the body: ahead of the feet when it picks up, behind them when it stops, into the bend when it turns.
     if (dt > 0) { const e = 1 - Math.exp(-dt * 9), ax = clamp((s.vx - px) / dt, -30, 30), az = clamp((s.vz - pz) / dt, -30, 30), q = s.air || s.slide > 0 ? 0 : 1; s.ax += ((ax * S + az * C) * q - s.ax) * e; s.ay += ((ax * C - az * S) * q - s.ay) * e; }
     // The body: it faces what the driver looks at. Standing still it comes round a little later, with small steps.
@@ -72,7 +72,7 @@
     for (let d = from; d <= from + WIDE; d += .15) { const t = at(x + dx * d, z + dz * d); if (t > HIGH) return null; if (t > 0) { h = Math.max(h, t); continue; } const y = ground(x + dx * (d + .1), z + dz * (d + .1)); return at(x + dx * (d + .15), z + dz * (d + .15)) > 0 || y > 1 || y < -3 ? null : { d: d + .1, h, y }; } return null;
   }
   /** Over it, from (x, y, z). */
-  function vault(s, x, y, z, dx, dz, q) { s.over = { x, y, z, dx, dz, d: q.d, h: Math.max(q.h - .25, .35), to: Math.min(q.y, .9), t: 0, T: clamp(.34 + q.d * .075 + q.h * .06, .42, .8), v: clamp(Math.hypot(s.vx, s.vz), 3, JOG) }; s.slide = 0; s.low = false; s.air = true; s.vy = 0; s.off = 9; s.buf = 0; }
+  function vault(s, x, y, z, dx, dz, q) { s.lead = s.ph - Math.floor(s.ph) < .5 ? -1 : 1; s.over = { x, y, z, dx, dz, d: q.d, h: Math.max(q.h - .25, .35), to: Math.min(q.y, .9), t: 0, T: clamp(.34 + q.d * .075 + q.h * .06, .42, .8), v: clamp(Math.hypot(s.vx, s.vz), 3, JOG) }; s.slide = 0; s.low = false; s.air = true; s.vy = 0; s.off = 9; s.buf = 0; }
   // Shot: the body gives way to the blow and springs back (x, z: how far, in the world; a push of 1 is about a hand's breadth at the shoulders).
   const SPRING = 21, LOSS = 20, MOST = 24;
   /** A blow along (dx, dz), k: how hard, 0 to 1. It never takes the aim or the way they go from the driver: only the body shows it. */
@@ -89,7 +89,7 @@
   }
   /** One step on over it: where the body is now. */
   function vaulting(s, dt) {
-    const o = s.over; o.t = Math.min(o.T, o.t + dt); s.fly = 1 - (1 - (s.fly || 0)) * Math.exp(-dt * 16); s.still = (s.still || 0) * Math.exp(-dt * 16); s.idle = 0; s.up = (s.up || 0) * Math.exp(-dt * 14); s.lie = (s.lie || 0) * Math.exp(-dt * 14); const u = o.t / o.T, e = u + .35 * Math.sin(2 * PI * u) / (2 * PI), y = o.y + (o.to > 0 ? o.to * u : 0) + o.h * Math.pow(Math.sin(PI * u), .7), p = [o.x + o.dx * o.d * e, y, o.z + o.dz * o.d * e];
+    const o = s.over; o.t = Math.min(o.T, o.t + dt); s.fly = 1 - (1 - (s.fly || 0)) * Math.exp(-dt * 16); s.still = (s.still || 0) * Math.exp(-dt * 16); s.idle = 0; s.up = (s.up || 0) + ((s.over.t > s.over.T * .5 ? -JUMP : 0) - (s.up || 0)) * (1 - Math.exp(-dt * 14)); s.lie = (s.lie || 0) * Math.exp(-dt * 14); const u = o.t / o.T, e = u + .35 * Math.sin(2 * PI * u) / (2 * PI), y = o.y + (o.to > 0 ? o.to * u : 0) + o.h * Math.pow(Math.sin(PI * u), .7), p = [o.x + o.dx * o.d * e, y, o.z + o.dz * o.d * e];
     s.vx = o.dx * o.v; s.vz = o.dz * o.v; s.vy = 0; if (u >= 1) { s.over = null; s.vy = -2; s.air = true; } return p;
   }
   /** Out of something the body is in, by (dx, dz): a wall at once, off the top of a rock or a car at a run and not in one leap. Gives how much of it to do now. */
@@ -134,6 +134,19 @@
     if (s.air && !s.flew) { const p = s.ph - Math.floor(s.ph); s.lead = p < .5 ? -1 : 1; } else if (!s.air && s.flew) { s.down = 0; s.hard = clamp(-(s.up || 0) / 9, .2, 1); } else s.down = Math.min(9, s.down + dt);
     if (s.air && s.fly > .97) { const n = Math.floor(s.ph); s.ph = n + (s.lead > 0 ? .02 : .52); } s.flew = s.air;
   }
+  /** A slide: how long it lasts by now, and which leg lies ahead: the one that is in front when it begins. Out of it the run goes on from that foot. */
+  function lying(s, dt) {
+    if (s.slide > 0) { if (!s.slt) { const p = s.ph - Math.floor(s.ph); s.ahead = p < .25 || p > .62 ? 1 : -1; } s.slt += dt; if (s.slt > .3) s.ph = Math.floor(s.ph) + (s.ahead > 0 ? .08 : .58); } else s.slt = 0;
+  }
+  /**
+   * Over something, from four recordings of a run that jumps over a thing in the way (tools/mocap-vault.py): the push-off leg folds and comes through beside
+   * the free one, both go ahead together and come down almost at once. z: ahead of the hips, down: the ankle below them, on a leg of one; t: toes down. chest: how far it bows.
+   */
+  const OVER = {
+    push: { z: [-.16, -.20, -.18, -.08, .05, .19, .32, .40, .42, .37, .27], down: [1.07, 1.02, .88, .75, .70, .73, .80, .88, .95, .99, 1.01], t: [.63, .93, 1.08, .99, .75, .43, .10, -.01, .03, .15, .25] },
+    free: { z: [.30, .43, .51, .55, .54, .53, .50, .48, .44, .39, .30], down: [.56, .63, .70, .77, .81, .85, .88, .91, .94, .97, 1], t: [.28, .02, -.16, -.27, -.27, -.26, -.24, -.19, -.05, .12, .18] }, chest: [.24, .28, .35, .40, .45, .48, .48, .45, .37, .29, .20] };
+  /** A leg on the way over, u from 0 to 1: [ahead, below the hips, tilt] on a leg of one. */
+  const across = (u, free) => { const q = free ? OVER.free : OVER.push; return [curve(q.z, u), curve(q.down, u), curve(q.t, u)]; }, bow = (u) => curve(OVER.chest, u);
   /** A smooth line through the points of q, evenly spread over u from 0 to 1. */
   function curve(q, u) { const n = q.length - 1, x = clamp(u, 0, 1) * n, i = Math.min(n - 1, Math.floor(x)), f = x - i, a = q[Math.max(0, i - 1)], b = q[i], c = q[i + 1], d = q[Math.min(n, i + 2)]; return b + .5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a))); }
   /**
@@ -150,5 +163,5 @@
     const at = (k) => { const w = curve(LEGS.walk[k], u) * (1 - q) + curve(LEGS.run[k], u) * q; return b > 0 ? w * (1 - b) + curve(LEGS.back[k], u) * b : w; }, tilt = at(on ? 'st' : 't');
     return [(on ? A * (1 - 2 * u) : A * swing(at('e'), u, v)) - B, Math.max(0, on ? .86 * at('sy') : at('y') * (kick + (.86 - kick) * Math.max(0, 1 - u * 6, u * 6 - 5))), tilt];
   }
-  return { leap, through, struck, fell, falling, JOG, SPRINT, BACK, SIDE, JUMP, FALL, LOW, SLIDE, HIGH, hurdle, vault, vaulting, dash, off, shown, start, look, step, grounded, kick, foot, wave, duty, reach, ang };
+  return { across, bow, leap, through, struck, fell, falling, JOG, SPRINT, BACK, SIDE, JUMP, FALL, LOW, SLIDE, HIGH, hurdle, vault, vaulting, dash, off, shown, start, look, step, grounded, kick, foot, wave, duty, reach, ang };
 });
