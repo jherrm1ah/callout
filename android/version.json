@@ -1,12 +1,10 @@
 {
-  "n": 31,
-  "name": "2.9.11",
+  "n": 32,
+  "name": "2.9.12",
   "native": 14,
   "news": [
-    "New avatars: soldiers, ninjas and samurai, in the Vault",
-    "Banners behind your name: three free ones that are yours, and 65 more for gems",
-    "The Avatars page, Skins and the whole Market are rebuilt on a dark stage, with larger cards",
-    "Outfits are shown full size before you buy",
-    "The Ten Star badge has a new design and a banner of its own"
+    "Drivers on foot wear real gear: armour vest, backpack, belt, holster, knee pads and combat boots",
+    "Faces with living skin and calmer, more natural eyes",
+    "Walking and running move like real people, from motion capture"
   ]
 }
