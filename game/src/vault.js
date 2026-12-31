@@ -120,7 +120,7 @@
     const B = E('div', 'padding:8px 10px;border-top:1px solid #fff2;background:#1a1b1e;display:flex;gap:9px;align-items:center', null, P0), has = V.own(id), t = E('div', 'flex:1;min-width:0', null, B);
     E('div', `font:italic 900 14px/1.15 ${F}`, a.name, t); const m = msg || (id === now ? 'Your avatar' : has ? '' : a.kind === 'shop' ? '' : V.how(a)); if (m) E('div', 'font-size:11.5px;line-height:1.25;opacity:.92;margin-top:2px', m, t).setAttribute('role', 'status');
     if (!has && a.kind === 'shop') { const [p, cur] = V.price(id), b = E('button', A + 'flex:none;width:auto;min-height:36px;padding:0 12px;font-size:13px', '', B); b.className = 'vbuy r'; b.dataset.abuy = id; if (WALLET.have(cur) < p) b.style.background = '#5b5c63'; b.innerHTML = `${sure === id ? 'TAP AGAIN' : 'BUY'} &nbsp;${big(p, cur)}`; b.onclick = () => { try { audio(); } catch (e) {} if (cur === 'gems' && WALLET.gems >= p && sure !== id) { sure = id; return gDraw(); } sure = ''; const lack = V.buy(id); if (lack < 0) return; if (lack) msg = WALLET.short(lack, cur); else { V.wear(id); clunk(); } gDraw(); }; }
-    if (window.BADGE) { const q = E('div', `position:absolute;left:${LEFT};top:calc(60px + var(--t));font-size:12px;text-shadow:0 1px 6px #000`, null, GU); q.innerHTML = BADGE.line(); q.firstChild.style.marginLeft = 0; }
+    if (window.BADGE && !BADGE.has()) { const q = E('div', `position:absolute;left:${LEFT};top:calc(60px + var(--t));font-size:12px;text-shadow:0 1px 6px #000`, null, GU); q.innerHTML = BADGE.line(); q.firstChild.style.marginLeft = 0; }
   }
 
   // ---- the Vault
