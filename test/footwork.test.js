@@ -98,3 +98,13 @@ test('running, the heel comes up behind and the foot comes back a little before 
   let back = 0; for (let p = 0; p < 1; p += .005) back = Math.max(back, F.foot(4, p, .8, 1)[1]); assert.ok(back < .2, 'backwards the feet stay low');
   for (const b of [0, 1]) for (const v of [1.5, 2.6, 4, F.JOG, F.SPRINT]) for (const p of [F.duty(v), 1]) { const x = F.foot(v, p - 1e-6, 1, b), y = F.foot(v, p + 1e-6, 1, b); for (let k = 0; k < 3; k++) assert.ok(Math.abs(x[k] - y[k]) < .02, `a jump at ${p}, ${v}, ${b}: ${x} ${y}`); }
 });
+test('a jump goes by the recordings: on the spot with both feet, out of a run one knee up and the other leg behind, and the run goes on from the foot that lands', () => {
+  for (const f of [true, false]) { const a = F.leap(0, 0, f), b = F.leap(1, 0, f); assert.ok(Math.abs(a[0]) < .1 && Math.abs(b[0]) < .1); assert.ok(b[1] > .05, 'the toes point down, so the ankle stays above the ground'); }
+  let open = 0; for (let u = 0; u <= 1; u += .02) for (const r of [0, .5, 1]) { const a = F.leap(u, r, true), b = F.leap(u, r, false); assert.ok([...a, ...b].every(Number.isFinite)); assert.ok(a[1] >= 0 && b[1] >= 0); open = Math.max(open, a[0] - b[0]); }
+  assert.ok(open > .5 && open < .78, `legs open ${open}`); const top = F.leap(.4, 1, true), end = F.leap(1, 1, true); assert.ok(top[0] > .3 && top[1] > .3); assert.ok(end[0] > .05 && end[1] < .1, 'it reaches for the ground'); assert.equal(F.through(F.JUMP), 0); assert.equal(F.through(-20), 1);
+  for (let n = 20; n < 44; n += 3) {
+    const s = F.start(0); let y = 0, bend = 0, lead = 0; for (let k = 0; k < 130; k++) { const was = s.air, ph = s.ph; F.step(s, { x: 0, y: 1, run: 1, jump: k > n && k < n + 4 }, 1 / 60); y = F.grounded(s, y, 0, 1 / 60); if (s.air && s.fly > .5) lead = s.lead; if (was && !s.air) { const p = s.ph % 1; assert.ok(Math.abs(p - (lead > 0 ? 0 : .5)) < .1, `lands on the other foot: ${p} ${lead}`); assert.ok(s.ph >= ph - 1); } bend = Math.max(bend, k > n + 30 ? s.bend : 0); }
+    assert.ok(bend > .04 && bend < .12, String(bend));
+  }
+  const s = F.start(0); let y = 0, bend = 0; for (let k = 0; k < 160; k++) { F.step(s, { x: 0, y: 0, jump: k > 5 && k < 9 }, 1 / 60); y = F.grounded(s, y, 0, 1 / 60); bend = Math.max(bend, s.bend); } assert.ok(bend > .10 && bend < .18, `on the spot the knees give more: ${bend}`); assert.ok(s.bend < .005);
+});

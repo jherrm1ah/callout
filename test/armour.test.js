@@ -7,3 +7,7 @@ test('every suit of armour belongs to an outfit and has the bones and moves game
     assert.ok(g.nodes.every((o) => !o.name.startsWith('bone_') || !o.rotation || Math.abs(o.rotation[3]) > .999), 'at rest no bone is turned'); assert.ok(g.materials.every((m) => m.pbrMetallicRoughness.baseColorTexture && m.normalTexture));
   }
 });
+test('a suit of armour gives the moves on foot everything about the body they ask for', () => {
+  const R = fs.readFileSync(path.join(__dirname, '../game/src/riftfall.js'), 'utf8'), S = fs.readFileSync(path.join(__dirname, '../game/src/armour.js'), 'utf8'), a = R.indexOf('const M0 = new X.Matrix4()'), b = R.indexOf('function footPose('), body = R.slice(a, b); assert.ok(a > 0 && b > a);
+  const L = S.match(/legs\.len = \{([^}]*)\}/); assert.ok(L, 'armour has no lengths'); for (const part of ['function standing(', 'function going(']) { const q = body.slice(body.indexOf(part)), f = q.slice(0, q.indexOf('\n  }')); for (const m of f.matchAll(/r\.len\.(\w+)/g)) assert.ok(new RegExp(`\\b${m[1]}:`).test(L[1]), `${part} asks for ${m[1]}`); }
+});
