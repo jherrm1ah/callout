@@ -114,7 +114,7 @@
     const want = mood.at && mood.at === GU.at ? hue(mood.tone, rank(curCar)) : rank(curCar);
     if (want !== mood.css) { if (mood.css) mood.dip = 1; mood.css = want; mood.to.set(want); GU.style.setProperty('--mood', rgb(want)); }
     mood.dip = Math.max(0, mood.dip - dt * 1.7); mood.now.lerp(mood.to, 1 - Math.exp(-dt * 4.5)); if (!glowM) return;
-    const a = (1 - .7 * Math.sin(mood.dip * PI)) * Math.max(.05, lit); glowM.color.copy(mood.now).multiplyScalar(.80 * a); ringM.color.copy(mood.now).lerp(WHITE, .45).multiplyScalar(.8 * ringOn * (1 - .5 * Math.sin(mood.dip * PI)));
+    const a = (1 - .7 * Math.sin(mood.dip * PI)) * Math.max(.05, lit); glowM.color.copy(mood.now).multiplyScalar(.95 * a); ringM.color.copy(mood.now).lerp(WHITE, .45).multiplyScalar(.8 * ringOn * (1 - .5 * Math.sin(mood.dip * PI)));
   }
   const WHITE = new X.Color(0xffffff);
   function floor() {
@@ -166,7 +166,7 @@
     if (envT) return envT;
     const s = new X.Scene(), mk = (c, k) => basic({ color: new X.Color(c).multiplyScalar(k), side: X.DoubleSide }), q = (m, w, h, d, x, y, z, ry) => { const o = new X.Mesh(new X.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.rotation.y = ry || 0; s.add(o); };
     const y0 = -.7; q(mk(0x24262b, 1), W * 2, .1, D * 2, 0, y0, 0); q(mk(0x101216, 1), W * 2, .1, D * 2, 0, y0 + H, 0); q(mk(0x2a2b2f, 1), W * 2, H, .1, 0, y0 + H / 2, -D); q(mk(0x262c38, 1), .1, H, D * 2, -W, y0 + H / 2, 0); q(mk(0x3a3c40, 1), .1, H, D * 2, W, y0 + H / 2, 0); q(mk(0x3a3c40, 1), W * 2, H, .1, 0, y0 + H / 2, D);
-    const L = mk(0xe6efff, 4.8), C = mk(0xa9c8ff, 4);
+    const L = mk(0xe6efff, 6.2), C = mk(0xa9c8ff, 5);
     // long soft panels at the sides: blue on the left, violet at the back, a little orange on the right
     q(mk(0x2f74ff, 4.2), .1, .9, 10, -W + .3, 1.7, 0); q(mk(0x7a48ff, 3.2), 6, .9, .1, -7, 1.9, -D + .3); q(mk(0xff7426, 2.6), .1, .7, 7, W - .3, 1.3, -3); hexes((x, z, w, ry) => q(L, w * .95, .05, .11, x, y0 + H - .5, z, ry)); for (const x of [-9.4, 9.4]) q(C, .3, .06, 13, x, y0 + H - .6, 0); q(mk(0xeaf2ff, 2.0), 7, .8, .1, 0, 2.9, -D + .2);
     for (let i = 0; i < 16; i++) q(mk(i % 3 ? 0xffc27a : 0xcfe2ff, 1.6), .5, .3, .1, -11 + i * 1.45, .2 + (i * 7 % 5) * .45, D - .2);
@@ -192,7 +192,7 @@
   }
   let ringOn = 1;
   function stop() { show = null; lit = 1; API.playing = API.fire = false; API.revs = 0; GU.style.opacity = ''; if (beamsM) beamsM.visible = false; if (under) under.position.z = under.userData.glow.position.z = 0; paintLights(() => 1); }
-  function paintLights(f) { HEX.forEach((m, i) => m.color.setRGB(.56, .66, .82).multiplyScalar(f('hex', i))); ringOn = f('ring'); for (const [m, c, g] of dim) m.color.copy(c).multiplyScalar(f(g)); }
+  function paintLights(f) { HEX.forEach((m, i) => m.color.setRGB(.72, .82, .96).multiplyScalar(f('hex', i))); ringOn = f('ring'); for (const [m, c, g] of dim) m.color.copy(c).multiplyScalar(f(g) * (g === 'room' ? 1.55 : 1)); }
   function once(k, at, fn) { if (show.t >= at && !show.done[k]) { show.done[k] = 1; fn(); } }
   function play(dt) {
     if (!show) return; if (!ROOMS.test(lscr) || view2 === 4) return stop();
@@ -225,7 +225,7 @@
     const alt = API.alt || null; if (alt) { alt.visible = true; room.visible = false; if (API.altTick) { const t = performance.now(); API.altTick(Math.min(.05, (t - (API.altAt || t)) / 1000)); API.altAt = t; } } // the Mythic page brings a stage of its own
     back = { hid, alt, e: S.environment, s: sun.intensity, c: sun.color.getHex(), h: hemi.intensity, b: beam.intensity, sky: sky.visible }; S.environment = env(); shine(true); sky.visible = false; const dim = lit * (1 - .45 * Math.sin(mood.dip * PI));
     if (lscr === 'drivers' && !alt) { back.own = true; sun.color.set(0xfff1e2); } else {                          // the Drivers screen (locker.js) sets lamps of its own
-      sun.intensity = 1.05 * dim; sun.color.set(0xf2f6ff); hemi.intensity = .2 * lit; if (alt || view2 === 4) beam.intensity = 0; else rim(1.9 * dim); } if (alt) { sun.intensity = 1.9; hemi.intensity = .75; }
+      sun.intensity = 1.6 * dim; sun.color.set(0xf2f6ff); hemi.intensity = .42 * lit; if (alt || view2 === 4) beam.intensity = 0; else rim(2.4 * dim); } if (alt) { sun.intensity = 1.9; hemi.intensity = .75; }
   };
   S.onAfterRender = function () { if (!back) return; if (back.alt) { back.alt.visible = false; room.visible = true; } for (const o of back.hid) o.visible = true; S.environment = back.e; shine(false); sun.intensity = back.s; sun.color.setHex(back.c); hemi.intensity = back.h; beam.intensity = back.b; if (back.rim) { const q = back.rim; beam.position.copy(q.p); beam.target.position.copy(q.t); beam.color.copy(q.c); beam.angle = q.a; beam.penumbra = q.n; beam.distance = q.d; beam.decay = q.k; beam.target.updateMatrixWorld(); } sky.visible = back.sky; back = null; };
 
@@ -244,7 +244,7 @@
   let cars = null;
   const gc = garageCam;
   garageCam = function (dt) {
-    const first = !built; if (first) { build(); built = true; for (const o of S.children) if (o === car.parent) keep.add(o); }
+    const first = !built; if (first) { build(); paintLights(() => 1); built = true; for (const o of S.children) if (o === car.parent) keep.add(o); }
     if (!cars) { peers = []; const src = (ALL.length ? ALL : bots).filter((b) => b.g); cars = PARK.map(([x, z, r, up], i) => { const b = src[[0, 2, 3][i] % src.length]; if (!b) return null; const c = b.g.clone(true); c.visible = true; c.position.set(x, Y + up, z); c.rotation.set(0, r, 0); room.add(c); return c; }); }
     if (show && !garage) stop(); if (first && ROOMS.test(lscr)) start(curCar); const s0 = spin; gc(dt); play(dt); light(dt);
     if (lscr === 'drivers' || view2 === 4) { shot = ''; mirror(); return; }
