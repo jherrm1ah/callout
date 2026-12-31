@@ -120,7 +120,7 @@
     for (const d of T) if (d.y0 == null) { const c = [(d.x0 + d.x1) / 2, (d.z0 + d.z1) / 2]; const R = roads.find((r) => r.id === (d.id === 'coast bridge' ? 'main' : d.id === 'north bridge' ? 'north' : d.id === 'mill bridge' ? 'ring' : 'gap')), yAt = (x, z) => { let b = 1e9, y = 0; for (const q of R.p) { const e = Math.hypot(q.x - x, q.z - z); if (e < b) { b = e; y = q.y; } } return y; }; d.y0 = d.ax === 'x' ? yAt(d.x0, c[1]) : yAt(c[0], d.z0); d.y1 = d.ax === 'x' ? yAt(d.x1, c[1]) : yAt(c[0], d.z1); }
     for (const r of roads) for (const q of r.p) for (const d of T) if (d.k === 'bridge' && inDeck(d, q.x, q.z)) { q.y = deckY(d, q.x, q.z); q.on = true; }
     for (const r of roads) for (const q of r.p) if (!q.on && !q.in) q.y = height(q.x, q.z);       // from here on a road lies exactly on the ground
-    const Q = { off, HALF, CELL, NV, Y, wet, roads, decks: T, hole, height, roadAt, places: PLACES, river, solids: [], props: {}, buildings: [], crates: [], stations: [], recalls: [], ramps: [], sheds: [], vaults: [], lifts: [], gates: [], routes: [] };
+    const Q = { off, HALF, CELL, NV, Y, wet, roads, decks: T, hole, height, roadAt, places: PLACES, river, solids: [], props: {}, buildings: [], crates: [], stations: [], recalls: [], ramps: [], sheds: [], vaults: [], lifts: [], gates: [], guides: [], routes: [] };
     const hs = {}; for (const id of ['main', 'north', 'ring']) hs[id] = roads.find((r) => r.id === id).p; Q.routes = [hs.main, hs.main.slice().reverse(), hs.north, hs.north.slice().reverse()];
     yield .72; yield* fill(Q); level(Q); yield .92; nav(Q); yield 1; return W = W || Q;           // nobody gets to see it before it is finished, and there is only ever one
   }
@@ -153,8 +153,9 @@
     station(x4(4) + 30, x4(3) + 48); function x4(k) { return STREET(k - 4); }
     for (const [x, z] of [[-176, -120], [-176, 60], [-176, 200]]) crate(x, z, 3, 5);
     // Rails on the bridges, walls in the tunnels and along the ramps down.
-    for (const d of w.decks) { const X0 = d.ax === 'x', L = X0 ? d.x1 - d.x0 : d.z1 - d.z0, n = d.k === 'tube' ? Math.ceil(L / 32) : 1, cx = (d.x0 + d.x1) / 2, cz = (d.z0 + d.z1) / 2;
-      for (let k = 0; k < n; k++) for (const s of [-1, 1]) { const m = (k + .5) / n * L, x = X0 ? d.x0 + m : cx + s * 8.35, z = X0 ? cz + s * 8.35 : d.z0 + m, f = deckY(d, X0 ? x : cx, X0 ? cz : z), lo = d.k === 'bridge' ? Math.min(d.y0, d.y1) - 1 : d.k === 'cut' ? 4 : f - 2.5, hi = d.k === 'bridge' ? Math.max(d.y0, d.y1) + 1.1 : d.k === 'cut' ? 15.1 : f + 7.5; solid(d.k === 'tube' ? 'wall' : 'rail', x, z, X0 ? L / n / 2 : .35, X0 ? .35 : L / n / 2, 0, hi - lo, 0, lo); }
+    // A bridge has its rail in pieces of eight metres that go up and down with it. tip: the end of the first and the last piece leads back onto the road (push).
+    for (const d of w.decks) { const X0 = d.ax === 'x', L = X0 ? d.x1 - d.x0 : d.z1 - d.z0, span = d.k === 'bridge', n = d.k === 'tube' ? Math.ceil(L / 32) : span ? Math.round(L / 8) : 1, cx = (d.x0 + d.x1) / 2, cz = (d.z0 + d.z1) / 2;
+      for (let k = 0; k < n; k++) for (const s of [-1, 1]) { const m = (k + .5) / n * L, x = X0 ? d.x0 + m : cx + s * 8.35, z = X0 ? cz + s * 8.35 : d.z0 + m, f = deckY(d, X0 ? x : cx, X0 ? cz : z), l = L / n / 2, e = (q) => deckY(d, X0 ? x + q : cx, X0 ? cz : z + q), lo = span ? Math.min(e(-l), e(l)) - 1 : d.k === 'cut' ? 4 : f - 2.5, hi = span ? Math.max(e(-l), e(l)) + 1.1 : d.k === 'cut' ? 15.1 : f + 7.5; const o = solid(d.k === 'tube' ? 'wall' : 'rail', x, z, X0 ? l : .35, X0 ? .35 : l, 0, hi - lo, 0, lo); if (k === 0 || k === n - 1) { o.tip = X0 ? 1 : 2; o.in = -s; } }
       if (d.k === 'cut') solid('rail', cx, d.y0 > d.y1 ? d.z1 : d.z0, 8, .3, 0, 1.6, 0, 13.6); }
     yield .76;
 
@@ -249,6 +250,10 @@
       if (!b) continue; const [x, z, ry, y] = b, c = Math.cos(ry), s = Math.sin(ry), i = w.gates.length; w.gates.push({ i, x, z, ry, y, c, s, to: i ^ 1 }); for (const e of [-1, 1]) solid('post', x + e * 6.1 * c, z - e * 6.1 * s, 0, 0, 0, 5, .7);
       if (w.props.bush) w.props.bush = w.props.bush.filter((q) => Math.hypot(q.x - x, q.z - z) > 9);
     }
+    // Guard rails lead onto every bridge: they stand wide of the road at first and close in on it, so that who comes in too far out is led back and does not go down the bank.
+    for (const d of w.decks) { if (d.k !== 'bridge') continue; const X0 = d.ax === 'x', cx = (d.x0 + d.x1) / 2, cz = (d.z0 + d.z1) / 2, OUT = [8.35, 8.9, 10.2, 12.4]; for (const e of [-1, 1]) { if (d.gap === e) continue; const at = X0 ? (e < 0 ? d.x0 : d.x1) : e < 0 ? d.z0 : d.z1; for (const s of [-1, 1]) for (let k = 0; k < 3; k++) {
+      const P = [k, k + 1].map((q) => X0 ? [at + e * q * 8, cz + s * OUT[q]] : [cx + s * OUT[q], at + e * q * 8]), [[ax, az], [bx, bz]] = P, x = (ax + bx) / 2, z = (az + bz) / 2, l = Math.hypot(bx - ax, bz - az), ry = Math.atan2(-(bz - az), bx - ax); let ok = P.every(([px, pz]) => { const n = w.roadAt(px, pz); return !n.q || n.d > n.q.w + .2; });
+      cellsOf(x, z, 6, (q) => { for (const o of cells[q]) if (ok && o.k !== 'rail' && dist(o, x, z) < l / 2 + .6) ok = false; }); if (!ok) break; const ya = w.height(ax, az), yb = w.height(bx, bz), lo = Math.min(ya, yb) - 1, o = solid('rail', x, z, l / 2, .16, ry, Math.max(ya, yb) + .95 - lo, 0, lo), side = X0 ? -s * o.c : -s * o.s; o.tip = 1; o.in = Math.sign(side); w.guides.push({ ax, az, ay: ya, bx, bz, by: yb, last: k === 2, d: d.id }); } } }
   }
   const LIFT = { a: 3.9, b: 4.4 };
   /** The warehouse a point is in, or null. */
@@ -301,11 +306,12 @@
     for (const q of w.lifts) if (y > q.y - 1.3 && q.y > h && onLift(q, x, z)) h = q.y;
     U.y = h; U.d = d0; return U;
   }
+  // Head on against the end of a rail nobody stands still: from there it goes to the side, onto the road.
   /** Pushes a round thing of radius r at height y out of whatever it is in. Calls hit(nx, nz, depth, solid) for each. Returns [x, z]. */
-  const O = [0, 0];
+  const O = [0, 0], TIP = .3, TIPS = Math.sqrt(1 - TIP * TIP);
   function push(w, x, z, y, r, hit) {
     const c = w.cells[clamp(Math.floor((z + HALF) / HC), 0, HN - 1) * HN + clamp(Math.floor((x + HALF) / HC), 0, HN - 1)], i0 = Math.floor((x + HALF) / HC), j0 = Math.floor((z + HALF) / HC);
-    const one = (s) => { if (y > s.top - .3 || y + 1.4 < s.y || s.loose && w.fallen && w.fallen.has(s.i)) return; const dx = x - s.x, dz = z - s.z; let nx, nz, e; if (!s.a && !s.b) { const q = Math.hypot(dx, dz) || .001; e = q - s.r - r; if (e >= 0) return; nx = dx / q; nz = dz / q; } else { const u = dx * s.c - dz * s.s, v = dx * s.s + dz * s.c, cu = clamp(u, -s.a, s.a), cv = clamp(v, -s.b, s.b); let mu = u - cu, mv = v - cv, q = Math.hypot(mu, mv); if (q > 1e-6) { e = q - r; if (e >= 0) return; mu /= q; mv /= q; } else { const pu = s.a - Math.abs(u), pv = s.b - Math.abs(v); if (pu < pv) { mu = Math.sign(u) || 1; mv = 0; e = -pu - r; } else { mu = 0; mv = Math.sign(v) || 1; e = -pv - r; } } nx = mu * s.c + mv * s.s; nz = -mu * s.s + mv * s.c; } if (hit && hit(nx, nz, -e, s) === true) return; x -= nx * e; z -= nz * e; };
+    const one = (s) => { if (y > s.top - .3 || y + 1.4 < s.y || s.loose && w.fallen && w.fallen.has(s.i)) return; const dx = x - s.x, dz = z - s.z; let nx, nz, e; if (!s.a && !s.b) { const q = Math.hypot(dx, dz) || .001; e = q - s.r - r; if (e >= 0) return; nx = dx / q; nz = dz / q; } else { const u = dx * s.c - dz * s.s, v = dx * s.s + dz * s.c, cu = clamp(u, -s.a, s.a), cv = clamp(v, -s.b, s.b); let mu = u - cu, mv = v - cv, q = Math.hypot(mu, mv); if (q > 1e-6) { e = q - r; if (e >= 0) return; mu /= q; mv /= q; if (s.tip) { const A = s.tip === 1 ? mu : mv, B = s.tip === 1 ? mv : mu; if (Math.abs(A) > TIP && (B * s.in >= 0 || Math.abs(B) < .5)) { if (s.tip === 1) { mu = TIP * Math.sign(A); mv = TIPS * s.in; } else { mv = TIP * Math.sign(A); mu = TIPS * s.in; } } } } else { const pu = s.a - Math.abs(u), pv = s.b - Math.abs(v); if (pu < pv) { mu = Math.sign(u) || 1; mv = 0; e = -pu - r; } else { mu = 0; mv = Math.sign(v) || 1; e = -pv - r; } } nx = mu * s.c + mv * s.s; nz = -mu * s.s + mv * s.c; } if (hit && hit(nx, nz, -e, s) === true) return; x -= nx * e; z -= nz * e; };
     if (c) for (const s of c) one(s); const ux = (x + HALF) / HC - i0, uz = (z + HALF) / HC - j0; if (ux < .1 || ux > .9 || uz < .1 || uz > .9) { const a = ux < .1 ? -1 : ux > .9 ? 1 : 0, b = uz < .1 ? -1 : uz > .9 ? 1 : 0; for (const [p, q] of [[a, 0], [0, b], [a, b]]) if (p || q) { const e = w.cells[(j0 + q) * HN + i0 + p]; if (e) for (const s of e) if (!c.includes(s)) one(s); } } O[0] = x; O[1] = z; return O;
   }
   /** The rail of a bridge is up on the bridge: whoever is under it sees and shoots through below. */

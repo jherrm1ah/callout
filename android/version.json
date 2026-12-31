@@ -1,12 +1,11 @@
 {
-  "n": 29,
-  "name": "2.9.9",
+  "n": 30,
+  "name": "2.9.10",
   "native": 14,
   "news": [
-    "New headlights on every car: real projector lenses, thin light strips and clear glass",
-    "Apex Arena is now the Riftdome: a rebuilt stadium with cheering fans, gates, flags and a proper roof",
-    "A new Skydrop cargo plane with spinning propellers, and real crashed airliners at the airport",
-    "Real stone pyramids, and rebuilt Repair Bays with two welding arms and a light for what is left",
-    "Drivers run upright with short, close steps, and wear proper loose trousers"
+    "Bridges rebuilt: cars no longer hook on the rails, and guard rails lead you on",
+    "Rivals now climb into the tanks too, and fire the cannon at you",
+    "Police Chase: with every star they are faster, closer, ram more often and cut you off",
+    "Real cactuses, thorn trees and dead trees in the desert, and fuller palms"
   ]
 }

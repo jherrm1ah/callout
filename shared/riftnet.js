@@ -6,7 +6,7 @@
   'use strict';
   const EVERY = .11, WHOLE = 1, NEAR = 280, FAR = 700, hyp = Math.hypot, ang = (a) => Math.atan2(Math.sin(a), Math.cos(a)), r1 = (n) => Math.round(n * 10) / 10, r2 = (n) => Math.round(n * 100) / 100;
   const GUNS = ['rattler', 'breaker', 'hammer', 'furnace', 'cutter', 'hornets', 'needle'], PARTS = ['engine', 'armour', 'tyres', 'gun'], STATES = ['truck', 'live', 'down', 'out'], WAY = ['gun', 'ram', 'shock', 'emp', 'swarm', 'zone', 'water', 'crash', 'left', 'bleed'], KINDS = Object.keys(SIM.CARS);
-  const SMALL = { swing: 1, shot: 1, hurt: 1, bump: 1, power: 1, emp: 1, swarm: 1, shove: 1, knock: 1, fixed: 1, loot: 1 };        // only matters to people close by
+  const SMALL = { swing: 1, shot: 1, shell: 1, hurt: 1, bump: 1, power: 1, emp: 1, swarm: 1, shove: 1, knock: 1, fixed: 1, loot: 1 };        // only matters to people close by
   const good = (n) => Number.isFinite(n);
 
   // Where the cars are, 13 bytes each, as text: number, x, y, z in tenths, heading and flags, speed in tenths, health, armour (never over 127: the bit above it is the 256 of a tank's health).
@@ -40,7 +40,7 @@
       const Z = S.zone; let bits = ''; for (let i = 0; i < base; i += 4) { let n = 0; for (let k = 0; k < 4; k++) if (S.crates[i + k] && i + k < base && S.crates[i + k].open) n |= 1 << k; bits += n.toString(16); }
       return { z: [Z.i, r2(Math.min(Z.t, 9999)), Z.still ? 1 : 0, r1(Z.x), r1(Z.z), r1(Z.r), r1(Z.nx), r1(Z.nz), Z.nr, r1(Z.fx), r1(Z.fz), r1(Z.fr), Z.hurt], d: S.dropped, b: bits, w: S.over ? S.winner == null ? -1 : S.winner : undefined,
         x: S.crates.slice(base).map((b) => b.open ? 0 : [r1(b.x), r1(b.y), r1(b.z), b.tier, b.fall > 0 ? r1(b.fall) : 0, b.own ? [GUNS.indexOf(b.own.weapon), b.own.kits, b.own.parts.map((p) => PARTS.indexOf(p)).join(''), b.own.who, b.own.cards || 0, b.own.coins || 0] : 0, ...(b.hold ? [SIM.bale(b.hold)] : [])]), s: S.stations.map((s) => Math.round(s.left)), q: S.recalls.map((b) => Math.round(b.cool)), g: S.rifts.map((b) => [r1(b.open), r1(b.cool)]), n: [...S.w.fallen], l: S.w.lifts.map((q) => [Math.round(q.up * 100) / 100, q.go, q.off ? 1 : 0]), v: Object.entries(S.sweeps).filter((e) => e[1] > S.t).map((e) => [e[0], r1(e[1])]),
-        u: S.rigs.map((q) => [r1(q.x), r1(q.y), r1(q.z), r2(q.h)]), j: S.cars.filter((c) => c.human && c.state === 'live' && (c.foot > 0 || c.inRig >= 0)).map((c) => { const H = c.husk; return [c.i, r1(c.foot), c.inRig, H ? [r1(H.x), r1(H.y), r1(H.z), r2(H.h), KINDS.indexOf(H.car)] : 0, c.hand || 0]; }),
+        u: S.rigs.map((q) => [r1(q.x), r1(q.y), r1(q.z), r2(q.h)]), j: S.cars.filter((c) => c.state === 'live' && (c.foot > 0 || c.inRig >= 0)).map((c) => { const H = c.husk; return [c.i, r1(c.foot), c.inRig, H ? [r1(H.x), r1(H.y), r1(H.z), r2(H.h), KINDS.indexOf(H.car)] : 0, c.hand || 0]; }),
         c: S.cars.map((c) => c.state === 'out' ? [3, c.kos, c.place, c.killer == null ? -1 : c.killer, WAY.indexOf(c.how), Math.round(c.out), Math.round(c.dmg), c.assists, c.revives, c.objectives, Math.round(c.at || 0), ...(c.ret > 0 ? [r1(c.ret), c.retAt] : [])] : [STATES.indexOf(c.state), c.kos, GUNS.indexOf(c.weapon), Math.round(c.ammo), +PARTS.map((p) => c.up[p]).join(''), c.kits, r1(c.cd), r1(c.on), r1(c.emp), Math.round(c.dmg), Math.round(c.dist), r1(c.at || 0), r1(c.bleed), r1(c.tow), c.assists, c.revives, c.objectives, GUNS.indexOf(c.spare), ...(c.human ? [c.cards, c.coins, c.lv, r1(c.sk), r1(c.skT), r1(c.rush)] : [])]),
         a: S.fields.map((q) => [q.id, r1(q.x), r1(q.y), r1(q.z), r2(q.h), r1(q.t)]) };
     }
@@ -97,7 +97,7 @@
       });
       // Who is on foot and who drives a rig. Our own stands until the leader had time to hear of it; after that the leader is right.
       if (Array.isArray(f.u)) { const J = f.j || []; for (const c of S.cars) {
-        if (!c.human || c.state !== 'live' || c === own && S.t - (own.footT || -9) < 1.5) continue; const q = J.find((e) => e[0] === c.i), foot = q ? q[1] : 0, rig = q && S.rigs[q[2]] ? q[2] : -1, H = q && q[3], was = c.foot > 0 !== foot > 0 || c.inRig !== rig;
+        if (c.state !== 'live' || c === own && S.t - (own.footT || -9) < 1.5) continue; const q = J.find((e) => e[0] === c.i), foot = q ? q[1] : 0, rig = q && S.rigs[q[2]] ? q[2] : -1, H = q && q[3], was = c.foot > 0 !== foot > 0 || c.inRig !== rig;
         if (was) { S.stowRig(c); S.setCar(c, rig >= 0 ? 'tank' : c.base); if (rig >= 0) { S.rigs[rig].who = c.id; c.inRig = rig; } const p = m0 && near(m0.c, c.i); if (p) [c.x, c.y, c.z, c.h] = p; c.v = 0; c.aim = null; c.moved = S.t; if (c === own) inbox.push({ t: 'placed', id: me }); }
         if (q && typeof q[4] === 'string' && c !== own) c.hand = q[4]; c.foot = foot; c.husk = H ? { x: H[0], y: H[1], z: H[2], h: H[3], car: KINDS[H[4]] || c.base } : null;
       } f.u.forEach((q, i) => { const r = S.rigs[i]; if (r && r.who == null) [r.x, r.y, r.z, r.h] = q; }); }

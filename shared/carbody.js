@@ -54,12 +54,21 @@
 
   /**
    * Into something that does not move. p: {vx, vz, w}: over the ground, and turning. (nx, nz) points out of the wall, (rx, rz) from the middle of the car to
-   * where it touches. Changes p, and returns how fast it went in (0: it was on its way out).
+   * where it touches. Changes p, and returns how fast it went in (0: it was on its way out). A light touch, as along the rail of a bridge, hardly rubs:
+   * nose and tail touch in turn there, many times a second, and with the full share each time the car came to a stand with the gas open.
    */
   function wall(p, nx, nz, rx, rz) {
-    const vn = (p.vx + p.w * rz) * nx + (p.vz - p.w * rx) * nz; if (vn >= 0) return 0; const c = rz * nx - rx * nz, j = -(1 + (vn < -5 ? .24 : .02)) * vn / (1 + c * c / I);
-    const tx = -nz, tz = nx, vt = (p.vx + p.w * rz) * tx + (p.vz - p.w * rx) * tz, ct = rz * tx - rx * tz, jt = clamp(-vt / (1 + ct * ct / I), -RUB * j, RUB * j), X = j * nx + jt * tx, Z = j * nz + jt * tz;
+    const vn = (p.vx + p.w * rz) * nx + (p.vz - p.w * rx) * nz; if (vn >= 0) return 0; const c = rz * nx - rx * nz, k = clamp((-vn - 1.5) / 4, .04, 1), j = -(1 + (vn < -5 ? .24 : .02)) * vn / (1 + c * c / I);
+    const tx = -nz, tz = nx, vt = (p.vx + p.w * rz) * tx + (p.vz - p.w * rx) * tz, ct = rz * tx - rx * tz, jt = clamp(-vt / (1 + ct * ct / I), -RUB * k * j, RUB * k * j), X = j * nx + jt * tx, Z = j * nz + jt * tz;
     p.vx += X; p.vz += Z; p.w = clamp(p.w + (rz * X - rx * Z) / I * .6, -4, 4); return -vn;
+  }
+  /**
+   * Nose against a wall with the gas open: a car that has come to a stand there cannot steer, so it works its nose round, the way the wheel is turned or else
+   * the way it already leans. Returns how far it turns in dt.
+   */
+  function pivot(h, nx, nz, steer, v, dt) {
+    const s = Math.sin(h), c = Math.cos(h), into = -(s * nx + c * nz), sp = Math.abs(v); if (into < .12 || sp > 7) return 0; const lean = c * nx - s * nz, way = Math.abs(steer) > .2 ? Math.sign(steer) : lean < 0 ? -1 : 1;
+    return way * (Math.abs(steer) > .2 ? 1.7 : .9) * Math.min(1, into * 2.5) * (1 - sp / 7) * dt;
   }
   /** Speed over the ground back into how fast, which way it goes and what is left to the side: [v, va, kx, kz]. */
   const F = [0, 0, 0, 0];
@@ -76,5 +85,5 @@
     if (far > .25) { const N = Math.min(12, Math.ceil(far / .3)); for (let n = 0; n < N; n++) { const t = 1 - n / N, q = CONTACT.touch(a, { ...b, x: b.x - mx * t, z: b.z - mz * t }); if (!q) continue; if (n) { q.pen += Math.max(0, -(mx * q.nx + mz * q.nz)) * t; c = q; } break; } }
     if (!c) return null; const p = { ...a }, q = { ...b }, close = CONTACT.solve(p, q, c); return { c, close, a: [p.vx - a.vx, p.vz - a.vz, p.w - a.w], b: [q.vx - b.vx, q.vz - b.vz, q.w - b.w] };
   }
-  return { AXLE, TRACK, TRAVEL, ENDS, WIDE, SOIL, body, turn, ride, land, wheel, wall, along, crash };
+  return { AXLE, TRACK, TRAVEL, ENDS, WIDE, SOIL, body, turn, ride, land, wheel, wall, pivot, along, crash };
 });

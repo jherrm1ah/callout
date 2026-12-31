@@ -1,14 +1,21 @@
 // Police Chase: a night run through a big city with your wanted level climbing for as long as you stay free.
 //   1 star   one patrol car, light traffic        2 stars  more cars, and a dispatcher who rings about spike strips
 //   3 stars  a helicopter that shoots at you      4 stars  checkpoints across the road: smash through them
+// With every star there are more of them, and they are faster, closer, ram more often, and from three on one gets in front of you and brakes (HEAT).
 // There is one way out. At four stars a truck driver rings: the back is open, drive up the ramp before the time runs
 // out and the doors shut behind you. Miss it and the truck is gone, you are on five stars, and another one comes later.
 // The dispatcher sometimes lies about which side is safe: listen, decide, pick a side. Models live in chasekit.js.
 (() => {
   if (!window.MODES || !window.highway || !window.callout || !window.LOOKS || !window.CHASEKIT) return;
   const X = THREE, CO = window.callout, T = highway.kit, KIT = window.CHASEKIT, NAME = 'DISPATCH', DRIVER = 'RIGGS', clamp = (n, a, b) => Math.max(a, Math.min(b, n)), ease = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
-  const TRAFFIC = [0, 14, 20, 25, 30, 35], STAR = [0, 0, 22, 48, 80], { FL, LONG, RAMP } = KIT.DIM;                    // cars on the road at each star, and the second each star comes
+  const TRAFFIC = [0, 14, 20, 25, 30, 35], STAR = [0, 0, 22, 48, 80], LAST = 150, { FL, LONG, RAMP } = KIT.DIM;                    // cars on the road at each star, and the second each star comes
   const LANE = 0, TV = 25, WAIT = [75, 65], FIRST = 1150;                    // the truck: its lane, its speed, how long it waits, how far off it is when it rings
+  /** How hard they try at each star. top: metres a second they are good for, acc: how they pull away, every, last: seconds from one ram to the next and how
+      long it goes on, side: how near they lean, sway: how fast they change lanes, hit: what a knock costs you, slot: how close they sit, back: seconds the
+      helicopter waits, sting: what its bullets cost, grab: how fast slow driving gets you busted, ahead: how many go in front of you and brake, block: between two checkpoints. */
+  const HEAT = [null, { n: 1, top: 47, acc: 9, every: 11, last: 1.8, side: 1.9, sway: 4, hit: 2, slot: 14, grab: .9, ahead: 0 }, { n: 2, top: 52, acc: 11, every: 8.5, last: 2.1, side: 1.6, sway: 4.8, hit: 2.5, slot: 11.5, grab: 1, ahead: 0 },
+    { n: 4, top: 57, acc: 13, every: 7, last: 2.3, side: 1.3, sway: 5.6, hit: 3, slot: 9.5, grab: 1.15, ahead: 1, back: 2.6, sting: .2 }, { n: 5, top: 62, acc: 15, every: 5.8, last: 2.5, side: 1, sway: 6.4, hit: 3.2, slot: 8, grab: 1.3, ahead: 1, back: 2, sting: .23, block: 13 },
+    { n: 6, top: 68, acc: 18, every: 4.8, last: 2.6, side: .8, sway: 7.2, hit: 3.4, slot: 7, grab: 1.5, ahead: 2, back: 1.4, sting: .26, block: 9.5 }];
   // The tell, like every rival has one: a lie comes with care for you.
   const TRUE_ = ['Spike strip coming up on your {s}. Keep {o}.', 'We have spikes across the {s} side. Use the {o}.', 'Riftborn, the {s} half of the road is closed ahead. Stay {o}.'];
   const LIE = ['Spike strip coming up on your {s}. For your own safety, keep {o}.', 'We have spikes across the {s} side. Use the {o}, for your own safety.', 'Riftborn, for your own safety, stay {o}. The {s} half is closed ahead.'];
@@ -65,22 +72,22 @@
     CR.at(-gap, -side, k, 0xe8ebef);
   }
   function chase(dt, me, off, m) {
-    const mates = M.mates || [], cars = T.cars, calm = M.truck && M.truck.open && (M.truck.p - me) * m < 130 && (M.truck.p - me) * m > -30; M.near = 1e9; let close = 0;
+    const mates = M.mates || [], cars = T.cars, calm = M.truck && M.truck.open && (M.truck.p - me) * m < 130 && (M.truck.p - me) * m > -30; M.near = 1e9; let close = 0; const Q = HEAT[M.stars], lost = 180 - 8 * M.stars;
     for (const c of cops) {
-      let gap = (me - c.p) * m; if (gap > 170) { c.p = me + (230 + c.k * 40) / m; c.v = 24; c.off = T.LANES[Math.random() * T.LANES.length | 0]; gap = (me - c.p) * m; }      // lost: another unit joins from ahead
-      const i = wrap(L0 + c.p), bend = 1 - Math.min((1 - D[i].dot(D[wrap(i + Math.round(130 / m))])) * .7, .32), ram = !calm && (time + c.k * 2.7) % 9 < 2, slot = ram ? 0 : (calm ? 18 : 11.5) + c.k * 6.5;
-      let want = gap < 0 ? Math.min(26, v) : Math.min(v + clamp((gap - slot) * .35, -6, 11), Math.max(47 + 2 * M.stars, v + 5)) * bend, to = clamp(off + (c.k % 2 ? 1 : -1) * (off * (c.k % 2 ? 1 : -1) > edge() - 3 ? -1 : 1) * (ram ? 2.3 : c.k ? 3.4 : 1.2), -edge(), edge()); if (gap < -60) to = c.off;
+      let gap = (me - c.p) * m; if (gap > lost) { c.p = me + (250 - 18 * M.stars + c.k * 40) / m; c.v = 24; c.off = T.LANES[Math.random() * T.LANES.length | 0]; gap = (me - c.p) * m; }      // lost: another unit joins from ahead
+      const i = wrap(L0 + c.p), bend = 1 - Math.min((1 - D[i].dot(D[wrap(i + Math.round(130 / m))])) * .7, .32) * (.62 - .11 * M.stars), lead = !calm && !M.in && c.k > 0 && c.k <= Q.ahead, ram = !calm && (time + c.k * Q.every * .37) % Q.every < Q.last, slot = lead ? -13 - c.k * 5 : ram ? 0 : (calm ? 18 : Q.slot) + (c.k > Q.ahead ? c.k - Q.ahead : 0) * (M.stars > 2 ? 4.5 : 6.5);
+      let want = lead && gap > -60 ? (ram && gap < -5 ? v * .8 : v + clamp((gap - slot) * .45, -9, 11)) : gap < 0 ? Math.min(26, v * .6) : Math.min(v + clamp((gap - slot) * .35, -6, 9 + M.stars * 1.5), Math.max(Q.top, v + 3 + M.stars * 1.5)) * bend, to = clamp(off + (c.k % 2 ? 1 : -1) * (off * (c.k % 2 ? 1 : -1) > edge() - 3 ? -1 : 1) * (ram ? Q.side : c.k ? 3.4 : 1.2), -edge(), edge()); if (lead && gap < -5) to = clamp(off, -edge(), edge()); else if (lead) to = clamp(off + (off > 0 ? -3.6 : 3.6), -edge(), edge()); if (gap > slot + 8 && !calm) want = Math.max(want, v + (M.stars < 2 ? 1 : 2 + M.stars * 2)); if (gap < -60) to = c.off;      // the one who cuts you off comes past with room to spare, then sits in front of you
       for (const o of cars) if (o.on) { const d = (o.p - c.p) * m; if (d > -3 && d < 30 && Math.abs(o.off - c.off) < 2.5) { const s = o.off > 5 ? -1 : o.off < -5 ? 1 : c.off >= o.off ? 1 : -1; to = o.off + s * 3; if (d < 9) want = Math.min(want, o.v); } }
       if (M.truck) { const d = (M.truck.p - c.p) * m; if (d > -LONG - 9 && d < 34 && Math.abs(M.truck.off - c.off) < 3.4) to = M.truck.off + 4.6; }
       for (const o of mates) if (Math.abs(o.p - c.p) * m < 7 && Math.abs(o.off - c.off) < 2.6) to += (c.off > o.off ? 1 : -1) * 3;
       for (const o of cops) if (o !== c && Math.abs(o.p - c.p) * m < 5.5 && Math.abs(o.off - c.off) < 2.4) to += (c.k > o.k ? 1 : -1) * 2.4;
       if (M.in) { want = c.k % 2 ? 44 : 40; to = clamp(M.truck.off + 5 + (c.k % 3) * 3.4, -edge(), edge()); }                                                          // you vanished: they fly past the truck
       if (c.daze > 0) { c.daze -= dt; want = Math.min(want, v * .55); to = c.off; } if (c.yr || c.yaw) { c.yr = (c.yr || 0) + (-Math.sin(c.yaw || 0) * 14 - (c.yr || 0) * 2.8) * dt; c.yaw = (c.yaw || 0) + c.yr * dt; }
-      c.v += clamp(want - c.v, -14 * dt, 10 * dt); c.p += c.v * dt / m; c.vy += clamp(clamp((clamp(to, -edge(), edge()) - c.off) * 1.8, -4.5, 4.5) - c.vy, -14 * dt, 14 * dt); c.off += c.vy * dt; c.cool -= dt;
+      c.v += clamp(want - c.v, -16 * dt, Q.acc * dt); c.p += c.v * dt / m; c.vy += clamp(clamp((clamp(to, -edge(), edge()) - c.off) * 1.8, -Q.sway, Q.sway) - c.vy, -14 * dt, 14 * dt); c.off += c.vy * dt; c.cool -= dt;
       gap = (me - c.p) * m; const side = off - c.off, d = Math.hypot(gap, side); M.near = Math.min(M.near, d); if (d < 12) close++;
       if (!M.in && Math.abs(gap) < 4.55 && Math.abs(side) < 1.9) {
         bang(c, gap, side, m, me); if (Math.abs(side) > 1.1) { const s = Math.sign(side), w = wrap(idx); x += D[w].z * s * .12; z -= D[w].x * s * .12; c.off -= s * .12; } else if (gap > 0) { c.v = Math.min(c.v, v - 1); c.p = me - 4.6 / m; } else { v = Math.min(v, Math.max(0, c.v)); c.p = me + 4.6 / m; }
-        if (c.cool < 0) { c.cool = 2; v *= .93; h += (Math.random() - .5) * .07; M.bust += .05; hurt(2.5); carT = performance.now(); shake = Math.max(shake, .35); thud(.7); MODES.say('Rammed', '', '#ff7a6a', 700); }
+        if (c.cool < 0 && time > (M.struck || 0)) { c.cool = 2; M.struck = time + 1; v *= .93; h += (Math.random() - .5) * .07; M.bust += .04 + .01 * M.stars; hurt(Q.hit); carT = performance.now(); shake = Math.max(shake, .35); thud(.7); MODES.say('Rammed', '', '#ff7a6a', 700); }
       }
       place(c); for (const w of c.ws) w.rotation.x += c.v * dt / .36;
     }
@@ -88,7 +95,7 @@
     glare();
     // Letting the truck come by means driving slower than it does, so near it they need you a good deal slower.
     const wait = M.truck && M.truck.open && Math.abs(M.truck.p - T.fr()) * T.m1() < 170;
-    if (!M.in) M.bust = clamp(M.bust + (close && v < (wait ? 13 : 23) ? .17 + .1 * Math.min(3, close) : -.07) * dt, 0, 1);
+    if (!M.in) M.bust = clamp(M.bust + (close && v < (wait ? 13 : 23) ? (.17 + .1 * Math.min(3, close)) * Q.grab : -.07) * dt, 0, 1);
   }
 
   // ------------------------------------------------------------------ spike strips and the voice on the phone
@@ -116,14 +123,14 @@
     const q = k.g.position, yaw = Math.atan2(c.x - q.x, c.z - q.z); k.g.rotation.set(clamp(-v * .004, -.3, .1) + .12, gone ? yaw + Math.PI : yaw, Math.cos(H.t * .37) * -.13); k.rotor.rotation.y += 31 * dt; const bl = performance.now() / 110 | 0; k.blue.visible = bl % 6 < 2; k.red.visible = bl % 6 > 2 && bl % 6 < 5;
     // marks the place, slides it after you, fires. The mark is slower than a car that keeps moving across the road.
     H.c -= dt; if (H.mode === 'look' && H.c <= 0 && !gone && !(M.truck && M.truck.open && Math.abs(M.truck.p - me) * m < 45)) { H.mode = 'mark'; H.c = 1; H.aim = off + (Math.random() < .5 ? -1 : 1) * 2.5; if (!M.warned && !M.cop) { M.warned = true; MODES.say('They are shooting', '', '#ff7a6a', 2200); } }
-    else if (H.mode === 'mark' && H.c <= 0) { H.mode = 'fire'; H.c = 1.5; H.r = 0; } else if (H.mode === 'fire' && (H.c <= 0 || gone)) { H.mode = 'look'; H.c = 2.6 + Math.random() * 1.6; }
+    else if (H.mode === 'mark' && H.c <= 0) { H.mode = 'fire'; H.c = 1.5; H.r = 0; } else if (H.mode === 'fire' && (H.c <= 0 || gone)) { H.mode = 'look'; H.c = (HEAT[M.stars].back || 2.6) * (1 + Math.random() * .6); }
     const hot = H.mode !== 'look' && !gone; if (hot) H.aim += clamp(off - H.aim, -(H.mode === 'fire' ? 3.4 : 5.5) * dt, (H.mode === 'fire' ? 3.4 : 5.5) * dt); const spot = at(L0 + me, hot ? H.aim : off, .07); k.ring.visible = hot; k.ring.position.copy(spot); k.ring.position.y += .05; k.ring.rotation.y += dt * 2; k.ring.scale.setScalar(H.mode === 'mark' ? 1 + H.c * .9 : 1);
     k.pool.visible = !gone; k.pool.position.copy(spot); const nose = new X.Vector3(0, -1.4, 1.7).applyEuler(k.g.rotation).add(q); k.cone.visible = !gone; k.cone.position.copy(nose); k.cone.lookAt(spot); k.cone.scale.set(5.2, 5.2, nose.distanceTo(spot));
     k.flash.visible = false; if (H.mode === 'fire' && !gone) { H.r -= dt; if (H.r <= 0) {
       H.r += .11; const b = H.aim + (Math.random() - .5) * 2.4, u = k.gun.clone().applyEuler(k.g.rotation).add(q), to = at(L0 + me + (v * .16 + (Math.random() - .5) * 3) / m, b, .3), f = to.clone().sub(u).multiplyScalar(1 / .16); k.flash.visible = true;
       guns.bullets.push({ x: u.x, y: u.y, z: u.z, vx: f.x, vy: f.y, vz: f.z, o: 0, life: .16, n: 1, hit: Math.abs(b - off) < 1.15 }); if (guns.bullets.length > 80) guns.bullets.shift(); own('shot', .22, .82);
     } }
-    guns.tick(dt, (b) => { if (b.life > 0) return false; if (b.hit && !M.in && !M.cop) { hurt(.2); M.shot++; shake = Math.max(shake, .1); guns.spark(x + (Math.random() - .5) * 1.4, y + .7 + Math.random() * .5, z + (Math.random() - .5) * 2, .9); if (Math.random() < .45) own('ping', .4); } else guns.spark(b.x, b.y, b.z, 1.1); return true; });
+    guns.tick(dt, (b) => { if (b.life > 0) return false; if (b.hit && !M.in && !M.cop) { hurt(HEAT[M.stars].sting || .2); M.shot++; shake = Math.max(shake, .1); guns.spark(x + (Math.random() - .5) * 1.4, y + .7 + Math.random() * .5, z + (Math.random() - .5) * 2, .9); if (Math.random() < .45) own('ping', .4); } else guns.spark(b.x, b.y, b.z, 1.1); return true; });
   }
   function rise() { if (!heli) { heli = KIT.heli(); guns = GUN.system(S); } S.add(heli.g, heli.cone, heli.pool, heli.ring, guns.root); guns.clear(); M.heli = { t: 0, d: 230, y: 60, o: 20, c: 5.5, mode: 'look', aim: 0, r: 0 }; heli.g.position.copy(at(L0 + T.fr() + 230 / T.m1(), 20, 60)); heli.ring.visible = false; }
   const land = () => { if (heli) { S.remove(heli.g, heli.cone, heli.pool, heli.ring, guns.root); guns.clear(); } };
@@ -206,7 +213,7 @@
   // ------------------------------------------------------------------ the wanted level
   const SAY = { 2: ['More units', ''], 3: ['Helicopter', ''], 4: ['Checkpoints ahead', ''], 5: ['Every unit in the city', ''] };
   function star(n) {
-    n = Math.min(5, n); if (n <= M.stars) return; M.stars = n; M.top = Math.max(M.top, n); T.more(TRAFFIC[n]); const m = T.m1(), me = T.fr(), crew = M.tell ? Math.min(3, n - 1) : n; while (cops.length < crew) { const k = cops.length; cops.push(fresh(k, me - (110 + k * 12) / m)); } MODES.say('★'.repeat(n), SAY[n][0], '#ffd27a', 2600);
+    n = Math.min(5, n); if (n <= M.stars) return; M.stars = n; M.top = Math.max(M.top, n); T.more(TRAFFIC[n]); const m = T.m1(), me = T.fr(), crew = M.tell ? Math.min(3, n - 1) : HEAT[n].n; while (cops.length < crew) { const k = cops.length; cops.push(fresh(k, me - (110 + k * 12) / m)); } MODES.say('★'.repeat(n), SAY[n][0], '#ffd27a', 2600);
     if (n === 2 && !M.tell) M.spike = time + 6; if (n === 3) rise(); if (n === 4) { M.ring = time + 6; M.block = time + 2; }
   }
 
@@ -233,10 +240,10 @@
       document.body.classList.toggle('ring', CO.card.style.display !== 'none'); if (M.busted || M.free) return; const m = T.m1(), me = T.fr(), off = T.side(); if (!M.said && time > .4) { M.said = true; GUN.ready(); beat(); MODES.say('Run', '', '#fff', 3000); }
       if (!M.in) {
         T.roll(dt, { near() { M.passes++; nitro = Math.min(1, nitro + .06); MODES.say('Near miss', '', '#fff', 600); }, crash(head) { if (head) { M.bust += .04; hurt(4); } } });
-        if (M.stars < 4 && time > (M.when || STAR)[M.stars + 1]) star(M.stars + 1);
+        if (M.stars < 4 && time > (M.when || STAR)[M.stars + 1]) star(M.stars + 1); if (M.stars === 4 && !M.tell && time > LAST) star(5);
         const quiet = !M.truck, up1 = blocks.some((B) => !B.done), left = strips.some((s) => !s.done);
-        if (M.stars < 4 && time > M.spike && !left) { M.spike = time + 26; if (strips.length > 4) S.remove(strips.shift().g); strips.push(lay(me + Math.max(420, v * 9.5) / m)); }
-        if (time > M.block && !up1) { const p = me + Math.max(400, v * 8) / m; if (!(M.truck && M.truck.open && (p - M.truck.p) * m > -110)) { M.block = time + 13 + Math.random() * 4; block(p); } else M.block = time + 2; }
+        if (M.stars < 4 && time > M.spike && !left) { M.spike = time + (M.stars > 2 ? 19 : 26); if (strips.length > 4) S.remove(strips.shift().g); strips.push(lay(me + Math.max(420, v * 9.5) / m)); }
+        if (time > M.block && !up1) { const p = me + Math.max(400, v * 8) / m; if (!(M.truck && M.truck.open && (p - M.truck.p) * m > -110)) { M.block = time + (HEAT[M.stars].block || 13) + Math.random() * 4; block(p); } else M.block = time + 2; }
         if (time > M.ring && quiet) { M.ring = 1e9; ringUp(); } if (time > M.next && quiet) { M.next = 1e9; ringUp(); }
         if (M.flat > 0) { M.flat -= dt; if (v > 36) v -= 16 * dt; h += Math.sin(time * 21) * .0035; }
         for (const s of strips) { const d = (s.at - me) * m; if (!s.called && d < Math.max(260, v * 6.5) && d > 60) phone(s); if (!s.done && d <= 0) cross(s, off); }
@@ -286,5 +293,5 @@
     })(); return true;
   }
   MODES.extra.push(() => ['Police Chase', '', st.escapes ? `${st.escapes} ESCAPE${st.escapes > 1 ? 'S' : ''}  |  LONGEST ${clock(st.best)}` : 'NIGHT CITY  |  ★ TO ★★★★★', start]);
-  window.police = { start, warm, DEF, uniform, lamps, patrol, retire: back, lay, hurt, thud, guest, hush, clock, FL, dismiss() { cops.forEach(back); cops = []; }, get state() { return M; }, get cops() { return cops; }, get strips() { return strips; }, get blocks() { return blocks; }, get truck() { return truck; }, get heli() { return heli; }, st, star, ringUp, block, TRUE_, LIE };
+  window.police = { HEAT, start, warm, DEF, uniform, lamps, patrol, retire: back, lay, hurt, thud, guest, hush, clock, FL, dismiss() { cops.forEach(back); cops = []; }, get state() { return M; }, get cops() { return cops; }, get strips() { return strips; }, get blocks() { return blocks; }, get truck() { return truck; }, get heli() { return heli; }, st, star, ringUp, block, TRUE_, LIE };
 })();
