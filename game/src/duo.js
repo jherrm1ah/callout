@@ -7,7 +7,7 @@
 (() => {
   if (!window.police || !window.privateMatch || !window.MODES || !MODES.lend || !window.CHASEKIT) return;
   const PO = window.police, T = highway.kit, CO = window.callout, SO = PO.DEF, clamp = (n, a, b) => Math.max(a, Math.min(b, n)), num = (n, a, b) => clamp(+n || 0, a, b);
-  const WHEN = [0, 0, 18, 40, 60], WAIT = 20, LEAD = 34;           // the second each star comes, seconds between two spike strips, metres the runner starts ahead
+  const WHEN = [0, 0, 18, 40, 60, 95, 130, 165, 200, 235, 270], WAIT = 20, LEAD = 34;           // the second each star comes, seconds between two spike strips, metres the runner starts ahead
   const AHEAD = 720;                                               // metres to the truck when it rings
   let G = null, M = null;
   const send = (k, d) => privateMatch.send({ t: 'e', d: Object.assign({ k }, d) }), foe = (id) => G && G.foes.find((f) => f.id === id), here = (f) => { const n = M.net.get(f.id); return !!n && !n.gone; }, prey = () => foe(G.who);
@@ -44,14 +44,14 @@
     const f = prey(), r = G.r; if (!f || !r) return; const b = f.b, m = T.m1(); r.age = Math.min(.5, (performance.now() - r.t) / 1000); r.p = b.p; r.off = b.off; PO.state.extra = G.lit; PO.guest(dt, r);
     const gap = (b.p - T.fr()) * m; G.gap = gap; G.cd -= dt; G.cool -= dt;
     if (G.told < 1 && time > .5) { G.told = 1; MODES.say(`Stop ${f.name}`, 'Ram them. Box them in. Keep them off the truck', '#fff', 3200); } if (G.told < 2 && time > 9) { G.told = 2; MODES.say('You have spike strips', `Tap ${label} and choose the truth or a lie`, '#fff', 3200); }
-    if (r.stars > G.stars) { G.stars = r.stars; MODES.say('★'.repeat(r.stars), ['', '', 'Another patrol car', 'The helicopter is up', 'Checkpoints, and their truck is coming', 'Every unit in the city'][r.stars], '#ffd27a', 2400); }
+    if (r.stars > G.stars) { G.stars = r.stars; MODES.say('★'.repeat(r.stars), ['', '', 'Another patrol car', 'The helicopter is up', 'Checkpoints, and their truck is coming', 'Every unit in the city', 'The helicopter goes lower', 'Your checkpoints open fire', 'More units', 'No way through', 'Ten stars: do not let them go'][r.stars], '#ffd27a', 2400); }
     if (!r.inside) {
       for (const o of G.foes) if (here(o)) { const w = bump(o.b); if (w && o === f && G.cool <= 0 && time > 2) { G.cool = 2.2; v *= .95; send('ram', { w: +w.toFixed(2) }); shake = Math.max(shake, .25 + .3 * w); if (window.CRASH) CRASH.at((o.b.p - T.fr()) * T.m1(), o.b.off - T.side(), .2 + .45 * w); PO.thud(.4 + .5 * w); MODES.say(w > .5 ? 'Good hit' : 'Contact', '', '#ffd23a', 700); } }
       // A police car that has fallen back is helped along, so a chase stays a chase whatever the two cars are.
       if (K.up && gap > 14 && v > 8) { const i = wrap(idx), bend = 1 - Math.min((1 - D[i].dot(D[wrap(i + Math.round(130 / m))])) * .7, .32), to = Math.min(95, Math.max(40, b.v + clamp(gap * .1, 3, 15))) * bend; if (v < to) v = Math.min(to, v + (gap > 60 ? 12 : 6) * dt); }
       G.lost = gap > 420 || gap < -260 ? G.lost + dt : 0; if (G.lost > 2.5) { G.lost = 0; jump(b.p - 120 / m, 4, Math.max(20, b.v)); MODES.say('Another unit takes over', '', '#ffd23a', 1800); }
     } else for (const o of G.foes) if (o !== f && here(o)) bump(o.b);
-    const t = r.truck && r.truck.open ? r.truck : null, far = Math.round(Math.abs(gap)); MODES.strip([['★'.repeat(r.stars) + '☆'.repeat(5 - r.stars), 'WANTED', '#ffd27a'], [far + ' m', gap > 0 ? f.name : f.name + ' BEHIND', far < 25 ? '#ffd23a' : '']].concat(t ? [[PO.clock(Math.max(0, t.left)), 'TRUCK LEAVES IN', '#ffd27a']] : [[PO.clock(time), 'ON THE RUN']], [[Math.ceil(r.hp) + '%', 'THEIR CAR', r.hp < 35 ? '#4dff88' : ''], [Math.round(r.bust * 100) + '%', 'BUSTED', r.bust > .5 ? '#4dff88' : '']]));
+    const t = r.truck && r.truck.open ? r.truck : null, far = Math.round(Math.abs(gap)); MODES.strip([['★'.repeat(r.stars) + '☆'.repeat(Math.max(0, 5 - r.stars)), 'WANTED', '#ffd27a'], [far + ' m', gap > 0 ? f.name : f.name + ' BEHIND', far < 25 ? '#ffd23a' : '']].concat(t ? [[PO.clock(Math.max(0, t.left)), 'TRUCK LEAVES IN', '#ffd27a']] : [[PO.clock(time), 'ON THE RUN']], [[Math.ceil(r.hp) + '%', 'THEIR CAR', r.hp < 35 ? '#4dff88' : ''], [Math.round(r.bust * 100) + '%', 'BUSTED', r.bust > .5 ? '#4dff88' : '']]));
   }
   // The call button rings the runner. Two questions, two big buttons each: which side, and is it the truth?
   const shut = () => { if (G && G.ask) { G.ask = 0; CO.card.style.display = 'none'; } };
@@ -71,7 +71,7 @@
   }
   function theirs(id, d) {
     if (!G || G.run || id !== G.who) return; if (Array.isArray(d.t)) T.hear(d.t.slice(0, 46)); const c = d.c; if (!Array.isArray(c)) return; const t = c[7];
-    G.r = Object.assign(G.r || {}, { t: performance.now(), stars: num(c[0], 1, 5) | 0, hp: num(c[1], 0, 100), bust: num(c[2], 0, 1), inside: num(c[3], 0, 2), lift: num(c[4], 0, 3), heli: !!c[5], cops: (Array.isArray(c[6]) ? c[6] : []).slice(0, 5).map((a) => ({ p: +a[0] || 0, off: num(a[1], -20, 20), v: num(a[2], 0, 120) })), truck: Array.isArray(t) ? { p: +t[0] || 0, v: num(t[1], 0, 120), open: !!t[2], left: num(t[3], 0, 200) } : null });
+    G.r = Object.assign(G.r || {}, { t: performance.now(), stars: num(c[0], 1, 10) | 0, hp: num(c[1], 0, 100), bust: num(c[2], 0, 1), inside: num(c[3], 0, 2), lift: num(c[4], 0, 3), heli: !!c[5], cops: (Array.isArray(c[6]) ? c[6] : []).slice(0, 5).map((a) => ({ p: +a[0] || 0, off: num(a[1], -20, 20), v: num(a[2], 0, 120) })), truck: Array.isArray(t) ? { p: +t[0] || 0, v: num(t[1], 0, 120), open: !!t[2], left: num(t[3], 0, 200) } : null });
   }
   function heard(id, d) {
     const f = foe(id); if (!f) return;

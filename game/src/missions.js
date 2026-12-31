@@ -29,7 +29,7 @@
     if (bots.length > 1) { const r = rank(); if (!rk || r === rk) { if (!rk) rk = r; rkT = 0; } else if (r > rk) rk = r; else if ((rkT += .1) > .8) { for (let k = r; k < rk; k++) MODES.count('pass'); rk = r; rkT = 0; } }       // a pass counts once it has held
   }, 100);
 
-  // The rows for the Missions page (challenges.js).
-  function rows() { today(); return list.map((m, i) => { const d = ok(i); return `<div class="r"><span style="${d ? 'opacity:.55;text-decoration:line-through' : ''}">${CO.esc(m[1])}</span><em style="color:${d ? '#6dff8a' : '#fff'}">${d ? 'Done' : m[2] > 1 ? `${Math.floor(s.p[i])}/${m[2]}` : '+' + m[3]}</em>${d ? '' : `<button data-go="${m[5]}" aria-label="Go: ${CO.esc(m[1])}">GO</button>`}</div>`; }).join('') + `<div class="r"><span><i>All three</i></span><em>${s.all ? 'Done' : '+' + Q.BONUS}</em></div>`; }
-  today(); window.MISSIONS = { rows, get done() { today(); return [0, 1, 2].filter(ok).length; }, get list() { return list; }, get state() { return s; }, hear };
+  /** What the Missions page needs: today's three, how far they are, what they pay and where GO leads. */
+  const today3 = () => { today(); return list.map((m, i) => ({ t: m[1], n: Math.floor(s.p[i]), of: m[2], pay: m[3], go: m[5], ok: ok(i) })); };
+  today(); window.MISSIONS = { today3, get all() { today(); return s.all; }, BONUS: Q.BONUS, get done() { today(); return [0, 1, 2].filter(ok).length; }, get list() { return list; }, get state() { return s; }, hear };
 })();

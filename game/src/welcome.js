@@ -24,7 +24,7 @@
   }
 
   // ---- by itself once a day, when Home is quiet
-  const quiet = () => garage && lscr === 'home' && !document.getElementById('ld') && !document.hidden && !(window.GARAGE && GARAGE.playing) && !(window.callout && callout.state.active) && ![...stage.querySelectorAll('.mpage,#entry,#pm,#arintro,#rep,#ctl,#coSet,#coBook,#grPick')].some((e) => e.style.display && e.style.display !== 'none');
+  const quiet = () => garage && lscr === 'home' && !(window.COVER && COVER.on) && !document.getElementById('ld') && !document.hidden && !(window.GARAGE && GARAGE.playing) && !(window.callout && callout.state.active) && ![...stage.querySelectorAll('.mpage,#entry,#pm,#arintro,#rep,#ctl,#coSet,#coBook,#grPick')].some((e) => e.style.display && e.style.display !== 'none');
   let asked = '', calm = 0; setInterval(() => { if (!garage && pg.el.style.display === 'flex') pg.shut(); calm = quiet() && !(window.RIFTHUD && RIFTHUD.up) && !(window.FRIENDS && FRIENDS.up) ? calm + 1 : 0; const t = SK.today(); if (calm > 3 && asked !== t && wait()) { asked = t; open(); } }, 400);
 
   // ---- the banner
@@ -33,7 +33,8 @@
     () => wait() && { k: 'TODAY', t: 'Daily reward', s: 'Waiting for you', go: () => open() },
     () => { const d = SK.deal(), s = SK.of(d.id); return SK.own(d.id) ? null : { k: 'IN THE MARKET', t: s.name, s: `30% off, ${left(night())}`, pic: VAULT.pic(d.id, '-30%'), go: () => VAULT.open(d.id) }; },
     () => G && window.trial && { k: 'RACE OF THE WEEK', t: G.TRACKS[G.weekMap(G.week())].n, s: left(G.weekEnds(G.week()) - Date.now()), go: () => trial.openWeek() },
-    () => { const C = window.CHALLENGES; if (!C) return null; const n = C.LIST.filter((c) => C.st[c.id]).length; return n < C.LIST.length ? { k: 'CHALLENGES', t: `${n} of ${C.LIST.length} done`, s: '900 coins for each new one', go: () => CHALLENGES.open() } : null; },
+    () => window.BADGE && !BADGE.has() ? { k: 'MOST WANTED', t: 'Ten stars', s: 'Get there, get away, get the badge', go: () => CHALLENGES.open('wanted') } : null,
+    () => { const C = window.CHALLENGES; if (!C) return null; const n = C.LIST.filter((c) => C.st[c.id]).length; return n < C.LIST.length ? { k: 'CHALLENGES', t: `${n} of ${C.LIST.length} done`, s: '900 coins for each new one', go: () => CHALLENGES.open('chal') } : null; },
   ];
   let now = 0; const list = () => NEWS.map((f) => { try { return f(); } catch (e) { return null; } }).filter(Boolean);
   function fill(b) { const L = list(); if (!L.length) { b.style.display = 'none'; return; } now %= L.length; const q = L[now]; b.innerHTML = `<div class="p${q.pic ? '' : ' c'}">${q.pic || ''}</div><div class="t"><small>${q.k}</small><b>${q.t}</b><span>${q.s}</span></div><div class="go">GO</div><div class="o">${L.map((_, i) => `<i class="${i === now ? 'on' : ''}"></i>`).join('')}</div>`; b.onclick = q.go; }
