@@ -1,9 +1,9 @@
 {
-  "n": 34,
-  "name": "2.9.14",
+  "n": 35,
+  "name": "2.9.15",
   "native": 14,
   "news": [
-    "Legs move like real people: running, walking and going backwards, from motion capture",
-    "Heels come up behind in a run, and feet roll from heel to toe in a walk"
+    "Standing still looks real: drivers rest on one leg, change over and look around, from motion capture",
+    "The same in the lobby, calmer"
   ]
 }
