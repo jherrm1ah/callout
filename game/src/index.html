@@ -542,7 +542,7 @@ for(let k=0;k<40;k++){const i=wrap(idx+5+k),o=-1.6;for(let j=0;j<2;j++){const w=
 const sp=Math.abs(v),gr=G;$('vh').innerHTML=`<div style="font-size:54px">${v<-.5?'R':gr+1}</div><div style="font-size:34px">${Math.round(sp*3.6)}</div><small>km/h</small>`}
 fpsN++;fpsT+=dt;if(fpsT>2){const f=fpsN/fpsT;fpsN=fpsT=0;fpsEl.textContent=Math.round(f)+' fps'}
 for(const b of bots)b.g.visible=b.g.position.distanceToSquared(car.position)<90000;if(window.polish)polish.frame(dt);if(window.REPLAY)REPLAY.frame(dt);if(window.LAMPS)LAMPS.frame();if(window.smooth)smooth.frame();
-rainTick(dt);if(!(window.smooth&&smooth.covered())){R.lazy=!document.getElementById('ld');try{if(!(window.fxRender&&fxRender()))R.render(S,cam)}finally{R.lazy=false}if(window.mirrorOverlay)mirrorOverlay()}requestAnimationFrame(loop)}
+rainTick(dt);if(!(window.smooth&&smooth.covered())){R.lazy=!document.getElementById('ld');try{if(!(window.SCOPE&&SCOPE.frame()||window.fxRender&&fxRender()))R.render(S,cam)}finally{R.lazy=false}if(window.mirrorOverlay)mirrorOverlay()}requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
 </script>
 <!--@CALLOUT@-->

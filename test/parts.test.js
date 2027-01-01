@@ -1,7 +1,7 @@
 // Scopes, magazines, muzzles, grips: every gun has numbers, no part makes a gun hit harder, and what is saved stays sane.
 const test = require('node:test'), assert = require('node:assert'), P = require('../shared/parts'), H = require('../shared/hands'), A = require('../shared/arms');
-test('there is a sight for every step from 1x to 4x, and the first one is free', () => {
-  assert.deepEqual([...new Set(P.LIST.filter((p) => p.slot === 'sight').map((p) => p.zoom))], [1, 2, 3, 4]); assert.deepEqual(P.FREE, ['firefly']);
+test('there is a sight for every step from 1x to 6x, and the first one is free', () => {
+  assert.deepEqual([...new Set(P.LIST.filter((p) => p.slot === 'sight').map((p) => p.zoom))], [1, 2, 3, 4, 6]); assert.deepEqual(P.FREE, ['firefly']);
   assert.equal(new Set(P.LIST.map((p) => p.id)).size, P.LIST.length); for (const p of P.LIST) { assert.ok(p.name && p.what && p.line && P.SLOTS[p.slot] && P.words(p).length); assert.ok(!p.hit && !p.cd && !p.n && !p.use, p.id); if (p.price) assert.ok(p.price >= 500 && p.price <= 5000); }
 });
 test('every gun has a magazine and takes a sight, and blades take nothing', () => {
@@ -9,7 +9,7 @@ test('every gun has a magazine and takes a sight, and blades take nothing', () =
   for (const w of A.WEAPONS) assert.deepEqual(P.slots(w.id), ['sight', 'brace']);
 });
 test('parts stay small: reach, rounds and spread within bounds with everything on', () => {
-  for (const w of H.ITEMS) { if (w.kind === 'blade') continue; const by = P.slots(w.id).map((s) => P.LIST.filter((p) => p.slot === s && P.fits(w.id, p)).map((p) => [s, p.id])); let all = [[]]; for (const L of by) all = all.flatMap((a) => L.map((b) => [...a, b])); for (const c of all) { const s = P.stats(w.id, Object.fromEntries(c)); assert.ok(s.reach * s.far <= 1.4 && s.reach > .9 && s.steady > .7 && s.load < 4.5 && s.zoom <= 4, w.id); } }
+  for (const w of H.ITEMS) { if (w.kind === 'blade') continue; const by = P.slots(w.id).map((s) => P.LIST.filter((p) => p.slot === s && P.fits(w.id, p)).map((p) => [s, p.id])); let all = [[]]; for (const L of by) all = all.flatMap((a) => L.map((b) => [...a, b])); for (const c of all) { const s = P.stats(w.id, Object.fromEntries(c)); assert.ok(s.reach * s.far <= 1.4 && s.reach > .9 && s.steady > .7 && s.load < 4.5 && s.zoom <= 6, w.id); } }
   assert.equal(P.stats('sentry', { mag: 'roundhouse' }).mag, 60); assert.ok(!P.fits('pinewood', 'roundhouse')); assert.equal(P.stats('pinewood', { mag: 'roundhouse' }).mag, 5); assert.equal(P.stats('redkite', { sight: 'firefly' }).zoom, 1); assert.equal(P.stats('sentry', { sight: 'hush' }).quiet, 1);
 });
 test('saved things are cleaned', () => {

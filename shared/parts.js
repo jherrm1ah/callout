@@ -1,4 +1,4 @@
-// What can be swapped on a weapon: sights from 1x to 4x, magazines, muzzles and grips for the guns a driver carries (shared/hands.js), a sight and
+// What can be swapped on a weapon: sights from 1x to 6x, magazines, muzzles and grips for the guns a driver carries (shared/hands.js), a sight and
 // a stabiliser for the weapon on the roof (shared/arms.js). Plain numbers, so the tests can read them. A part changes the feel of a gun, never the
 // harm it does: no part touches `hit` or `cd`. Bought once, a part fits every weapon that takes it.
 (function (root, factory) { const api = factory(typeof require === 'function' ? require('./hands') : root.HANDDATA, typeof require === 'function' ? require('./arms') : root.ARMDATA); if (typeof module === 'object' && module.exports) module.exports = api; else root.PARTDATA = api; })(typeof self !== 'undefined' ? self : this, function (H, A) {
@@ -10,7 +10,8 @@
     { id: 'doorway', slot: 'sight', name: 'Doorway', what: 'Holo sight, 1x', zoom: 1, price: 1000, car: 1, quick: 1.2, line: 'A wide window with a ring in it. The quickest to look through.' },
     { id: 'halfway', slot: 'sight', name: 'Halfway', what: 'Prism scope, 2x', zoom: 2, price: 1500, car: 1, line: 'Short and tough. Twice as near, and still good across a street.' },
     { id: 'ridgeline', slot: 'sight', name: 'Ridgeline', what: 'Scope, 3x', zoom: 3, price: 2400, car: 1, quick: .9, line: 'Three times as near, with a drop ladder under the cross.' },
-    { id: 'farnorth', slot: 'sight', name: 'Far North', what: 'Long scope, 4x', zoom: 4, price: 3600, car: 1, quick: .8, line: 'Four times as near. Big glass, flip-up caps, a cross as thin as a hair.' },
+    { id: 'farnorth', slot: 'sight', name: 'Far North', what: 'Scope, 4x', zoom: 4, price: 3600, car: 1, quick: .8, line: 'Four times as near. Big glass and a cross as thin as a hair.' },
+    { id: 'highpoint', slot: 'sight', name: 'High Point', what: 'Long scope, 6x', zoom: 6, price: 4800, quick: .7, line: 'Six times as near. For whoever shoots from the far end of the street.' },
     { id: 'longmag', slot: 'mag', name: 'Long Mag', what: 'Half as many rounds again', size: 1.5, load: 1.12, price: 1400, line: 'More rounds before you have to look down.' },
     { id: 'twinmag', slot: 'mag', name: 'Twin Mag', what: 'Two, side by side', load: .62, price: 1800, line: 'Two magazines in one clamp. Flip it over and go on.' },
     { id: 'roundhouse', slot: 'mag', name: 'Roundhouse', what: 'Drum, twice the rounds', size: 2, load: 1.4, quick: .88, price: 3200, auto: 1, line: 'A drum for fast guns. Heavy, and slow to change.' },
@@ -40,11 +41,11 @@
   function stats(gun, sel) {
     const g = GUNS[gun] || {}, o = { zoom: g.zoom || 1, mag: g.mag || 0, load: g.load || 0, steady: 1, reach: 1, kick: 1, quick: 1, quiet: 1, walk: 1 };
     for (const s in sel || {}) { const p = of(sel[s]); if (!p || p.slot !== s || !fits(gun, p)) continue; if (p.zoom) o.zoom = p.zoom; for (const k of ['load', 'steady', 'reach', 'kick', 'quick', 'quiet', 'walk']) if (p[k]) o[k] *= p[k]; if (p.size) o.mag = Math.round(o.mag * p.size); }
-    o.far = 1 + .08 * (o.zoom - 1); return o;
+    o.far = 1 + .08 * (Math.min(4, o.zoom) - 1); return o;
   }
   /** What a part does, in words for the shop. */
   function words(p) {
-    const L = [], pc = (v) => Math.round(Math.abs(v - 1) * 100) + '%'; if (p.zoom) L.push(`${p.zoom}x view`); if (p.zoom > 1) L.push(`+${Math.round(8 * (p.zoom - 1))}% reach while aiming`); if (p.size) L.push(`+${pc(p.size)} rounds`); if (p.load) L.push(p.load < 1 ? `loads ${pc(p.load)} faster` : `loads ${pc(p.load)} slower`);
+    const L = [], pc = (v) => Math.round(Math.abs(v - 1) * 100) + '%'; if (p.zoom) L.push(`${p.zoom}x view`); if (p.zoom > 1) L.push(`+${Math.round(8 * (Math.min(4, p.zoom) - 1))}% reach while aiming`); if (p.size) L.push(`+${pc(p.size)} rounds`); if (p.load) L.push(p.load < 1 ? `loads ${pc(p.load)} faster` : `loads ${pc(p.load)} slower`);
     if (p.steady) L.push(`${pc(p.steady)} steadier`); if (p.walk) L.push(`${pc(p.walk)} steadier on the move`); if (p.kick) L.push(`${pc(p.kick)} less kick`); if (p.quiet) L.push('much quieter'); if (p.reach) L.push(`${p.reach > 1 ? '+' : '-'}${pc(p.reach)} reach`); if (p.quick) L.push(p.quick > 1 ? `aims ${pc(p.quick)} faster` : `aims ${pc(p.quick)} slower`); return L;
   }
   /** Whatever was saved, made safe: {got: [ids], on: {gun: {slot: id}}}. Only parts that are owned and fit. */
