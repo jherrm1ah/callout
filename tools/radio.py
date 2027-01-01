@@ -7,7 +7,7 @@ import numpy as np
 from scipy.signal import butter, sosfilt
 SR = 22050; SRC = sys.argv[1]; EAR = sys.argv[2] if len(sys.argv) > 2 else None
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'game', 'assets', 'radio.bin')
-NEAR = {'contact', 'fire', 'down', 'bomb', 'boom', 'freed', 'intel', 'ramp', 'gate', 'shut'}      # spoken in the field: rougher than Command
+NEAR = {'contact', 'fire', 'down', 'bomb', 'boom', 'freed', 'intel', 'ramp', 'gate', 'shut', 'dark', 'lights', 'close'}      # spoken in the field: rougher than Command
 CLEAN = {'first', 'double', 'triple', 'four', 'unstop', 'ten', 'five', 'one', 'zone', 'final'}      # the announcer: no radio, a big voice close to the ear
 rnd = np.random.default_rng(7)
 
