@@ -3,7 +3,7 @@
 // stand. Exposes window.FRONTLINE {grow(tools), tick(dt, sys, eye)}.
 (() => {
   if (!window.THREE || !window.RIFTWORLD) return;
-  const X = THREE, WD = RIFTWORLD, PI = Math.PI, hash = WD.hash; let smokes = [], sky = null, far = null;
+  const X = THREE, WD = RIFTWORLD, PI = Math.PI, hash = WD.hash; let smokes = [], sky = null, far = null, clock = 0;
   const bar = (r, a, b, n = 5) => { const p = new X.Vector3(...a), q = new X.Vector3(...b), d = q.clone().sub(p), g = new X.CylinderGeometry(r, r, d.length(), n, 1, true); g.applyMatrix4(new X.Matrix4().makeRotationFromQuaternion(new X.Quaternion().setFromUnitVectors(new X.Vector3(0, 1, 0), d.normalize()))); return g.translate((p.x + q.x) / 2, (p.y + q.y) / 2, (p.z + q.z) / 2); };
   /** An outline pulled out to a length, middle on the z axis. */
   const pull = (pts, l) => { const s = new X.Shape(); pts.forEach(([a, b], i) => i ? s.lineTo(a, b) : s.moveTo(a, b)); return new X.ExtrudeGeometry(s, { depth: l, bevelEnabled: false }).translate(0, 0, -l / 2); };
@@ -40,14 +40,28 @@
     if (!T.w.rails) return; const L = []; for (const [a, b, z] of T.w.rails) { const y = T.w.height((a + b) / 2, z), x = (a + b) / 2; for (const e of [-.75, .75]) L.push([new X.BoxGeometry(b - a, .12, .09).translate(x, y + .12, z + e), '#5d5650']); for (let k = a; k < b; k += 1.3) L.push([new X.BoxGeometry(.26, .06, 2.5).translate(k, y + .04, z), '#2c251f']); }
     const o = new X.Mesh(T.model(L), m); o.receiveShadow = true; o.matrixAutoUpdate = false; T.G.add(o);
   }
-  /** Smoke from what burns, 90 m high and leaning with the wind; it turns to face the eye and thins out where one stands right under it. */
+  /** Smoke from what burns, a hundred metres high and leaning with the wind. Each column is a picture that turns to face the eye, but what is on it is worked out
+   *  as rolling clouds: they swell as they climb, turn over, have a lit side and a dark one, glow from the fire underneath, and tear off at the top. */
   function columns(T) {
-    const L = smokes, g = new X.InstancedBufferGeometry(), b = new X.PlaneGeometry(1, 1, 1, 12).translate(0, .5, 0); g.index = b.index; g.setAttribute('position', b.attributes.position); g.setAttribute('uv', b.attributes.uv); g.setAttribute('aAt', new X.InstancedBufferAttribute(new Float32Array(L.flatMap(([x, z, s], i) => [x, T.w.height(x, z) + .8, z, hash(i, 9) * 40 + s * 0])), 4)); g.instanceCount = L.length; const c = new X.Color(T.sky.fog).convertSRGBToLinear();
-    const m = new X.ShaderMaterial({ transparent: true, depthWrite: false, side: X.DoubleSide, uniforms: { uTime: T.uTime, uFog: { value: c } }, vertexShader: 'attribute vec4 aAt;varying vec2 vU;varying float vD,vS;void main(){vU=uv;vS=aAt.w;vec3 d=cameraPosition-aAt.xyz;float D=length(d.xz);vD=D;vec3 r=normalize(vec3(d.z,0.,-d.x));float h=uv.y,w=4.+h*30.+16.*h*h;vec3 p=aAt.xyz+r*position.x*w+vec3(26.*h*h+2.*h,h*92.,-15.*h*h);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}',
-      fragmentShader: `uniform float uTime;uniform vec3 uFog;varying vec2 vU;varying float vD,vS;float H(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}float N(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(H(i),H(i+vec2(1.,0.)),f.x),mix(H(i+vec2(0.,1.)),H(i+vec2(1.,1.)),f.x),f.y);}
-        void main(){float h=vU.y,w=.12+h*1.05;vec2 p=vec2((vU.x-.5)*(1.+h*5.),h*9.)+vS;p.y-=uTime*(.42);float a=N(p*1.1)*.5+N(p*2.3+7.+uTime*.05)*.3+N(p*5.1)*.2,x=abs(vU.x-.5)*2.;float e=1.-smoothstep(.15+a*.55,.5+a*.5,x);float k=e*smoothstep(0.,.03,h)*pow(1.-h,1.15)*(.55+.75*a);k*=.25+.75*smoothstep(25.,110.,vD);vec3 c=mix(vec3(.018,.017,.017),vec3(.16,.16,.165),smoothstep(.25,.8,a*.8+h*.35));c=mix(c,uFog*.8,smoothstep(120.,1500.,vD)*.82);gl_FragColor=vec4(c,clamp(k*1.25,0.,.93));
+    const L = smokes, g = new X.InstancedBufferGeometry(), b = new X.PlaneGeometry(1, 1, 1, 14).translate(0, .5, 0); g.index = b.index; g.setAttribute('position', b.attributes.position); g.setAttribute('uv', b.attributes.uv); g.setAttribute('aAt', new X.InstancedBufferAttribute(new Float32Array(L.flatMap(([x, z]) => [x, T.w.height(x, z) + .5, z, hash(x, z) * 40])), 4)); g.setAttribute('aS', new X.InstancedBufferAttribute(new Float32Array(L.flatMap(([, , s], i) => [.55 + .5 * (s || .7) + .2 * hash(i, 4), hash(i, 9)])), 2)); g.instanceCount = L.length; const c = new X.Color(0x7c6a5a).convertSRGBToLinear();
+    const m = new X.ShaderMaterial({ transparent: true, depthWrite: false, side: X.DoubleSide, defines: { RICH: T.gfx ? 1 : 0 }, uniforms: { uTime: T.uTime, uFog: { value: c } },
+      vertexShader: 'attribute vec4 aAt;attribute vec2 aS;uniform float uTime;varying vec2 vU;varying float vD,vS,vL,vK;void main(){vU=uv;vS=aAt.w;vK=aS.y;vec3 d=cameraPosition-aAt.xyz;float D=length(d.xz);vD=D;vec3 r=normalize(vec3(d.z,0.,-d.x)+vec3(1e-4,0.,0.));vL=dot(r,normalize(vec3(.8,0.,.35)));float h=uv.y,s=aS.x,w=(5.+34.*h+26.*h*h)*s;vec3 p=aAt.xyz+r*position.x*w+vec3(34.*h*h+2.*h+sin(uTime*.21+vS+h*3.)*3.*h,h*112.,-19.*h*h)*s;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}',
+      fragmentShader: `uniform float uTime;uniform vec3 uFog;varying vec2 vU;varying float vD,vS,vL,vK;float H(vec2 p){p=fract(p*vec2(.1031,.1130));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.13);}float N(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*f*(f*(f*6.-15.)+10.);return mix(mix(H(i),H(i+vec2(1.,0.)),f.x),mix(H(i+vec2(0.,1.)),H(i+vec2(1.,1.)),f.x),f.y);}
+        float B(vec2 p){return 1.-abs(N(p)*2.-1.);}
+        // how thick it is at a place: big rolls, smaller ones on them, and the edge eaten away by both
+        float K(vec2 u){float h=u.y,t=uTime*.16;vec2 p=vec2((u.x-.5)*(1.5+h*3.6),h*6.5-t)+vS*1.7;vec2 q=vec2(N(p*.9+vec2(0.,t*.35)),N(p*.9+vec2(5.2,1.3)))-.5;p+=q*1.15;float a=B(p*1.05)*.52+B(p*2.3+3.1)*.27;
+        #if RICH==1
+        a+=B(p*4.9+vec2(1.7,t*.4))*.14+N(p*10.5)*.07;
+        #else
+        a+=.1;
+        #endif
+        float x=abs(u.x-.5+q.x*.1*h)*2.,e=1.-x*x*1.25;return (e*1.18-.42)+(a-.5)*(1.05+.5*h)-h*h*.34;}
+        void main(){float h=vU.y,k=K(vU),a=smoothstep(.02,.42,k);a*=smoothstep(0.,.025,h)*(1.-smoothstep(.62,1.,h+(.5-k)*.25))*(1.-.45*h)*(1.-smoothstep(.86,1.,abs(vU.x-.5)*2.));a*=.16+.84*smoothstep(18.,95.,vD);if(a<.01)discard;
+        float l=clamp((k-K(vU+vec2(vL*.07,.016)))*2.1+.42,0.,1.);
+        vec3 c=mix(vec3(.009,.008,.007),mix(vec3(.062,.053,.045),vec3(.125,.108,.092),vK),l*(.45+.55*smoothstep(0.,.5,h)));c=mix(c,c+uFog*.16,h);c+=vec3(.95,.3,.05)*exp(-h*26.)*(.35+.65*l)*(.8+.2*sin(uTime*7.+vS));
+        c=mix(c,uFog*.62,smoothstep(160.,1500.,vD)*.72);gl_FragColor=vec4(c,clamp(a*1.05,0.,.96));
         #include <encodings_fragment>
-        }` }); const o = new X.Mesh(g, m); o.frustumCulled = false; o.renderOrder = 3; T.G.add(o);
+        }` }); const o = new X.Mesh(g, m); o.frustumCulled = false; o.raycast = () => {}; o.renderOrder = 3; T.G.add(o);
   }
   /** Behind the horizon: the light of heavy guns, and tracers going up. */
   function horizon(T) {
@@ -59,10 +73,10 @@
     const S1 = shapes(T.box), stone = () => T.hazy(new X.MeshLambertMaterial({ vertexColors: true }), 'lumps'), m = stone(), k = [.65, .85, 1][T.gfx] || .85, shade = (q, i) => { const v = .86 + .24 * hash(i, 5); return new X.Color(v, v, v); };
     for (const [n, d] of [['hesco', 330], ['sand', 150], ['block', 330], ['hog', 260], ['wire', 130], ['tent', 480], ['watch', 420], ['armor', 420], ['wagon', 560]]) { const f = T.flock(T.w.props[n], T.model(S1[n]), m, d * k, (o, q, i) => { o.position.y -= n === 'watch' ? .15 : .06; if (n === 'armor' || n === 'block' || n === 'sand' || n === 'hesco') { const e = 1.2, c = Math.cos(q.ry), s = Math.sin(q.ry), H = (u, v) => T.w.height(q.x + u * c + v * s, q.z - u * s + v * c); o.rotation.set(-Math.atan2(H(0, e) - H(0, -e), 2 * e), q.ry, Math.atan2(H(e, 0) - H(-e, 0), 2 * e), 'YXZ'); } }, shade); if (f) { f.m.castShadow = n !== 'wire' && n !== 'sand'; f.m.receiveShadow = true; T.push(f); } }
     // Not every wreck still burns: those far enough from one another do.
-    smokes = []; for (const q of T.w.smokes) if (smokes.length < 20 && !smokes.some((p) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 120)) smokes.push(q); ground(T); rails(T, m); if (smokes.length) columns(T); horizon(T); if (window.WARZONE) WARZONE.grow(T); far = 0;
+    smokes = []; for (const q of T.w.smokes) if (smokes.length < 24 && !smokes.some((p) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 110)) smokes.push(q); ground(T); rails(T, m); if (smokes.length) columns(T); horizon(T); if (window.INVASION) INVASION.grow(T); if (window.WARZONE) WARZONE.grow(T); far = 0;
   }
   function tick(dt, sys, eye) {
-    if (!sky || !dt) return; far -= dt; if (far <= 0) { far = .1; let b = null, bd = 170; for (const q of smokes) { const d = Math.hypot(q[0] - eye.x, q[1] - eye.z); if (d < bd) { bd = d; b = q; } } if (b) { const r = Math.random, y = WD.world.height(b[0], b[1]) + 1.7; sys.puff('fire', b[0] + r() * 1.4 - .7, y, b[1] + r() * 1.4 - .7, .4, 1.8 + r() * 1.4, -.2, .75, .25, .45 + r() * .3); if (r() < .5) sys.puff('smoke', b[0] + r() - .5, y + .9, b[1] + r() - .5, 1, 3 + r(), -.6, .8, 2.6, 1.3); } }
+    if (!sky || !dt) return; if (window.INVASION) INVASION.tick(clock += dt); far -= dt; if (far <= 0) { far = .1; let b = null, bd = 170; for (const q of smokes) { const d = Math.hypot(q[0] - eye.x, q[1] - eye.z); if (d < bd) { bd = d; b = q; } } if (b) { const r = Math.random, y = WD.world.height(b[0], b[1]) + 1.7; sys.puff('fire', b[0] + r() * 1.4 - .7, y, b[1] + r() * 1.4 - .7, .4, 1.8 + r() * 1.4, -.2, .75, .25, .45 + r() * .3); if (r() < .5) sys.puff('smoke', b[0] + r() - .5, y + .9, b[1] + r() - .5, 1, 3 + r(), -.6, .8, 2.6, 1.3); } }
     const S1 = sky; S1.f -= dt; S1.ft += dt; if (S1.f <= 0) { S1.f = 3 + Math.random() * 9; S1.ft = 0; const a = Math.random() * 6.28; S1.o = [Math.sin(a) * 1500, Math.cos(a) * 1500]; S1.p = .5 + Math.random() * .5; } if (S1.o) { S1.glow.position.set(eye.x + S1.o[0], 60, eye.z + S1.o[1]); const t = S1.ft; S1.glow.material.opacity = t < .9 ? S1.p * Math.exp(-t * 6) + S1.p * .8 * (t > .28 ? Math.exp(-(t - .28) * 7) : 0) : 0; }
     S1.t -= dt; S1.tt += dt; if (S1.t <= 0) { S1.t = 6 + Math.random() * 10; S1.tt = 0; const a = Math.random() * 6.28, b = Math.random() * 6.28; S1.a = [eye.x + Math.sin(a) * 900, 10, eye.z + Math.cos(a) * 900]; S1.d = [Math.sin(b) * .6, .62, Math.cos(b) * .6]; } const on = S1.a && S1.tt < 3.4; S1.lines.visible = !!on; if (on) { const P = S1.lines.geometry.attributes.position; for (let i = 0; i < S1.n; i++) { const t = S1.tt - i * .13, u = Math.max(0, t) * 260, l = t > 0 && t < 2.1 ? 13 : 0, j = (hash(i, 3) - .5) * .05; for (const e of [0, 1]) { const s = u + e * l; P.setXYZ(i * 2 + e, S1.a[0] + (S1.d[0] + j) * s, S1.a[1] + S1.d[1] * s, S1.a[2] + (S1.d[2] - j) * s); } } P.needsUpdate = true; }
   }

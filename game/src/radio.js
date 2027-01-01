@@ -3,7 +3,7 @@
 (() => {
   // rank: who goes before whom. rest: seconds until the same line may come again. mate: spoken by one of the squad, so only when there is one.
   const LINES = {
-    gear: { rank: 3 }, point: { rank: 6 }, start: { rank: 3 }, next: { rank: 3 }, last: { rank: 3 }, exit: { rank: 5 }, warn: { rank: 5 }, won: { rank: 9 }, lost: { rank: 9 }, data: { rank: 2 },
+    gear: { rank: 3 }, point: { rank: 6 }, start: { rank: 3 }, next: { rank: 3, rest: 20 }, last: { rank: 3 }, exit: { rank: 5 }, warn: { rank: 5 }, won: { rank: 9 }, lost: { rank: 9 }, data: { rank: 2 },
     contact: { rank: 2, rest: 75, mate: true }, fire: { rank: 2, rest: 60, mate: true }, down: { rank: 4, rest: 15, mate: true }, bomb: { rank: 4, rest: 25, mate: true }, boom: { rank: 2, rest: 40, mate: true },
   };
   const LATE = 6, tape = {}; let asked = false, queue = [], now = null, said = {}, M0 = null, seen = {};
@@ -25,7 +25,7 @@
   function told(e, M, me) {
     const mates = M.cars.some((c) => c !== me && c.team === me.team && c.state === 'live'), Q = M.raid;
     if (e.t === 'down') { const c = M.by.get(e.id); if (c && c !== me && c.team === me.team) say('down', mates); return; }
-    if (e.k === 'done') { const n = Q.tasks.filter((t) => t.done).length; if (n < Q.tasks.length) say(n > 1 ? 'last' : 'next'); } else if (e.k === 'charge') { if (e.n < e.of || Q.phase !== 'exit') say('bomb', mates); } else if (e.k === 'boom' || e.k === 'exit' || e.k === 'warn' || e.k === 'data' || e.k === 'point') say(e.k, mates);
+    if (e.k === 'done') { const n = Q.tasks.filter((t) => t.done).length; if (n < Q.tasks.length) say(n === 2 && Q.tasks.length === 3 ? 'last' : 'next'); } else if (e.k === 'exit') { say('exit'); if (Q.bombs && Q.bombs.length) say('bomb', mates); } else if (e.k === 'boom' || e.k === 'warn' || e.k === 'data' || e.k === 'point') say(e.k, mates);
   }
   /** Each picture: the next line when the last one is over, and what nobody reports: that there is time to get ready on the way in, that we are down on the ground, and that they have seen us. */
   function tick(M, me) {

@@ -1,14 +1,18 @@
 // The small launcher at the back of the car in Riftfall, on the right behind the wheel arch,, and the grenades and smoke grenades that come out of it (or are thrown by hand on foot).
-// The match (riftsim.js, `lob`) decides where one comes down and whom it hurts; here are the launcher, its two buttons and the one of the portable shield, the flight, the blast and the
+// The match (riftsim.js, `lob`) decides where one comes down and whom it hurts; here are the launcher, the one button for all three (which of them it has is chosen in the trunk box), the flight, the blast and the
 // ring on the ground that shows where it will land while the button is held. Exposes window.LAUNCHER.
 (() => {
   if (!window.GUN || !GUN.build || !window.RIFTSIM || !window.RIFTHUD) return;
   const X = THREE, B = GUN.build, PI = Math.PI, L = RIFTSIM.LOOT, LOB = L.LOB, H = RIFTHUD, KIND = { nade: 'Grenade', fog: 'Smoke grenade', dome: 'Portable shield' }, TILT = -.42, UPON = .235;
   const css = document.createElement('style'); css.textContent = `
-#rfh .nd,#rfh .fg,#rfh .dm{display:none;width:56px;height:56px}#rfh .nd{right:calc(222px + var(--r));bottom:calc(166px + var(--b))}#rfh .fg{right:calc(226px + var(--r));bottom:calc(98px + var(--b))}#rfh .dm{right:calc(288px + var(--r));bottom:calc(58px + var(--b))}#rfh .nd.got,#rfh .fg.got,#rfh .dm.got{display:block}#rfh .nd em,#rfh .fg em,#rfh .dm em{position:absolute;z-index:2;right:5px;bottom:4px;min-width:15px;border-radius:8px;background:#fff;color:#121314;font:900 11px/15px Inter,system-ui,sans-serif}#rfh .nd span,#rfh .fg span,#rfh .dm span{position:static}
-#rfh.foot:not(.keys) .nd{right:calc(264px + var(--r));bottom:calc(62px + var(--b))}#rfh.foot:not(.keys) .fg{right:calc(290px + var(--r));bottom:calc(124px + var(--b))}#rfh.keys .nd,#rfh.foot.keys .nd{right:calc(164px + var(--r));bottom:calc(14px + var(--b))}#rfh.keys .fg,#rfh.foot.keys .fg{right:calc(230px + var(--r));bottom:calc(14px + var(--b))}#rfh.keys .dm{right:calc(296px + var(--r));bottom:calc(14px + var(--b))}#rfh.ride .dm,#rfh.see .dm,#rfh.out .dm,#rfh.card .dm,#rfh.ride .nd,#rfh.see .nd,#rfh.out .nd,#rfh.card .nd,#rfh.ride .fg,#rfh.see .fg,#rfh.out .fg,#rfh.card .fg{display:none!important}`; document.head.appendChild(css);
+#rfh .nd{display:none;width:58px;height:58px;right:calc(222px + var(--r));bottom:calc(166px + var(--b))}#rfh .nd.got{display:block}#rfh .nd em{position:absolute;z-index:2;right:5px;bottom:4px;min-width:15px;border-radius:8px;background:#fff;color:#121314;font:900 11px/15px Inter,system-ui,sans-serif}#rfh .nd span{position:static}
+#rfh.foot:not(.keys) .nd{right:calc(264px + var(--r));bottom:calc(62px + var(--b))}#rfh.keys .nd,#rfh.foot.keys .nd{right:calc(164px + var(--r));bottom:calc(14px + var(--b))}#rfh.ride .nd,#rfh.see .nd,#rfh.out .nd,#rfh.card .nd{display:none!important}`; document.head.appendChild(css);
   const SIGN = { nade: '<path d="M19 4h12v5h7l4 7-3 2-4-5h-3v3a14 14 0 1 1-14 0V9h-3V5ZM25 21a9 9 0 0 0-9 9h4a5 5 0 0 1 5-5Z" fill-rule="evenodd"/>', fog: '<path d="M12 40a9 9 0 0 1-1-17.900A11 11 0 0 1 31 16a9.500 9.500 0 0 1 9.500 9A7.600 7.600 0 0 1 39 40ZM20 4h8v5h-8Z"/>', dome: '<path d="M24 3 42 9.500V23c0 11-7.500 18-18 22C13.500 41 6 34 6 23V9.500ZM24 8.300 11 13v10c0 8 5 13.200 13 16.600Z" fill-rule="evenodd"/>' }, sign = (k, n) => `<svg width="${n}" height="${n}" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true" style="display:block;margin:0 auto">${SIGN[k]}</svg>`;
-  const but = {}; for (const [k, c] of [['nade', 'nd'], ['fog', 'fg'], ['dome', 'dm']]) { const b = but[k] = document.createElement('button'); b.className = 'bt ' + c; b.setAttribute('aria-label', KIND[k]); b.innerHTML = `<i></i><span>${sign(k, 32)}</span>`; H.el.appendChild(b); }
+  const but = document.createElement('button'); but.className = 'bt nd'; but.innerHTML = '<i></i><span></span>'; H.el.appendChild(but);
+  // What the button throws: the player's own choice, and the next best thing once that has run out.
+  const KINDS = ['nade', 'fog', 'dome']; let pick = 'nade'; try { const k = localStorage.getItem('apex-throw'); if (KINDS.includes(k)) pick = k; } catch (e) {}
+  const has = (c, k) => c.bag[k] > 0 && !(k === 'dome' && c.foot > 0), ready = (c) => has(c, pick) ? pick : KINDS.find((k) => has(c, k)) || null;
+  function choose(k) { if (!KINDS.includes(k)) return; pick = k; try { localStorage.setItem('apex-throw', k); } catch (e) {} hud(); }
   let G = null, unit = null, mat = null, fly = [], held = null, mark = null, shells = null, was = {}, trail = 0;
 
   /** Six short tubes in a cast block on a turning foot: it stands on the tail of the car, looks ahead over the roof and up. */
@@ -50,8 +54,7 @@
   function up(k) { if (!held || held.k !== k) return; const [x, z] = aim(); held = null; if (mark) mark.visible = false; if (can(k) && !G.sim.lob(G.id, k, x, z)) GUN.own('empty', .4); }
   /** The portable shield goes up at a tap. A second tap right after the first does not cost a second one. */
   let domeT = 0; function wall() { const now = performance.now(); if (!can('dome') || now - domeT < 1500) return; if (G.sim.use(G.id, 'dome')) domeT = now; else GUN.own('empty', .4); }
-  but.dome.addEventListener('pointerdown', (e) => { e.preventDefault(); wall(); });
-  for (const k of ['nade', 'fog']) { const b = but[k]; b.addEventListener('pointerdown', (e) => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (q) {} down(k); }); b.addEventListener('pointerup', (e) => { e.preventDefault(); up(k); }); b.addEventListener('pointercancel', () => { held = null; if (mark) mark.visible = false; }); }
+  but.addEventListener('pointerdown', (e) => { e.preventDefault(); const k = G && ready(G.me); if (!k) return; if (k === 'dome') return wall(); try { but.setPointerCapture(e.pointerId); } catch (q) {} down(k); }); but.addEventListener('pointerup', (e) => { e.preventDefault(); if (held) up(held.k); }); but.addEventListener('pointercancel', () => { held = null; if (mark) mark.visible = false; });
   const KEY = { h: 'nade', j: 'fog' }, typing = (e) => /^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName); addEventListener('keydown', (e) => { const k = KEY[e.key.toLowerCase()]; if (G && k && !e.repeat && !typing(e)) down(k); else if (G && e.key.toLowerCase() === 'k' && !e.repeat && !typing(e)) wall(); }); addEventListener('keyup', (e) => { const k = KEY[e.key.toLowerCase()]; if (G && k) up(k); }); addEventListener('blur', () => { held = null; if (mark) mark.visible = false; });
 
   const at = (e, t, p) => p.set(e.a[0] + (e.b[0] - e.a[0]) * t, e.a[1] + (e.b[1] - e.a[1]) * t + 4 * e.H * t * (1 - t), e.a[2] + (e.b[2] - e.a[2]) * t), P = new X.Vector3(), Q = new X.Vector3(), far = (x, z) => Math.hypot(G.view.x - x, G.view.z - z);
@@ -75,7 +78,10 @@
       if (mark.parent !== G.root) G.root.add(mark); const [x, z] = aim(); mark.position.set(x, RIFTWORLD.floor(G.sim.w, x, z, G.me.y + 6).y + .12, z); mark.scale.setScalar(held.k === 'fog' ? LOB.wide : LOB.r * .7); mark.children[0].material.color.setHex(held.k === 'fog' ? 0xffffff : 0xff5a3a); mark.visible = true;
     }
   }
-  /** Ten times a second: the buttons are only there while there is something to throw. */
-  function hud() { if (!G) return; const c = G.me, wait = Math.max(0, Math.min(1, (G.sim.t - c.lobT) / LOB.wait)); for (const k in but) { const n = c.bag[k], b = but[k], t = `${sign(k, 32)}<em>${n}</em>${H.el.classList.contains('keys') ? `<kbd>${k === 'nade' ? 'H' : k === 'fog' ? 'J' : 'K'}</kbd>` : ''}`; b.classList.toggle('got', n > 0 && c.state === 'live' && (k !== 'dome' || !(c.foot > 0))); if (b.__t !== t) { b.__t = t; b.lastChild.innerHTML = t; } b.firstChild.style.height = wait < 1 && k !== 'dome' ? Math.round(wait * 100) + '%' : 0; } }
-  window.LAUNCHER = { sign, fit, off, start(g) { G = g; fly = []; was = {}; held = null; }, end() { off(); for (const q of fly) if (q.m.parent) q.m.parent.remove(q.m); fly = []; G = null; held = null; if (mark && mark.parent) mark.parent.remove(mark); for (const k in but) but[k].classList.remove('got'); }, shot, burst, tick, hud, spot, get unit() { return unit; }, get flying() { return fly.length; } };
+  /** Ten times a second: the button is only there while there is something to throw. */
+  function hud() {
+    if (!G) return; const c = G.me, k = held ? held.k : ready(c), wait = Math.max(0, Math.min(1, (G.sim.t - c.lobT) / LOB.wait)); but.classList.toggle('got', !!k && c.state === 'live'); if (!k) return;
+    const t = `${sign(k, 32)}<em>${c.bag[k]}</em>${H.el.classList.contains('keys') ? `<kbd>${k === 'nade' ? 'H' : k === 'fog' ? 'J' : 'K'}</kbd>` : ''}`; if (but.__t !== t) { but.__t = t; but.lastChild.innerHTML = t; but.setAttribute('aria-label', KIND[k]); } but.firstChild.style.height = wait < 1 && k !== 'dome' ? Math.round(wait * 100) + '%' : 0;
+  }
+  window.LAUNCHER = { KINDS, choose, ready, get pick() { return pick; }, sign, fit, off, start(g) { G = g; fly = []; was = {}; held = null; }, end() { off(); for (const q of fly) if (q.m.parent) q.m.parent.remove(q.m); fly = []; G = null; held = null; if (mark && mark.parent) mark.parent.remove(mark); but.classList.remove('got'); }, shot, burst, tick, hud, spot, get unit() { return unit; }, get flying() { return fly.length; } };
 })();

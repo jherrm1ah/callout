@@ -64,9 +64,11 @@
       if (!Q.bombs.length) return; for (let k = 0, at = 0; at < FUSE - .1; k++, at += k < 5 ? 1 : k < 9 ? .5 : .25) S.later.push([S.t + at, () => { for (const q of Q.bombs) if (!q.blown) say('raid', { k: 'beep', x: q.bx, z: q.bz }); }]);
       Q.bombs.forEach((q, n) => S.later.push([S.t + FUSE + n * NEXT, () => { const T = w.tankers[q.tank]; q.blown = true; say('raid', { k: 'boom', x: T.x, y: T.y, z: T.z, tank: q.tank }); alarm(T.x, T.z, 260); for (const c of S.cars) { if (c.state !== 'live' && c.state !== 'down' || c.team === SQUAD && !c.human) continue; const d = Math.max(0, hyp(c.x - T.x, c.z - T.z) - 4); if (d > BLAST || Math.abs(c.y - T.y) > 14) continue; const f = 1 - d / BLAST; h.hurt(c, FORCE * f * (c.team === SQUAD ? .6 : 1), q.who, 'shock'); if (c.state === 'live') h.shove(c, (c.x - T.x) / (d + 4) * 13 * f, (c.z - T.z) / (d + 4) * 13 * f, 5 * f); } }]));
     }
+    /** Flat enough to put a table on. */
+    const level = (x, z) => { const y = w.height(x, z); return [[3, 0], [-3, 0], [0, 3], [0, -3]].every(([a, b]) => Math.abs(w.height(x + a, z + b) - y) < .45); };
     /** The field map lies somewhere clear not far from where the squad came down, and something prowls round it. */
     function lay(c) {
-      let b = null; for (let t = 0; t < 400 && !b; t++) { const a = rnd() * 6.283, d = MAP.near + rnd() * (MAP.far - MAP.near) * (t < 250 ? 1 : 1.8), x = c.x + Math.sin(a) * d, z = c.z + Math.cos(a) * d; if (open(x, z, 4) && W.path(w, c.x, c.z, x, z)) b = { x, z }; } if (!b) { const p = w.places.slice().sort((p, q) => hyp(p.x - c.x, p.z - c.z) - hyp(q.x - c.x, q.z - c.z))[0]; b = spot(p, 4); }
+      let b = null; for (let t = 0; t < 400 && !b; t++) { const a = rnd() * 6.283, d = MAP.near + rnd() * (MAP.far - MAP.near) * (t < 250 ? 1 : 1.8), x = c.x + Math.sin(a) * d, z = c.z + Math.cos(a) * d; if (open(x, z, 4) && (t > 320 || level(x, z)) && W.path(w, c.x, c.z, x, z)) b = { x, z }; } if (!b) { const p = w.places.slice().sort((p, q) => hyp(p.x - c.x, p.z - c.z) - hyp(q.x - c.x, q.z - c.z))[0]; b = spot(p, 4); }
       Q.map = { x: b.x, z: b.z, y: w.height(b.x, b.z), ry: rnd() * 6.283, t: 0, on: false, done: false }; guard.forEach((c, n) => { for (let t = 0; t < 60; t++) { const a = n * 2.1 + rnd() * 2, d = 9 + rnd() * 14, x = b.x + Math.sin(a) * d, z = b.z + Math.cos(a) * d; if (!open(x, z, 2.5)) continue; stand(c, { x, z }, 'map'); break; } }); say('raid', { k: 'search', x: b.x, z: b.z });
     }
     /** Somebody has it: now they know what there is to do, and where. */

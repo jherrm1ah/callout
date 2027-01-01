@@ -1,0 +1,27 @@
+// The sounds the game is played with: every one that is asked for is in the file, what a button is for is told from what stands on it, and the zone warns in time.
+const test = require('node:test'), assert = require('node:assert'), fs = require('fs'), path = require('path'), vm = require('vm');
+const ROOT = path.join(__dirname, '..'), bin = fs.readFileSync(path.join(ROOT, 'game/assets/sounds.bin')), n = bin.readUInt32LE(0), head = JSON.parse(bin.subarray(4, 4 + n)), src = (f) => fs.readFileSync(path.join(ROOT, 'game/src', f), 'utf8');
+function tunes() {
+  const heard = [], g = { heard, AudioContext: function () {}, ASSETS: { get: async () => null }, localStorage: { getItem: () => null, setItem() {} }, document: { hidden: false, addEventListener() {}, getElementById: () => null }, addEventListener() {}, setInterval() {}, performance, Math, GUN: { own: (k) => heard.push(k) }, console }; g.window = g; vm.runInNewContext(src('tunes.js'), g); return g;
+}
+test('the file is whole, and holds every sound by name that the aliens, the boots, the clicks and the zone ask for', () => {
+  let end = 0; for (const L of Object.values(head)) for (const [at, len] of L) { assert.ok(len > 300); end = Math.max(end, at + len); } assert.strictEqual(4 + n + end, bin.length); assert.ok(bin.length < 900e3);
+  for (const k of ['tap', 'page', 'back', 'pick', 'deny', 'go', 'siren', 'wall', 'pulse', 'slide', 'land', 'rustle', 'step', 'stepgrass', 'stepsnow', 'gravel', 'shot', 'cannon', 'scatter', 'rail', 'rasp', 'roar', 'gurgle', 'wail', 'shriek', 'groan', 'spat', 'bolt', 'splash', 'stomp', 'claw', 'sizzle']) assert.ok(head[k] && head[k].length, k);
+});
+test('no name is asked for that neither was recorded nor can be made', () => {
+  const made = new Set([...src('gun.js').matchAll(/^\s{4}([a-z0-9]+)[:(]/gim)].map((m) => m[1])), asked = new Set(); for (const f of ['riftfall.js', 'beasts.js', 'launcher.js', 'raidview.js', 'tunes.js']) for (const m of src(f).matchAll(/(?:GU|GUN)\.own\('([a-z0-9]+)'/g)) asked.add(m[1]);
+  const text = src('gun.js'); for (const k of asked) assert.ok(head[k] || made.has(k) || new RegExp(`\\b${k}\\s*[:(]`).test(text), k);
+});
+test('what a button is for', () => {
+  const { TUNES } = tunes(), b = (t, o = {}) => TUNES.kind({ textContent: t, disabled: !!o.off, getAttribute: () => o.l || null, closest: () => o.nav || null });
+  assert.strictEqual(b('DEPLOY', { nav: 1 }), 'go'); assert.strictEqual(b('VAULT', { nav: 1 }), 'page'); assert.strictEqual(b('×'), 'back'); assert.strictEqual(b('Close'), 'back'); assert.strictEqual(b('', { l: 'Close' }), 'back'); assert.strictEqual(b('Equip'), 'pick'); assert.strictEqual(b('Buy', { off: 1 }), 'deny'); assert.strictEqual(b('Ranked'), 'tap');
+});
+test('the zone: a siren as it closes, a beat each second for the last ten before, and one for whoever stands outside', () => {
+  const { ALARM, heard } = tunes(), c = { state: 'live', hp: 100, max: 100 }; let out = false; const M = { zone: { i: 1, still: true, t: 14 }, outside: () => out };
+  for (; M.zone.t > 0; M.zone.t -= .1) ALARM.tick(M, c, .1); assert.strictEqual(heard.length, 10); assert.ok(heard.every((k) => k === 'pulse')); heard.length = 0; ALARM.zone({ k: 'close', i: 1 }, M, c); assert.ok(heard.includes('siren')); heard.length = 0; M.zone = { i: 1, still: false, t: 30 };
+  for (let i = 0; i < 50; i++) ALARM.tick(M, c, .1); assert.strictEqual(heard.length, 0); out = true; for (let i = 0; i < 50; i++) ALARM.tick(M, c, .1); assert.ok(heard.length >= 5 && heard.length <= 7); heard.length = 0; c.hp = 20; for (let i = 0; i < 50; i++) ALARM.tick(M, c, .1); assert.ok(heard.length >= 7); c.state = 'out'; heard.length = 0; ALARM.tick(M, c, 5); assert.strictEqual(heard.length, 0);
+});
+test('what came down on the valley stands clear of the roads, the ways out and the landing places', () => {
+  const W = require('../shared/riftworld.js'); require('../shared/harrow.js'); const was = W.id; W.use('harrow'); const w = W.build(), P = w.props; for (const [k, least] of [['pod', 8], ['hive', 25], ['downed', 2], ['tower', 10], ['drop', 8], ['net', 6]]) assert.ok((P[k] || []).length >= least, `${k} ${(P[k] || []).length}`);
+  for (const k of ['pod', 'hive', 'downed', 'tower', 'drop', 'net']) for (const q of P[k]) { const r = w.roadAt(q.x, q.z); assert.ok(!r.q || r.q.in || r.d > r.q.w + 1.5, k + ' on a road'); assert.ok(w.exits.every((e) => Math.hypot(e.x - q.x, e.z - q.z) > 45), k + ' at a way out'); assert.ok(w.fields.every(([a, b]) => Math.hypot(a - q.x, b - q.z) > 40), k + ' where we land'); assert.ok(w.height(q.x, q.z) > 2, k + ' in the water'); } if (was) W.use(was);
+});

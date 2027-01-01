@@ -100,6 +100,7 @@ body.res-on #stage>:not(.gl):not(#rs):not(#coCard):not(.keep){visibility:hidden}
   // Sliders: the group each stands in, its name, lowest, highest, step, how to read it (null: not there) and how to set it.
   const SLIDE = [
     ['DRIVING', 'Steering sensitivity', 50, 200, 5, () => window.CONTROLS && CONTROLS.cfg ? CONTROLS.cfg.sens : null, (n) => { CONTROLS.cfg.sens = n; CONTROLS.save(); }],
+    ['SOUND AND VOICES', 'Lobby music', 0, 100, 5, () => window.TUNES ? TUNES.vol : null, (n) => TUNES.set(n)],
     ['PICTURE', 'Headlight brightness', 0, 200, 10, () => window.LAMPS ? LAMPS.value : null, (n) => { LAMPS.set(n); peek(true); }],
   ];
   let sorted = 0, peekT = 0; const slid = [];

@@ -1,5 +1,6 @@
-// Takes the five sculpted creatures (../alien/*.bin) down to what a phone draws, gives every point its bones, and packs all into one file.
-const fs=require('fs'),path=require('path'),D=path.join(__dirname,'../alien/');
+// Takes the five sculpted creatures (NAME.bin and NAME.json, 95 MB, not kept here) down to what a phone draws, gives every point its bones, and packs all into one file.
+// node tools/aliens.js game/assets/aliens.bin /path/to/meshoptimizer/index.js /folder/with/the/sculpts/
+const fs=require('fs'),path=require('path'),D=path.join(process.argv[4]||'.','/');
 const Y=2.9,leg=(n,s,h,k,f)=>({n,h:[h[0]*s,h[1],h[2]],k:[k[0]*s,k[1],k[2]],f:[f[0]*s,f[1],f[2]]});
 const R={
  stalker:{b:[['hips',-1,[0,1.5,-1.25],[0,1.55,-.45]],['chest',0,[0,1.5,-.2],[0,1.55,.85]],['neck',1,[0,1.6,1.05],[0,1.86,1.6]],['head',2,[0,1.9,1.7],[0,1.85,2.5]],['tail',0,[0,1.52,-1.45],[.12,1.86,-2.35]],['tip',4,[.2,2.0,-2.45],[.55,2.95,-2.2]]],

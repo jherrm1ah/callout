@@ -1,0 +1,52 @@
+// What the lobby sounds like, and the warning of the zone. The music is the game's own, played by a sampled orchestra (tools/theme.py); the clicks are small
+// mechanical ones (tools/sounds.py). The lobby has a sound of its own, apart from the one of the races: that one sleeps in the menu.
+// Exposes window.TUNES {vol, set(0..100), click(kind), playing} and window.ALARM {zone(e, match, view), tick(match, view, dt), stop()}.
+(() => {
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC || typeof ASSETS === 'undefined') return;
+  const LOOP = 72, FROM = .25, FULL = .5; let C = null, out = null, music = null, tune = null, asked = false, gain = null, woken = false, idle = 0, said = 0, vol = 70; const clicks = {};
+  try { const n = parseInt(localStorage.getItem('apex-music'), 10); if (n >= 0 && n <= 100) vol = n; } catch (e) {}
+  const quiet = () => typeof muted !== 'undefined' && muted, shown = (e) => !!e && e.style.display !== 'none' && e.getClientRects().length > 0, menu = () => shown(document.getElementById('m')) || typeof GU !== 'undefined' && shown(GU);
+  const lobby = () => !document.hidden && menu() && !(typeof run !== 'undefined' && run) && !(window.RIFTFALL && RIFTFALL.on);
+  function wake() {
+    woken = true; if (!C) { try { C = new AC({ sampleRate: 32000 }); } catch (e) { try { C = new AC(); } catch (q) { return; } } out = C.createGain(); out.connect(C.destination); music = C.createGain(); music.gain.value = 0; music.connect(out); load(); } if (C.state !== 'running') { const p = C.resume(); if (p && p.catch) p.catch(() => {}); }
+  }
+  const decode = (b) => new Promise((ok, no) => { const p = C.decodeAudioData(b, ok, no); if (p && p.catch) p.catch(() => {}); });
+  /** The clicks out of sounds.bin: length, names, then the recordings. */
+  function load() { ASSETS.get('sounds').then((b) => { const n = new DataView(b).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))); for (const k of ['tap', 'page', 'back', 'pick', 'deny', 'go']) for (const [at, len] of H[k] || []) decode(b.slice(4 + n + at, 4 + n + at + len)).then((q) => { clicks[k] = q; }, () => {}); }).catch(() => {}); }
+  const LOUD = { tap: .5, page: .5, back: .5, pick: .6, deny: .5, go: .85 };
+  function click(k = 'tap') { const now = performance.now(); if (now - said < 70 || quiet()) return; said = now; if (!C) return; idle = 0; if (C.state !== 'running') C.resume(); const b = clicks[k] || clicks.tap; if (!b) return; const s = C.createBufferSource(), g = C.createGain(); s.buffer = b; s.playbackRate.value = k === 'go' ? 1 : .97 + Math.random() * .06; g.gain.value = LOUD[k] || .5; s.connect(g); g.connect(out); s.start(); }
+  /** What a button is for, by what stands on it. */
+  function kind(b) {
+    const t = (b.textContent || '').trim(), l = b.getAttribute('aria-label') || ''; if (b.disabled) return 'deny'; if (/^(start|play|go|deploy|find a match|find match|race|fight|enter|launch|ready)\b/i.test(t) && t.length < 26) return 'go';
+    if (b.closest('[data-nav]')) return 'page'; if (/^(×|✕|✖|‹|←|back|close|done|cancel|not now|later|no)\b/i.test(t) || /^(×|✕|✖|‹|←)$/.test(t) || /^(close|back)/i.test(l)) return 'back'; if (/^(equip|select|buy|claim|open|use|fit|wear|unlock|upgrade|spin|invite|get)\b/i.test(t)) return 'pick'; return 'tap';
+  }
+  addEventListener('pointerdown', wake, true); addEventListener('keydown', wake, true);
+  addEventListener('click', (e) => { const b = e.target && e.target.closest && e.target.closest('button,[role=button],summary'); if (b && lobby()) click(kind(b)); }, true);
+  window.UIFX = () => click('tap');
+
+  // ---- the music: there as long as the lobby is, and it goes on from where it was
+  function play() {
+    if (tune || !C || C.state !== 'running') return; if (!gain) { if (!asked) { asked = true; ASSETS.get('theme').then((b) => decode(b.slice(0))).then((b) => { gain = b; }, () => { asked = false; }); } return; }
+    tune = C.createBufferSource(); tune.buffer = gain; tune.loop = true; tune.loopStart = FROM; tune.loopEnd = FROM + LOOP; tune.connect(music); tune.start(0, FROM);
+  }
+  function stop() { if (!tune) return; try { tune.stop(); tune.disconnect(); } catch (e) {} tune = null; }
+  function look() {
+    if (!C || !woken) return; const on = lobby() && !quiet() && vol > 0; if (on) { idle = 0; if (C.state !== 'running') C.resume(); play(); } else idle += .25;
+    music.gain.setTargetAtTime(on ? FULL * (vol / 100) ** 1.5 : 0, C.currentTime, on ? .9 : .35);
+    // Away for good: a match needs the memory more than the lobby does.
+    if (!on && idle > 3) { stop(); if (C.state === 'running') C.suspend(); if (idle > 12 && window.RIFTFALL && RIFTFALL.on) { gain = null; asked = false; } }
+  }
+  setInterval(look, 250); document.addEventListener('visibilitychange', () => { if (document.hidden && C) { if (C.state === 'running') C.suspend(); } else if (woken) look(); });
+  window.TUNES = { LOOP, FROM, click, kind, lobby, get vol() { return vol; }, set(n) { vol = Math.max(0, Math.min(100, Math.round(n))); try { localStorage.setItem('apex-music', vol); } catch (e) {} look(); }, get playing() { return !!tune; }, get ready() { return !!gain; }, get clicks() { return Object.keys(clicks); } };
+
+  // ---- the zone: a siren over the whole land when it begins to close, a beat for the last ten seconds before, and one underfoot for whoever stands outside
+  let left = 99, beat = 0; const own = (k, v, r) => { if (window.GUN) GUN.own(k, v, r); };
+  window.ALARM = {
+    zone(e, M, c) { if (!c) return; if (e.k === 'close') { own('siren', .6); own('wall', .8); left = 99; } else if (e.i > 0) own('wall', .55, 1.25); },
+    tick(M, c, dt) {
+      const Z = M && M.zone; if (!Z || Z.i < 0 || !c || M.over || c.state !== 'live') return; if (Z.still && Z.t <= 10) { const n = Math.ceil(Z.t); if (n !== left && n > 0) { left = n; own('pulse', n < 4 ? .8 : .5, n < 4 ? 1.25 : 1); } } else left = 99;
+      if (!M.outside(c)) { beat = 0; return; } if ((beat -= dt) <= 0) { beat = c.hp < c.max * .4 ? .62 : .95; own('pulse', .95, .85); }
+    },
+    stop() { left = 99; beat = 0; },
+  };
+})();

@@ -64,8 +64,10 @@
     const w = WD.world; if (!w) return 'road'; const land = w.height(x, z); if (y > land + 1.2) return 'road'; if (land < .35) return 'wet'; for (const k in WD.FLOORS) { const f = WD.FLOORS[k]; if (x > f[0] && x < f[1] && z > f[2] && z < f[3]) return 'road'; } if (WD.shed(w, x, z)) return 'road';
     const q = w.roadAt(x, z); if (q && q.q && q.d < q.q.w) return w.roads[q.q.r].dirt ? 'gravel' : 'road'; if (road) return 'road'; if (land < 3.4) return 'sand'; return { dry: 'sand', snow: 'snow', peak: 'gravel' }[WD.soil(x, z, land)] || 'grass';
   }
+  // Recorded boots (tools/sounds.py): which one for which ground, and how much lower or higher.
+  const BOOT = { grass: ['stepgrass', 1], sand: ['stepsnow', 1.12], gravel: ['gravel', 1], snow: ['stepsnow', .95] };
   /** One foot put down. Says what it landed on; on a road the plain step of gun.js is enough. */
-  function step(x, z, y, road, vol, rate) { const k = under(x, z, y, road); if (k !== 'road' && ready()) try { const v = Math.random() * 3 | 0; if (!shoot(buffer(k + v), vol * ({ grass: 1.15, sand: 1.1, gravel: 1, snow: 1.2, wet: 1.2 })[k], (rate || 1) * (.94 + Math.random() * .12))) return 'road'; } catch (e) {} return k; }
+  function step(x, z, y, road, vol, rate) { const k = under(x, z, y, road); if (k !== 'road' && ready()) try { const r = BOOT[k], L = r && window.GUN && GUN.REAL && GUN.REAL[r[0]]; if (L) { shoot(L[Math.random() * L.length | 0], vol * 1.5, (rate || 1) * r[1] * (.95 + Math.random() * .1)); return k; } const v = Math.random() * 3 | 0; if (!shoot(buffer(k + v), vol * ({ grass: 1.15, sand: 1.1, gravel: 1, snow: 1.2, wet: 1.2 })[k], (rate || 1) * (.94 + Math.random() * .12))) return 'road'; } catch (e) {} return k; }
 
   /** How far it is to the water, roughly, up to 160 m. */
   function shore(w, x, z) { if (w.height(x, z) < 0) return 0; for (const r of [25, 55, 95, 150]) for (let k = 0; k < 8; k++) if (w.height(x + Math.cos(k * PI / 4) * r, z + Math.sin(k * PI / 4) * r) < 0) return r; return 170; }

@@ -178,12 +178,12 @@
     // Fire and smoke: soft puffs that always face the camera, all in one draw. Fire adds light, smoke takes it away.
     const pa = new X.InstancedBufferAttribute(new Float32Array(NP * 4), 4).setUsage(X.DynamicDrawUsage), pc = new X.InstancedBufferAttribute(new Float32Array(NP * 4), 4).setUsage(X.DynamicDrawUsage), pr = new X.InstancedBufferAttribute(new Float32Array(NP), 1).setUsage(X.DynamicDrawUsage);
     const pg = new X.InstancedBufferGeometry(); { const o = new X.PlaneGeometry(1, 1); pg.setIndex(o.index); pg.setAttribute('position', o.attributes.position); pg.setAttribute('uv', o.attributes.uv); pg.setAttribute('aP', pa); pg.setAttribute('aC', pc); pg.setAttribute('aR', pr); pg.instanceCount = 0; }
-    const pm = new X.Mesh(pg, new X.ShaderMaterial({ transparent: true, depthWrite: false, blending: X.CustomBlending, blendSrc: X.OneFactor, blendDst: X.OneMinusSrcAlphaFactor, uniforms: { m: { value: soft2() } }, vertexShader: 'attribute vec4 aP;attribute vec4 aC;attribute float aR;varying vec2 q;varying vec4 c;void main(){q=uv;c=aC;vec4 p=modelViewMatrix*vec4(aP.xyz,1.);float s=sin(aR),k=cos(aR);p.xy+=mat2(k,s,-s,k)*position.xy*aP.w;gl_Position=projectionMatrix*p;}', fragmentShader: 'uniform sampler2D m;varying vec2 q;varying vec4 c;void main(){gl_FragColor=c*texture2D(m,q).a;}' }));
+    const pm = new X.Mesh(pg, new X.ShaderMaterial({ transparent: true, depthWrite: false, blending: X.CustomBlending, blendSrc: X.OneFactor, blendDst: X.OneMinusSrcAlphaFactor, uniforms: { m: { value: soft2() } }, vertexShader: 'attribute vec4 aP;attribute vec4 aC;attribute float aR;varying vec2 q;varying vec4 c;void main(){float f=floor((aR+20.)*.0099471839);q=(uv*.97+.015+vec2(mod(f,2.),floor(f*.5)))*.5;c=aC;vec4 p=modelViewMatrix*vec4(aP.xyz,1.);float s=sin(aR),k=cos(aR);p.xy+=mat2(k,s,-s,k)*position.xy*aP.w;gl_Position=projectionMatrix*p;}', fragmentShader: 'uniform sampler2D m;varying vec2 q;varying vec4 c;void main(){vec4 t=texture2D(m,q);gl_FragColor=vec4(c.rgb*(.25+1.5*t.r),c.a)*t.a;}' }));
     const rm = new X.InstancedMesh(fuse([[turn([[-.21, 0], [-.21, .03], [-.18, .04], [-.17, .05], [.16, .05], [.17, .044], [.26, .036], [.33, .016], [.345, 0]], 0, 0, 0, 14), 'white'], [turn([[.17, .0455], [.17, .049], [.19, .048], [.19, .043]], 0, 0, 0, 14), 'brass'], [box(.18, .006, .09, 0, 0, -.16), 'gun'], [box(.006, .18, .09, 0, 0, -.16), 'gun']]), K.mat.clone(), NR);
     const tm2 = new X.InstancedMesh(tube(), new X.MeshBasicMaterial({ transparent: true, blending: X.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false, side: X.DoubleSide }), NT * 2); for (let i = 0; i < NT * 2; i++) tm2.setColorAt(i, hue.setRGB(1, 1, 1));
     for (const m of [pm, rm, tm2]) { m.frustumCulled = false; m.raycast = () => {}; root.add(m); } rm.count = tm2.count = 0; pm.renderOrder = 5;
     /** kind: 'fire' burns out from white to dark red, 'smoke' thins, 'dust' is smoke the colour of dry ground, 'blast' is a short bright ball. */
-    function puff(kind, x, y, z, vx, vy, vz, a, b, life) { if (U.length >= NP) U.shift(); U.push({ k: kind, x, y, z, vx, vy, vz, a, b, t: 0, d: life, r: Math.random() * 6, w: (Math.random() - .5) * 3 }); }
+    function puff(kind, x, y, z, vx, vy, vz, a, b, life) { if (U.length >= NP) U.shift(); U.push({ k: kind, x, y, z, vx, vy, vz, a, b, t: 0, d: life, f: (Math.random() * 4 | 0) * 100.5309649, r: kind === 'fire' || kind === 'blast' ? Math.random() * 6 : (Math.random() - .5) * 1.1, w: (Math.random() - .5) * (kind === 'fire' ? 3 : .8) }); }
     /** What a rocket leaves: a flash, fire and smoke. */
     function burst(x, y, z, s = 1) { puff('blast', x, y, z, 0, 0, 0, 1.6 * s, 4.6 * s, .16); for (let i = 0; i < 6; i++) { const a = Math.random() * 6.3, e = (2 + Math.random() * 4) * s; puff('fire', x, y, z, Math.sin(a) * e, 1.5 + Math.random() * 3, Math.cos(a) * e, .7 * s, 2.3 * s, .3 + Math.random() * .25); } for (let i = 0; i < 3; i++) puff('smoke', x + (Math.random() - .5) * s, y + .3, z + (Math.random() - .5) * s, (Math.random() - .5) * 2, 1.6, (Math.random() - .5) * 2, 1 * s, 3.4 * s, .9 + Math.random() * .5); spark(x, y, z, 3 * s); }
     for (let i = 0; i < NF; i++) { const s = new X.Sprite(new X.SpriteMaterial({ map: K.flash, blending: X.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false })); s.visible = false; root.add(s); F.push({ s, t: 0 }); }
@@ -230,14 +230,22 @@
       for (let i = T.length - 1; i >= 0; i--) if ((T[i].t += dt / .42) >= 1) T.splice(i, 1);
       T.forEach((t, i) => { const f = 1 - t.t; dir.set(t.ux, t.uy, t.uz); q.quaternion.setFromUnitVectors(Z, dir); q.position.set(t.x, t.y, t.z); q.scale.set(.03 + .03 * f, .03 + .03 * f, t.l); q.updateMatrix(); tm2.setMatrixAt(i * 2, q.matrix); tm2.setColorAt(i * 2, hue.setRGB(f, f * .95, f * .9)); const g = .1 + .28 * t.t; q.scale.set(g, g, t.l); q.updateMatrix(); tm2.setMatrixAt(i * 2 + 1, q.matrix); tm2.setColorAt(i * 2 + 1, hue.setRGB(.5 * f * f, .09 * f * f, .05 * f * f)); }); tm2.count = T.length * 2; if (T.length) { tm2.instanceMatrix.needsUpdate = true; tm2.instanceColor.needsUpdate = true; } q.scale.setScalar(1);
       for (let i = U.length - 1; i >= 0; i--) { const p = U[i]; if (!p.seen) { p.seen = true; continue; } p.t += dt; if (p.t >= p.d) { U.splice(i, 1); continue; } const e = p.k === 'green' || p.k === 'red' ? Math.exp(-.16 * dt) : p.k === 'fire' ? Math.exp(-1.5 * dt) : Math.exp(-2.4 * dt); p.vx *= e; p.vy *= e; p.vz *= e; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.r += p.w * dt; }
-      U.forEach((p, i) => { const u = p.t / p.d, s = p.a + (p.b - p.a) * (p.k !== 'fire' && p.k !== 'blast' ? Math.sqrt(u) : u); pa.setXYZW(i, p.x, p.y, p.z, s); pr.setX(i, p.r); let r, g, b, a;
+      U.forEach((p, i) => { const u = p.t / p.d, s = p.a + (p.b - p.a) * (p.k !== 'fire' && p.k !== 'blast' ? Math.sqrt(u) : u); pa.setXYZW(i, p.x, p.y, p.z, s); pr.setX(i, p.f + p.r); let r, g, b, a;
         if (p.k === 'fire') { const f = Math.min(1, (1 - u) * 1.7) * Math.min(1, u * 14 + .3); r = 1.05 * f; g = (.82 * (1 - u) ** 1.5 + .06) * f; b = .5 * Math.max(0, 1 - u * 2.6) ** 2 * f; a = .3 * u * f; } else if (p.k === 'smoke') { a = .34 * (1 - u); r = g = b = a * .3; } else if (p.k === 'stone') { a = .8 * (1 - u); r = a * .74; g = a * .68; b = a * .6; } else if (p.k === 'green') { a = .2 * (1 - u) * Math.min(1, u * 8 + .3); r = a * .16; g = a * .62; b = a * .27; } else if (p.k === 'red') { a = .2 * (1 - u) * Math.min(1, u * 8 + .3); r = a * .78; g = a * .13; b = a * .08; } else if (p.k === 'white') { a = .5 * (1 - u); r = a * .8; g = a * .87; b = a * .9; } else if (p.k === 'dust') { a = .3 * (1 - u); r = a * .56; g = a * .4; b = a * .26; } else { const f = 1 - u; r = 1.5 * f; g = 1.15 * f; b = .8 * f; a = 0; } pc.setXYZW(i, r, g, b, a); }); pg.instanceCount = U.length; pm.visible = U.length > 0; if (U.length) pa.needsUpdate = pc.needsUpdate = pr.needsUpdate = true;
       for (const f of F) if (f.s.visible && (f.t -= dt) <= 0) f.s.visible = false;
     }
     return { shoot, tick, eject, spark, puff, burst, root, bullets: B, clear() { B.length = C.length = Q.length = U.length = T.length = 0; bm.count = cm.count = rm.count = tm2.count = pg.instanceCount = 0; F.forEach((f) => { f.s.visible = false; }); } };
   }
   const Z = new V3(0, 0, 1);
-  let softT = null; function soft2() { if (softT) return softT; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); for (let i = 0; i < 26; i++) { const a = i * 2.4, d = 15 * Math.sqrt(i / 26), x = 32 + Math.sin(a) * d, y = 32 + Math.cos(a) * d, e = 9 + (i * 7 % 6), r = g.createRadialGradient(x, y, 0, x, y, e); r.addColorStop(0, 'rgba(255,255,255,.34)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); } return softT = new X.CanvasTexture(c); }
+// Four clouds side by side, two by two: how thick (alpha) and how light (red). Made of round lumps, each lit from above, torn at the edge.
+  let softT = null; function soft2() {
+    if (softT) return softT; const N = 128, c = document.createElement('canvas'); c.width = c.height = N * 2; const g = c.getContext('2d'), im = g.createImageData(N * 2, N * 2); let s = 7; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
+    for (let q = 0; q < 4; q++) {
+      const L = []; for (let i = 0; i < 34; i++) { const a = i * 2.4 + q, d = .62 * Math.sqrt(i / 34) * (.75 + .5 * r()); L.push([Math.sin(a) * d, Math.cos(a) * d, .17 + .2 * r() * (1 - d * .7), r()]); }
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const u = x / N * 2 - 1, v = y / N * 2 - 1; let h = 0, l = .5, t = 0; for (const [a, b, e, k] of L) { const dx = (u - a) / e, dy = (v - b) / e, d = dx * dx + dy * dy; if (d >= 1) continue; const z = Math.sqrt(1 - d) * e + k * .1; t += (1 - d) ** 1.5 * .62; if (z > h) { h = z; l = .5 - dy * .34 + Math.sqrt(1 - d) * .16 + (k - .5) * .16; } } const f = Math.max(0, 1 - Math.hypot(u, v) ** 3 * 1.05), a1 = Math.min(1, t) ** .9 * f, o = ((y + (q >> 1) * N) * N * 2 + x + (q & 1) * N) * 4, w = Math.max(0, Math.min(255, l * 255)) | 0; im.data[o] = im.data[o + 1] = im.data[o + 2] = w; im.data[o + 3] = Math.max(2, a1 * 255); }
+    }
+    g.putImageData(im, 0, 0); softT = new X.CanvasTexture(c); softT.premultiplyAlpha = false; softT.generateMipmaps = false; softT.minFilter = X.LinearFilter; return softT;
+  }
 
   // ------------------------------------------------------------------ sound: worked out as numbers, once
   /** Everything that makes the sounds, on its own: it is sent as text to another thread (soundwork.js), so it may use nothing from outside. */
@@ -324,11 +332,17 @@
   const asked = {};
   /** Has the next missing version of a sound made on the other thread. */
   function order(k) {
-    if (!A) return; const n = VAR[k] || 1, M = made[k] = made[k] || [], Q = asked[k] = asked[k] || []; for (let i = 0; i < n; i++) if (!M[i] && !Q[i]) { const sr = rate(A, k); Q[i] = true; SOUNDWORK.ask('gun', k, sr, (d) => { Q[i] = !d; if (!d || !A) return; const b = A.createBuffer(1, d.length, sr); b.copyToChannel(d, 0); M[i] = b; const w = late[k]; delete late[k]; if (w) for (const f of w) f(b); }); return; }
+    if (!A || REAL[k] || !MAKE[k]) return; const n = VAR[k] || 1, M = made[k] = made[k] || [], Q = asked[k] = asked[k] || []; for (let i = 0; i < n; i++) if (!M[i] && !Q[i]) { const sr = rate(A, k); Q[i] = true; SOUNDWORK.ask('gun', k, sr, (d) => { Q[i] = !d; if (!d || !A) return; const b = A.createBuffer(1, d.length, sr); b.copyToChannel(d, 0); M[i] = b; const w = late[k]; delete late[k]; if (w) for (const f of w) f(b); }); return; }
   }
   const late = {};
+  // Most of it is real by now (tools/sounds.py): sounds.bin, recordings under the names of the made ones. Whatever is in there is not made any more.
+  const REAL = {}; let fetched = null;
+  function reals() {
+    if (fetched === A || !A) return; const C = fetched = A; for (const k in REAL) delete REAL[k];
+    ASSETS.get('sounds').then((b) => { const n = new DataView(b).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))); for (const k in H) for (const [at, len] of H[k]) C.decodeAudioData(b.slice(4 + n + at, 4 + n + at + len), (q) => { const d = q.getChannelData(0); let i = 0; while (i < d.length - 1 && Math.abs(d[i]) < .008) i++; i = Math.max(0, i - 30); const c = C.createBuffer(1, d.length - i, q.sampleRate); c.copyToChannel(d.subarray(i), 0); (REAL[k] = REAL[k] || []).push(c); }, () => {}); }).catch(() => { fetched = null; });
+  }
   /** One of the versions there are, or null while the first is still being made; `then` gets it when it is. */
-  function buffer(A, kind, then) { const L = (made[kind] || []).filter(Boolean), n = VAR[kind] || 1; if (L.length < n) order(kind); if (L.length) return L[Math.random() * L.length | 0]; if (then) (late[kind] = late[kind] || []).push(then); return null; }
+  function buffer(A, kind, then) { reals(); const Q = REAL[kind]; if (Q) return Q[Math.random() * Q.length | 0]; if (!MAKE[kind]) return null; const L = (made[kind] || []).filter(Boolean), n = VAR[kind] || 1; if (L.length < n) order(kind); if (L.length) return L[Math.random() * L.length | 0]; if (then) (late[kind] = late[kind] || []).push(then); return null; }
   // The guns in the hand are real ones, recorded (tools/gunsounds.py): shots.bin, fetched on the way into Riftfall. Until it is there the made ones stand in.
   const TAPE = {}, STAND = { magout: ['clamp', 1.5], magin: ['clamp', 1.15], bolt: ['ratchet', 1.4], rack: ['clamp', 1.5], turn: ['clamp', 1.4], dry: ['empty', 1] }; let taping = false, bus = null, last = null;
   function tapes() {
@@ -363,7 +377,7 @@
   /** Every recording there is, each as often as it has versions; `make` prepares the next missing one of a kind. */
   const recordings = () => Object.keys(MAKE).filter((k) => !EXTRA[k]).flatMap((k) => Array(VAR[k] || 1).fill(k));
   const make = order;
-  let readied = false; const ready = () => { try { if (readied || !A) return; readied = true; const L = recordings(), next = () => { for (const k of L) order(k); }; next(); } catch (e) {} };
+  let readied = false; const ready = () => { try { if (readied || !A) return; readied = true; reals(); const L = recordings(), next = () => { for (const k of L) order(k); }; next(); } catch (e) {} };
 
-  window.GUN = { dress, MODELS, build: { fuse, metal, box, cyl, drum, puck, rod, turn, cut, bolt, round, belt, hose, can, fork, UP, get far() { return far; } }, voice, fit, remove, aim, lead, system, play, own, ready, recordings, make, deploy, room, mark, buffer, MUZ, MAKE, hand, part, tapes, TAPE };
+  window.GUN = { dress, MODELS, build: { fuse, metal, box, cyl, drum, puck, rod, turn, cut, bolt, round, belt, hose, can, fork, UP, get far() { return far; } }, voice, fit, remove, aim, lead, system, play, own, ready, recordings, make, deploy, room, mark, buffer, MUZ, MAKE, hand, part, tapes, TAPE, REAL };
 })();
