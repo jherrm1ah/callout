@@ -1,10 +1,10 @@
 {
-  "n": 55,
-  "name": "2.9.35",
+  "n": 56,
+  "name": "2.9.36",
   "native": 14,
   "news": [
-    "New radio voices in Blackout: Command and your squad talk you through Deep Station",
-    "Command counts down the last 20 seconds if you are still inside",
-    "Landing lines fixed: no more wrong time or number of targets"
+    "New driver sounds: you hear it when you are hit or knocked down on foot",
+    "Healing, reviving and the shield have sounds of their own",
+    "Men and women among the drivers sound different"
   ]
 }

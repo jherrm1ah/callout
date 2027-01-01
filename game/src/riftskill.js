@@ -46,7 +46,7 @@
   /** The way a dash went, from (x, z) along the heading a. */
   function dash(x, y, z, a, d, sys) { if (!root) return; for (let i = 0; i < 6; i++) ghost(x + Math.sin(a) * d * i / 6, y, z + Math.cos(a) * d * i / 6, i * .035); for (let i = 0; i < 5; i++) sys.puff('dust', x, y + .25, z, -Math.sin(a) * 4 + Math.random() * 2 - 1, .8, -Math.cos(a) * 4 + Math.random() * 2 - 1, .3, 1.5, .45); }
   function tick(dt, sim, cam, team) {
-    if (!root) return; for (const f of sim.fields) if (!shown.has(f)) shown.set(f, (f.k === 'wall' ? wall : smoke)(f, f.team === team)); for (const [f, o] of shown) if (!sim.fields.includes(f)) { o.end(); shown.delete(f); } else o.tick(dt, cam);
+    if (!root) return; for (const f of sim.fields) if (!shown.has(f)) shown.set(f, (f.k === 'wall' ? wall : smoke)(f, f.team === team)); for (const [f, o] of shown) if (!sim.fields.includes(f)) { o.end(); shown.delete(f); if (f.k === 'wall' && !sim.fields.some((q) => q.id === f.id && q.g === f.g)) { const d = Math.hypot(f.x - cam.x, f.z - cam.z); if (d < 90) GUN.own('shieldoff', .7 * Math.min(1, 12 / Math.max(12, d))); } } else o.tick(dt, cam);
     for (let i = rings.length - 1; i >= 0; i--) { const q = rings[i]; q.t += dt; const u = q.t / q.T; if (u >= 1) { root.remove(q.o); q.o.geometry.dispose(); q.m.dispose(); rings.splice(i, 1); continue; } const e = 1 - Math.pow(1 - u, 2.2); q.o.scale.set(q.r * e + .1, q.tall * (1 - .5 * u), q.r * e + .1); q.m.uniforms.a.value = (1 - u) * 1.1; }
     for (let i = ghosts.length - 1; i >= 0; i--) { const q = ghosts[i]; q.t += dt; if (q.t >= q.T) { root.remove(q.s); q.m.dispose(); ghosts.splice(i, 1); } else if (q.t > 0) { q.m.opacity = .55 * (1 - q.t / q.T); q.s.scale.x = 1.1 * (1 - .6 * q.t / q.T); } }
   }

@@ -4,7 +4,7 @@ All sources are CC0 (free for any use):
   guns       https://github.com/buddingmonkey/FreeFirearmsSFXLibrary
   the rest   https://github.com/Robj1925/free-sfx-library (rubberduck's creature and RPG packs, Kenney's impact and interface packs)
   drums      https://github.com/sgossner/VSCO-2-CE (Versilian Studios)
-  tools/chosen   run, slide, click, one roof gun, cannon, explosions, two aliens, bullets, rocket, flame, laser, crash, helicopter, the win and its shout: made with ElevenLabs sound effects and picked by ear; NOT CC0, the terms of that account's plan apply
+  tools/chosen   run, slide, click, one roof gun, cannon, explosions, two aliens, bullets, rocket, flame, laser, crash, helicopter, the people and the shield, the win and its shout: made with ElevenLabs sound effects and picked by ear; NOT CC0, the terms of that account's plan apply
 Usage: python3 -I tools/sounds.py <guns> <free-sfx-library> <VSCO-2-CE> [folder for listening copies]
 The file is like shots.bin: length, JSON {name: [[at, bytes], ...]}, then the mp3s one after another."""
 import sys, os, json, struct, subprocess, glob, importlib.util
@@ -145,6 +145,11 @@ S['slam'] = [like(top(fade(room(lay(1.2, (metal('heavy', .5, i), 0, 1), (plate('
 S['load'] = [like(top(fade(GS.chosen('belt')[:int(1.9 * SR)], .0005, .3)), .24)]      # the belt goes in, the cover comes down, the bolt
 S['shell'] = [like(top(fade(GS.chosen('shell')[:int(1.3 * SR)], .0005, .5)), .5)]      # the loader of the tank
 S['empty'] = [like(top(fade(lay(.14, (snap(3, 1.6), 0, .6), (tick('switch_007', 1.2), .004, .8)), .0004, .06)), .2)]
+
+# The people: hit, knocked down (m, f: a man, a woman), pulled back up, a bandage, and the shield that comes up and goes out.
+for g in 'mf':
+    S['hit' + g] = [like(top(chosen('hit%s%d' % (g, k))), .26) for k in (1, 2, 3, 4)]; S['down' + g] = [like(top(chosen('down%s%d' % (g, k))), .34) for k in (1, 2)]
+for k, v in (('revive', .3), ('heal', .26), ('shieldon', .34), ('shieldoff', .32)): S[k] = [like(top(chosen(k)), v)]
 
 # What goes on and on. The end runs into the beginning: the first half second comes once more at the end, and the game loops inside that (long, in LOOP of gun.js).
 def loop(x, long, over=.6):
