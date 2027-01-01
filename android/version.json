@@ -1,10 +1,10 @@
 {
-  "n": 60,
-  "name": "2.9.40",
+  "n": 61,
+  "name": "2.9.41",
   "native": 14,
   "news": [
-    "Riftfall looks for players while you stay in the lobby: a timer at the top, and an X to stop",
-    "The game opens even when the browser blocks saving",
-    "Stadium Battle no longer shows keyboard keys on a phone"
+    "The lobby shows your squad, your mode and your rank in one place, with a yellow DEPLOY",
+    "Tap a + to invite a friend; Solo, Squad and Ranked are under Change",
+    "Your friends stay in the lobby while the match is being found"
   ]
 }

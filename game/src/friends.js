@@ -50,7 +50,7 @@
     s.querySelector('.ad').onclick = () => open('add'); fit(s); s.querySelector('.ls').onclick = () => open();
   }
   /** The strip ends above the corner with the mode, and shows only faces that fit whole. */
-  function fit(s) { const d = GU.querySelector('#dep'); if (d) s.style.bottom = `calc(${54 + d.offsetHeight + 6}px + var(--b))`; const F = [...s.querySelectorAll('.f')], room = s.clientHeight - 42, l = s.querySelector('.ls'); if (F.length > 1 && l.scrollHeight > room) l.querySelector('svg').remove(); while (F.length > 1 && l.scrollHeight > room) F.pop().remove(); }
+  function fit(s) { const d = GU.querySelector('#dep'); if (d) s.style.bottom = `calc(${61 + d.offsetHeight + 8}px + var(--b))`; const F = [...s.querySelectorAll('.f')], room = s.clientHeight - 42, l = s.querySelector('.ls'); if (F.length > 1 && l.scrollHeight > room) l.querySelector('svg').remove(); while (F.length > 1 && l.scrollHeight > room) F.pop().remove(); }
   const g0 = gDraw; gDraw = function () { const r = g0.apply(this, arguments); strip(); return r; };
 
   // ---- the list

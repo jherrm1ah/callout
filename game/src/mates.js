@@ -15,7 +15,7 @@
   // ---- coming and going
   const note = () => { if (window.FRIENDS && FRIENDS.redraw) FRIENDS.redraw(); };
   /** Invited: a moment to answer, then they are there. */
-  function call(id) { const c = of(id); if (!c || st.has(id)) return false; const s = { c, k: 'asked' }; st.set(id, s); note(); setTimeout(() => { if (st.get(id) !== s) return; s.k = 'here'; note(); if (garage && typeof gDraw === 'function' && lscr === 'home') gDraw(); }, 900 + Math.random() * 900); return true; }
+  function call(id) { const c = of(id); if (!c || st.has(id)) return false; const s = { c, k: 'asked' }; st.set(id, s); if (window.RIFTFALL && !RIFTFALL.squad) RIFTFALL.pick(4); note(); setTimeout(() => { if (st.get(id) !== s) return; s.k = 'here'; note(); if (garage && typeof gDraw === 'function' && lscr === 'home') gDraw(); }, 900 + Math.random() * 900); return true; }
   function send(id) { const s = st.get(id); if (!s) return; st.delete(id); note(); if (garage && lscr === 'home') gDraw(); }
 
   const list = () => CREW.map((c) => ({ id: c.id, name: c.name, av: c.av, rank: c.rank, on: true, mate: true, doing: st.has(c.id) && st.get(c.id).k === 'here' ? 'squad' : 'home' }));
