@@ -40,7 +40,7 @@
     const tasks = kinds.map((k, i) => { const p = at[i], L = []; let n = k === 'cases' || k === 'nest' || k === 'samples' ? 3 : 1; if (k === 'rescue' || k === 'search') { const H = mix(w.halls.filter((q) => q.p === p.id)), put = (q, o) => L.push({ x: o.x, z: o.z, y: o.y, done: false, t: 0, hall: w.halls.indexOf(q), gate: q.gate, long: k === 'rescue' ? FREE : TAKE }); if (k === 'rescue') for (const o of H[0].seats) put(H[0], o); else for (const q of H.slice(0, 2)) put(q, q.end); n = L.length; } else if (k === 'charges') { L.push(...beside(p)); n = L.length; } else for (let j = 0; j < n; j++) L.push(spot(p, k === 'data' ? 7 : 5, L)); return { i, k, p: p.id, place: p.n, n: KINDS[k].n(p.n), tip: KINDS[k].tip, x: L[0].x, z: L[0].z, y: L[0].y, spots: L, have: 0, need: k === 'data' ? DATA : n, done: false }; });
     // The landing ship lies at the lake, the plane stands on its field and the portal in its frame, from the start: shut until the tasks are done.
     for (const k of ['raid', 'boat', 'plane']) W.undock(w, k); const still = (q, kind) => { const H = Object.assign({}, q, { kind, key: kind, t: 0, come: 5, down: false, shut: 0, wait: 0 }); if (kind !== 'gate') W.dock(w, H, kind, 'sealed'); return H; }, boat = w.quay ? still(w.quay, 'boat') : null, parked = w.exits.map((e) => e.ship ? still(e.ship, e.by) : null);
-    const ride = arrive(boat); const Q = S.raid = { ride, tasks, map: null, bombs: [], phase: 'map', exit: null, hold: 0, need: HOLD, limit: LIMIT, left: LIMIT, won: null, why: '', alarm: 0, backs: BACKS, boat, parked, ways: [], t0: 0 };
+    const ride = arrive(boat); const Q = S.raid = { ride, tasks, map: null, bombs: [], phase: 'map', exit: null, hold: 0, need: HOLD, limit: LIMIT, left: LIMIT, won: null, why: '', alarm: 0, backs: BACKS, boat, parked, ways: [], t0: 0, plan: tasks.slice(), steps: tasks.length + 2, mapAt: null };
 
     // ---- the aliens: more of them where there is something to do, the rest at the other places
     const K = size(S.squad), posts = them.slice(0, K.posts), wave = them.slice(K.posts, K.posts + K.wave), eggs = them.slice(K.posts + K.wave, K.posts + K.wave + K.eggs), guard = them.slice(K.posts + K.wave + K.eggs);
@@ -74,8 +74,11 @@
     /** Somebody has it: now they know what there is to do, and where. */
     function seek(dt) {
       if (!Q.map) { const c = ours.find((q) => q.human && live(q) && !q.air) || (ours.some((q) => q.human && q.state !== 'out') ? null : ours.find((q) => live(q) && !q.air)); if (c && !(Q.ride && Q.ride.phase !== 'leave' && Q.ride.phase !== 'gone' && !ours.some((q) => live(q) && S.t - (q.at || 0) > 6))) lay(c); return; }
-      const m = Q.map, In = near(m, MAP.r).filter((c) => Math.abs(c.v) < 16); m.on = In.length > 0; m.t = m.on ? m.t + dt : 0; if (m.t < MAP.long) return; m.done = true; m.on = false; Q.phase = 'tasks'; In[0].objectives++; say('raid', { k: 'map', id: In[0].id, x: m.x, z: m.z }); for (const c of ours) c.ai.path = null;
+      const m = Q.map, In = near(m, MAP.r).filter((c) => Math.abs(c.v) < 16); m.on = In.length > 0; m.t = m.on ? m.t + dt : 0; if (m.t < MAP.long) return; m.done = true; m.on = false; Q.mapAt = S.t; order(m); Q.phase = 'tasks'; In[0].objectives++; say('raid', { k: 'map', id: In[0].id, x: m.x, z: m.z }); for (const c of ours) c.ai.path = null;
     }
+    /** The plan: the tasks one after the other, always the nearest one next, so that nobody crosses the valley twice. Step 1 is the map, the last one the way out. */
+    function order(from) { let at = from; const left = tasks.filter((t) => !t.done), L = tasks.filter((t) => t.done); while (left.length) { left.sort((a, b) => hyp(a.x - at.x, a.z - at.z) - hyp(b.x - at.x, b.z - at.z)); at = left.shift(); L.push(at); } Q.plan = L; }
+    const current = () => Q.plan.find((t) => !t.done) || null, step1 = (t) => Q.plan.indexOf(t) + 2;
     function finish(t) { t.done = true; t.have = t.need; for (const c of ours) if (live(c)) c.objectives++; say('raid', { k: 'done', i: t.i }); if (tasks.every((q) => q.done)) leaveNow(); }
     /** All done: one of the ways out opens, not the nearest one (a portal, a plane, or a helicopter that is called to it), and the ship at the lake too. One takes whichever one likes. The last aliens set out for both. */
     function leaveNow() {
@@ -84,9 +87,9 @@
       const at = []; for (const c of wave) { const e = Q.ways[wave.indexOf(c) % Q.ways.length]; let b = null; for (let t = 0; t < 120 && !b; t++) { const a = rnd() * 6.283, d = 70 + rnd() * 120, x = e.x + Math.sin(a) * d, z = e.z + Math.cos(a) * d; if (open(x, z, 4) && at.every((o) => hyp(o.x - x, o.z - z) > 14) && ours.every((o) => !live(o) || hyp(o.x - x, o.z - z) > 90)) b = { x, z }; } if (!b) continue; at.push(b); stand(c, b, 'exit'); } say('raid', { k: 'exit', i: e.i }); blow();
     }
     // ---- the way in: the carrier of the other matches, a helicopter, or the landing ship that stops in the shallow water off the beach
-    /** Which one it is, drawn apart from everything else (h.drop says it outright). null: the carrier. */
+    /** Which one it is, drawn apart from everything else (h.drop says it outright). The whole squad is set down together in one place; only the carrier (null), which has to be asked for, lets everybody jump where they like. */
     function arrive(boat) {
-      const rd = W.dice(((h.seed >>> 0) ^ 0x1f83d9ab) || 1), kind = h.drop || ['truck', 'heli', 'ship'][rd() * 3 | 0]; W.undock(w, 'drop'); if (kind === 'truck' || !w.landing) return null;
+      const rd = W.dice(((h.seed >>> 0) ^ 0x1f83d9ab) || 1), kind = h.drop || ['heli', 'heli', 'ship'][rd() * 3 | 0]; W.undock(w, 'drop'); if (kind === 'truck' || !w.landing) return null;
       const H = kind === 'ship' ? Object.assign({}, w.landing) : (() => { const [x, z] = w.fields[rd() * w.fields.length | 0]; return Object.assign(W.berth(w, x, z), { kind: 'heli' }); })(); H.key = 'drop';
       const R = { kind, H, t: 0, come: ours.some((c) => c.human) ? TRIP : kind === 'ship' ? SAIL : FLY, phase: 'come', w: 0, ramp: 0, x: 0, y: 0, z: 0, ry: H.ry, tip: 0, roll: 0, v: 0, boat }; S.truck.gone = true; if (kind === 'ship' && boat) { W.undock(w, 'boat'); boat.away = true; }
       // The person gets the place at the ramp; the others stand behind and beside them, in the order in which they drive out.
@@ -220,12 +223,12 @@
       // With the person still in the hold or in the water, the others wait for them on dry land.
       if (Q.ride && Q.ride.phase === 'open' && lead && lead.human && W.within(Q.ride.H, lead.x, lead.z)[1] > -W.SHIP.b - W.SHIP.ramp - (Q.ride.H.wet || 0)) { c.ai.goal = 'watch'; c.ai.path = null; return true; }
       if (Q.ride && !(lead && lead.human) && ours.some((o) => o.off && live(o))) { c.ai.goal = 'watch'; c.ai.path = null; return true; }      // and without one they gather on the beach before they set out
-      if (lead && lead.human) return false; if (Q.phase === 'map') { const m = Q.map; if (m && hyp(c.x - m.x, c.z - m.z) > 4.5) goal(c, 'mate', m.x, m.z); else { c.ai.goal = 'watch'; c.ai.path = null; } return true; } const t = tasks.find((q) => !q.done); if (!t) return false; const at = (t.spots.find((q) => !q.done) || {}).gate || t; if (hyp(c.x - at.x, c.z - at.z) > (t.k === 'charges' ? 7 : t.k === 'nest' ? 26 : 5)) goal(c, 'mate', at.x, at.z); else { c.ai.goal = 'watch'; c.ai.path = null; } return true;
+      if (lead && lead.human) return false; if (Q.phase === 'map') { const m = Q.map; if (m && hyp(c.x - m.x, c.z - m.z) > 4.5) goal(c, 'mate', m.x, m.z); else { c.ai.goal = 'watch'; c.ai.path = null; } return true; } const t = current(); if (!t) return false; const at = (t.spots.find((q) => !q.done) || {}).gate || t; if (hyp(c.x - at.x, c.z - at.z) > (t.k === 'charges' ? 7 : t.k === 'nest' ? 26 : 5)) goal(c, 'mate', at.x, at.z); else { c.ai.goal = 'watch'; c.ai.path = null; } return true;
     }
     /** The others of the squad jump right after the person does. */
     function jump(c) { const men = ours.filter((q) => q.human); if (!men.length) return S.truck.s > S.truck.span * .4 + c.i * 20; const m = men.find((q) => q.state !== 'truck'); return !!m && S.t - (m.at || 0) > .7 + c.i * .5; }
     const lost = () => { if (!ours.some((c) => c.state === 'live' || c.state === 'truck' || c.ret > 0)) end(false, 'lost'); };
-    return Object.assign(Q, { step, walk, seated, byCar, hurry, riding, ashore, tick, think, mission, jump, lost, alarm, end });
+    return Object.assign(Q, { current, stepOf: step1, step, walk, seated, byCar, hurry, riding, ashore, tick, think, mission, jump, lost, alarm, end });
   }
   return { begin, size, reward, KINDS, TRIP, CALL, LIMIT, HOLD, SQUAD, SENTRY };
 });

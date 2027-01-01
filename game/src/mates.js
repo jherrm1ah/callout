@@ -37,11 +37,10 @@
 
   // ---- in the lobby
   const css = document.createElement('style'); css.textContent = `.mtn{position:absolute;left:0;top:0;z-index:1;pointer-events:none;color:#fff;font:italic 800 11px/1 Inter,system-ui,sans-serif;letter-spacing:.3px;text-shadow:0 1px 5px #000,0 0 2px #000;white-space:nowrap}.mtn>span{display:block;transform:translate(-50%,-100%)}`; document.head.appendChild(css);
-  let swing = 0; const V = new X.Vector3(), stage = document.getElementById('stage');
+  const V = new X.Vector3(), stage = document.getElementById('stage');
   const cam0 = garageCam; garageCam = function (dt) {
-    // With friends in the room the camera does not go all the way round behind their cars: left alone, it sways in front of everybody.
-    const s0 = spin; cam0.apply(this, arguments); const home = lscr === 'home'; let built = false; if (!st.size) return;
-    if (home && !drag && idle > 2.5) { swing += dt; const to = .62 + .36 * Math.sin(swing * .16); let d = (to - s0) % (2 * PI); if (d > PI) d -= 2 * PI; if (d < -PI) d += 2 * PI; spin = s0 + d * Math.min(1, dt * .9); } cam.updateMatrixWorld();      // the mirror in the floor left it upside down
+    cam0.apply(this, arguments); const home = lscr === 'home'; let built = false; if (!st.size) return;
+    cam.updateMatrixWorld();      // the mirror in the floor left it upside down
    
     for (const s of st.values()) {
       if (s.k !== 'here') continue; if (!s.g) { if (built || !home) continue; built = true; try { build(s.c); } catch (e) { console.warn('mate', e); st.delete(s.c.id); return; } } if (s.skin !== has(s.c)) { s.skin = has(s.c); LOOKS.dress(s.b, s.c.car, look(s.c)); }

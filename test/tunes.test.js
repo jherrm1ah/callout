@@ -5,8 +5,8 @@ function tunes() {
   const heard = [], g = { heard, setTimeout: () => 0, AudioContext: function () {}, ASSETS: { get: async () => null }, localStorage: { getItem: () => null, setItem() {} }, document: { hidden: false, addEventListener() {}, getElementById: () => null }, addEventListener() {}, setInterval() {}, performance, Math, GUN: { own: (k) => heard.push(k) }, console }; g.window = g; vm.runInNewContext(src('tunes.js'), g); return g;
 }
 test('the file is whole, and holds every sound by name that the aliens, the boots, the clicks and the zone ask for', () => {
-  let end = 0; for (const L of Object.values(head)) for (const [at, len] of L) { assert.ok(len > 300); end = Math.max(end, at + len); } assert.strictEqual(4 + n + end, bin.length); assert.ok(bin.length < 900e3);
-  for (const k of ['tap', 'page', 'back', 'pick', 'deny', 'go', 'win', 'won', 'blast', 'siren', 'wall', 'pulse', 'slide', 'land', 'rustle', 'step', 'stepgrass', 'stepsnow', 'gravel', 'shot', 'cannon', 'scatter', 'rail', 'rasp', 'roar', 'gurgle', 'wail', 'shriek', 'groan', 'spat', 'bolt', 'splash', 'stomp', 'claw', 'sizzle']) assert.ok(head[k] && head[k].length, k);
+  let end = 0; for (const L of Object.values(head)) for (const [at, len] of L) { assert.ok(len > 300); end = Math.max(end, at + len); } assert.strictEqual(4 + n + end, bin.length); assert.ok(bin.length < 1250e3);
+  for (const k of ['tap', 'page', 'back', 'pick', 'deny', 'go', 'win', 'won', 'blast', 'siren', 'wall', 'pulse', 'slide', 'land', 'rustle', 'step', 'stepgrass', 'stepsnow', 'gravel', 'shot', 'cannon', 'scatter', 'rail', 'rasp', 'roar', 'gurgle', 'wail', 'shriek', 'groan', 'spat', 'bolt', 'splash', 'stomp', 'claw', 'sizzle', 'tick', 'whack', 'shatter', 'kill', 'chip', 'plink', 'zip', 'rocket', 'flame', 'beam', 'crunch', 'slam', 'empty', 'heli', 'war']) assert.ok(head[k] && head[k].length, k);
 });
 test('no name is asked for that neither was recorded nor can be made', () => {
   const made = new Set([...src('gun.js').matchAll(/^\s{4}([a-z0-9]+)[:(]/gim)].map((m) => m[1])), asked = new Set(); for (const f of ['riftfall.js', 'beasts.js', 'launcher.js', 'raidview.js', 'tunes.js']) for (const m of src(f).matchAll(/(?:GU|GUN)\.own\('([a-z0-9]+)'/g)) asked.add(m[1]);
@@ -43,4 +43,7 @@ test('the lobby shuffles its music: the favourites oftenest, none left out, and 
 test('music from the Market is heard only by who bought it, and can play alone', () => {
   const D = require('../shared/market'), g = tunes(), T = g.TUNES; g.ASSETS.has = () => true; for (const q of D.SONGS) { assert.ok(q.price > 0 && T.SONGS[q.file].buy && q.name); assert.ok(!T.songs().includes(q.file)); T.only(q.file); assert.strictEqual(T.alone, ''); T.give(q.file); assert.ok(T.songs().includes(q.file)); T.only(q.file); assert.deepEqual([...T.songs()], [q.file]); T.only(''); assert.ok(T.songs().length > 1); }
   const h = tunes(); h.ASSETS.has = (k) => k !== D.SONGS[0].file; h.TUNES.give(D.SONGS[0].file); h.TUNES.only(D.SONGS[0].file); assert.ok(!h.TUNES.songs().includes(D.SONGS[0].file) && h.TUNES.songs().length);
+});
+test('the music ends when the countdown is over, and comes back with the lobby', () => {
+  const text = src('tunes.js'), fall = src('riftfall.js'); assert.match(text, /lobby\(\) && !held/); assert.ok(fall.indexOf('count: s }') > 0 && fall.indexOf('count: s }') < fall.indexOf('TUNES.hush()')); assert.match(src('rifthud.js'), /MATCH STARTS IN/);
 });

@@ -368,6 +368,9 @@
   function play(A, out, kind, vol = 1, t = 0, rate = 1) { const s = A.createBufferSource(), g = A.createGain(); const asked1 = performance.now(), b0 = buffer(A, kind, (b) => { if (performance.now() - asked1 < 150) try { s.buffer = b; } catch (e) {} }); if (b0) s.buffer = b0; s.playbackRate.value = rate * (.97 + Math.random() * .06); g.gain.value = vol; s.connect(g); g.connect(out); s.start(t || A.currentTime); return s; }
   /** The same with no place in the world: the player's own gun. */
   function own(kind, vol = 1, rate = 1) { try { if (A && snd && A.state === 'running') play(A, snd.out, kind, vol, 0, rate); } catch (e) {} }
+  /** Recordings that go on and on (the helicopter, the far battle), seconds of the part that repeats. Starts one at no loudness: {s, g}, or null while it is not there yet. */
+  const LOOP = { heli: 9, war: 20 };
+  function endless(kind) { try { if (!A || !snd || A.state !== 'running') return null; reals(); const b = REAL[kind] && REAL[kind][0]; if (!b) return null; const s = A.createBufferSource(), g = A.createGain(); s.buffer = b; s.loop = true; s.loopStart = .15; s.loopEnd = Math.min(b.duration, .15 + LOOP[kind]); g.gain.value = 0; s.connect(g); g.connect(snd.out); s.start(0, .15); return { s, g }; } catch (e) { return null; } }
   /** The gun rising out of the roof and locking itself down. */
   function deploy(n = 0) { try { if (!A || !snd || A.state !== 'running') return; if (n < 8 && ['hall', 'servo', 'ratchet', 'clamp', 'load', 'slam'].some((k) => !made[k] || !made[k][0])) { ready(); setTimeout(() => deploy(n + 1), 150); return; } const t = A.currentTime + .02, o = room(A); play(A, o, 'servo', .8, t, .8); play(A, o, 'ratchet', .7, t + .35); play(A, o, 'clamp', .6, t + .95, .8); play(A, o, 'load', .7, t + 1.2); play(A, o, 'slam', .75, t + 1.62, 1.15); } catch (e) {} }
   /** A way out through a big steel hall. */
@@ -380,5 +383,5 @@
   const make = order;
   let readied = false; const ready = () => { try { if (readied || !A) return; readied = true; reals(); const L = recordings(), next = () => { for (const k of L) order(k); }; next(); } catch (e) {} };
 
-  window.GUN = { dress, MODELS, build: { fuse, metal, box, cyl, drum, puck, rod, turn, cut, bolt, round, belt, hose, can, fork, UP, get far() { return far; } }, voice, fit, remove, aim, lead, system, play, own, ready, recordings, make, deploy, room, mark, buffer, MUZ, MAKE, hand, part, tapes, TAPE, REAL };
+  window.GUN = { endless, dress, MODELS, build: { fuse, metal, box, cyl, drum, puck, rod, turn, cut, bolt, round, belt, hose, can, fork, UP, get far() { return far; } }, voice, fit, remove, aim, lead, system, play, own, ready, recordings, make, deploy, room, mark, buffer, MUZ, MAKE, hand, part, tapes, TAPE, REAL };
 })();

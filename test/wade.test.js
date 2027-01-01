@@ -26,6 +26,6 @@ test('the ship: it stops off the beach, everybody drives out through the water b
 test('the helicopter: it sets down on an open field and is gone again when the hold is empty', () => {
   for (const seed of [1, 2, 5, 9]) { const M = make('heli', seed, 0), R = M.raid.ride, H = R.H; for (let v = W.SHIP.b + 8; v > -48; v -= 4) for (const u of [-5, 0, 5]) { const [x, z] = W.aboard(H, u, v); assert.ok(Math.abs(w.height(x, z) - H.y) < 2.5, `level at ${u},${v} ` + w.height(x, z)); assert.ok(!w.solids.some((s) => !s.ship && W.dist(s, x, z) < 1.5), 'clear'); } assert.ok(until(M, () => ours(M).every((c) => c.state === 'live' && !c.off), 40)); assert.ok(until(M, () => R.phase === 'gone', 40)); }
 });
-test('the ways in: all three come up, the same for the same number, and the tasks do not change with them', () => {
-  const seen = {}; for (let s = 1; s < 40; s++) { const M = make(null, s, 1, 1), k = M.raid.ride ? M.raid.ride.kind : 'truck'; seen[k] = (seen[k] || 0) + 1; if (s < 5) for (const d of ['truck', 'heli', 'ship']) assert.deepStrictEqual(make(d, s, 1, 1).raid.tasks.map((t) => t.n), M.raid.tasks.map((t) => t.n)); } assert.ok(seen.truck > 5 && seen.heli > 5 && seen.ship > 5, JSON.stringify(seen));
+test('the ways in: helicopter and ship come up, the carrier only when asked for, the same for the same number, and the tasks do not change with them', () => {
+  const seen = {}; for (let s = 1; s < 40; s++) { const M = make(null, s, 1, 1), k = M.raid.ride ? M.raid.ride.kind : 'truck'; seen[k] = (seen[k] || 0) + 1; if (s < 5) for (const d of ['truck', 'heli', 'ship']) assert.deepStrictEqual(make(d, s, 1, 1).raid.tasks.map((t) => t.n), M.raid.tasks.map((t) => t.n)); } assert.ok(!seen.truck && seen.heli > 5 && seen.ship > 5, JSON.stringify(seen));
 });

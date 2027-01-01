@@ -22,9 +22,12 @@
   const DAY = 864e5; let half = Date.now() - (+get('apex-half') || 0) < DAY, only30 = get('apex-rate') === '30', raw = 0, drawn = 0, gaps = [], refresh = 16.7;
   const slowly = () => half || only30, every = () => slowly() ? Math.max(1, Math.round(33.3 / refresh)) : refresh < 8.9 ? 2 : 1;
   /** Called with each screen refresh; true when this one should be left out. */
+  /** The lobby with nothing moving in it: thirty pictures a second, which leaves the phone cool and the menus quick. */
+  const resting = () => typeof garage !== 'undefined' && garage && !!(window.GARAGE && GARAGE.still); let rested = -1e9;
   function skip(T) {
     const d = T - raw; raw = T; if (d > 3 && d < 60) gaps.push(d);
     if (gaps.length >= 90) { gaps.sort((a, b) => a - b); const g = gaps[9]; refresh = [6.9, 8.3, 11.1, 16.7].reduce((a, b) => Math.abs(b - g) < Math.abs(a - g) ? b : a); gaps = []; }
+    if (resting() && T - drawn < 30) return true;
     const n = every(); if (n > 1 && T - drawn < (n - .5) * refresh) return true;
     drawn = T; return false;
   }
@@ -56,6 +59,7 @@
   function frame() {
     const T = now(), dt = T - last; last = T;
     list = steps(); const k = kind() + ':' + cap; if (k !== key) { const s = (get('apex-smooth') || '').split(':'); if (key && half) { half = false; put('apex-half', 0); } at = !key && s[0] + ':' + s[1] === kind() ? Math.min(end(), +s[2] || 0) : 0; key = k; best = -1; from = null; apply(); hold = T + 1500; clear(); }
+    if (resting()) rested = T; if (T - rested < 250) { hold = Math.max(hold, T + 700); clear(); }      // slow on purpose: says nothing about the phone
     // Loading, or a new scene building its shaders: not a fair moment to judge.
     const sc = garage ? 'g' : (window.arena && window.arena.on ? 'a' : 'r') + (run ? 1 : 0); if (sc !== scene) { if (sc[0] !== scene[0] && sc[0] === 'r' && R.compile) try { R.compile(S, cam); } catch (e) {} scene = sc;     // anything new since the garage
       hold = T + 2500; clear(); }

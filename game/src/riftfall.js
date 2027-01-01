@@ -61,8 +61,9 @@
     const hard = m || !window.LEVEL ? { harm: 1, think: 1 } : Object.assign({}, LEVEL.hard()); if (!m && ranked) { const t = SM.tier(RK.pts).i; hard.harm *= 1 + .06 * t; hard.think *= 1 - .05 * t; } const sim = SM.create({ seed, squad: raid ? 1 + list.filter((c) => c.mate).length : squad, route, cars: list, hard, world, raid, drop: !m && ['truck', 'heli', 'ship'].find((k) => k === WAYIN) });
     list.forEach((c, i) => { sim.cars[i].av = c.av; sim.cars[i].look = c.look; sim.cars[i].mate = c.mate; });
     tell({ sim, route: world.routes[route], waiting: false, real: n, text2: !m && !raid && LN && LN.why ? WHY[LN.why] || '' : '' });
-    const net = m ? LN.start(sim, m, { gone: left, lead() {}, alone }) : null; for (let s = m ? clamp(Math.ceil((m.at - privateMatch.state.offset - Date.now()) / 1000), 0, 4) : 0; s > 0; s--) { tell({ text: `Boarding in ${s}` }); GU.own('ping', .4); await wait(900); if (J.stop) return stop(); }
-    tell({ text: 'Loading up', shut: true }); await next(); await next(); if (J.stop) return stop(); job = null;
+    const net = m ? LN.start(sim, m, { gone: left, lead() {}, alone }) : null; for (let s = m ? clamp(Math.ceil((m.at - privateMatch.state.offset - Date.now()) / 1000), 0, 5) : 5; s > 0; s--) { tell({ text: 'Get ready', count: s }); GU.own('pulse', s < 4 ? .8 : .55, s < 4 ? 1.2 : 1); await wait(m ? 900 : 1000); if (J.stop) return stop(); }
+    if (window.TUNES) TUNES.hush();
+    tell({ text: 'Loading up', shut: true, count: 0 }); await next(); await next(); if (J.stop) return stop(); job = null;
     try { enter(sim, world.routes[route], ship, id, net, seed); } catch (e) { console.warn('riftfall', e); if (G) leave(true); else out(); H.lobby(null); if (window.MODES) MODES.toast('Couldn’t start the match. Try again.'); return; }
     if (G) G.warm = true; await next(); await next(); await next(); if (G) G.warm = false; await next(); await next(); await wait(120); if (G) {      // everything in the bay is drawn once behind the cover, so the first look inside does not stop the match
       G.hold = false; H.lobby(null); if (n > 1) H.msg(`${n} PLAYERS, ${MANY - n} BOTS`, '', '#fff', 2600); }

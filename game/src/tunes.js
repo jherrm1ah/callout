@@ -51,14 +51,16 @@
     g.gain.setValueAtTime(1, now + long - OVER); g.gain.linearRampToValueAtTime(0, now + long); s.start(now, S.from, long); tune = { k: next.k, s, g, end: now + long }; next = null;
   }
   function stop() { if (!tune) return; try { tune.s.stop(); tune.g.disconnect(); } catch (e) {} tune = null; }
+  /** The match is about to begin: the music ends now, and stays away until the lobby is back. */
+  let held = 0; function hush() { held = performance.now(); look(); }
   function look() {
-    if (!C || !woken) return; const on = lobby() && !quiet() && vol > 0; if (on) { idle = 0; if (C.state !== 'running') C.resume(); play(); } else idle += .25;
+    if (!C || !woken) return; if (held && (window.RIFTFALL && RIFTFALL.on || performance.now() - held > 20000)) held = 0; const on = lobby() && !held && !quiet() && vol > 0; if (on) { idle = 0; if (C.state !== 'running') C.resume(); play(); } else idle += .25;
     music.gain.setTargetAtTime(on ? FULL * (vol / 100) ** 1.5 : 0, C.currentTime, on ? .9 : .35);
     // Away for good: a match needs the memory more than the lobby does.
     if (!on && idle > 3) { stop(); if (C.state === 'running') C.suspend(); if (idle > 12 && window.RIFTFALL && RIFTFALL.on) next = null; }
   }
   setInterval(look, 250); document.addEventListener('visibilitychange', () => { if (document.hidden && C) { if (C.state === 'running') C.suspend(); } else if (woken) look(); });
-  window.TUNES = { SONGS, songs, draw, click, win, kind, lobby, get vol() { return vol; }, set(n) { vol = Math.max(0, Math.min(100, Math.round(n))); try { localStorage.setItem('apex-music', vol); } catch (e) {} look(); }, get cheering() { return performance.now() - cheered < 6000; }, get playing() { return !!tune; }, get song() { return tune ? tune.k : ''; }, get left() { return tune ? tune.end - C.currentTime : 0; }, hurry, there, got, hear, give, only, get alone() { return mine.only; }, get ready() { return !!(tune || next); }, get clicks() { return Object.keys(clicks); } };
+  window.TUNES = { hush, SONGS, songs, draw, click, win, kind, lobby, get vol() { return vol; }, set(n) { vol = Math.max(0, Math.min(100, Math.round(n))); try { localStorage.setItem('apex-music', vol); } catch (e) {} look(); }, get cheering() { return performance.now() - cheered < 6000; }, get loud() { return music ? music.gain.value : 0; }, get playing() { return !!tune; }, get song() { return tune ? tune.k : ''; }, get left() { return tune ? tune.end - C.currentTime : 0; }, hurry, there, got, hear, give, only, get alone() { return mine.only; }, get ready() { return !!(tune || next); }, get clicks() { return Object.keys(clicks); } };
 
   // ---- the zone: a siren over the whole land when it begins to close, a beat for the last ten seconds before, and one underfoot for whoever stands outside
   let left = 99, beat = 0; const own = (k, v, r) => { if (window.GUN) GUN.own(k, v, r); };

@@ -4,7 +4,7 @@ All sources are CC0 (free for any use):
   guns       https://github.com/buddingmonkey/FreeFirearmsSFXLibrary
   the rest   https://github.com/Robj1925/free-sfx-library (rubberduck's creature and RPG packs, Kenney's impact and interface packs)
   drums      https://github.com/sgossner/VSCO-2-CE (Versilian Studios)
-  tools/chosen   run, slide, click, one roof gun, cannon, explosions, two aliens, the win and its shout: made with ElevenLabs sound effects and picked by ear; NOT CC0, the terms of that account's plan apply
+  tools/chosen   run, slide, click, one roof gun, cannon, explosions, two aliens, bullets, rocket, flame, laser, crash, helicopter, the win and its shout: made with ElevenLabs sound effects and picked by ear; NOT CC0, the terms of that account's plan apply
 Usage: python3 -I tools/sounds.py <guns> <free-sfx-library> <VSCO-2-CE> [folder for listening copies]
 The file is like shots.bin: length, JSON {name: [[at, bytes], ...]}, then the mp3s one after another."""
 import sys, os, json, struct, subprocess, glob, importlib.util
@@ -126,12 +126,37 @@ win = top(GS.chosen('win')[:int(4.2 * SR)]); S['won'] = [top(fade(win, .002, 1.2
 w1, w2 = [top(band(GS.chosen('word%d' % k), 90)) for k in (1, 2)]; crowd = lay(2.0, (w1, 0, 1), (w2, .018, .7), (pitch(w1, .93), .03, .6), (pitch(w2, 1.07), .042, .45), (pitch(w2, .88), .055, .4)); crowd = top(room(drive(top(crowd), 1.5), 1.5, .5, 200, 5000))
 S['win'] = [top(fade(np.tanh(lay(4.4, (win * np.interp(np.arange(len(win)) / SR, [0, .9, 1.05, 2.3, 3], [1, 1, .6, .6, .9]), 0, .75), (crowd, .95, 1.0)) * 1.15), .002, 1.1), .95)]
 
+# The fight: hits, bullets going by, the weapons of the cars, crashes. like(): as loud as the made sound it replaces.
+def like(x, loud, k=1): t = np.arange(int(.25 * SR)) / SR; return even(x, np.sin(2 * np.pi * 300 * t) * loud * 2 ** .5) * k
+plate = lambda n, k, i=0: pitch(rd(KI + 'impactPlate_%s_%03d' % (n, i)), k); glass = lambda n, k, i=0: pitch(rd(KI + 'impactGlass_%s_%03d' % (n, i)), k)
+S['tick'] = [like(top(fade(lay(.11, (snap(i, 1.5), 0, .6), (tick('tick_002', 1), 0, .7), (sub(.06, 320, 150, 60), 0, .5)), .0004, .05)), .2) for i in (0, 2)]
+S['whack'] = [like(top(fade(lay(.24, (pitch(rd(KI + 'impactPunch_heavy_%03d' % i), .85), 0, 1), (plate('light', 1.1, i % 3), .002, .35), (sub(.16, 170, 62, 22), 0, .6)), .0005, .09)), .45) for i in (0, 1, 3)]
+S['shatter'] = [like(top(fade(lay(.7, (plate('heavy', .8, i), 0, .8), (glass('heavy', .9, i), .01, .8), (glass('medium', 1.15, i), .07, .45), (glass('light', 1.3, i), .15, .3), (sub(.2, 160, 60, 16), 0, .5)), .0005, .25)), .24) for i in (0, 2)]
+S['kill'] = [like(top(fade(room(lay(.9, (metal('heavy', .62, 2), 0, .8), (plate('heavy', .55, 1), .004, .6), (sub(.7, 150, 40, 6), 0, 1), (snap(1, 1.1), .09, .35)), .7, .3)[:int(1.2 * SR)], .0005, .5)), .5)]
+S['chip'] = [like(top(fade(lay(.3, (pitch(rd(KI + 'impactMining_%03d' % i), 1.15), 0, 1), (pitch(rd(RP + 'stones_0%d' % (1 + i)), 1.2), .02, .4), (hiss(.1, 1500, 9000, lambda t: np.exp(-t * 60)), 0, .5)), .0004, .1)), .28) for i in range(3)]
+S['plink'] = [like(top(fade(lay(.4, (metal('light', .95, i), 0, .8), (plate('light', .8, i), 0, .7), (hiss(.08, 2000, 9000, lambda t: np.exp(-t * 90)), 0, .4)), .0004, .15)), .2) for i in (0, 2, 4)]
+def whizz(n): d = chosen(n); i = int(np.argmax(np.convolve(d * d, np.ones(2205) / 2205, 'same'))); return fade(d[max(0, i - int(.09 * SR)):i + int(.26 * SR)], .004, .14)
+S['zip'] = [like(top(pitch(whizz(n), k)), .26) for n, k in (('zip1', 1), ('zip2', 1), ('zip1', 1.17), ('zip2', .88))]
+S['rocket'] = [like(top(fade(GS.chosen('rocket%d' % k)[:int(1.9 * SR)], .0005, .9)), .49) for k in (1, 2)]
+S['flame'] = [like(top(fade(chosen('flame')[int(a * SR):int((a + .52) * SR)], .04, .16)), .23) for a in (1, 1.9, 2.8, 3.6)]
+S['beam'] = [like(top(fade(GS.chosen('beam%d' % k)[:int(.34 * SR)], .0005, .16)), .24) for k in (1, 2)]
+wreck = GS.chosen('crash'); S['crunch'] = [like(top(fade(pitch(wreck, k)[:int(1.5 * SR)], .0005, .6)), .5) for k in (1, .9, 1.1)]
+S['slam'] = [like(top(fade(room(lay(1.2, (metal('heavy', .5, i), 0, 1), (plate('heavy', .6, i), 0, .7), (sub(.6, 110, 38, 8), 0, .8)), .8, .3)[:int(1.5 * SR)], .0005, .5)), .5) for i in (0, 3)]
+S['empty'] = [like(top(fade(lay(.14, (snap(3, 1.6), 0, .6), (tick('switch_007', 1.2), .004, .8)), .0004, .06)), .2)]
+
+# What goes on and on. The end runs into the beginning: the first half second comes once more at the end, and the game loops inside that (long, in LOOP of gun.js).
+def loop(x, long, over=.6):
+    n, m = int(long * SR), int(over * SR); x = x[:n + m].copy(); t = np.linspace(0, np.pi / 2, m); y = x[:n].copy(); y[:m] = x[:m] * np.sin(t) + x[n:n + m] * np.cos(t); return np.concatenate([y, y[:int(.5 * SR)]])
+LONG = {'heli': 9.0, 'war': 20.0}
+S['heli'] = [top(loop(band(chosen('heli')[int(8 * SR):], 30, 7000), LONG['heli']), .6)]
+S['war'] = [top(loop(np.tile(rd('sounds/redeclipse-ambience/war_distant'), 3), LONG['war']), .6)]
+
 if __name__ == '__main__':
     head = {}; blob = b''
     for k, L in S.items():
         head[k] = []
         for n, v in enumerate(L):
-            raw = (np.clip(v, -1, 1) * 32767).astype('<i2').tobytes(); rate = '96k' if k in ('shot', 'cannon', 'scatter', 'rail', 'tap', 'page', 'back', 'pick', 'step', 'win', 'won', 'blast') else '64k'
+            raw = (np.clip(v, -1, 1) * 32767).astype('<i2').tobytes(); rate = '96k' if k in ('shot', 'cannon', 'scatter', 'rail', 'tap', 'page', 'back', 'pick', 'step', 'win', 'won', 'blast') else '48k' if k in LONG else '64k'
             z = subprocess.run(['ffmpeg', '-v', 'error', '-f', 's16le', '-ac', '1', '-ar', str(SR), '-i', '-', '-c:a', 'libmp3lame', '-b:a', rate, '-f', 'mp3', '-'], input=raw, capture_output=True, check=True).stdout; head[k].append([len(blob), len(z)]); blob += z
             if EAR: os.makedirs(EAR, exist_ok=True); subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 's16le', '-ac', '1', '-ar', str(SR), '-i', '-', os.path.join(EAR, '%s-%d.wav' % (k, n))], input=raw, check=True)
     j = json.dumps(head, separators=(',', ':')).encode(); open(OUT, 'wb').write(struct.pack('<I', len(j)) + j + blob); print(os.path.getsize(OUT) // 1024, 'KB', {k: '%dx%.2f' % (len(v), len(v[0]) / SR) for k, v in S.items()})

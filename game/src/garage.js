@@ -258,12 +258,13 @@
   let cars = null;
   const gc = garageCam;
   garageCam = function (dt) {
+    API.still = idle > 2 && !show && !drag && aim == null;      // nothing moves: half the pictures will do (smooth.js)
     const first = !built; if (first) { build(); paintLights(() => 1); built = true; for (const o of S.children) if (o === car.parent) keep.add(o); }
     if (!cars) { peers = []; const src = (ALL.length ? ALL : bots).filter((b) => b.g); cars = PARK.map(([x, z, r, up], i) => { const b = src[[0, 2, 3][i] % src.length]; if (!b) return null; const c = b.g.clone(true); c.visible = true; c.position.set(x, Y + up, z); c.rotation.set(0, r, 0); room.add(c); return c; }); }
     if (show && !garage) stop(); if (first && ROOMS.test(lscr)) start(curCar); const s0 = spin; gc(dt); play(dt); light(dt);
     if (lscr === 'drivers' || view2 === 4) { shot = ''; mirror(); return; }
     const name = lscr === 'garage' || lscr === 'market' ? window.VAULT ? VAULT.shot : gtab : 'home', q = SHOT[name] || SHOT.home, k = shot ? 1 - Math.exp(-dt * 5) : 1;
-    if (name !== shot) { if (shot && q.a != null) aim = q.a; else if (!shot && q.a != null) spin = q.a; zoom = 1; shot = name; if (view2 && q.a != null) aim = null; }
+    if (name !== shot) { idle = 0; if (shot && q.a != null) aim = q.a; else if (!shot && q.a != null) spin = q.a; zoom = 1; shot = name; if (view2 && q.a != null) aim = null; }
     if (drag && drag !== wasDrag) aim = null; wasDrag = drag;
     if (aim != null) { let d = (aim - s0) % (2 * PI); if (d > PI) d -= 2 * PI; if (d < -PI) d += 2 * PI; spin = s0 + d * k; if (Math.abs(d) < .004) aim = null; }
     if (name === 'Wheels' || name === 'Body') idle = Math.min(idle, 1); // hold still while you choose

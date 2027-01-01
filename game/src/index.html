@@ -516,7 +516,7 @@ add(new T.PlaneGeometry(32,32).rotateX(Math.PI/2),M({color:0x1d2025}),0,210,0);
 for(let z=-12;z<=12;z+=8){add(new T.BoxGeometry(32,.25,.3),iron,0,208.6,z);add(new T.BoxGeometry(32,.2,.25),iron,0,209.8,z);for(let x=-15;x<15;x+=2.5){const d=add(new T.BoxGeometry(.1,1.7,.1),iron,x+1.25,209.2,z);d.rotation.z=(x%5?1:-1)*.7}for(const x of[-7,7])add(new T.BoxGeometry(3,.1,.6),lamp,x,208.4,z)}}
 function garageCam(dt){if(!peers){peers=(ALL.length?ALL:bots).slice(0,4).map((b,i)=>{const c=b.g.clone(true);c.visible=true;c.position.set([-8.5,8.5,-8,8][i],200,[-6,-6,6,6][i]);c.rotation.set(0,[.9,-.9,2.3,-2.3][i],0);room.add(c);return c})}
 
-idle+=dt;if(idle>3&&view2==0)spin+=dt*.3;car.position.set(0,200,0);car.rotation.set(0,0,0);if(bodyM)bodyM.rotation.set(0,0,0);const inner=view2==4;for(const o of glass)o.visible=!inner;
+idle+=dt;car.position.set(0,200,0);car.rotation.set(0,0,0);if(bodyM)bodyM.rotation.set(0,0,0);const inner=view2==4;for(const o of glass)o.visible=!inner;
 if(inner){car.updateMatrixWorld(true);cam.position.copy(eye).applyMatrix4(car.matrixWorld);cam.lookAt(eye.x+Math.sin(spin)*3,199.9+eye.y,eye.z+Math.cos(spin)*3);cam.fov=75}else{const a=view2?[0,0,1.57,3.14159][view2]:spin;cam.position.set(Math.sin(a)*6.6,201.7,Math.cos(a)*6.6);cam.lookAt(0,200.55,0);cam.fov=46}
 cam.near=.05;cam.updateProjectionMatrix();sun.position.set(5,208,4);sun.target.position.set(0,200,0);sky.position.copy(cam.position)}
 R.domElement.addEventListener('pointerdown',e=>{if(garage)drag=[e.clientX,e.clientY]});addEventListener('pointerup',()=>drag=null);
