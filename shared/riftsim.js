@@ -108,7 +108,7 @@
       if (Z.t > 0) return;
       if (Z.i < 0) { Z.i = 0; Z.still = true; Z.t = ZONES[0][0]; Z.hurt = ZONES[0][3]; pickNext(); say('zone', { i: 0, k: 'soon' }); return; }
       if (Z.still) { Z.still = false; Z.t = n[1]; Z.fx = Z.x; Z.fz = Z.z; Z.fr = Z.r; say('zone', { i: Z.i, k: 'close' }); return; }
-      if (Z.i < ZONES.length - 1) { Z.i++; Z.still = true; Z.t = ZONES[Z.i][0]; Z.hurt = ZONES[Z.i][3]; pickNext(); say('zone', { i: Z.i, k: 'soon' }); } else { Z.t = 1e9; Z.still = true; }
+      if (Z.i < ZONES.length - 1) { Z.i++; Z.still = true; Z.t = ZONES[Z.i][0]; Z.hurt = ZONES[Z.i][3]; pickNext(); say('zone', { i: Z.i, k: 'soon', last: Z.i === ZONES.length - 1 || undefined }); } else { Z.t = 1e9; Z.still = true; }
     }
     const outside = (c) => hyp(c.x - Z.x, c.z - Z.z) > Z.r;
 
