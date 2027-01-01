@@ -1,12 +1,12 @@
 {
-  "n": 39,
-  "name": "2.9.19",
+  "n": 40,
+  "name": "2.9.20",
   "native": 14,
   "news": [
-    "New mode, Last Protocol: go in alone or with three friends, do your tasks and get out",
-    "A new combat zone with six places, from North Gate to Fort Sentinel",
-    "Four ways out: a landing ship, a cargo plane, a portal and a huge helicopter",
-    "Daniel, Sarah and Michael can join your lobby, sitting on their own cars",
-    "A new look for the lobby in combat red"
+    "Last Protocol: fighter jets and lit hangars at Fort Sentinel, and a real runway for the escape plane",
+    "Busy yards at the Rail Depot and the Old Refinery: floodlights, forklifts, platforms and signals",
+    "Real dry grass across the valley, and better shipping containers",
+    "No more dead ends between the houses of Harrow",
+    "Four ways out: a landing ship, a cargo plane, a portal and a huge helicopter"
   ]
 }
