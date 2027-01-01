@@ -1,9 +1,11 @@
-// What the lobby sounds like, and the warning of the zone. The music is the game's own, played by a sampled orchestra (tools/theme.py); the clicks are small
+// What the lobby sounds like, and the warning of the zone. The music is several pieces, shuffled (SONGS); the clicks are small
 // mechanical ones (tools/sounds.py). The lobby has a sound of its own, apart from the one of the races: that one sleeps in the menu.
 // Exposes window.TUNES {vol, set(0..100), click(kind), win(shout), playing} and window.ALARM {zone(e, match, view), tick(match, view, dt), stop()}.
 (() => {
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC || typeof ASSETS === 'undefined') return;
-  const LOOP = 72, FROM = .25, FULL = .5; let C = null, out = null, music = null, tune = null, asked = false, gain = null, woken = false, idle = 0, said = 0, vol = 70; const clicks = {};
+  // The pieces: how many of them go into the bag (the more, the oftener it is heard), where it begins and how long it plays. One that is not in the build is left out.
+  const SONGS = { theme: { n: 1, from: .25, long: 72 }, theme2: { n: 2, from: .03, long: 89.5 }, theme3: { n: 2, from: .5, long: 54.6 } }, OVER = 2.5, FULL = .5;
+  let C = null, out = null, music = null, tune = null, next = null, asked = false, bag = [], was = '',  woken = false, idle = 0, said = 0, vol = 70; const clicks = {};
   try { const n = parseInt(localStorage.getItem('apex-music'), 10); if (n >= 0 && n <= 100) vol = n; } catch (e) {}
   const heard = (what, o) => { if (what === 'finish' && o && o.won) win(); };
   const quiet = () => typeof muted !== 'undefined' && muted, shown = (e) => !!e && e.style.display !== 'none' && e.getClientRects().length > 0, menu = () => shown(document.getElementById('m')) || typeof GU !== 'undefined' && shown(GU);
@@ -31,20 +33,25 @@
   window.UIFX = () => click('tap');
   const listen = () => window.MODES ? MODES.ears.push(heard) : setTimeout(listen, 200); listen();
 
-  // ---- the music: there as long as the lobby is, and it goes on from where it was
+  // ---- the music: there as long as the lobby is. A bag of pieces is emptied in any order before it is filled again, and the same one twice running only when nothing else is left in it; each goes over into the next.
+  const songs = () => Object.keys(SONGS).filter((k) => !ASSETS.has || ASSETS.has(k));
+  function draw() { if (!bag.length) for (const k of songs()) for (let i = 0; i < SONGS[k].n; i++) bag.push(k); const L = bag.filter((k) => k !== was), from = L.length ? L : bag, k = from[Math.random() * from.length | 0]; if (k) { bag.splice(bag.indexOf(k), 1); was = k; } return k; }
+  /** Fetches the piece that comes next; only that one and the one that plays are ever in memory. */
+  function fetchNext() { if (next || asked) return; const k = draw(); if (!k) return; asked = true; ASSETS.get(k).then((b) => decode(b.slice(0))).then((b) => { next = { k, b }; asked = false; }, () => setTimeout(() => { asked = false; }, 5000)); }
   function play() {
-    if (tune || !C || C.state !== 'running') return; if (!gain) { if (!asked) { asked = true; ASSETS.get('theme').then((b) => decode(b.slice(0))).then((b) => { gain = b; }, () => { asked = false; }); } return; }
-    tune = C.createBufferSource(); tune.buffer = gain; tune.loop = true; tune.loopStart = FROM; tune.loopEnd = FROM + LOOP; tune.connect(music); tune.start(0, FROM);
+    if (!C || C.state !== 'running') return; const now = C.currentTime; if (tune && tune.end - now > OVER) { if (tune.end - now < 20) fetchNext(); return; } if (!next) { fetchNext(); if (!tune || now < tune.end) return; tune = null; return; }
+    const S = SONGS[next.k], s = C.createBufferSource(), g = C.createGain(), long = Math.min(S.long, next.b.duration - S.from), old = tune; s.buffer = next.b; s.connect(g); g.connect(music); g.gain.setValueAtTime(old ? 0 : 1, now); if (old) g.gain.linearRampToValueAtTime(1, now + OVER * .6);
+    g.gain.setValueAtTime(1, now + long - OVER); g.gain.linearRampToValueAtTime(0, now + long); s.start(now, S.from, long); tune = { k: next.k, s, g, end: now + long }; next = null;
   }
-  function stop() { if (!tune) return; try { tune.stop(); tune.disconnect(); } catch (e) {} tune = null; }
+  function stop() { if (!tune) return; try { tune.s.stop(); tune.g.disconnect(); } catch (e) {} tune = null; }
   function look() {
     if (!C || !woken) return; const on = lobby() && !quiet() && vol > 0; if (on) { idle = 0; if (C.state !== 'running') C.resume(); play(); } else idle += .25;
     music.gain.setTargetAtTime(on ? FULL * (vol / 100) ** 1.5 : 0, C.currentTime, on ? .9 : .35);
     // Away for good: a match needs the memory more than the lobby does.
-    if (!on && idle > 3) { stop(); if (C.state === 'running') C.suspend(); if (idle > 12 && window.RIFTFALL && RIFTFALL.on) { gain = null; asked = false; } }
+    if (!on && idle > 3) { stop(); if (C.state === 'running') C.suspend(); if (idle > 12 && window.RIFTFALL && RIFTFALL.on) next = null; }
   }
   setInterval(look, 250); document.addEventListener('visibilitychange', () => { if (document.hidden && C) { if (C.state === 'running') C.suspend(); } else if (woken) look(); });
-  window.TUNES = { LOOP, FROM, click, win, kind, lobby, get vol() { return vol; }, set(n) { vol = Math.max(0, Math.min(100, Math.round(n))); try { localStorage.setItem('apex-music', vol); } catch (e) {} look(); }, get cheering() { return performance.now() - cheered < 6000; }, get playing() { return !!tune; }, get ready() { return !!gain; }, get clicks() { return Object.keys(clicks); } };
+  window.TUNES = { SONGS, songs, draw, click, win, kind, lobby, get vol() { return vol; }, set(n) { vol = Math.max(0, Math.min(100, Math.round(n))); try { localStorage.setItem('apex-music', vol); } catch (e) {} look(); }, get cheering() { return performance.now() - cheered < 6000; }, get playing() { return !!tune; }, get song() { return tune ? tune.k : ''; }, get left() { return tune ? tune.end - C.currentTime : 0; }, hurry(s = 8) { if (tune) { const t = C.currentTime; tune.end = t + s; tune.g.gain.cancelScheduledValues(t); tune.g.gain.setValueAtTime(1, t + s - OVER); tune.g.gain.linearRampToValueAtTime(0, t + s); } }, get ready() { return !!(tune || next); }, get clicks() { return Object.keys(clicks); } };
 
   // ---- the zone: a siren over the whole land when it begins to close, a beat for the last ten seconds before, and one underfoot for whoever stands outside
   let left = 99, beat = 0; const own = (k, v, r) => { if (window.GUN) GUN.own(k, v, r); };

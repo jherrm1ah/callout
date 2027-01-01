@@ -76,6 +76,7 @@ window.ASSETS = (() => {
   }
 
   return {
+    has: (k) => Object.prototype.hasOwnProperty.call(M, k),
     get, glb, hdr, page, fix, here, loading: true, now: (k) => done[k], bar,
     /** The game is built: draw it behind the screen, finish the drive, lift the screen, then fetch what can wait (sounds). */
     ready() {

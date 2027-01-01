@@ -35,3 +35,8 @@ test('every gun on foot has a sound of its own, and every sound is there in more
   assert.strictEqual(new Set(guns.map((w) => w.rec)).size, guns.length); for (const k of ['magout', 'magin', 'bolt', 'dry', 'rack', 'turn']) assert.strictEqual(h[k].length, 1);
   for (const L of Object.values(h)) for (const [at, len] of L) end = Math.max(end, at + len); assert.strictEqual(4 + n + end, b.length); assert.ok(b.length < 1.3e6);
 });
+test('the lobby shuffles its music: the favourites oftenest, none left out, and what is not in the build is never asked for', () => {
+  const g = tunes(), T = g.TUNES; g.ASSETS.has = (k) => k !== 'theme3'; const n = {}; let run = 0, was = ''; for (let i = 0; i < 300; i++) { const k = T.draw(); n[k] = (n[k] || 0) + 1; run = k === was ? run + 1 : 1; was = k; assert.ok(run < 3); } assert.deepEqual(n, { theme: 100, theme2: 200 });
+  const h = tunes(), U = h.TUNES; h.ASSETS.has = () => true; const m = {}; for (let i = 0; i < 500; i++) { const k = U.draw(); m[k] = (m[k] || 0) + 1; } assert.deepEqual(m, { theme: 100, theme2: 200, theme3: 200 });
+  for (const k of ['theme', 'theme2']) assert.ok(fs.existsSync(path.join(ROOT, 'game/assets', k + '.bin')), k);
+});
