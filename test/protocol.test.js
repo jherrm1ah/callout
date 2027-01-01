@@ -79,3 +79,31 @@ test('the land between the places is not empty, and nothing of it stands in the 
   // and through the hangars of the fort, in at one end and out at the other
   for (const [x, z] of [[110, 610], [205, 610], [400, 610]]) for (let v = z - 34; v < z + 50; v += 2) { const y = world.height(x, v); for (const s of world.solids) if (s.y < y + 1.4 && s.top > y + .4 && Math.hypot(s.x - x, s.z - v) < 50) assert.ok(W.dist(s, x, v) > 1.6, `hangar ${x} ${v} ${s.k}`); }
 });
+test('the landing ship at the lake is a way out too: shut until the tasks are done, then whoever goes there leaves with it', () => {
+  const M = make(9, 4), ours = M.cars.slice(0, 4), me = ours[0], H = M.raid.boat; assert.ok(H && world.quay && W.path(world, -20, -40, ...W.aboard(H, 0, -28)));
+  /** How far a car gets that drives straight at the bow. */
+  const drive = () => { let [x, z] = W.aboard(H, 0, -45), y = world.height(x, z); for (let v = -45; v < 5; v += .15) { [x, z] = W.aboard(H, 0, v); let hit = false; const p = W.push(world, x, z, y, 1.45, () => { hit = true; }), f = W.floor(world, p[0], p[1], y + .6).y; if (hit || f - y > .5) return v; y = f; } return 5; };
+  assert.ok(drive() < -9, 'the ramp is up ' + drive()); run(M, 8); M.deploy(0); run(M, 3); still(M);
+  for (const t of M.raid.tasks) { t.done = true; t.have = t.need; } const t = M.raid.tasks[0]; Object.assign(t, { k: 'data', done: false, need: .01, have: 0, spots: [{ x: me.x, z: me.z, y: me.y }] }); for (const c of ours) { c.air = false; put(c, { x: t.spots[0].x + c.i * 3, z: t.spots[0].z }); } run(M, .3); assert.strictEqual(M.raid.ways.length, 2);
+  const at = (u, v) => { const [x, z] = W.aboard(H, u, v); return { x, z }; }; still(M); for (const c of ours) put(c, at((c.i - 1.5) * 6, -34)); run(M, 8); assert.ok(H.down); assert.strictEqual(M.raid.ship, H); assert.ok(drive() > 4, 'the ramp is down ' + drive());
+  // off to the helicopter after all, and back again
+  const sky = M.raid.ways[0], far = W.aboard(sky, 0, -30); put(me, { x: far[0], z: far[1] }); still(M); run(M, .2); assert.strictEqual(M.raid.ship, sky); still(M); for (const c of ours) put(c, at((c.i - 1.5) * 6, -34)); run(M, .2); assert.strictEqual(M.raid.ship, H);
+  put(me, at(-1.65, 5.4)); me.y = H.y + W.SHIP.f; for (let i = 0; i < 40 && !M.over; i++) { still(M); run(M, 1); } assert.strictEqual(M.raid.won, true); assert.strictEqual(M.raid.aboard.length, 4); for (const a of ours) for (const b of ours) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 2.5);
+  make(10); assert.ok(drive() < -9); assert.strictEqual(world.pads.filter((p) => p.ship === 'boat').length, 1);
+});
+/** A match whose tasks are done, with the way out of one kind: every kind comes up. */
+const leaving = (kind, squad) => { for (let seed = 1; seed < 60; seed++) { const M = make(seed, squad), ours = M.cars.slice(0, squad), me = ours[0]; run(M, 8); M.deploy(0); run(M, 3); still(M); for (const t of M.raid.tasks) { t.done = true; t.have = t.need; } const t = M.raid.tasks[0]; Object.assign(t, { k: 'data', done: false, need: .01, have: 0, spots: [{ x: me.x, z: me.z, y: me.y }] }); for (const c of ours) { c.air = false; put(c, { x: t.spots[0].x + c.i * 3, z: t.spots[0].z }); } run(M, .3); if (M.raid.ways[0] && M.raid.ways[0].kind === kind) { still(M); return M; } } assert.fail('never a ' + kind); };
+test('the plane on the field of the fort takes four cars aboard, and the field before it is clear', () => {
+  const M = leaving('plane', 4), H = M.raid.ways[0], ours = M.cars.slice(0, 4), at = (u, v) => { const [x, z] = W.aboard(H, u, v); return { x, z }; }; for (const c of ours) put(c, at((c.i - 1.5) * 6, -34)); run(M, 8); assert.ok(H.down); assert.strictEqual(M.raid.ship, H);
+  put(ours[0], at(-1.65, 5.4)); ours[0].y = H.y + W.SHIP.f; for (let i = 0; i < 40 && !M.over; i++) { still(M); run(M, 1); } assert.strictEqual(M.raid.won, true); assert.strictEqual(M.raid.aboard.length, 4);
+  for (let v = 20; v < 150; v += 3) { const [x, z] = W.aboard(H, 0, v); assert.ok(Math.abs(world.height(x, z) - H.y) < 1.5); for (const s of world.solids) if (Math.hypot(s.x - x, s.z - z) < 40) assert.ok(W.dist(s, x, z) > 9, s.k + ' on the field'); }
+});
+test('the portal is shut until the tasks are done; who drives through is out, and the others follow', () => {
+  const M = leaving('gate', 4), H = M.raid.ways[0], ours = M.cars.slice(0, 4), me = ours[0], at = (u, v) => { const [x, z] = W.aboard(H, u, v); return { x, z }; }; const cross = () => { for (const v of [-5, -2, 1]) { put(me, at(0, v)); run(M, .05); } };
+  for (const c of ours) put(c, at((c.i - 1.5) * 5, -14)); run(M, .1); assert.strictEqual(M.raid.ship, H); cross(); assert.ok(!me.through, 'not yet open'); put(me, at(0, -14)); run(M, 6); assert.ok(H.down); still(M);
+  for (const v of [-5, 5]) { put(me, at(9, v)); run(M, .05); } assert.ok(!me.through, 'past it is not through it'); put(me, at(0, -9)); run(M, .05); cross(); assert.ok(me.through); const hp = me.hp; M.hurt(0, 500, null, 'crash'); assert.strictEqual(me.hp, hp);
+  for (let i = 0; i < 30 && !M.over; i++) { still(M); run(M, 1); } assert.strictEqual(M.raid.won, true); assert.strictEqual(M.raid.aboard.length, 4);
+});
+test('each of the ways out has its own vehicle, and alone one leaves through the portal at once', () => {
+  assert.deepStrictEqual(world.exits.map((e) => e.by).sort(), ['gate', 'heli', 'heli', 'plane']); const M = leaving('gate', 1), H = M.raid.ways[0], me = M.cars[0]; for (const v of [-20, -14]) { const [x, z] = W.aboard(H, 0, v); put(me, { x, z }); run(M, 3); } for (const v of [-5, 1]) { const [x, z] = W.aboard(H, 0, v); put(me, { x, z }); run(M, .05); } still(M); run(M, 3); assert.strictEqual(M.raid.won, true);
+});

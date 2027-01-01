@@ -34,8 +34,9 @@
     /** Where one stops to hang a charge on a lorry: beside it, on the side with room. Not all three out of the same row while there are others. */
     const beside = (p) => { const L = []; for (const far of [40, 12]) for (const q of mix(w.tankers.filter((e) => e.p === p.id))) { const tank = w.tankers.indexOf(q); if (L.length > 2 || L.some((o) => o.tank === tank || hyp(o.bx - q.x, o.bz - q.z) < far)) continue; const c = Math.cos(q.ry), s = Math.sin(q.ry), P = (u, v) => [q.x + u * c + v * s, q.z - u * s + v * c]; for (const e of mix([-1, 1])) { const [x, z] = P(e * 4.4, -1), [bx, bz] = P(e * 1.27, -1); if (!open(x, z, 2) || !W.path(w, ...FROM, x, z)) continue; L.push({ x, z, y: w.height(x, z), done: false, t: 0, tank, bx, bz, by: q.y + 2.05, br: q.ry + e * Math.PI / 2 }); break; } } return L; };
     const tasks = kinds.map((k, i) => { const p = at[i], L = []; let n = k === 'cases' ? 3 : 1; if (k === 'rescue' || k === 'search') { const H = mix(w.halls.filter((q) => q.p === p.id)), put = (q, o) => L.push({ x: o.x, z: o.z, y: o.y, done: false, t: 0, hall: w.halls.indexOf(q), gate: q.gate, long: k === 'rescue' ? FREE : TAKE }); if (k === 'rescue') for (const o of H[0].seats) put(H[0], o); else for (const q of H.slice(0, 2)) put(q, q.end); n = L.length; } else if (k === 'charges') { L.push(...beside(p)); n = L.length; } else for (let j = 0; j < n; j++) L.push(spot(p, k === 'data' ? 7 : 5, L)); return { i, k, p: p.id, place: p.n, n: KINDS[k].n(p.n), tip: KINDS[k].tip, x: L[0].x, z: L[0].z, y: L[0].y, spots: L, have: 0, need: k === 'data' ? DATA : n, done: false }; });
-    W.undock(w, 'raid');
-    const Q = S.raid = { tasks, phase: 'tasks', exit: null, hold: 0, need: HOLD, limit: LIMIT, left: LIMIT, won: null, why: '', alarm: 0, backs: BACKS };
+    // The landing ship lies at the lake, the plane stands on its field and the portal in its frame, from the start: shut until the tasks are done.
+    for (const k of ['raid', 'boat', 'plane']) W.undock(w, k); const still = (q, kind) => { const H = Object.assign({}, q, { kind, key: kind, t: 0, come: 5, down: false, shut: 0, wait: 0 }); if (kind !== 'gate') W.dock(w, H, kind, 'sealed'); return H; }, boat = w.quay ? still(w.quay, 'boat') : null, parked = w.exits.map((e) => e.ship ? still(e.ship, e.by) : null);
+    const Q = S.raid = { tasks, phase: 'tasks', exit: null, hold: 0, need: HOLD, limit: LIMIT, left: LIMIT, won: null, why: '', alarm: 0, backs: BACKS, boat, parked, ways: [] };
 
     // ---- the sentries: more of them where there is something to do, the rest at the other places
     const K = size(S.squad), posts = them.slice(0, K.posts), wave = them.slice(K.posts), arm = (c) => { c.max = c.hp = Math.round(c.K.hp * .5); c.weapon = h.arm(any(['rattler', 'rattler', 'cutter', 'hammer', 'breaker'])); c.kits = 0; c.sentry = true; };
@@ -55,16 +56,29 @@
       S.later.push([S.t + FUSE, () => { const T = w.tankers[q.tank]; q.blown = true; say('raid', { k: 'boom', x: T.x, y: T.y, z: T.z, tank: q.tank }); alarm(T.x, T.z, 260); for (const c of S.cars) { if (c.state !== 'live' && c.state !== 'down' || c.team === SQUAD && c !== who && !c.human) continue; const d = Math.max(0, hyp(c.x - T.x, c.z - T.z) - 4); if (d > BLAST || Math.abs(c.y - T.y) > 14) continue; const f = 1 - d / BLAST; h.hurt(c, FORCE * f * (c.team === SQUAD ? .6 : 1), who.id, 'shock'); if (c.state === 'live') h.shove(c, (c.x - T.x) / (d + 4) * 13 * f, (c.z - T.z) / (d + 4) * 13 * f, 5 * f); } }]);
     }
     function finish(t) { t.done = true; t.have = t.need; for (const c of ours) if (live(c)) c.objectives++; say('raid', { k: 'done', i: t.i }); if (tasks.every((q) => q.done)) leaveNow(); }
-    /** All done: the helicopter is called to one of the ways out, not the nearest one, and the last sentries set out for it too. */
+    /** All done: one of the ways out opens, not the nearest one (a portal, a plane, or a helicopter that is called to it), and the ship at the lake too. One takes whichever one likes. The last sentries set out for both. */
     function leaveNow() {
-      const lead = ours.find((c) => c.human && live(c)) || ours.find(live) || ours[0], L = w.exits.slice().sort((a, b) => hyp(a.x - lead.x, a.z - lead.z) - hyp(b.x - lead.x, b.z - lead.z)); Q.exit = L[1 + (rnd() * Math.max(1, L.length - 2) | 0)] || L[0]; Q.phase = 'exit'; Q.hold = 0; const e = Q.exit; Q.ship = Object.assign(W.berth(w, e.x, e.z), { t: 0, come: COME, down: false, shut: 0, wait: 0 });
-      const at = []; for (const c of wave) { let b = null; for (let t = 0; t < 120 && !b; t++) { const a = rnd() * 6.283, d = 70 + rnd() * 120, x = e.x + Math.sin(a) * d, z = e.z + Math.cos(a) * d; if (open(x, z, 4) && at.every((o) => hyp(o.x - x, o.z - z) > 14) && ours.every((o) => !live(o) || hyp(o.x - x, o.z - z) > 90)) b = { x, z }; } if (!b) continue; at.push(b); stand(c, b, 'exit'); } say('raid', { k: 'exit', i: e.i });
+      const lead = ours.find((c) => c.human && live(c)) || ours.find(live) || ours[0], L = w.exits.slice().sort((a, b) => hyp(a.x - lead.x, a.z - lead.z) - hyp(b.x - lead.x, b.z - lead.z)); Q.exit = L[1 + (rnd() * Math.max(1, L.length - 1) | 0)] || L[0]; Q.phase = 'exit'; Q.hold = 0; const e = Q.exit; Q.ship = parked[w.exits.indexOf(e)] || Object.assign(W.berth(w, e.x, e.z), { kind: 'heli', key: 'raid', t: 0, come: COME, down: false, shut: 0, wait: 0 }); Q.ship.exit = e; Q.need = holdOf(Q.ship); Q.ways = [Q.ship]; if (boat) { boat.exit = { i: w.exits.length, x: boat.x, z: boat.z, y: boat.y, r: boat.r }; Q.ways.push(boat); }
+      const at = []; for (const c of wave) { const e = Q.ways[wave.indexOf(c) % Q.ways.length]; let b = null; for (let t = 0; t < 120 && !b; t++) { const a = rnd() * 6.283, d = 70 + rnd() * 120, x = e.x + Math.sin(a) * d, z = e.z + Math.cos(a) * d; if (open(x, z, 4) && at.every((o) => hyp(o.x - x, o.z - z) > 14) && ours.every((o) => !live(o) || hyp(o.x - x, o.z - z) > 90)) b = { x, z }; } if (!b) continue; at.push(b); stand(c, b, 'exit'); } say('raid', { k: 'exit', i: e.i });
     }
-    /** In the hold, wheels or feet on its floor. */
-    const inHold = (c) => { const H = Q.ship, [u, v] = W.within(H, c.x, c.z); return Math.abs(u) < W.SHIP.a && Math.abs(v) < W.SHIP.b - .4 && c.y > H.y + W.SHIP.f - .5 && c.y < H.y + W.SHIP.f + 3; };
+    /** Seconds from the last one aboard until it leaves. A portal only waits for who is close. */
+    const holdOf = (H) => H.kind === 'gate' ? 1.6 : HOLD;
+    /** In the hold, wheels or feet on its floor; or gone through the portal. */
+    const inHold = (c) => { const H = Q.ship; if (H.kind === 'gate') return !!c.through; const [u, v] = W.within(H, c.x, c.z); return Math.abs(u) < W.SHIP.a && Math.abs(v) < W.SHIP.b - .4 && c.y > H.y + W.SHIP.f - .5 && c.y < H.y + W.SHIP.f + 3; };
     /** Down it is. Whoever stood right under it is pushed out to the side. */
     function land(H) {
-      H.down = true; for (const c of S.cars) { if (!live(c) && c.state !== 'down') continue; const [u, v] = W.within(H, c.x, c.z); if (Math.abs(u) > 7.4 || v < -W.SHIP.b - W.SHIP.ramp - 2.4 || v > W.SHIP.b + W.SHIP.nose + 2.4) continue; const [x, z] = W.aboard(H, (u < 0 ? -1 : 1) * 8.6, v); c.x = x; c.z = z; c.y = W.floor(w, x, z, H.y + 3).y + .05; c.v = 0; } W.dock(w, H, 'raid'); say('raid', { k: 'down', x: H.x, z: H.z });
+      H.down = true; if (H.kind === 'gate') return say('raid', { k: 'down', x: H.x, z: H.z, by: H.kind }); for (const c of S.cars) { if (!live(c) && c.state !== 'down') continue; const [u, v] = W.within(H, c.x, c.z); if (Math.abs(u) > 7.4 || v < -W.SHIP.b - W.SHIP.ramp - 2.4 || v > W.SHIP.b + W.SHIP.nose + 2.4) continue; const [x, z] = W.aboard(H, (u < 0 ? -1 : 1) * 8.6, v); c.x = x; c.z = z; c.y = W.floor(w, x, z, H.y + 3).y + .05; c.v = 0; } W.undock(w, H.key); W.dock(w, H, H.key); say('raid', { k: 'down', x: H.x, z: H.z, by: H.kind });
+    }
+    /** Who crosses the plane of the portal between its columns is out of this valley: nobody sees or hurts them any more. */
+    function pass(c) {
+      const H = Q.ship, [u, v] = W.within(H, c.x, c.z), was = c.pv; c.pv = v; if (was == null || was * v > 0 || Math.abs(was - v) > 14 || Math.abs(u) > 5.2 || Math.abs(c.y - H.y) > 7) return;
+      c.through = c.flown = true; c.v = 0; c.safe = c.guard = 1e9; c.ai.path = null; say('raid', { k: 'through', id: c.id, x: H.x, z: H.z });
+    }
+    /** The others follow the person through it, one behind the other. */
+    function follow(c, dt, need) {
+      const H = Q.ship; if (c.through || c.foot > 0 || need[0] && need[0].human && !need[0].through) return; const [u, v] = W.within(H, c.x, c.z); if (!c.queue && hyp(u, v + 8) > 24) return; c.queue = true;
+      if (ours.some((o) => { if (o === c || !live(o) || o.through) return false; const [a, b] = W.within(H, o.x, o.z); return o.queue && hyp(a, b) < hyp(u, v) && hyp(a - u, b - v) < 6; })) { c.v = 0; return; }
+      if (v < -7) c.lined = false; const gz = c.lined || Math.abs(u) < 1.5 && v > -9 ? 3 : -8; if (gz === 3) c.lined = true; const du = -u, dv = gz - v, d = hyp(du, dv) || 1, st = Math.min(d, dt * 9), to = H.ry + Math.atan2(du, dv), a = Math.atan2(Math.sin(to - c.h), Math.cos(to - c.h)); [c.x, c.z] = W.aboard(H, u + du / d * st, v + dv / d * st); c.y = W.floor(w, c.x, c.z, c.y + 1).y; c.v = 0; c.h += a * Math.min(1, dt * 5);
     }
     /** The others drive in one after the other: to the foot of the ramp, up, and into a place nobody stands in. */
     function board(c, dt, need) {
@@ -74,10 +88,15 @@
       if (c.foot > 0) { c.queue = false; return; } if (!c.queue) { if (!on && (!come || v > foot + 9 || gap(c) > 22)) return; c.queue = true; c.lined = on; c.berth = null; }
       if (!c.lined && ours.some((o) => o !== c && live(o) && o.queue && !o.seated && (o.lined ? W.within(H, o.x, o.z)[1] < -SH.b : gap(o) < gap(c) || gap(o) === gap(c) && o.i < c.i))) { c.v = 0; return; }
       if (c.lined && !c.seated) { if (c.berth != null) { const [x, z] = W.aboard(H, ...SH.seats[c.berth]); if (ours.some((o) => o !== c && live(o) && o.berth !== c.berth && hyp(o.x - x, o.z - z) < 3)) c.berth = null; } if (c.berth == null) seat(); if (c.berth == null) { c.v = 0; return; } }
-      const [tu, tv] = SH.seats[c.berth || 0]; c.v = 0; c.w = 0; c.vy = 0; if (c.seated) { [c.x, c.z] = W.aboard(H, tu, tv); c.y = H.y + SH.f; c.h = H.ry; return; }
+      const [tu, tv] = SH.seats[c.berth || 0]; if (c.seated && !H.shut) { const [x, z] = W.aboard(H, tu, tv); if (S.cars.some((o) => o.human && live(o) && hyp(o.x - x, o.z - z) < 2.9)) { c.seated = false; c.berth = null; return; } } c.v = 0; c.w = 0; c.vy = 0; if (c.seated) { [c.x, c.z] = W.aboard(H, tu, tv); c.y = H.y + SH.f; c.h = H.ry; return; }
       // no two things in one spot: it waits while somebody is close ahead
-      let gx = tu, gz = tv; if (!c.lined) { gx = 0; gz = foot; if (hyp(u, v - foot) < .6) c.lined = true; } else if (v < -SH.b + 1) { gx = 0; gz = -SH.b + 1.2; } const du = gx - u, dv = gz - v, d = hyp(du, dv) || 1; if (c.lined && ours.some((o) => { if (o === c || !live(o)) return false; const [a, b] = W.within(H, o.x, o.z); return !o.seated && b > v && b - v < 6 && Math.abs(a - u) < 2.3; })) return;
+      let gx = tu, gz = tv; if (!c.lined) { gx = 0; gz = foot; if (hyp(u, v - foot) < .6) c.lined = true; } else if (v < -SH.b + 1) { gx = 0; gz = -SH.b + 1.2; } else if (Math.abs(tu - u) > .2 && v < tv - 2) gz = v + 1.7; const du = gx - u, dv = gz - v, d = hyp(du, dv) || 1; if (c.lined && ours.some((o) => { if (o === c || !live(o)) return false; const [a, b] = W.within(H, o.x, o.z); return !o.seated && b > v && b - v < 6 && Math.abs(a - u) < 2.3; })) return;
       const st = Math.min(d, dt * (c.lined ? 7 : 5)), nu = u + du / d * st, nv = v + dv / d * st; [c.x, c.z] = W.aboard(H, nu, nv); c.y = W.floor(w, c.x, c.z, c.y + 1).y; const to = H.ry + (c.lined ? Math.atan2(du, dv) * Math.min(1, d / 6) : 0), a = Math.atan2(Math.sin(to - c.h), Math.cos(to - c.h)); c.h += a * Math.min(1, dt * 5); if (c.lined && gz === tv && d < .25) c.seated = true;
+    }
+    /** Which of the two it is to be: the one the person is nearer to. Nothing changes any more once they are in the hold. */
+    function choose() {
+      const m = ours.find((c) => c.human && live(c)); if (!m || m.through || Q.in || Q.ways.length < 2 || Q.ship.shut) return; const far = (H) => hyp(H.x - m.x, H.z - m.z), to = Q.ways.reduce((a, b) => far(b) < far(a) ? b : a); if (to === Q.ship || far(Q.ship) - far(to) < 30) return;
+      Q.ship = to; Q.exit = to.exit; Q.hold = 0; Q.need = holdOf(to); for (const c of ours) { c.pv = null; c.queue = c.lined = c.seated = c.behind = false; c.berth = null; if (!c.human) { c.ai.path = null; c.ai.think = 0; } }
     }
     function end(won, why) { if (S.over) return; Q.won = won; Q.why = why; S.over = true; S.winner = won ? SQUAD : null; for (const c of ours) c.place = won ? 1 : 2; say('end', { team: S.winner, why }); }
 
@@ -92,9 +111,9 @@
           q.on = false; if (!In.length) { q.t = 0; continue; } if (t.k === 'charges') { if (!In.some((c) => Math.abs(c.v) < 3)) { q.t = Math.max(0, q.t - dt); continue; } q.on = true; q.t += dt; if (q.t < PLANT) continue; light(q, In[0]); } q.done = true; t.have++; say('raid', { k: t.k === 'cases' ? 'case' : 'charge', i: t.i, n: t.have, of: t.need, id: In[0].id }); const next = t.spots.find((o) => !o.done); if (next) { t.x = next.x; t.z = next.z; t.y = next.y; } if (t.have >= t.need) { finish(t); break; } }
       } } else {
         // It comes down by itself and waits. When everybody of flesh and blood is in the hold it goes: the others get some seconds more, then the ramp closes.
-        const e = Q.exit, H = Q.ship; H.t += dt; if (!H.down) { if (H.t >= COME) land(H); return; } const L = ours.filter(live), men = L.filter((c) => c.human), need = men.length ? men : L; for (const c of L) if (!c.human) board(c, dt, need);
+        for (const q of Q.ways) { q.t += dt; if (!q.down && q.t >= q.come) land(q); } choose(); const e = Q.exit, H = Q.ship; if (!H.down) return; const L = ours.filter(live), men = L.filter((c) => c.human), need = men.length ? men : L; const gate = H.kind === 'gate', full = holdOf(H), slow = gate ? .8 : SHUT; if (gate) for (const c of L) { if (!c.human) follow(c, dt, need); if (!c.through) pass(c); else { c.v = 0; [c.x, c.z] = W.aboard(H, 0, .5); } } else for (const c of L) if (!c.human) board(c, dt, need);
         const In = men.length ? men.every(inHold) : L.length > 0 && L.filter(inHold).length * 2 >= L.length; if (In && !Q.in) { alarm(e.x, e.z, 420); say('raid', { k: 'hold' }); } Q.in = In; if (!In && !H.shut) { Q.hold = Math.max(0, Q.hold - dt); H.wait = 0; return; }
-        const late = L.some((c) => !inHold(c) && hyp(c.x - H.x, c.z - H.z) < 130); H.wait += dt; if ((late && H.wait < SLOW || H.wait < SLOW * 2 && L.some((c) => c.lined && !inHold(c))) && Q.hold >= HOLD - SHUT - .05 && !H.shut) return; Q.hold += dt; if (Q.hold >= HOLD - SHUT) { if (!H.shut) { W.dock(w, H, 'raid', true); say('raid', { k: 'shut', x: H.x, z: H.z }); for (const c of L) if (!inHold(c)) c.behind = true; } H.shut = Math.min(1, H.shut + dt / SHUT); } if (Q.hold >= HOLD) { Q.aboard = ours.filter((c) => live(c) && inHold(c)).map((c) => c.id); end(true, 'out'); }
+        const late = L.some((c) => !inHold(c) && hyp(c.x - H.x, c.z - H.z) < 130); H.wait += dt; if ((late && H.wait < SLOW || H.wait < SLOW * 2 && L.some((c) => c.lined && !inHold(c))) && Q.hold >= full - slow - .05 && !H.shut) return; Q.hold += dt; if (Q.hold >= full - slow) { if (!H.shut) { if (!gate) W.dock(w, H, H.key, true); say('raid', { k: 'shut', x: H.x, z: H.z }); for (const c of L) if (!inHold(c)) c.behind = true; } H.shut = Math.min(1, H.shut + dt / slow); } if (Q.hold >= full) { Q.aboard = ours.filter((c) => live(c) && inHold(c)).map((c) => c.id); end(true, 'out'); }
       }
     }
     /** What a sentry does: whoever they see they go for, who shot at them they go to look for, otherwise they go round their post. */
@@ -107,7 +126,7 @@
     }
     /** What a driver of the squad does when nothing more pressing is on: into the circle with the others, or, with no person left at a wheel, on with the tasks. */
     function mission(c, lead) {
-      if (Q.phase === 'exit') { const e = Q.exit; if (lead && lead.human && hyp(lead.x - e.x, lead.z - e.z) > 90) return false; const H = Q.ship, [X, Z] = W.aboard(H, (c.i - 1.5) * 5, -W.SHIP.b - W.SHIP.ramp - 7 - (c.i % 2) * 6); if (!c.queue && hyp(c.x - X, c.z - Z) > (H.down ? 3 : 7)) { goal(c, 'exit', X, Z); return true; } c.ai.goal = 'watch'; c.ai.path = null; return true; }
+      if (Q.phase === 'exit') { const e = Q.exit; if (lead && lead.human && hyp(lead.x - e.x, lead.z - e.z) > 90) return false; const H = Q.ship, [X, Z] = W.aboard(H, (c.i - 1.5) * 5, H.kind === 'gate' ? -15 : -W.SHIP.b - W.SHIP.ramp - 7 - (c.i % 2) * 6); if (!c.queue && hyp(c.x - X, c.z - Z) > (H.down ? 3 : 7)) { goal(c, 'exit', X, Z); return true; } c.ai.goal = 'watch'; c.ai.path = null; return true; }
       if (lead && lead.human) return false; const t = tasks.find((q) => !q.done); if (!t) return false; const at = (t.spots.find((q) => !q.done) || {}).gate || t; if (hyp(c.x - at.x, c.z - at.z) > (t.k === 'charges' ? 7 : 5)) goal(c, 'mate', at.x, at.z); else { c.ai.goal = 'watch'; c.ai.path = null; } return true;
     }
     /** The others of the squad jump right after the person does. */

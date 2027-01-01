@@ -130,7 +130,7 @@
     if (menu()) for (const k in K) K[k] = false;                                               // nobody at the wheel: the car rolls on by itself
     const c = G.me, w = G.sim.w; if (c.state === 'truck' || c.state === 'out') { x = G.view.x; y = G.view.y; z = G.view.z; v = 0; steer = 0; RPM += ((G.go ? 7600 : 1100 + Math.max(0, Math.sin(G.t * 1.3)) ** 6 * 2600) - RPM) * Math.min(1, dt * (G.go ? 9 : 4)); return; } if (c.state === 'live' && c.foot > 0 && !G.auto) { walk(dt); return; } G.fw = null; if (G.auto) { x = c.x; y = c.y; z = c.z; h = va = c.h; v = c.v; return; }                 // the match drives this car itself (a demo, or a test)
     if (c.rise > 0) { x = c.x; y = c.y; z = c.z; h = va = c.h; v = steer = ax = latA = slide = G.kx = G.kz = 0; RPM += ((K.up ? 5200 : 1100) - RPM) * Math.min(1, dt * 6); return; }      // on a lift, on the way up
-    const live = c.state === 'live' && !G.sim.over, boost = live && K.nitro && nitro > 0 && v > 5 && !c.air; nitro = clamp(nitro + (boost ? -.27 : .05) * dt, 0, 1);
+    if (c.through) v = 0; const live = c.state === 'live' && !G.sim.over && !c.through, boost = live && K.nitro && nitro > 0 && v > 5 && !c.air; nitro = clamp(nitro + (boost ? -.27 : .05) * dt, 0, 1);
     const gas = live && (K.up || boost), s0 = Math.sin(h), q0 = Math.cos(h), v0 = v; if (!live) K.up = false; drive(dt, boost); v = v0;                              // drive() keeps the gears and the sound of the engine; how fast it goes is up to the match
     const up = c.up, road = c.onRoad ? 1 : 0, top = G.sim.speedOf(c) * (boost ? 1.2 : 1), soil = road ? null : CB.SOIL[WD.soil(c.x, c.z, c.y)], grip = 1.05 * c.K.grip * G.sim.holds(c), B = G.bd || (G.bd = CB.body()); let a = 0;
     if (!c.air) {
@@ -384,7 +384,8 @@
       case 'charge': GU.own('ratchet', .7); if (e.n < e.of) H.msg(`BOMB ${e.n} OF ${e.of}`, '', '#ffd23a', 1300); break;
       case 'beep': { const d = hyp(G.view.x - e.x, G.view.z - e.z); if (d < 45) GU.own('ping', .5 * (1 - d / 50), 1.9); break; }
       case 'boom': { G.imp.wreck(e.x, e.y + 2, e.z, true); const d = hyp(G.view.x - e.x, G.view.z - e.z), v = Math.min(1, 60 / Math.max(60, d)); GU.own('blast', v, .72); G.t2 = setTimeout(() => { if (G) GU.own('blast', v * .7, .5); }, 330); if (d < 220) shake = Math.max(shake, 1.1 * (1 - d / 230)); if (window.RAIDVIEW) RAIDVIEW.boom(e.tank, G.sys); break; }
-      case 'exit': { const p = WD.placeAt(M.raid.exit.x, M.raid.exit.z); H.msg('EXTRACTION OPEN', p ? p.n : '', '#4dff88', 3200); GU.own('hall', .8); break; }
+      case 'through': if (e.id === G.id) { RIFTGATE.flash(0, '#49f2a0'); GU.own('rocket', .7); } break;
+      case 'exit': { const p = WD.placeAt(M.raid.exit.x, M.raid.exit.z); H.msg('EXTRACTION OPEN', M.raid.ways.length > 1 ? `${{ plane: 'Plane', gate: 'Portal' }[M.raid.ways[0].kind] || 'Helicopter'} or ship` : p ? p.n : '', '#4dff88', 3200); GU.own('hall', .8); break; }
       case 'warn': H.msg('TWO MINUTES LEFT', '', '#ff6a5a', 2400); GU.own('hall', .7, .7); break;
     }
   }
@@ -893,7 +894,7 @@
     }
     if (c.state === 'live' && !T.gone && hyp(eye4.x - T.x, eye4.z - T.z) < 70) { const s = Math.sin(T.h), q = Math.cos(T.h), out = (e, m) => { const dx = e.x - T.x, dz = e.z - T.z, u = dx * s + dz * q, o = dx * q - dz * s, side = (c.x - T.x) * q - (c.z - T.z) * s < 0 ? -1 : 1; if (Math.abs(u) < 43 && Math.abs(o) < m && e.y < T.y + 14) { e.x += q * (side * m - o); e.z -= s * (side * m - o); e.y = Math.max(e.y, T.y + 4.2); } }; out(eye3, 15); }
     // Carried off: the eye stays on the ground beside it and looks after the transport.
-    if (G.over && G.sim.raid && G.sim.raid.won && window.RAIDVIEW && RAIDVIEW.bird) { const H = G.sim.raid.ship, b = RAIDVIEW.bird.g.position, [x, z] = WD.aboard(H, 27 - G.over, -25); eye3.set(x, WD.floor(G.sim.w, x, z, H.y + 3).y + 3.2 + G.over * .5, z); aim3.set(b.x, b.y + 3.4, b.z); fov = 58; cut = true; }
+    if (G.sim.raid && (G.over && G.sim.raid.won || G.me.through) && window.RAIDVIEW && RAIDVIEW.ride(G.sim.raid)) { const H = G.sim.raid.ship, b = RAIDVIEW.ride(G.sim.raid).g.position, [x, z] = WD.aboard(H, 27 - G.over, -25); eye3.set(x, WD.floor(G.sim.w, x, z, H.y + 3).y + 3.2 + G.over * .5, z); aim3.set(b.x, b.y + 3.4, b.z); fov = 58; cut = true; }
     const lk = own && window.SCOPE && SCOPE.u > 0 && c.state === 'live', rg = G.rig, near = lk ? SCOPE.view : 0; if (rg && rg.g) rg.g.visible = !(near > .6 && !SCOPE.foot && SCOPE.zoom > 1.5);
     if (lk) {
       // At the sight: the eye goes there, turns to the rival we have, and is as steady as the hands (or the mount) are.

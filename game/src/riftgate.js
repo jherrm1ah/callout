@@ -168,13 +168,23 @@
     m.add(join(st, paint(0x24272b)), join(ye, paint(0xa87a10))); return { g, m, lamp };
   }
 
-  function build(root, sim) {
-    const w = sim.w; set = { root, sim, gates: [], lifts: [], stops: [], bays: [], flash: 0 };
-    for (const g of w.gates) {
-      const hue = HUE[g.i >> 1], u = { uN: { value: clouds() }, uT: { value: g.i * 7 }, uA: { value: 1 }, uB: { value: 0 }, uF: { value: 1 }, uC: { value: new X.Color(hue) } }, [f, lamp] = frame(u, hue);
+  /** One gate with its storm, its beam and the light on the floor. */
+  function storm(hue, t0) {
+      const u = { uN: { value: clouds() }, uT: { value: t0 }, uA: { value: 1 }, uB: { value: 0 }, uF: { value: 1 }, uC: { value: new X.Color(hue) } }, [f, lamp] = frame(u, hue);
       const tear = new X.Mesh(new X.PlaneGeometry(10.9, 9.1).translate(0, 4.55, 0), new X.ShaderMaterial({ uniforms: u, vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false, side: X.DoubleSide })); tear.renderOrder = 6;
       const beam = new X.Mesh(new X.CylinderGeometry(.4, 1.5, 130, 10, 1, true).translate(0, 74, 0), new X.ShaderMaterial({ uniforms: u, vertexShader: VS, fragmentShader: '#include <common>\n#include <logdepthbuf_pars_fragment>\nuniform vec3 uC;uniform float uA,uB,uT,uF;varying vec2 vU;void main(){gl_FragColor=vec4(uC*(.2+.7*uB)*uA*uF*pow(1.-vU.y,2.)*(.85+.15*sin(vU.y*60.-uT*6.)),1.);\n#include <logdepthbuf_fragment>\n}', transparent: true, depthWrite: false, side: X.DoubleSide, blending: X.AdditiveBlending }));
       const pool = new X.Mesh(new X.CircleGeometry(9, 28).rotateX(-PI / 2), new X.ShaderMaterial({ uniforms: u, vertexShader: VS, fragmentShader: '#include <common>\n#include <logdepthbuf_pars_fragment>\nuniform vec3 uC;uniform float uA,uB;varying vec2 vU;void main(){float r=length(vU-.5)*2.;gl_FragColor=vec4(uC*uA*(.2+.4*uB)*pow(max(0.,1.-r),1.7),1.);\n#include <logdepthbuf_fragment>\n}', transparent: true, depthWrite: false, blending: X.AdditiveBlending })); pool.position.y = .13; pool.renderOrder = 4;
+      return { u, f, lamp, tear, beam, pool };
+  }
+  /** The portal out of the valley: a gate of its own colour, dark until it is opened. open(k): 0 dark .. 1 open; hit(): somebody goes through. */
+  function portal() {
+    const o = storm('#49f2a0', 3), g = new X.Group(), c0 = new X.Color('#49f2a0'); let b = 0; g.add(o.f, o.tear, o.pool, o.beam); for (const q of [o.tear, o.pool, o.beam]) q.visible = false;
+    return { g, open(k, dt) { b = Math.max(0, b - dt * 1.1); o.u.uT.value += dt; o.u.uA.value = k; o.u.uB.value = b; o.lamp.color.copy(c0).multiplyScalar(.12 + .88 * k); for (const q of [o.tear, o.pool, o.beam]) q.visible = k > .01; }, hit(n = 1) { b = Math.max(b, n); }, dispose() { for (const q of [o.tear, o.pool, o.beam]) { q.geometry.dispose(); q.material.dispose(); } } };
+  }
+  function build(root, sim) {
+    const w = sim.w; set = { root, sim, gates: [], lifts: [], stops: [], bays: [], flash: 0 };
+    for (const g of w.gates) {
+      const hue = HUE[g.i >> 1], { u, f, lamp, tear, beam, pool } = storm(hue, g.i * 7);
       const G = new X.Group(); G.position.set(g.x, g.y, g.z); G.rotation.y = g.ry; G.add(f, tear, pool, beam); root.add(G); set.gates.push({ g, G, near: [f, tear, pool], beam, u, lamp, hue: new X.Color(hue) });
     }
     for (const q of w.recalls) { const u = { uA: { value: 1 }, uC: { value: new X.Color('#2fe07a') } }, [G, lamp] = station(u); G.position.set(q.x, q.y, q.z); G.rotation.y = q.ry; root.add(G); set.stops.push({ q, G, u, lamp }); }
@@ -195,11 +205,11 @@
   }
   let sheet = null;
   /** The world tears for a moment: the colour of the gate over the whole screen. */
-  function flash(i) {
+  function flash(i, tint) {
     if (!sheet) { sheet = document.createElement('div'); sheet.style.cssText = 'position:absolute;inset:0;z-index:30;pointer-events:none;opacity:0'; document.getElementById('stage').append(sheet); }
-    sheet.style.background = `radial-gradient(circle,#fff 0,#ffffffe0 14%,${HUE[i >> 1]}d8 46%,${HUE[i >> 1]}a0 100%)`; sheet.style.transition = 'none'; sheet.style.opacity = '1'; void sheet.offsetWidth; sheet.style.transition = 'opacity .55s ease-out'; sheet.style.opacity = '0';
+    sheet.style.background = `radial-gradient(circle,#fff 0,#ffffffe0 14%,${tint || HUE[i >> 1]}d8 46%,${tint || HUE[i >> 1]}a0 100%)`; sheet.style.transition = 'none'; sheet.style.opacity = '1'; void sheet.offsetWidth; sheet.style.transition = 'opacity .55s ease-out'; sheet.style.opacity = '0';
   }
   /** Where gate i leads to: the nearest place to the other end. */
   function leads(i) { const g = set.sim.w.gates[i ^ 1]; let b = '', bd = 1e9; for (const p of RIFTWORLD.PLACES) { const d = Math.hypot(p.x - g.x, p.z - g.z) - p.r; if (d < bd) { bd = d; b = p.n; } } return b; }
-  window.RIFTGATE = { HUE, build, tick, flash, leads, get bays() { return set ? set.bays : []; }, drop() { set = null; if (window.RIFTPADS) RIFTPADS.drop(); if (sheet) { sheet.style.transition = 'none'; sheet.style.opacity = '0'; } } };
+  window.RIFTGATE = { HUE, build, portal, tick, flash, leads, get bays() { return set ? set.bays : []; }, drop() { set = null; if (window.RIFTPADS) RIFTPADS.drop(); if (sheet) { sheet.style.transition = 'none'; sheet.style.opacity = '0'; } } };
 })();
