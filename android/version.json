@@ -1,12 +1,10 @@
 {
-  "n": 54,
-  "name": "2.9.34",
+  "n": 55,
+  "name": "2.9.35",
   "native": 14,
   "news": [
-    "New place in the mission map: Deep Station, a base under the hill",
-    "Drive down the tunnel, or come in by the east gate",
-    "New mission Blackout: start the generator, take the files, get out before it blows",
-    "Last Protocol now has 9 missions",
-    "On foot you see your driver even with your back to a wall"
+    "New radio voices in Blackout: Command and your squad talk you through Deep Station",
+    "Command counts down the last 20 seconds if you are still inside",
+    "Landing lines fixed: no more wrong time or number of targets"
   ]
 }

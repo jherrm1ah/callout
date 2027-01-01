@@ -7,7 +7,7 @@
     map: { rank: 3 }, freed: { rank: 3, rest: 20 }, intel: { rank: 3, rest: 20 }, nest: { rank: 3, rest: 20 }, set: { rank: 4, rest: 25 },
     grab: { rank: 8 }, haste: { rank: 8 }, gone: { rank: 7 },
     first: { rank: 5, row: true }, double: { rank: 5, rest: 2, row: true }, triple: { rank: 5, rest: 2, row: true }, four: { rank: 5, rest: 2, row: true }, unstop: { rank: 5, rest: 25, row: true }, one: { rank: 7 }, five: { rank: 6 }, ten: { rank: 6 }, final: { rank: 4 }, zone: { rank: 3, rest: 20 },
-    contact: { rank: 2, rest: 75, mate: true }, fire: { rank: 2, rest: 60, mate: true }, down: { rank: 4, rest: 15, mate: true }, bomb: { rank: 4, rest: 25, mate: true }, boom: { rank: 2, rest: 40, mate: true },
+    contact: { rank: 2, rest: 75, mate: true }, fire: { rank: 2, rest: 60, mate: true }, down: { rank: 4, rest: 15, mate: true }, bomb: { rank: 4, rest: 25, mate: true }, boom: { rank: 2, rest: 40, mate: true }, dark: { rank: 3, mate: true }, lights: { rank: 4, mate: true }, close: { rank: 6, mate: true },
   };
   const OWN = { rescue: 'freed', search: 'intel', data: 'intel', nest: 'nest' };      // tasks with a word of their own when they are done
   const LATE = 6, tape = {}; let asked = false, queue = [], now = null, said = {}, M0 = null, seen = {};
@@ -30,7 +30,7 @@
     const mates = M.cars.some((c) => c !== me && c.team === me.team && c.state === 'live'), Q = M.raid;
     if (e.t === 'down') { const c = M.by.get(e.id); if (c && c !== me && c.team === me.team) say('down', mates); return; }
     if (e.k === 'power') { seen.lit = say('lights', mates); return; } if (e.k === 'cave') { say('gone'); return; }
-    if (e.k === 'done') { if ((Q.tasks[e.i] || {}).k === 'power') { if (!seen.lit) say('next'); return; } const n = Q.tasks.filter((t) => t.done).length; if (n < Q.tasks.length) say(n === Q.tasks.length - 1 ? 'last' : OWN[(Q.tasks[e.i] || {}).k] || 'next'); } else if (e.k === 'exit') { say(Q.tasks.some((t) => t.k === 'files') ? 'grab' : 'exit'); if (Q.bombs && Q.bombs.length) say(mates ? 'bomb' : 'set'); } else if (e.k === 'boom' || e.k === 'warn' || e.k === 'data' || e.k === 'point' || e.k === 'map') say(e.k, mates);
+    if (e.k === 'done') { if ((Q.tasks[e.i] || {}).k === 'power') { if (!seen.lit) say('next'); return; } const n = Q.tasks.filter((t) => t.done).length; if (n < Q.tasks.length) say(n === Q.tasks.length - 1 ? 'last' : OWN[(Q.tasks[e.i] || {}).k] || 'next'); } else if (e.k === 'exit') { say(Q.tasks.some((t) => t.files) ? 'grab' : 'exit'); if (Q.bombs && Q.bombs.length) say(mates ? 'bomb' : 'set'); } else if (e.k === 'boom' || e.k === 'warn' || e.k === 'data' || e.k === 'point' || e.k === 'map') say(e.k, mates);
   }
   /** Somebody of Riftfall is out of the match. run: how many the player has taken out in a row, when it was the player. The bigger news goes first: one enemy left, then five, then ten. */
   function gone(M, me, mine, run) {
