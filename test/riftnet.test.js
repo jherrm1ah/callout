@@ -42,11 +42,11 @@ test('the lead changes hands and the match goes on; a player who is gone is out,
   const c = A.by.get(2), v = c.v; assert.ok(v > 5); T.run(5, (p, dt) => { if (p.i !== 2) cruise(p, dt); else p.me.moved = p.sim.t; }); T.P[2].here = false; T.run(14, cruise); assert.ok(c.state === 'out' || Math.abs(c.v) < v, 'rolling out');
   const n = A.left(); T.P[1].net.alone(); T.run(300, cruise); assert.ok(A.over || A.left() < n, 'and with no line at all it still ends');
 });
-test('the lobby leaves after 30 to 60 seconds, sooner the more real players are in it', () => {
-  const s = 1000; assert.strictEqual(F.leaves(1, 0, 0), 60 * s); assert.strictEqual(F.leaves(4, 0, 20 * s), 60 * s); assert.strictEqual(F.leaves(6, 0, 20 * s), 45 * s); assert.strictEqual(F.leaves(12, 0, 20 * s), 30 * s); assert.strictEqual(F.leaves(12, 0, 40 * s), 44 * s, 'more keep coming'); assert.strictEqual(F.leaves(25, 0, 58 * s), 60 * s, 'never longer than a minute'); assert.strictEqual(F.leaves(100, 0, 10 * s), 13 * s, 'full');
-  for (let n = 1; n <= 100; n++) for (let l = 0; l <= 60; l += 5) { const t = F.leaves(n, 0, l * s); assert.ok(t <= 60 * s && (n >= 100 || t >= 30 * s)); }
+test('the lobby leaves after 10 to 30 seconds, sooner the more real players are in it', () => {
+  const s = 1000; assert.strictEqual(F.leaves(1, 0, 0), 30 * s, 'alone'); assert.strictEqual(F.leaves(2, 0, 5 * s), 25 * s); assert.strictEqual(F.leaves(9, 0, 24 * s), 28 * s, 'one more may follow'); assert.strictEqual(F.leaves(12, 0, 3 * s), 10 * s); assert.strictEqual(F.leaves(12, 0, 14 * s), 18 * s, 'more keep coming'); assert.strictEqual(F.leaves(25, 0, 28 * s), 30 * s, 'never longer than half a minute'); assert.strictEqual(F.leaves(100, 0, 4 * s), 7 * s, 'full');
+  for (let n = 1; n <= 100; n++) for (let l = 0; l <= 30; l += 5) { const t = F.leaves(n, 0, l * s); assert.ok(t <= 30 * s && (n >= 100 || t >= 10 * s)); }
 });
-test('strangers of any level fill one lobby up to 100; the next one gets a new lobby; alone it leaves after a minute', async () => {
+test('strangers of any level fill one lobby up to 100; the next one gets a new lobby; alone it leaves after half a minute', async () => {
   let t = 1e6, id = 0; const M = new Rooms({ store: new MemoryStore(), now: () => t }), who = (mode = 'riftfall') => ({ id: 'p' + ++id, key: 'k', sid: 's' + id, inst: 'i', name: 'P' + id, car: 'vanta', fair: { at: 1 + id * 3 % 60, lvl: 1, modes: [mode] } }), L = [];
   for (let i = 0; i < 101; i++) { const p = who(), r = await M.find(p, { v: 2 }, null); L.push(r.code); t += 90; } assert.strictEqual(new Set(L.slice(0, 100)).size, 1); assert.notStrictEqual(L[100], L[0]);
   const s = await M.find(who('riftsquad'), { v: 2 }, null), v = await M.find(who('versus'), { v: 2 }, null); assert.ok(!L.includes(s.code) && !L.includes(v.code)); assert.strictEqual((await M.go(s.code)).out.on, undefined, 'too early'); t += 60000; const g = await M.go(s.code); assert.ok(g.out.on, 'one real player and 99 rivals'); assert.strictEqual(g.room.race.seats.length, 1); assert.ok(g.room.race.seed >= 0);

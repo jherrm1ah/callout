@@ -1,11 +1,11 @@
 // Find a match: strangers of about the same strength, put together by the server (server/match.js) with the sums in
 // shared/fair.js. A setup that is far better than the player's level sometimes means drivers of higher levels, and the same
-// goes for the rivals of a gun race and the arena (LEVEL.field in level.js). Nobody there? Race the rivals.
+// goes for the rivals of a gun race and the arena (LEVEL.field in level.js). Nobody there after half a minute? Then the race starts all the same.
 // Exposes window.QUICK {open, draw, room, next, stop, over, me, rate}.
 (() => {
   const PM = window.privateMatch, F = window.FAIRDATA; if (!PM || !F) return;
-  const M = PM.state, E = PM.E, KINDS = [['gunrace', 'Gun race', 'Gun Race', 'Guns on every car'], ['battle', 'Battle', 'Stadium Battle', 'Most knockouts wins']], EVERY = 3000, LONG = 20;
-  let modes = String(load('apex-quick') || 'gunrace').split(',').filter((m) => KINDS.some((k) => k[0] === m)), form = +(load('apex-form') || 0) || 0, looking = false, from = 0, told = 0, poll = 0, goT = 0, lan = false, line = null, extra = null, round = 0; if (!modes.length) modes = ['gunrace'];
+  const M = PM.state, E = PM.E, KINDS = [['gunrace', 'Gun race', 'Gun Race', 'Guns on every car'], ['battle', 'Battle', 'Stadium Battle', 'Most knockouts wins']], EVERY = 3000, LONG = 30;
+  let modes = String(load('apex-quick') || 'gunrace').split(',').filter((m) => KINDS.some((k) => k[0] === m)), form = +(load('apex-form') || 0) || 0, looking = false, from = 0, told = 0, poll = 0, goT = 0, lan = false, line = null, round = 0; if (!modes.length) modes = ['gunrace'];
   const css = document.createElement('style'); css.textContent = `#pm .qk{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:14px}
 #pm .qk button{position:relative;height:96px;padding:0;border:2px solid #ffffff2c;border-radius:10px;background:linear-gradient(160deg,#4a4c52,#1d1e20);background-size:cover;background-position:center;color:#fff;text-align:left;overflow:hidden}#pm .qk button.on{border-color:#fff}
 #pm .qk span{position:absolute;left:0;right:0;bottom:0;padding:16px 9px 7px;background:linear-gradient(0deg,#0b0c0dee,#0b0c0d00);font-weight:800;font-size:14px;line-height:1.15}#pm .qk small{display:block;font-weight:500;font-size:10px;opacity:.8;letter-spacing:0;margin-top:2px}
@@ -18,7 +18,7 @@
   function open() { if (M.room && !M.room.quick) return PM.open(); M.quick = true; M.err = ''; if (!M.room) M.screen = 'quick'; lan = PM.lan(); if (lan) PM.redial(false); PM.open(); }
   function look() {
     if (looking) return; looking = true; from = Date.now(); told = 0; M.err = ''; M.screen = 'quick'; PM.draw();
-    PM.connect().then(() => { if (!looking) return; PM.hello(); ask(); clearInterval(poll); poll = setInterval(() => { if (looking && !(M.room && M.room.round)) ask(); }, EVERY); }).catch(() => { looking = false; PM.draw(); });
+    PM.connect().then(() => { if (!looking) return; PM.hello(); ask(); clearInterval(poll); poll = setInterval(() => { if (looking && !(M.room && M.room.round)) ask(); }, EVERY); }).catch(() => { if (looking) rivals(); });
   }
   function halt() { looking = false; clearInterval(poll); clearInterval(goT); goT = 0; if (M.room && M.room.quick) PM.send({ t: 'leave' }); }
   /** Stop looking, or leave the match, and stay on this page. */
@@ -38,20 +38,19 @@
   /** After a match: how it went moves this player a little up or down for the next one. */
   function over(place, of) { if (!M.room || !M.room.quick || round === M.room.code) return; round = M.room.code; form = F.after(form, place, of); save('apex-form', String(form)); }
 
-  /** The rivals, when nobody is there: the same strength the search was for. */
+  /** Nobody came: it starts without them, straight away, against rivals of the strength the search was for. */
   function rivals() {
-    const m = modes[any(modes.length)]; close(); if (m === 'battle') arenaIntro(); else gunRace.pick();
+    const m = modes[any(modes.length)]; close(); if (m === 'battle') { arenaIntro(); const b = document.querySelector('[data-go]'); if (b) b.click(); } else COVER.start('Gun Race', gunRace.brawl);
   }
   function say() {
-    if (!line || !line.isConnected) return; const r = M.room, left = r && r.quick && r.quick.go ? Math.max(0, Math.ceil((r.quick.go - M.offset - Date.now()) / 1000)) : 0;
-    line.textContent = r && r.quick && r.quick.go ? left ? `Starts in ${left}` : 'Starting…' : looking ? `Looking for Riftborn… ${secs()} s` : ''; if (extra) extra.style.display = looking && !(r && r.quick && r.quick.go) && secs() >= LONG ? '' : 'none';
+    const r = M.room; if (looking && !(r && r.quick && (r.quick.go || r.round)) && secs() >= LONG) return rivals(); if (!line || !line.isConnected) return; const left = r && r.quick && r.quick.go ? Math.max(0, Math.ceil((r.quick.go - M.offset - Date.now()) / 1000)) : 0;
+    line.textContent = r && r.quick && r.quick.go ? left ? `Starts in ${left}` : 'Starting…' : looking ? `Finding players  ${Math.max(0, LONG - secs())}` : '';
   }
   setInterval(say, 500);
 
   function draw(box, err) {
     const r = M.room && M.room.quick ? M.room : null, q = rate(true), up = q.over >= 2, met = !!r && r.players.length > 1;
     line = E('div', { style: 'font-weight:800;font-size:20px;margin:2px 0 10px;font-variant-numeric:tabular-nums' });
-    extra = E('div', { style: 'margin-top:12px;display:none' }, [E('p', { text: 'Nobody else is looking right now. You can keep waiting, or play against the rivals.', style: 'margin:0 0 8px' }), E('button', { class: 'ghost', text: 'Play against the rivals', on: { click: rivals } })]);
     const name = E('input', { value: PM.name(), maxlength: 12, style: 'width:150px', 'aria-label': 'Your name' }); name.addEventListener('keydown', (e) => e.stopPropagation()); name.addEventListener('change', () => { save('apex-name', name.value.toUpperCase().slice(0, 12)); if (M.ws) PM.hello(); });
     const card = E('div', { class: 'card' }, [
       E('b', { text: 'YOUR STRENGTH' }), E('div', { style: 'display:flex;gap:18px;margin:8px 0 10px' }, [[q.lvl, 'YOUR LEVEL'], [Math.max(1, Math.round(q.power)), 'YOU RACE LIKE']].map(([n, t], k) => E('div', {}, [E('div', { text: String(n), style: 'font:900 34px Inter,system-ui,sans-serif;font-style:italic;line-height:1' + (k && up ? ';color:#ff5a4d' : '') }), E('div', { text: t, style: 'font-size:10px;letter-spacing:.08em;opacity:.7;margin-top:3px' })]))),
@@ -59,8 +58,8 @@
     // Tick as many as you like: the one that fills first is the one you get.
     const tiles = E('div', { class: 'qk' }, KINDS.map(([v, t, pic, sub]) => { const on = modes.includes(v); return E('button', { class: on ? 'on' : '', 'aria-pressed': on, style: window.PICS && PICS.modes ? `background-image:url(${PICS.modes[pic]})` : null, on: { click: () => { modes = on ? modes.filter((m) => m !== v) : [...modes, v]; if (!modes.length) modes = [v]; save('apex-quick', modes.join()); PM.draw(); } } }, [E('i', { text: on ? '✓' : '' }), E('span', { html: `${t}<small>${sub}</small>` })]); }));
     const who = r ? r.players.map((p) => E('div', { class: 'pl', html: `<b style="margin:0">${PM.esc(p.name)}</b> <small>${PM.esc(PM.car(p.car))}</small>${PM.pill(p.rep)}${p.id === M.id ? ' <small>(you)</small>' : ''}<span class="tag2" style="white-space:nowrap">LEVEL ${p.lv | 0}${p.up ? ' ▲' : ''}</span>` })) : [];
-    const right = E('div', { class: 'card', style: 'flex:2 1 380px' }, r || looking ? [line, ...who, met ? E('p', { text: `${KINDS.find((k) => k[0] === r.mode)[1]}, ${PM.place(r)}${r.players.some((p) => p.up) ? '. ▲ is a strong setup, playing above its level' : ''}.`, style: 'margin:8px 0 0' }) : null, extra, E('button', { class: 'ghost', text: met ? 'Leave' : 'Stop looking', style: 'margin-top:12px', on: { click: stop } })]
-      : [E('b', { text: 'WHAT DO YOU WANT TO PLAY?' }), E('p', { text: 'Tick more than one and you get whichever fills first.', style: 'margin:0 0 10px' }), tiles, E('div', { class: 'row', style: 'align-items:center;margin-bottom:14px;gap:10px' }, [E('span', { text: 'Your name', style: 'opacity:.7;font-size:13px' }), name]), E('button', { text: 'Find a match', style: 'font-size:15px;padding:12px 22px', on: { click: look } }), M.err ? E('button', { class: 'ghost', text: 'Play against the rivals', style: 'margin-left:8px', on: { click: rivals } }) : null]);
+    const right = E('div', { class: 'card', style: 'flex:2 1 380px' }, r || looking ? [line, ...who, met ? E('p', { text: `${KINDS.find((k) => k[0] === r.mode)[1]}, ${PM.place(r)}${r.players.some((p) => p.up) ? '. ▲ is a strong setup, playing above its level' : ''}.`, style: 'margin:8px 0 0' }) : null, E('button', { class: 'ghost', text: met ? 'Leave' : 'Stop looking', style: 'margin-top:12px', on: { click: stop } })]
+      : [E('b', { text: 'WHAT DO YOU WANT TO PLAY?' }), E('p', { text: 'Tick more than one and you get whichever fills first.', style: 'margin:0 0 10px' }), tiles, E('div', { class: 'row', style: 'align-items:center;margin-bottom:14px;gap:10px' }, [E('span', { text: 'Your name', style: 'opacity:.7;font-size:13px' }), name]), E('button', { text: 'Find a match', style: 'font-size:15px;padding:12px 22px', on: { click: look } })]);
     box.append(E('h2', { text: 'FIND A MATCH' }), E('button', { class: 'ghost shut', text: 'Close', on: { click: close } }), E('div', { class: 'sub', text: '' }), E('div', { class: 'row' }, [card, right]), err); say();
   }
   if (window.MODES) { MODES.groups.Duels.unshift('Find a Match'); MODES.extra.push(() => ['Find a Match', '', '2 TO 4 RIFTBORN  |  ONLINE', open]); }

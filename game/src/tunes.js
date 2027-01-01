@@ -4,7 +4,7 @@
 (() => {
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC || typeof ASSETS === 'undefined') return;
   // The pieces: how many of them go into the bag (the more, the oftener it is heard), where it begins and how long it plays. One that is not in the build is left out.
-  const SONGS = { theme: { n: 1, from: .25, long: 72 }, theme2: { n: 2, from: .03, long: 89.5 }, theme3: { n: 2, from: .5, long: 54.6 }, theme4: { n: 2, from: .5, long: 53.33, buy: 1 } }, OVER = 2.5, FULL = .5;
+  const SONGS = { theme2: { n: 2, from: .03, long: 89.5 }, theme3: { n: 2, from: .5, long: 54.6 }, theme4: { n: 2, from: .5, long: 53.33, buy: 1 } }, OVER = 2.5, FULL = .5;
   let C = null, out = null, music = null, tune = null, next = null, asked = false, bag = [], was = '',  woken = false, idle = 0, said = 0, vol = 70; const clicks = {};
   try { const n = parseInt(localStorage.getItem('apex-music'), 10); if (n >= 0 && n <= 100) vol = n; } catch (e) {}
   const heard = (what, o) => { if (what === 'finish' && o && o.won) win(); };

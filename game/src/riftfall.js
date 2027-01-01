@@ -22,7 +22,7 @@
   const crew = () => raid && window.MATES ? MATES.here().slice(0, 3) : [];
   function open() { if (G) return; raid = false; begin(); }
   function protocol() { if (G) return; raid = true; begin(); }
-  function begin() { if (G || window.MODES && MODES.busy()) { raid = !!(G && G.sim.raid); return; } if (raid && ranked) ranked = false; WD.use(raid ? 'harrow' : 'island'); H.lobby({ raid: raid ? { crew: crew().map((c) => ({ n: c.name, av: c.av, car: CN[c.car] || c.car })), time: PROTOCOL.LIMIT } : null, invite: raid ? window.FRIENDS && crew().length < 3 ? () => { shut(); FRIENDS.open(); } : null : LN ? () => gather() : null, squad, ranked, car: ME(), rank: RK, start: join, alone: () => { if (job) { if (job.mates) { LN.hurry(); H.state({ hurried: true }); return; } job.alone = true; if (LN) LN.now(); } }, rate(v) { ranked = v; save('apex-rift-rank', v ? '1' : '0'); open(); }, close: shut, pick(k) { squad = k; save('apex-rift-mode', k); open(); } }); if (WD.ready) H.state({ chart: MP.chart() }); else MP.prepare().then(() => H.state({ chart: MP.chart() })); }
+  function begin() { if (G || window.MODES && MODES.busy()) { raid = !!(G && G.sim.raid); return; } if (raid && ranked) ranked = false; WD.use(raid ? 'harrow' : 'island'); H.lobby({ raid: raid ? { crew: crew().map((c) => ({ n: c.name, av: c.av, car: CN[c.car] || c.car })), time: PROTOCOL.LIMIT } : null, invite: raid ? window.FRIENDS && crew().length < 3 ? () => { shut(); FRIENDS.open(); } : null : LN ? () => gather() : null, squad, ranked, car: ME(), rank: RK, start: join, rate(v) { ranked = v; save('apex-rift-rank', v ? '1' : '0'); open(); }, close: shut, pick(k) { squad = k; save('apex-rift-mode', k); open(); } }); if (WD.ready) H.state({ chart: MP.chart() }); else MP.prepare().then(() => H.state({ chart: MP.chart() })); }
   /** Friends in one squad: a new one with a link to send, or, with a code, into somebody else's. */
   function gather(code) {
     if (job || G) return; if (raid && H.up) shut(); if (squad !== 4 || !H.up) { const was = squad; squad = 4; open(); if (!H.up) { squad = was; return false; } }
@@ -43,13 +43,13 @@
     const D = WD.dice(seed), L = RIVALS.slice(); for (let i = L.length - 1; i > 0; i--) { const j = D() * (i + 1) | 0; [L[i], L[j]] = [L[j], L[i]]; } const F = crew(), Z = PROTOCOL.size(1 + F.length);
     return [{ id: 0, av: window.AVATAR ? AVATAR.mine() : '', name: 'YOU', car: SM.CARS[curCar] ? curCar : 'vanta', team: 0, human: true, look: '' }, ...F.map((c, i) => ({ id: 1 + i, av: c.av, name: c.name, car: c.car, team: 0, human: false, look: c.drv, mate: c })), ...Array.from({ length: Z.all }, (_, i) => ({ id: 1 + F.length + i, av: '', name: 'Alien', car: L[i % L.length][1], team: 1, human: false, look: '' }))].map((c) => (SM.CARS[c.car] ? c : Object.assign(c, { car: 'vanta' })));
   }
-  const WHY = { offline: 'Can’t reach the server, so you’re up against bots', old: 'Your game needs an update to play online. This one is against bots' };
+  const WHY = { offline: 'No connection to the server', old: 'Your game needs an update to play online' };
   /** mates: this is a squad of friends that set out together, and whether this player leads it. */
   async function join(mates) {
     if (job || G) return; if (mates && mates.host == null) mates = null; const J = job = { stop: false, alone: false, mates }, D = Math.random, tell = (o) => { if (job === J) H.state(o); }, wait = (ms) => new Promise((ok) => setTimeout(ok, ms)), next = () => new Promise((ok) => requestAnimationFrame(ok));
-    try { audio(); } catch (e) {} GU.ready(); GU.tapes(); let k = 0; const P = (v) => { k = Math.max(k, v); tell({ k }); }; tell({ busy: true, text: raid ? 'Getting ready' : 'Finding players', k: 0, real: 1, text2: '', waiting: !raid, hurried: false, mate: !!mates && !mates.host });
+    try { audio(); } catch (e) {} GU.ready(); GU.tapes(); let k = 0; const P = (v) => { k = Math.max(k, v); tell({ k }); }; tell({ busy: true, text: raid ? 'Getting ready' : 'Finding players', k: 0, text2: '' });
     // Looking for real players and getting the island ready happen at the same time.
-    const on = (r, left) => { const n = r ? r.players.length : 1; tell({ real: n, text: r && r.quick && r.quick.go ? left ? `Match starts in ${left}` : 'Starting' : 'Finding players'}); };
+    const from = Date.now(), on = (r, left) => { const s = r && r.quick && r.quick.go ? left : Math.max(0, Math.ceil(FAIRDATA.RIFT.late - (Date.now() - from) / 1000)); tell({ text: s ? `Finding players  ${s}` : 'Starting' }); };
     const got = LN && !raid ? LN.find(squad === 4 ? 'riftsquad' : 'riftfall', on) : Promise.resolve(null), out = () => { if (LN) LN.leave(); };
     const suit = armoured() ? ARMOUR.get(SUITS.cur().id) : null, irons = [HANDS.cur(), HANDS.two()].filter((w) => w && window.IRONS && IRONS.has(w.id)).map((w) => IRONS.get(w.id)), iron = irons.length ? Promise.all(irons) : null;
     await MP.prepare((v) => P(v * .4)); if (J.stop) return; tell({ chart: MP.chart() });
@@ -57,20 +57,20 @@
     const world = WD.world, g = new X.Group(), it = MP.build(g); for (;;) { const t = performance.now() + 14; let r; do { r = it.next(); } while (!r.done && performance.now() < t); if (r.done) break; P(.62 + .33 * (r.value || 0)); await next(); if (J.stop) return; }
     if (suit || iron) { await Promise.race([Promise.all([suit, iron]), wait(6000)]); if (J.stop) return; }
     MP.staged = g; const ship = window.RIFTCARRIER.make(), stop = () => { ship.dispose(); out(); }; P(1); let m = await got; if (J.stop) return stop(); const many = m ? m.seats.filter(Boolean).length : 1; if (m && many < 2) { out(); m = null; J.alone = true; }
-    const seed = m ? m.seed : (D() * 1e9) | 0, way = m ? m.way : D(), route = way * world.routes.length | 0, id = m ? m.seats.indexOf(privateMatch.state.id) : 0, list = raid ? party(seed) : field(seed, m ? m.cars : [['YOU', curCar]], id), n = many; if (id < 0) return stop();
+    const seed = m ? m.seed : (D() * 1e9) | 0, way = m ? m.way : D(), route = way * world.routes.length | 0, id = m ? m.seats.indexOf(privateMatch.state.id) : 0, list = raid ? party(seed) : field(seed, m ? m.cars : [['YOU', curCar]], id); if (id < 0) return stop();
     const hard = m || !window.LEVEL ? { harm: 1, think: 1 } : Object.assign({}, LEVEL.hard()); if (!m && ranked) { const t = SM.tier(RK.pts).i; hard.harm *= 1 + .06 * t; hard.think *= 1 - .05 * t; } const sim = SM.create({ seed, squad: raid ? 1 + list.filter((c) => c.mate).length : squad, route, cars: list, hard, world, raid, drop: !m && ['truck', 'heli', 'ship'].find((k) => k === WAYIN) });
     list.forEach((c, i) => { sim.cars[i].av = c.av; sim.cars[i].look = c.look; sim.cars[i].mate = c.mate; });
-    tell({ sim, route: world.routes[route], waiting: false, real: n, text2: !m && !raid && LN && LN.why ? WHY[LN.why] || '' : '' });
+    tell({ sim, route: world.routes[route], text2: !m && !raid && LN && LN.why ? WHY[LN.why] || '' : '' });
     const net = m ? LN.start(sim, m, { gone: left, lead() {}, alone }) : null; for (let s = m ? clamp(Math.ceil((m.at - privateMatch.state.offset - Date.now()) / 1000), 0, 5) : 5; s > 0; s--) { tell({ text: 'Get ready', count: s }); GU.own('pulse', s < 4 ? .8 : .55, s < 4 ? 1.2 : 1); await wait(m ? 900 : 1000); if (J.stop) return stop(); }
     if (window.TUNES) TUNES.hush();
     tell({ text: 'Loading up', shut: true, count: 0 }); await next(); await next(); if (J.stop) return stop(); job = null;
     try { enter(sim, world.routes[route], ship, id, net, seed); } catch (e) { console.warn('riftfall', e); if (G) leave(true); else out(); H.lobby(null); if (window.MODES) MODES.toast('Couldn’t start the match. Try again.'); return; }
     if (G) G.warm = true; await next(); await next(); await next(); if (G) G.warm = false; await next(); await next(); await wait(120); if (G) {      // everything in the bay is drawn once behind the cover, so the first look inside does not stop the match
-      G.hold = false; H.lobby(null); if (n > 1) H.msg(`${n} PLAYERS, ${MANY - n} BOTS`, '', '#fff', 2600); }
+      G.hold = false; H.lobby(null); }
   }
   /** A real player is gone for good, or the line is. */
   function left(i) { if (!G) return; const c = G.sim.by.get(i); if (c) H.feed(`${nm(c)} left the match`); }
-  function alone() { if (!G) return; H.feed('Connection lost'); H.msg('CONNECTION LOST', 'Bots took over the other cars', '#ffb03a', 3600); }
+  function alone() { if (!G) return; H.feed('Connection lost'); H.msg('CONNECTION LOST', 'The match goes on', '#ffb03a', 3600); }
 
   // ?sky=rain in the address (clear, sunset, rain, mist) picks the weather when playing alone, to look at it.
   const ASK = new URLSearchParams(location.search).get('sky'), WAYIN = new URLSearchParams(location.search).get('drop');      // ?drop=ship (heli, truck): how Last Protocol begins, to look at it

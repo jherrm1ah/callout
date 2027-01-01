@@ -152,7 +152,7 @@
     const h2 = r.host === M.id; if (h2 !== L.host) { L.host = h2; L.quiet = performance.now(); lead(); }
   }
   /** The line is gone: the others leave the road and this phone drives the rivals. */
-  function alone() { if (!L) return; L.net = false; for (const f of L.foes) if (f.b.human) gone(f); L.host = true; lead(); MODES.toast('Connection lost. You race on against the rivals.'); }
+  function alone() { if (!L) return; L.net = false; for (const f of L.foes) if (f.b.human) gone(f); L.host = true; lead(); MODES.toast('Connection lost. The race goes on.'); }
   function lost() { if (job) { job.fail(); return true; } if (!L || !L.net) return false; M.room = null; alone(); restore(); return true; }
   /** Everything match.js hears comes through here. True: it was ours. */
   function heard(m) {
@@ -176,10 +176,10 @@
     const q = (s) => pg.el.querySelector(s), J = job = { fail: () => finish(null), go: (m) => finish(m) };
     const draw = () => {
       const r = ours(M.room) ? M.room : null, L2 = r ? r.players : [], left = r && r.quick && r.quick.go ? Math.max(0, Math.ceil((r.quick.go - M.offset - Date.now()) / 1000)) : null; if (!q('.ggn')) return;
-      q('.ggn').textContent = start2 ? 'Lining up' : left == null ? 'Finding a grid' : `Starts in ${left}`; q('.ggl').innerHTML = L2.map((p) => `<span class="${p.id === M.id ? 'y' : ''}">${esc(p.name)}</span>`).join(''); q('.ggs').textContent = r ? `${L2.length} of ${CARS} players here. Rivals take the empty places.` : ready ? '' : `Getting the cars ready  ${Math.round(k * 100)}%`;
+      q('.ggn').textContent = start2 ? 'Lining up' : left == null ? 'Finding a grid' : `Starts in ${left}`; q('.ggl').innerHTML = L2.map((p) => `<span class="${p.id === M.id ? 'y' : ''}">${esc(p.name)}</span>`).join(''); q('.ggs').textContent = r || ready ? '' : `Getting the cars ready  ${Math.round(k * 100)}%`;
     };
     /** m: what the server said at the start, or null when there is no line. */
-    function finish(m) { if (dead || start2) return; start2 = { m }; clearInterval(poll); if (!m) { if (ours(M.room)) PM.send({ t: 'leave' }); M.room = null; MODES.toast('No connection. Racing the rivals.'); } go(); }
+    function finish(m) { if (dead || start2) return; start2 = { m }; clearInterval(poll); if (!m) { if (ours(M.room)) PM.send({ t: 'leave' }); M.room = null; MODES.toast('No connection to the server'); } go(); }
     function go() { if (dead || !start2 || !ready) return draw(); const m = start2.m; dead = true; job = null; pg.shut(); clearInterval(tick); COVER.start('Gun Race 20', () => { if (!start(m && m.seats, m && m.cars, m ? m.at - M.offset : 0)) quit(); else if (!m) restore(); }, { live: !!m }); }
     function stop() { dead = true; clearInterval(poll); clearInterval(tick); job = null; quit(); }
     const tick = setInterval(() => { if (pg.el.style.display === 'none') return dead || stop(); draw(); }, 200);
