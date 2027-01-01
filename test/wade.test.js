@@ -1,6 +1,6 @@
 const test = require('node:test'), assert = require('node:assert'); const WADE = require('../shared/wade'), W = require('../shared/riftworld'); require('../shared/harrow'); const SM = require('../shared/riftsim'), P = require('../shared/protocol');
 W.use('harrow'); const w = W.build(), L = w.landing;
-const make = (drop, seed = 3, human = 1, squad = 4) => { const Z = P.size(squad), cars = []; for (let i = 0; i < squad; i++) cars.push({ id: i, name: 'S' + i, car: 'vanta', team: 0, human: i < human }); for (let i = 0; i < Z.posts + Z.wave; i++) cars.push({ id: squad + i, name: 'G' + i, car: 'vanta', team: 1 }); return SM.create({ seed, squad, route: 0, cars, world: w, raid: true, drop }); };
+const make = (drop, seed = 3, human = 1, squad = 4) => { const Z = P.size(squad), cars = []; for (let i = 0; i < squad; i++) cars.push({ id: i, name: 'S' + i, car: 'vanta', team: 0, human: i < human }); for (let i = 0; i < Z.all; i++) cars.push({ id: squad + i, name: 'G' + i, car: 'vanta', team: 1 }); return SM.create({ seed, squad, route: 0, cars, world: w, raid: true, drop }); };
 const until = (M, f, max = 90) => { const end = M.t + max; while (M.t < end && !f()) M.tick(.05); return f(); }, at = (M, c) => W.within(M.raid.ride.H, c.x, c.z), ours = (M) => M.cars.filter((c) => c.team === 0);
 
 test('water: the faster one comes in and the deeper it is, the harder it brakes; it never turns a car round', () => {

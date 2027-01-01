@@ -1,9 +1,10 @@
 const test = require('node:test'), assert = require('node:assert');
-const W = require('../shared/riftworld'); require('../shared/harrow'); const R = require('../shared/riftsim'), P = require('../shared/protocol');
+const W = require('../shared/riftworld'); require('../shared/harrow'); const R = require('../shared/riftsim'), P = require('../shared/protocol'), S = require('../shared/swarm');
 const first = W.build(); W.use('harrow'); const world = W.build();
-const make = (seed, squad = 1, human = 1) => { const Z = P.size(squad), cars = []; for (let i = 0; i < squad; i++) cars.push({ id: i, name: 'S' + i, car: 'vanta', team: 0, human: i < human }); for (let i = 0; i < Z.posts + Z.wave; i++) cars.push({ id: squad + i, name: 'G' + i, car: 'razor', team: 1 }); return R.create({ seed, squad, route: seed % 4, cars, world, raid: true, drop: 'truck' }); };
+const make = (seed, squad = 1, human = 1) => { const Z = P.size(squad), cars = []; for (let i = 0; i < squad; i++) cars.push({ id: i, name: 'S' + i, car: 'vanta', team: 0, human: i < human }); for (let i = 0; i < Z.all; i++) cars.push({ id: squad + i, name: 'G' + i, car: 'razor', team: 1 }); return R.create({ seed, squad, route: seed % 4, cars, world, raid: true, drop: 'truck' }); };
 const run = (M, s) => { const L = []; for (let t = 0; t < s && !M.over; t += .05) { M.tick(.05); L.push(...M.drain()); } return L; };
-const still = (M) => { for (const c of M.cars) if (c.sentry && c.state === 'live') c.state = 'wait'; };
+/** No aliens in the way, and the map has been found. */
+const still = (M) => { if (M.raid.phase === 'map') M.raid.phase = 'tasks'; for (const c of M.cars) if (c.sentry && c.state === 'live') c.state = 'wait'; };
 const put = (c, q) => { c.x = q.x; c.z = q.z; c.y = q.y == null ? world.height(q.x, q.z) : q.y; c.v = 0; c.air = false; c.moved = null; };
 
 test('the two islands stay apart: asking for one never changes the other', () => {
@@ -13,14 +14,14 @@ test('every place and every way out can be reached by road', () => {
   assert.strictEqual(world.exits.length, 4); for (const p of [...world.places, ...world.exits]) { assert.ok(world.height(p.x, p.z) > 3, p.id || p.i); assert.ok(W.path(world, -20, -40, p.x, p.z), 'way to ' + (p.id || p.i)); }
   for (const c of world.crates) assert.ok(world.height(c.x, c.z) > 1.5); for (const r of world.roads) for (let i = 1; i < r.p.length; i++) assert.ok(Math.abs(r.p[i].y - r.p[i - 1].y) < 4.2, r.id);
 });
-test('three different tasks at three different places, the same for the same number', () => {
-  for (let s = 1; s < 9; s++) { const T = make(s, 4).raid.tasks; assert.strictEqual(new Set(T.map((t) => t.k)).size, 3); assert.strictEqual(new Set(T.map((t) => t.p)).size, 3); assert.deepStrictEqual(T, make(s, 4).raid.tasks); for (const t of T) for (const q of t.spots) assert.ok(W.path(world, -20, -40, (q.gate || q).x, (q.gate || q).z)); assert.ok(T.some((t) => t.k === 'rescue' && t.need === 3) && T.some((t) => t.k === 'charges' && t.need === 3 && t.p === 'refinery')); }
+test('four different tasks at four different places, the same for the same number', () => {
+  for (let s = 1; s < 9; s++) { const T = make(s, 4).raid.tasks; assert.strictEqual(new Set(T.map((t) => t.k)).size, 4); assert.strictEqual(new Set(T.map((t) => t.p)).size, 4); const U = make(s, 4).raid.tasks, bare = (L) => L.map((t) => ({ ...t, spots: t.spots.map(({ egg, ...q }) => q) })); assert.deepStrictEqual(bare(T), bare(U)); for (const t of T) for (const q of t.spots) assert.ok(W.path(world, -20, -40, (q.gate || q).x, (q.gate || q).z)); assert.ok(T.some((t) => t.k === 'rescue' && t.need === 3) && T.some((t) => t.k === 'charges' && t.need === 3 && t.p === 'refinery')); }
 });
 test('no task lies inside a hangar, where only one end is open', () => {
   const H = world.buildings.filter((b) => b.kind === 'hangar'); assert.ok(H.length); for (let s = 1; s < 60; s++) for (const t of make(s, 4).raid.tasks) for (const q of t.spots) if (!q.gate) for (const b of H) assert.ok(Math.abs(q.x - b.x) > b.a || Math.abs(q.z - b.z) > b.b, s + ' ' + t.k);
 });
-test('the sentries wait at their posts, there is no zone and no hundred cars', () => {
-  const M = make(3, 4), G = M.cars.filter((c) => c.sentry); assert.strictEqual(G.length, 24); assert.strictEqual(G.filter((c) => c.state === 'live').length, 18); run(M, 20); assert.strictEqual(M.zone.i, -1); assert.strictEqual(M.over, false); assert.ok(M.cars.slice(0, 4).every((c) => c.state === 'truck'));
+test('the aliens wait at their posts, there is no zone and no hundred cars', () => {
+  const M = make(3, 4), G = M.cars.filter((c) => c.sentry); assert.strictEqual(G.length, P.size(4).all); assert.ok(G.every((c) => S.KIND[c.alien])); assert.strictEqual(G.filter((c) => c.state === 'live' && c.alien !== 'egg').length, P.size(4).posts); assert.strictEqual(G.filter((c) => c.alien === 'overlord').length, 1); run(M, 20); assert.strictEqual(M.zone.i, -1); assert.strictEqual(M.over, false); assert.ok(M.cars.slice(0, 4).every((c) => c.state === 'truck'));
 });
 test('the squad jumps right after the person', () => { const M = make(5, 4); run(M, 12); assert.ok(M.truck.open); assert.ok(M.cars[1].state === 'truck'); assert.ok(M.deploy(0)); run(M, 3.2); assert.ok(M.cars.slice(0, 4).every((c) => c.state === 'live')); });
 test('tasks done, then the way out: into the hold of the transport and the raid is won', () => {
@@ -44,9 +45,9 @@ test('the hostages are free within seconds of going in, only on foot, and nobody
   for (let s = 1; s < 7; s++) { const M = make(s), me = M.cars[0]; run(M, 8); M.deploy(0); still(M); const t = M.raid.tasks.find((q) => q.k === 'rescue'); me.air = false; put(me, t.spots[0]); run(M, 3); assert.strictEqual(t.have, 0); put(me, t.spots[0].gate); assert.ok(M.exit(0)); me.hp = me.max; run(M, 25); assert.ok(me.foot > 0); assert.strictEqual(me.hp, me.max); let n = 0; for (const q of t.spots) { while (!q.done && n++ < 200) { put(me, q); run(M, .05); } } assert.ok(t.done); assert.ok(n * .05 < 6, 'seconds ' + n * .05); }
 });
 test('with nobody of flesh and blood left the others get the people out from the door', () => { const M = make(2, 2, 0), t = M.raid.tasks.find((q) => q.k === 'rescue'); run(M, 60); still(M); for (const c of M.cars.slice(0, 2)) if (c.state === 'live') { put(c, t.spots[0].gate); c.hp = c.max; } for (let i = 0; i < 600 && !t.done; i++) { still(M); for (const c of M.cars.slice(0, 2)) if (c.state === 'live') put(c, t.spots[0].gate); run(M, .05); } assert.ok(t.done); });
-test('the bombs go on the fuel lorries of the refinery: eight seconds, then whoever is still beside one is hurt', () => {
+test('the bombs go on the fuel lorries of the refinery: they wait for the way out, then whoever is still beside one is hurt', () => {
   let n = 0; for (let s = 1; s < 25; s++) { const M = make(s), t = M.raid.tasks.find((q) => q.k === 'charges'); assert.ok(t); n++; assert.strictEqual(t.p, 'refinery'); assert.strictEqual(t.need, 3); assert.strictEqual(new Set(t.spots.map((q) => q.tank)).size, 3); if (n > 3) continue;
-    run(M, 8); M.deploy(0); const me = M.cars[0], q = t.spots[0], g = M.cars.find((c) => c.sentry && c.state === 'live'); still(M); me.air = false; const seen = []; for (let i = 0; i < 80 && !q.done; i++) { put(me, q); still(M); seen.push(...run(M, .05)); } assert.ok(q.done); put(me, { x: -20, z: -40 }); const hp = g.hp, mine = me.hp + me.armour; for (let i = 0; i < 180 && !q.blown; i++) { still(M); g.state = 'live'; put(g, q); seen.push(...run(M, .05)); }
+    run(M, 8); M.deploy(0); const me = M.cars[0], q = t.spots[0], g = M.cars.find((c) => c.sentry && c.state === 'live'); still(M); me.air = false; const seen = []; for (let i = 0; i < 80 && !q.done; i++) { put(me, q); still(M); seen.push(...run(M, .05)); } assert.ok(q.done); put(me, { x: -20, z: -40 }); still(M); run(M, 20); assert.ok(!q.blown, 'not before the squad leaves'); for (const o of M.raid.tasks) if (o !== t) { o.done = true; o.have = o.need; } for (const o of t.spots) if (!o.done) for (let i = 0; i < 80 && !o.done; i++) { put(me, o); still(M); run(M, .05); } assert.strictEqual(M.raid.phase, 'exit'); put(me, { x: -20, z: -40 }); g.hp = g.max; const hp = g.hp, mine = me.hp + me.armour; for (let i = 0; i < 300 && !q.blown; i++) { still(M); g.state = 'live'; put(g, q); seen.push(...run(M, .05)); }
     assert.ok(q.blown); assert.ok(g.hp < hp || g.state !== 'live'); assert.ok(me.hp + me.armour >= mine); }
   assert.strictEqual(n, 24);
 });
@@ -54,7 +55,7 @@ test('no building hangs off a hillside', () => { for (const b of world.buildings
 test('alone one comes back twice, then the raid is lost', () => {
   const M = make(6), me = M.cars[0]; run(M, 8); M.deploy(0); for (let k = 0; k < 2; k++) { still(M); run(M, 7); me.guard = 0; M.hurt(0, 999, null, 'crash'); assert.strictEqual(M.over, false); assert.ok(me.ret > 0); run(M, 16); assert.strictEqual(me.state, 'live'); } still(M); run(M, 8); me.guard = 0; M.hurt(0, 999, null, 'crash'); assert.strictEqual(M.over, true); assert.strictEqual(M.raid.won, false); assert.strictEqual(M.raid.why, 'lost');
 });
-test('after fifteen minutes it is over', () => { const M = make(7); run(M, 8); M.deploy(0); still(M); M.t = P.LIMIT - 1; run(M, 3); assert.strictEqual(M.raid.why, 'time'); assert.strictEqual(M.raid.won, false); });
+test('after eighteen minutes it is over', () => { const M = make(7); run(M, 8); M.deploy(0); still(M); M.t = P.LIMIT - 1; run(M, 3); assert.strictEqual(M.raid.why, 'time'); assert.strictEqual(M.raid.won, false); });
 test('a won raid pays more than a lost one', () => { const a = P.reward({ won: true, tasks: 3, kos: 5, squad: 4 }).coins, b = P.reward({ won: false, tasks: 1, kos: 5, squad: 4 }).coins; assert.ok(a > b && b > 0); });
 test('Riftfall itself knows nothing of it', () => { W.use('island'); const M = R.create({ seed: 2, squad: 1, route: 0, cars: Array.from({ length: 20 }, (_, i) => ({ id: i, name: 'c' + i, car: 'vanta' })), world: first }); assert.strictEqual(M.raid, undefined); for (let t = 0; t < 30; t += .05) M.tick(.05); assert.ok(M.zone.i >= 0); W.use('harrow'); });
 
@@ -123,7 +124,7 @@ test('the refinery has its chimneys, cooling towers, pumps and pipes, and one ca
 test('a car that comes to a way out from behind its freight drives round it and gets aboard', () => {
   for (const kind of ['plane', 'heli']) for (const [u, v] of [[-25, -28], [25, -30], [-22, -12]]) { const M = leaving(kind, 2), H = M.raid.ways[0], c = M.cars[1], [x, z] = W.aboard(H, u, v); put(c, { x, z }); const [X, Z] = W.aboard(H, 12, -40); put(M.cars[0], { x: X, z: Z }); for (let i = 0; i < 45 && !c.seated; i++) { c.hp = c.max; M.cars[0].hp = M.cars[0].max; run(M, 1); } assert.ok(c.seated, `${kind} from ${u},${v}: ${c.x | 0},${c.z | 0} ${c.state}`); } });
 // ---- on the way in: out of the car, about the hold, and what goes along
-const trip = (drop, squad = 4, car = 'vanta') => { const Z = P.size(squad), cars = []; for (let i = 0; i < squad; i++) cars.push({ id: i, name: 'S' + i, car, team: 0, human: i < 1 }); for (let i = 0; i < Z.posts + Z.wave; i++) cars.push({ id: squad + i, name: 'G' + i, car: 'razor', team: 1 }); return R.create({ seed: 3, squad, route: 0, cars, world, raid: true, drop }); };
+const trip = (drop, squad = 4, car = 'vanta') => { const Z = P.size(squad), cars = []; for (let i = 0; i < squad; i++) cars.push({ id: i, name: 'S' + i, car, team: 0, human: i < 1 }); for (let i = 0; i < Z.all; i++) cars.push({ id: squad + i, name: 'G' + i, car: 'razor', team: 1 }); return R.create({ seed: 3, squad, route: 0, cars, world, raid: true, drop }); };
 const until = (M, f, max) => { const L = []; for (let t = 0; t < max && !f(); t += .05) { M.tick(.05); L.push(...M.drain()); } return L; };
 test('on the way in one walks about the hold: never through a wall, a locker or a car, and rides along', () => {
   for (const drop of ['ship', 'heli']) for (const car of ['vanta', 'rhino', 'tank']) {
@@ -149,4 +150,23 @@ test('what goes along: as much as one may carry, only on the way in, and nothing
   M.gear(0, 'nade', 99); assert.strictEqual(c.bag.nade, LT.CARRY.nade); M.gear(0, 'nade', -3); assert.strictEqual(c.bag.nade, 0); M.gear(0, 'vest', false); assert.strictEqual(c.armour, 75); for (const q of [['beacon', 1], ['toString', 1], ['nade', NaN], ['gun', [0, 'nothing']], ['gun', [2, 'hammer']], ['gun', 'hammer'], [null, 1]]) assert.strictEqual(M.gear(0, ...q), false, String(q));
   assert.ok(M.gear(0, 'gun', [1, 'hammer'])); assert.deepStrictEqual([c.weapon, c.spare], ['rattler', 'hammer']); assert.ok(M.gear(0, 'gun', [0, 'hammer'])); assert.deepStrictEqual([c.weapon, c.spare], ['hammer', 'rattler']); assert.ok(!M.gear(0, 'gun', [0, 'hammer'])); assert.ok(!M.gear(1, 'all'), 'only people'); until(M, () => c.state === 'live', 60); assert.ok(!M.gear(0, 'nade', 2), 'not any more');
   const solo = trip('heli', 1); solo.tick(.05); solo.gear(0, 'all'); assert.strictEqual(solo.cars[0].bag.call, 0); const old = make(3, 4); old.tick(.05); assert.strictEqual(old.gear(0, 'all'), false); assert.ok(!old.exit(0));
+});
+
+test('first the map: until somebody has it nothing counts, then the tasks are known', () => {
+  for (let seed = 1; seed < 7; seed++) {
+    const M = make(seed), me = M.cars[0], Q = M.raid; run(M, 8); M.deploy(0); run(M, 3); me.air = false; const L = run(M, 1), m = Q.map; assert.ok(m, 'it lies somewhere'); assert.strictEqual(Q.phase, 'map'); assert.ok(L.some((e) => e.k === 'search')); const d = Math.hypot(m.x - me.x, m.z - me.z); assert.ok(d > 60 && d < 620, 'metres ' + d); assert.ok(W.path(world, me.x, me.z, m.x, m.z)); assert.ok(M.cars.some((c) => c.post && c.post.p === 'map'));
+    for (const c of M.cars) if (c.sentry && c.state === 'live') c.state = 'wait'; const t = Q.tasks.find((q) => q.k === 'charges'); for (let i = 0; i < 90; i++) { put(me, t.spots[0]); run(M, .05); } assert.strictEqual(t.have, 0); let E = []; for (let i = 0; i < 60 && Q.phase === 'map'; i++) { put(me, m); E.push(...run(M, .05)); } assert.strictEqual(Q.phase, 'tasks'); assert.ok(m.done && E.some((e) => e.k === 'map' && e.id === 0));
+  }
+});
+test('the nests: all three have to be shot, and that is all it takes', () => {
+  let n = 0; for (let seed = 1; seed < 30 && n < 3; seed++) { const M = make(seed), t = M.raid.tasks.find((q) => q.k === 'nest'); if (!t) continue; n++; run(M, 8); M.deploy(0); run(M, 4); still(M); for (const q of t.spots) { assert.strictEqual(q.egg.alien, 'egg'); assert.ok(!t.done); q.egg.state = 'live'; M.hurt(q.egg.id, 999, 0, 'gun'); run(M, .1); } assert.ok(t.done); } assert.ok(n);
+});
+test('the aliens come: each kind reaches or hits somebody who stands still, and is out at once when it has had enough', () => {
+  for (const k of Object.keys(S.KIND)) { if (k === 'egg') continue;
+    const M = make(3), me = M.cars[0]; run(M, 8); M.deploy(0); run(M, 4); still(M); const p = world.places.find((q) => q.id === 'fort') || world.places[0], g = M.cars.find((c) => c.alien === k); put(me, { x: -20, z: -40 }); let at = null; for (let a = 0; a < 6.2 && !at; a += .3) { const x = -20 + Math.sin(a) * 45, z = -40 + Math.cos(a) * 45; if (!W.blocked(world, x, world.height(x, z) + 2, z, -20, world.height(-20, -40) + 1, -40)) at = { x, z }; } assert.ok(at); put(g, at); g.state = 'live'; g.at = 0; g.post = { ...at, p: 'x' }; me.at = -99; me.hp = me.max = 1e5; me.armour = 0; me.guard = 0;
+    let hit = 0; for (let i = 0; i < 400 && !hit; i++) { put(me, { x: -20, z: -40 }); me.human = true; for (const e of run(M, .05)) if (e.t === 'hurt' && e.by === g.id) hit = e.n; } assert.ok(hit > 0, k + ' hits'); M.hurt(g.id, 9999, 0, 'gun'); assert.strictEqual(g.state, 'out', k); }
+});
+test('a car runs a small one down, and a big one stops the car', () => {
+  const go = (k) => { const M = make(3), me = M.cars[0]; run(M, 8); M.deploy(0); run(M, 4); still(M); const g = M.cars.find((c) => c.alien === k); put(me, { x: -20, z: -40 }); me.h = 0; me.v = 25; put(g, { x: -20, z: -37.5 }); g.state = 'live'; const hp = g.hp; let L = []; for (let i = 0; i < 3; i++) { me.v = 25; me.h = 0; L.push(...run(M, .05)); } return { lost: hp - g.hp, back: L.find((e) => e.t === 'shove' && e.id === 0), out: g.state === 'out' }; };
+  const a = go('stalker'), b = go('crusher'); assert.ok(a.out || a.lost > 30, 'stalker'); assert.ok(!b.out && b.lost > 15, 'crusher'); assert.ok(b.back && Math.abs(b.back.z) > 10 && Math.abs(a.back.z) < 6, 'the big one is a wall');
 });
