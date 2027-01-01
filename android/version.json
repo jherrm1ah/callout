@@ -1,12 +1,12 @@
 {
-  "n": 46,
-  "name": "2.9.26",
+  "n": 47,
+  "name": "2.9.27",
   "native": 14,
   "news": [
-    "A countdown before Riftfall and Last Protocol",
-    "Last Protocol: the whole squad lands together",
-    "Your mission plan, one step at a time",
-    "New sounds for hits, bullets, rockets, crashes and the helicopter",
-    "Two new beats: one in the lobby, one in the Market"
+    "A new announcer in Riftfall: First blood, Double kill, Triple kill",
+    "He calls ten left, five left and the last enemy",
+    "Hear when the zone closes and when it is the final zone",
+    "Command talks you through more of Last Protocol",
+    "Playing alone? Now you get a bomb warning too"
   ]
 }
