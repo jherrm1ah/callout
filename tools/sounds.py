@@ -4,6 +4,7 @@ All sources are CC0 (free for any use):
   guns       https://github.com/buddingmonkey/FreeFirearmsSFXLibrary
   the rest   https://github.com/Robj1925/free-sfx-library (rubberduck's creature and RPG packs, Kenney's impact and interface packs)
   drums      https://github.com/sgossner/VSCO-2-CE (Versilian Studios)
+  run, slide and click   tools/chosen: made with ElevenLabs sound effects and picked by ear; NOT CC0, the terms of that account's plan apply
 Usage: python3 -I tools/sounds.py <guns> <free-sfx-library> <VSCO-2-CE> [folder for listening copies]
 The file is like shots.bin: length, JSON {name: [[at, bytes], ...]}, then the mp3s one after another."""
 import sys, os, json, struct, subprocess, glob, importlib.util
@@ -99,12 +100,28 @@ S['siren'] = [siren(5)]
 S['wall'] = [top(fade(room(lay(2.2, (drum(GI + 'ff_2', .7), 0, 1), (sub(1.8, 70, 29, 1.9), 0, .9), (drum(CY + 'susp_hit_softmall_f', .6), 0, .25)), 1.8, .6)[:int(3 * SR)], .001, 1.2))]
 S['pulse'] = [top(fade(lay(.5, (sub(.3, 78, 46, 13), 0, 1), (sub(.3, 66, 40, 13), .17, .7)), .002, .1), .9)]
 
+# Picked by ear: the run, the slide and the click of the menus (tools/chosen). They take the place of the ones above, which stay as their grounds.
+def chosen(n): d = GS.read(os.path.join(HERE, 'chosen', n + '.mp3')).mean(1); return d / np.abs(d).max()
+def even(x, like): w = int(.06 * SR); loud = lambda v: np.sqrt(np.convolve(v * v, np.ones(w) / w, 'valid').max()); return np.tanh(x * (loud(like) / loud(x)) * 1.02) * .96
+def feet(x, n):
+    """Single steps out of a run: where it gets loud at once after a quiet moment, and stays alone for a quarter of a second."""
+    k = int(.005 * SR); e = np.sqrt(np.add.reduceat(x * x, np.arange(0, len(x) - k, k)) / k); at = []
+    for i in range(12, len(e) - 50):
+        if e[i] > .12 * e.max() and e[i] > 4 * e[i - 8:i - 1].mean() and (not at or i - at[-1] > 24): at.append(i)
+    good = [i for i, j in zip(at, at[1:] + [len(e)]) if j - i >= 48]; good.sort(key=lambda i: -e[i:i + 6].max()); return [fade(x[max(0, i * k - int(.004 * SR)):i * k + int(.235 * SR)], .001, .07) for i in sorted(good[:n])]
+run = feet(chosen('run'), 8); assert len(run) == 8; old = S['step'][0]; ground = {k: S[k] for k in ('stepgrass', 'stepsnow', 'gravel')}
+S['step'] = [even(x, old) for x in run]
+for k, lp, dry in (('stepgrass', 2200, .6), ('stepsnow', 1800, .55), ('gravel', 4200, .7)): S[k] = [even(fade(lay(.3, (top(band(x, None, lp)), 0, dry), (ground[k][i % len(ground[k])], .004, .8)), .001, .08), ground[k][0]) for i, x in enumerate(run[:5])]
+was = S['slide'][0]; d = chosen('slide'); a = np.flatnonzero(np.abs(d) > .04)[0]; S['slide'] = [even(fade(pitch(d[a:a + int(.82 * SR)], k), .004, .12), was) for k in (1, .95, 1.06)]
+c = chosen('click')[int(.034 * SR):int(.29 * SR)]   # without the quiet moment before it: a finger must not wait
+for k, v in (('tap', 1), ('page', .92), ('back', .84)): S[k] = [even(fade(pitch(c, v), .0005, .08), S['tap'][0] if k == 'tap' else S[k][0])]
+
 if __name__ == '__main__':
     head = {}; blob = b''
     for k, L in S.items():
         head[k] = []
         for n, v in enumerate(L):
-            raw = (np.clip(v, -1, 1) * 32767).astype('<i2').tobytes(); rate = '96k' if k in ('shot', 'cannon', 'scatter', 'rail', 'tap', 'page', 'pick', 'step') else '64k'
+            raw = (np.clip(v, -1, 1) * 32767).astype('<i2').tobytes(); rate = '96k' if k in ('shot', 'cannon', 'scatter', 'rail', 'tap', 'page', 'back', 'pick', 'step') else '64k'
             z = subprocess.run(['ffmpeg', '-v', 'error', '-f', 's16le', '-ac', '1', '-ar', str(SR), '-i', '-', '-c:a', 'libmp3lame', '-b:a', rate, '-f', 'mp3', '-'], input=raw, capture_output=True, check=True).stdout; head[k].append([len(blob), len(z)]); blob += z
             if EAR: os.makedirs(EAR, exist_ok=True); subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 's16le', '-ac', '1', '-ar', str(SR), '-i', '-', os.path.join(EAR, '%s-%d.wav' % (k, n))], input=raw, check=True)
     j = json.dumps(head, separators=(',', ':')).encode(); open(OUT, 'wb').write(struct.pack('<I', len(j)) + j + blob); print(os.path.getsize(OUT) // 1024, 'KB', {k: '%dx%.2f' % (len(v), len(v[0]) / SR) for k, v in S.items()})
