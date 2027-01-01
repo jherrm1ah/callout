@@ -37,13 +37,13 @@ def close(x, thick, seed):
     r = np.random.default_rng(seed); n = int(.34 * SR); t = np.arange(n) / SR; q = band(r.standard_normal(n) * (np.exp(-t / .028) + .28 * np.exp(-t / .085)) * np.minimum(1, t / .003), 85, 4200, 1); q /= np.sqrt((q ** 2).sum())
     s = x[:int(.035 * SR)] * np.minimum(1, (int(.035 * SR) - np.arange(int(.035 * SR))) / (.01 * SR)); y = np.fft.irfft(np.fft.rfft(s, 65536) * np.fft.rfft(q, 65536), 65536)[:len(x)]; o = np.zeros(len(x)); o[:len(y)] = y; return o * thick
 
-def shot(near, far, n, long, tone=1.0, body=1.0, low=1.0, air=1.0, thick=1.0, deep=72):
+def shot(near, far, n, long, tone=1.0, body=1.0, low=1.0, air=1.0, thick=1.0, deep=72, seed=0):
     a, b = read(os.path.join(P, near + '.wav')), read(os.path.join(P, far + '.wav')); A, B = starts(a), starts(b); L = int(long * SR); res = []
     for k in range(n):
         x = np.zeros(L); s = A[k % len(A)]; c = a[s:s + L]; x[:len(c)] += c[:, k // len(A) % 2] if len(A) < n else c.mean(1)
         s = B[k % len(B)]; c = b[s:s + L]; y = np.zeros(L); y[:len(c)] = c.mean(1)
         x /= np.abs(x).max(); y /= np.abs(y).max(); v = band(x + y * .8 * air, 38)
-        v = v + close(v, .95 * thick, k); t = np.arange(L) / SR; ph = 2 * np.pi * (deep * t + deep * 1.6 * .018 * (1 - np.exp(-t / .018))); v = v + np.sin(ph) * np.exp(-t / .045) * np.minimum(1, t / .002) * .34 * low
+        v = v + close(v, .95 * thick, seed + k); t = np.arange(L) / SR; ph = 2 * np.pi * (deep * t + deep * 1.6 * .018 * (1 - np.exp(-t / .018))); v = v + np.sin(ph) * np.exp(-t / .045) * np.minimum(1, t / .002) * .34 * low
         v = v + band(v, 70, 210) * .9 * low + band(v, 1500, 5200) * .45 * tone                 # chest and crack: what a small loudspeaker can give
         e = hold(v, .035); g = (e / e.max()) ** (-.56 * body); g = np.minimum(g, 14); v = v * g  # the spike comes down, the roar behind it comes up
         v = np.tanh(v / np.abs(v[:int(.05 * SR)]).max() * 2.4)
@@ -75,21 +75,59 @@ def over(n, L, k, long, real=.6):
         t = np.arange(len(y)) / SR; y *= np.exp(-np.maximum(0, t - .12) * (2.2 / long)) * np.minimum(1, (len(y) - np.arange(len(y))) / (.3 * len(y))) ** 1.5; y[:12] *= np.linspace(0, 1, 12); res.append(even(band(y, 32), L[i]))
     return res
 
+# Every gun has a sound of its own: no two are made of the same pair of things.
+# near and far recording | shots of it | seconds | crack, chest, air of the recording | where its thump lies (Hz) | the chosen take, its speed, how much of it | the gun's own ring (Hz, how much) | its action heard after the shot (speed, how loud) | loudness
+GUNS = {
+    'sentry':      ('AR-15/D_32P', 'AR-15/D_24P', 3, .80, 1.15, 1.0, 1.0, 72, 'rifle2', 1.08, .55, 1900, .5, 1.3, .10, .48),
+    'frostfang':   ('Ruger Mark III/R_35P', 'AR-15/D_24P', 3, .75, 1.5, .7, .9, 96, 'rifle1', 1.22, .5, 3300, .9, 1.7, .10, .46),
+    'dune':        ('Arisaka/E_25P', 'AK-47/C_27P', 3, .90, .8, 1.3, .9, 60, 'rifle1', .88, .55, 1150, .8, .95, .12, .52),
+    'ghostline':   ('Walther PPQ/X_39P', 'Walther PPQ/X_31P', 3, .62, .6, .9, .5, 104, 'smg2', .82, .45, 720, 1.0, 1.9, .16, .44),
+    'wraith':      ('CD/H_21P', 'CD/H_16P', 3, .70, .9, 1.1, .7, 84, 'shot1', 1.3, .4, 2500, 1.0, 1.5, .08, .47),
+    'blackscale':  ('AK-47/C_28P', 'AK-47/C_31P', 3, .95, 1.0, 1.25, 1.0, 64, 'rifle2', .92, .5, 950, .6, .85, .14, .54),
+    'goldmane':    ('Savage 10 .300 Blackout/T_27P', 'AK-47/C_36P', 3, 1.05, 1.15, 1.2, .8, 52, 'rifle2', .84, .5, 1750, 1.0, .75, .12, .55),
+    'kodiak':      ('SKS/U_14P', 'AK-47/C_29P', 3, 1.0, 1.1, 1.5, .9, 57, 'shot2', .95, .5, 1450, .9, .8, .16, .55),
+    'wasp':        ('PPSh/P_30P', 'PPSh/P_16P', 3, .52, 1.1, .8, .8, 92, 'smg1', 1.05, .5, 2900, .6, 1.6, .12, .47),
+    'badger':      ('Bersa/F_47P', 'Bersa/F_41P', 3, .50, .9, 1.0, .7, 110, 'smg2', 1.2, .5, 1600, 1.0, 1.35, .18, .46),
+    'sandviper':   ('Carl Gustav M45/G_31P', 'Carl Gustav M45/G_20P', 3, .48, 1.5, .7, .6, 122, 'pistol2', 1.4, .35, 4200, 1.0, 2.0, .14, .45),
+    'anvil':       ('SKS/U_14P', 'SKS/U_19P', 3, 1.05, .85, 1.6, 1.0, 50, 'shot3', 1.0, .6, 480, .8, .65, .18, .56),
+    'timberline':  ('Mosin Nagant/M_21P', 'AK-47/C_34P', 3, 1.15, 1.2, 1.4, 1.1, 62, 'sniper2', 1.35, .5, 1250, .8, .9, .14, .56),
+    'hammerhead':  ('AK-47/C_28P', 'Mossberg/N_26P', 3, .85, 1.3, 1.1, .9, 76, 'shot1', 1.08, .55, 2150, .9, 1.1, .20, .54),
+    'gatekeeper':  ('Nova/O_21P', 'Nova/O_17P', 2, 1.25, .8, 1.7, 1.0, 56, 'shotgun2', .97, .6, 800, .5, 1, 0, .56),
+    'doorman':     ('Model 12/K_22P', 'Model 12/K_17P', 2, 1.05, .8, 1.5, .9, 74, 'shotgun1', 1.12, .55, 1350, .9, 1, 0, .54),
+    'bulwark':     ('Nova/O_21P', 'Mossberg/N_26P', 2, 1.5, .55, 2.0, 1.1, 44, 'shotgun1', .8, .6, 420, 1.0, 1, 0, .57),
+    'emberdrum':   ('Mossberg/N_30P', 'Mossberg/N_26P', 2, .95, .9, 1.5, .8, 66, 'shotgun2', 1.15, .5, 1050, .9, .7, .20, .55),
+    'redliner':    ('Model 12/K_22P', '1917/B_16P', 2, .80, 1.5, 1.1, .8, 88, 'shot2', 1.25, .5, 2700, 1.0, 1.2, .18, .53),
+    'fourfold':    ('CD/H_21P', 'Nova/O_17P', 2, 1.9, .7, 2.0, 1.2, 40, 'cannon1', 1.1, .7, 330, .9, 1, 0, .58),
+    'longwatch':   ('Mosin Nagant/M_21P', 'Mosin Nagant/M_26P', 2, 2.3, 1.2, 1.5, 1.2, 60, 'sniper1', 1.06, .6, 1500, .5, 1, 0, .56),
+    'pinewood':    ('Arisaka/E_25P', 'Arisaka/E_18P', 2, 1.9, .9, 1.3, 1.3, 68, 'sniper2', 1.0, .5, 900, .8, 1, 0, .54),
+    'mossback':    ('Tikka/W_24P', 'Tikka/W_29P', 2, 2.1, .7, 1.5, 1.0, 54, 'sniper1', .84, .5, 620, .9, 1, 0, .54),
+    'redkite':     ('Mosin Nagant/M_21P', 'Tikka/W_29P', 2, 2.8, .9, 2.0, 1.2, 42, 'cannon1', .95, .6, 1100, .5, 1, 0, .58),
+    'vulcan':      ('1917/B_16P', '1917/B_24P', 2, 2.5, 1.4, 1.9, 1.0, 38, 'cannon', .88, .65, 380, .7, .6, .20, .59),
+    'bluejay':     ('Savage 10 .300 Blackout/T_27P', 'Savage 10 .300 Blackout/T_17P', 2, 1.3, 1.3, 1.0, .9, 80, 'sniper2', 1.22, .45, 2300, .9, 1.25, .14, .52),
+    'solstice':    ('Model 1894/L_23P', 'Tikka/W_24P', 3, 1.1, 1.0, 1.2, 1.0, 70, 'sniper1', 1.28, .5, 3600, .8, 1.4, .16, .52),
+    'outlaw':      ('Marlin 336/I_22P', 'Marlin 336/I_17P', 2, 1.35, 1.0, 1.4, 1.2, 65, 'rifle1', .8, .5, 760, .9, 1, 0, .54),
+    'thunderclap': ('1911/A_42P', '1911/A_34P', 2, 1.4, .8, 1.9, 1.1, 46, 'pistol2', .78, .6, 540, .9, .8, .14, .56),
+    'cinder':      ('Smith & Wesson 642/V_27P', 'Ruger Single Six/S_11P', 2, 1.1, 1.6, 1.1, .9, 78, 'pistol1', 1.04, .6, 3000, 1.0, 1, 0, .53),
+}
+def gun(k, clack):
+    near, far, n, long, tone, low, air, deep, take, tape, dose, ring, much, act, heard, loud = GUNS[k]; d = chosen(take); res = []; L = int(long * SR); t = np.arange(L) / SR
+    w = int(.06 * SR); size = lambda q: np.sqrt(np.convolve(q * q, np.ones(w) / w, 'valid').max())
+    at = list(GUNS).index(k); thick = (.35, 1.25, .7, 1.0)[at % 4]; dry = (1.9, .9, 1.35)[at % 3]                    # how close the walls are, and how soon it is over
+    for i, r in enumerate(shot(near, far, n, long, tone, 1, low, air, thick, deep, 10 * at)):
+        q = tape * (1, .975, 1.02)[i % 3]; x = np.interp(np.arange(int(len(d) / q)) * q, np.arange(len(d)), d)[:L]; y = np.zeros(L); y[:len(x)] = x * dose; y += r * (1 - dose * .5)
+        y += band(y, ring * .78, ring * 1.28) * much * 1.6
+        y += band(y, 2400) * max(-.75, (tone - 1) * 2.6) + band(y, None, 150) * max(-.6, (low - 1.3) * 1.5)          # bright or dull, thin or deep
+        if heard: c = np.interp(np.arange(int(len(clack) / act)) * act, np.arange(len(clack)), clack); c = band(c, 900); c = c / np.abs(c).max(); g = int(.05 * SR); c = c[:max(0, L - g)]; y[g:g + len(c)] += c * heard * 1.4 * np.abs(y).max() * .5
+        y *= np.exp(-np.maximum(0, t - .1) * (2.0 * dry / long)) * np.minimum(1, (L - np.arange(L)) / (.3 * L)) ** 1.5; y[:12] *= np.linspace(0, 1, 12); y = band(y, 30); g = loud / size(y)
+        for _ in range(8): g *= min(1.5, loud / size(np.tanh(y * g) * .96))
+        res.append(np.tanh(y * g) * .96)
+    return res
+
 if __name__ == '__main__':
-    S = {
-        # what a gun sounds like: the near and the far recording, how many shots of it, how long
-        'carbine': shot('AR-15/D_32P', 'AR-15/D_24P', 3, .8, 1.15),
-        'rifle': shot('AK-47/C_28P', 'AK-47/C_31P', 4, .85, 1, 1, 1.25),
-        'smg': shot('PPSh/P_30P', 'PPSh/P_16P', 4, .55, .9, 1, .9, .8),
-        'heavy': shot('SKS/U_14P', 'SKS/U_19P', 4, .95, .85, 1.05, 1.6),
-        'pump': shot('Nova/O_21P', 'Nova/O_17P', 2, 1.15, .8, 1.1, 1.7),
-        'auto': shot('Mossberg/N_30P', 'Mossberg/N_26P', 2, 1.0, .9, 1.05, 1.5),
-        'sniper': shot('Mosin Nagant/M_21P', 'Mosin Nagant/M_26P', 3, 1.7, 1.1, 1.1, 1.6, 1.2),
-        'marksman': shot('Savage 10 .300 Blackout/T_27P', 'Tikka/W_24P', 2, 1.3, 1, 1.05, 1.3),
-        'lever': shot('Marlin 336/I_22P', 'Marlin 336/I_17P', 2, 1.2, 1, 1.05, 1.4),
-        'revolver': shot('Smith & Wesson 642/V_27P', '1911/A_34P', 2, 1.0, 1.1, 1.05, 1.5),
-    }
-    for k, (n, tape, long, real) in {'carbine': ('rifle', 1.06, .85, .6), 'rifle': ('rifle', .95, .95, .6), 'smg': ('smg', 1, .6, .8), 'heavy': ('roofgun', 1.06, 1.0, .6), 'pump': ('shotgun', .97, 1.3, .6), 'auto': ('shotgun', 1.05, 1.0, .6), 'sniper': ('sniper', 1, 2.6, .6), 'marksman': ('sniper', 1.15, 1.7, .6), 'lever': ('rifle', .84, 1.3, .7), 'revolver': ('pistol', .96, 1.1, .6)}.items(): S[k] = over(n, S[k], tape, long, real)
+    o = open(OUT, 'rb').read(); n = struct.unpack('<I', o[:4])[0]; was = {k: [o[4 + n + at:4 + n + at + l] for at, l in v] for k, v in json.loads(o[4:4 + n]).items()}
+    clack = np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', '-', '-f', 'f32le', '-ac', '1', '-ar', str(SR), '-'], input=was['bolt'][0], capture_output=True, check=True).stdout, '<f4').astype(float)
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(4) as E: S = dict(zip(GUNS, E.map(lambda k: gun(k, clack), GUNS)))
     if os.environ.get('LOOK'):                                                              # where the noises are in the handling recordings
         for f in ['AR-15/D_5', 'AR-15/D_4', 'AR-15/D_13', 'AR-15/D_16', 'Nova/O_6', 'Mosin Nagant/M_14']:
             d = band(read(os.path.join(M, f + '.wav')).mean(1), 110); w = int(.05 * SR); q = np.abs(d[:len(d) // w * w]).reshape(-1, w).max(1); q /= q.max(); print(f, 'len %.2f' % (len(d) / SR), ' '.join('%.2f:%d' % (i * .05, v * 100) for i, v in enumerate(q) if v > .12))
@@ -103,7 +141,7 @@ if __name__ == '__main__':
         S['rack'] = noise('Nova/O_6', [(1.03, 1.60, 0, 1)], .55)
         S['turn'] = noise('Mosin Nagant/M_14', [(.58, 1.02, 0, .8), (3.18, 3.32, .42, .7), (3.46, 3.76, .54, 1), (4.03, 4.18, .80, .9)], .95)
     else:                                                                                   # without the handling recordings the noises stay as they are in the file
-        o = open(OUT, 'rb').read(); n = struct.unpack('<I', o[:4])[0]; kept = {k: [o[4 + n + at:4 + n + at + l] for at, l in v] for k, v in json.loads(o[4:4 + n]).items() if k in ('magout', 'magin', 'bolt', 'dry', 'rack', 'turn')}; assert len(kept) == 6
+        kept = {k: v for k, v in was.items() if k in ('magout', 'magin', 'bolt', 'dry', 'rack', 'turn')}; assert len(kept) == 6
     head = {}; blob = b''; i = 0
     for k, L in S.items():
         head[k] = []

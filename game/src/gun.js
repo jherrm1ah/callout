@@ -347,10 +347,11 @@
   const TAPE = {}, STAND = { magout: ['clamp', 1.5], magin: ['clamp', 1.15], bolt: ['ratchet', 1.4], rack: ['clamp', 1.5], turn: ['clamp', 1.4], dry: ['empty', 1] }; let taping = false, bus = null, last = null;
   function tapes() {
     if (taping || !A) return; taping = true;
-    ASSETS.get('shots').then((b) => { const n = new DataView(b).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))); for (const k in H) for (const [at, len] of H[k]) A.decodeAudioData(b.slice(4 + n + at, 4 + n + at + len), (q) => {
-      // An mp3 begins with a little silence, and a shot must not come late.
-      const d = q.getChannelData(0); let i = 0; while (i < d.length - 1 && Math.abs(d[i]) < .012) i++; i = Math.max(0, i - 30); const c = A.createBuffer(1, d.length - i, q.sampleRate); c.copyToChannel(d.subarray(i), 0); (TAPE[k] = TAPE[k] || []).push(c);
-    }, () => {}); }).catch(() => { taping = false; });
+    ASSETS.get('shots').then(async (b) => { const C = A, n = new DataView(b).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), on = window.HANDS ? HANDS.st : {}, soon = (k) => k === on.on || k === on.two || STAND[k] ? 0 : 1; // what is carried first, then the rest one after the other, so that no frame has to wait for all thirty
+      for (const k of Object.keys(H).sort((p, q) => soon(p) - soon(q))) await Promise.all(H[k].map(([at, len]) => new Promise((ok) => C.decodeAudioData(b.slice(4 + n + at, 4 + n + at + len), (q) => {
+        // An mp3 begins with a little silence, and a shot must not come late.
+        const d = q.getChannelData(0); let i = 0; while (i < d.length - 1 && Math.abs(d[i]) < .012) i++; i = Math.max(0, i - 30); const c = C.createBuffer(1, d.length - i, q.sampleRate); c.copyToChannel(d.subarray(i), 0); (TAPE[k] = TAPE[k] || []).push(c); ok();
+      }, () => ok())))); }).catch(() => { taping = false; });
   }
   /** A recording, with no place in the world. muffled: through a silencer. Returns its own loudness, to turn it down later. */
   function tape(kind, vol, rate, muffled) {
@@ -359,7 +360,7 @@
   }
   /** A gun in the hand goes off. The roar of the shot before gives way, so that a burst stays a row of shots and the last one rings out. */
   function hand(w, vol, rate, muffled) {
-    try { if (!A || !snd || A.state !== 'running') return; tapes(); if (!w.rec || !TAPE[w.rec]) return own(w.snd, vol, (w.pitch || 1.1) * (muffled ? .82 : 1)); if (last) { const t = A.currentTime, p = last.gain; p.cancelScheduledValues(t); p.setTargetAtTime(p.value * .22, t, .03); } last = tape(w.rec, vol * 1.5, (w.tune || 1) * rate, muffled); } catch (e) {}
+    try { if (!A || !snd || A.state !== 'running') return; tapes(); if (!w.rec || !TAPE[w.rec]) return own(w.snd, vol, (w.pitch || 1.1) * (muffled ? .82 : 1)); if (last) { const t = A.currentTime, p = last.gain; p.cancelScheduledValues(t); p.setTargetAtTime(p.value * .22, t, .03); } last = tape(w.rec, vol * 1.5, rate, muffled); } catch (e) {}
   }
   /** Magazines, bolts and pumps. */
   function part(kind, vol = 1, rate = 1) { try { if (!A || !snd || A.state !== 'running') return; if (TAPE[kind]) tape(kind, vol, rate); else own(STAND[kind][0], vol, STAND[kind][1] * rate); } catch (e) {} }

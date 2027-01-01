@@ -29,3 +29,9 @@ test('whoever wins hears it, in every mode, and nobody else does', () => {
   const t = src('tunes.js'), r = src('riftfall.js'); assert.ok(/what === 'finish' && o && o\.won\) win\(\)/.test(t)); assert.ok(r.includes("H.msg('RIFTBORN!'")); assert.ok(r.includes('TUNES.win(false)'), 'the radio speaks over the brass, not over the shout');
   assert.ok(head.win.length === 1 && head.won.length === 1 && head.blast.length === 2);
 });
+test('every gun on foot has a sound of its own, and every sound is there in more than one version', () => {
+  const H = require('../shared/hands'), b = fs.readFileSync(path.join(ROOT, 'game/assets/shots.bin')), n = b.readUInt32LE(0), h = JSON.parse(b.subarray(4, 4 + n).toString()), seen = new Set(), guns = H.ITEMS.filter((w) => w.kind !== 'blade'); let end = 0;
+  for (const w of guns) { assert.ok(h[w.rec] && h[w.rec].length > 1, w.id); for (const [at, len] of h[w.rec]) { const s = b.subarray(4 + n + at, 4 + n + at + len).toString('latin1'); assert.ok(!seen.has(s), w.id + ' sounds like another'); seen.add(s); } }
+  assert.strictEqual(new Set(guns.map((w) => w.rec)).size, guns.length); for (const k of ['magout', 'magin', 'bolt', 'dry', 'rack', 'turn']) assert.strictEqual(h[k].length, 1);
+  for (const L of Object.values(h)) for (const [at, len] of L) end = Math.max(end, at + len); assert.strictEqual(4 + n + end, b.length); assert.ok(b.length < 1.3e6);
+});

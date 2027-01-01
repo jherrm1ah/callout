@@ -58,8 +58,7 @@
   const bars = (w) => ({ Power: Math.min(1, .15 + (w.n || 1) * w.hit / 9.5), Speed: Math.min(1, .12 + .06 / w.cd), Reach: Math.max(.05, w.reach / 140) });
   /** Whatever was saved, made safe: {got, on}, {two} for the second one a driver takes along (two and no more). */
   function clean(s) { s = s && typeof s === 'object' && !Array.isArray(s) ? s : {}; const got = [...new Set([FREE, ...(Array.isArray(s.got) ? s.got : []).filter((i) => typeof i === 'string' && is(i) && !of(i).off)])]; const on = got.includes(s.on) ? s.on : FREE, two = got.includes(s.two) && s.two !== on ? s.two : got.filter((i) => i !== on).pop(); return Object.assign({ got, on }, two ? { two } : null); }
-  // Which recorded gun each of them sounds like (tools/gunsounds.py), and how much higher or lower it is played. `snd` is what is heard while the recordings are still on their way.
-  const VOICE = { sentry: ['carbine', 1], wasp: ['smg', 1.04], gatekeeper: ['pump', 1], longwatch: ['sniper', 1.04], blackscale: ['rifle', 1], frostfang: ['carbine', 1.07], goldmane: ['rifle', .93], anvil: ['heavy', 1.02], dune: ['carbine', .93], emberdrum: ['auto', 1.05], bluejay: ['marksman', 1.1], ghostline: ['carbine', 1.12], redkite: ['sniper', .9], pinewood: ['sniper', 1], thunderclap: ['revolver', .92], fourfold: ['pump', .84], doorman: ['pump', 1.07], badger: ['smg', 1.1], mossback: ['sniper', .97], redliner: ['auto', 1.11], timberline: ['heavy', .94], wraith: ['carbine', 1.03], vulcan: ['sniper', .84], sandviper: ['smg', 1.14], kodiak: ['rifle', .97], cinder: ['revolver', 1], outlaw: ['lever', 1], hammerhead: ['heavy', 1.07], bulwark: ['pump', .93], solstice: ['marksman', 1.17] };
-  for (const w of ITEMS) if (VOICE[w.id]) [w.rec, w.tune] = VOICE[w.id];
+  // Every gun is recorded under its own name (GUNS in tools/gunsounds.py). `snd` is what is heard while the recordings are still on their way.
+  for (const w of ITEMS) if (w.kind !== 'blade') w.rec = w.id;
   return { ITEMS, COMBO, FREE, is, of, cur, pace, bars, clean };
 });
