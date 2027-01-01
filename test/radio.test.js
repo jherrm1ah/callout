@@ -28,3 +28,6 @@ test('one at a time; the pressing one goes first and a stale one is dropped; the
 test('the announcer switch silences it, and a new match starts afresh', async () => {
   const q = await radio({ an: 0 }); q.me.state = 'live'; q.go(10); assert.deepStrictEqual(q.said, []); const w = await radio(); w.me.state = 'live'; w.go(8); w.R.stop(); w.M = { ...w.M }; w.go(8); assert.deepStrictEqual(w.said, ['start', 'start']);
 });
+test('on the way in: time to get ready, then the drop point, each once', async () => {
+  const w = await radio(); w.me.human = true; w.M.raid.ride = { phase: 'come', w: 0 }; w.go(1); assert.deepStrictEqual(w.said, []); w.M.raid.ride.w = 3; w.go(8); assert.deepStrictEqual(w.said, ['gear']); w.R.told({ t: 'raid', k: 'point' }, w.M, w.me); w.go(9); assert.deepStrictEqual(w.said, ['gear', 'point']);
+});

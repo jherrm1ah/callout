@@ -122,3 +122,31 @@ test('the refinery has its chimneys, cooling towers, pumps and pipes, and one ca
   for (const t of world.tankers) assert.ok(W.path(world, 226, 130, t.x + 5, t.z), 'a way to the lorry at ' + t.x); });
 test('a car that comes to a way out from behind its freight drives round it and gets aboard', () => {
   for (const kind of ['plane', 'heli']) for (const [u, v] of [[-25, -28], [25, -30], [-22, -12]]) { const M = leaving(kind, 2), H = M.raid.ways[0], c = M.cars[1], [x, z] = W.aboard(H, u, v); put(c, { x, z }); const [X, Z] = W.aboard(H, 12, -40); put(M.cars[0], { x: X, z: Z }); for (let i = 0; i < 45 && !c.seated; i++) { c.hp = c.max; M.cars[0].hp = M.cars[0].max; run(M, 1); } assert.ok(c.seated, `${kind} from ${u},${v}: ${c.x | 0},${c.z | 0} ${c.state}`); } });
+// ---- on the way in: out of the car, about the hold, and what goes along
+const trip = (drop, squad = 4, car = 'vanta') => { const Z = P.size(squad), cars = []; for (let i = 0; i < squad; i++) cars.push({ id: i, name: 'S' + i, car, team: 0, human: i < 1 }); for (let i = 0; i < Z.posts + Z.wave; i++) cars.push({ id: squad + i, name: 'G' + i, car: 'razor', team: 1 }); return R.create({ seed: 3, squad, route: 0, cars, world, raid: true, drop }); };
+const until = (M, f, max) => { const L = []; for (let t = 0; t < max && !f(); t += .05) { M.tick(.05); L.push(...M.drain()); } return L; };
+test('on the way in one walks about the hold: never through a wall, a locker or a car, and rides along', () => {
+  for (const drop of ['ship', 'heli']) for (const car of ['vanta', 'rhino', 'tank']) {
+    const M = trip(drop, 4, car), c = M.cars[0], Q = M.raid, B = M.cars.slice(0, 4).map((o) => [...o.place0, ...M.sizeOf(o.car)]), S = W.SHIP; M.tick(.05); assert.ok(M.exit(0), drop + car); assert.ok(!M.exit(0)); assert.strictEqual(c.state, 'truck'); let a = 1;
+    for (let n = 0; n < 1500; n++) { a += Math.sin(n * .37) * .5; const D = c.deck; Q.walk(c, D.u + Math.sin(a) * .25, D.v + Math.cos(a) * .25, 0, a, 5); if (n % 20 === 0) M.tick(.05); assert.ok(Math.abs(D.u) <= S.a - .29 && Math.abs(D.v) <= S.b - .44); if (car !== 'tank') for (const [u, v, p, q] of B) assert.ok(Math.abs(D.u - u) > p || Math.abs(D.v - v) > q, 'in a car'); assert.ok(Math.abs(D.u) < S.lock.u - S.lock.a || Math.abs(D.v - S.lock.v) > S.lock.b, 'in a locker'); }
+    M.tick(.05); const [u, v] = W.within({ x: Q.ride.x, z: Q.ride.z, s: Math.sin(Q.ride.ry), c: Math.cos(Q.ride.ry) }, c.x, c.z); assert.ok(Math.hypot(u - c.deck.u, v - c.deck.v) < .01); assert.strictEqual(Q.walk(c, NaN, 0, 0, 0, 0), null);
+    c.deck.u = 0; c.deck.v = -9; assert.ok(!M.enter(0), 'too far from the car'); [c.deck.u, c.deck.v] = [c.place0[0] + B[0][2] + .4, c.place0[1]]; assert.ok(M.enter(0)); assert.ok(!c.deck); M.tick(.05); assert.ok(!M.move(0, 0, 0, 0, 0, 0));
+  }
+});
+test('the drop point is called in time, the clock waits for the landing, and whoever is ready gets there sooner', () => {
+  const M = trip('ship'), c = M.cars[0]; let L = until(M, () => M.raid.ride.phase === 'open', 60); const at = M.t; assert.ok(Math.abs(at - P.TRIP) < 1); assert.strictEqual(L.filter((e) => e.t === 'raid' && e.k === 'point').length, 1); assert.ok(M.raid.left > P.LIMIT - .2); M.tick(.05); until(M, () => false, 10); assert.ok(Math.abs(M.raid.left - (P.LIMIT - 10)) < .5);
+  const F = trip('heli'); F.tick(.05); assert.ok(F.raid.hurry(F.cars[0])); assert.ok(!F.raid.hurry(F.cars[0])); L = until(F, () => F.raid.ride.phase === 'open', 60); assert.ok(F.t < P.TRIP / 2.8); assert.ok(L.some((e) => e.k === 'point')); assert.ok(c.state);
+});
+test('still on foot when the ramp is down: one walks or drives ashore, and the transport waits for the car', () => {
+  for (const drop of ['ship', 'heli']) {
+    const M = trip(drop), c = M.cars[0], Q = M.raid; M.tick(.05); assert.ok(M.exit(0)); Q.walk(c, 0, -8, 0, 0, 0); until(M, () => c.state === 'live', 60); still(M); assert.ok(c.foot > 0 && c.husk && !c.deck); const H = Q.ride.H, [u, v] = W.within(H, c.husk.x, c.husk.z); assert.ok(Math.hypot(u - c.place0[0], v - c.place0[1]) < .01); assert.ok(Math.abs(c.y - H.y - W.SHIP.f) < .3);
+    until(M, () => false, 20); assert.strictEqual(Q.ride.phase, 'open', 'it waits'); const [x, z] = W.aboard(H, c.place0[0] + 1.6, c.place0[1]); put(c, { x, z, y: H.y + W.SHIP.f }); assert.ok(M.enter(0)); assert.ok(!(c.foot > 0)); 
+    const N = trip(drop), d = N.cars[0]; N.tick(.05); N.exit(0); until(N, () => d.state === 'live', 60); still(N); const [X, Zz] = W.aboard(N.raid.ride.H, 9, -45); put(d, { x: X, z: Zz }); d.hp = 1e6; until(N, () => N.raid.ride.phase !== 'open', 110); assert.notStrictEqual(N.raid.ride.phase, 'open', 'not for ever'); assert.ok(W.within(N.raid.ride.H, d.husk.x, d.husk.z)[1] < -W.SHIP.b - W.SHIP.ramp - 6, 'and the car stands ashore');
+  }
+});
+test('what goes along: as much as one may carry, only on the way in, and nothing odd', () => {
+  const M = trip('ship'), c = M.cars[0], LT = R.LOOT; M.tick(.05); assert.ok(M.gear(0, 'all')); for (const k of LT.BAG) assert.strictEqual(c.bag[k], k === 'beacon' ? 0 : LT.CARRY[k]); assert.strictEqual(c.kits, R.KITS); assert.strictEqual(c.ammo, R.DRUM * 2); assert.strictEqual(c.armour, 100); assert.ok(LT.MODS.every((k) => c.mods[k]));
+  M.gear(0, 'nade', 99); assert.strictEqual(c.bag.nade, LT.CARRY.nade); M.gear(0, 'nade', -3); assert.strictEqual(c.bag.nade, 0); M.gear(0, 'vest', false); assert.strictEqual(c.armour, 75); for (const q of [['beacon', 1], ['toString', 1], ['nade', NaN], ['gun', [0, 'nothing']], ['gun', [2, 'hammer']], ['gun', 'hammer'], [null, 1]]) assert.strictEqual(M.gear(0, ...q), false, String(q));
+  assert.ok(M.gear(0, 'gun', [1, 'hammer'])); assert.deepStrictEqual([c.weapon, c.spare], ['rattler', 'hammer']); assert.ok(M.gear(0, 'gun', [0, 'hammer'])); assert.deepStrictEqual([c.weapon, c.spare], ['hammer', 'rattler']); assert.ok(!M.gear(0, 'gun', [0, 'hammer'])); assert.ok(!M.gear(1, 'all'), 'only people'); until(M, () => c.state === 'live', 60); assert.ok(!M.gear(0, 'nade', 2), 'not any more');
+  const solo = trip('heli', 1); solo.tick(.05); solo.gear(0, 'all'); assert.strictEqual(solo.cars[0].bag.call, 0); const old = make(3, 4); old.tick(.05); assert.strictEqual(old.gear(0, 'all'), false); assert.ok(!old.exit(0));
+});

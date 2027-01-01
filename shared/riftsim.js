@@ -195,7 +195,7 @@
     }
     /** Step out of the vehicle on foot, next to it. The window starts, and blood starts to go. */
     function exit(id) {
-      const c = by.get(id); if (!c || !c.human || c.state !== 'live' || c.foot > 0 || c.rise > 0 || !onGround(c) || S.over) return false;
+      const c = by.get(id); if (raid && c && c.state === 'truck') return raid.step(c); if (!c || !c.human || c.state !== 'live' || c.foot > 0 || c.rise > 0 || !onGround(c) || S.over) return false;
       const car = c.car; if (c.inRig >= 0) stowRig(c); else c.husk = { x: c.x, y: c.y, z: c.z, h: c.h, car: c.car };
       c.foot = FOOT; c.v = 0; c.vy = 0; c.air = false; [c.x, c.y, c.z] = door(c, car); c.aim = null; const H = c.husk; say('exit', { id, x: c.x, z: c.z, at: H && [H.x, H.y, H.z, H.h] }); return true;
     }
@@ -204,7 +204,7 @@
     function reclaim(c) { const H = c.husk || { x: c.x, y: c.y, z: c.z, h: c.h, car: c.base }; c.foot = 0; setCar(c, H.car || c.base); c.x = H.x; c.y = H.y; c.z = H.z; c.h = H.h; c.v = 0; c.vy = 0; c.air = false; c.husk = null; c.aim = null; c.moved = S.t; say('reclaim', { id: c.id }); }
     /** want: which one another phone chose (a rig's number, or -1 for the car); without it, the nearest rig and then the car. */
     function enter(id, want) {
-      const c = by.get(id); if (!c || !c.human || c.state !== 'live' || c.foot <= 0 || S.over) return false;
+      const c = by.get(id); if (raid && c && c.state === 'truck') return raid.seated(c); if (!c || !c.human || c.state !== 'live' || c.foot <= 0 || S.over) return false;
       let best = null, bd = ENTER; for (const r of rigs) { if (want != null && r.i !== want) continue; if (r.who != null && r.who !== id) continue; const d = hyp(r.x - c.x, r.z - c.z); if (d < bd && Math.abs(r.y - c.y) < 4) { bd = d; best = r; } }
       if (best) { board(c, best); return true; } if (want >= 0) return false;
       if (c.husk && hyp(c.husk.x - c.x, c.husk.z - c.z) < ENTER && Math.abs(c.husk.y - c.y) < 4) { reclaim(c); return true; }
@@ -217,6 +217,17 @@
       if (k === 'part') { const o = PARTS.filter((p) => c.up[p] < 3); if (!o.length) return give(c, 'armour'); const p = any(o); return part(c, p); } return '';
     };
     const part = (c, p) => { if (c.up[p] >= 3) return give(c, 'armour'); c.up[p]++; return { engine: 'Engine', armour: 'Plating', tyres: 'Tyres', gun: 'Gun mount' }[p] + ' ' + 'I'.repeat(c.up[p]); };
+    /**
+     * Getting ready on the way in, in the hold of the ship or the helicopter: what goes along, as much as one may carry and no more. k, v:
+     * 'gun' [0 on the roof or 1 stowed, which]; 'kit' or something for the bag, how many; 'vest', 'helm' or an attachment, with or without; 'ammo'; 'all' of it.
+     */
+    const most = (k) => k === 'kit' ? KITS : k === 'beacon' || k === 'call' && S.squad < 2 ? 0 : LOOT.CARRY[k] || 0;
+    function gear(id, k, v) {
+      const c = by.get(id); if (!raid || !raid.riding(c)) return false; if (k === 'gun') { if (!Array.isArray(v) || !ARMS.isWeapon(v[1]) || v[0] !== 0 && v[0] !== 1) return false; const [a, b] = v[0] ? ['spare', 'weapon'] : ['weapon', 'spare']; if (c[a] === v[1]) return false; if (c[b] === v[1]) { if (!c[a]) return false; c[b] = c[a]; } c[a] = v[1]; return true; }
+      if (k === 'all') { for (const q of ['kit', ...LOOT.BAG]) if (most(q)) gear(id, q, most(q)); for (const q of ['vest', 'helm', ...LOOT.MODS]) gear(id, q, true); return gear(id, 'ammo') || true; } if (k === 'ammo') { c.ammo = DRUM * 2; return true; }
+      if (k === 'vest' || k === 'helm') { c[k] = !!v; c.armour = 60 + (c.vest ? 25 : 0) + (c.helm ? 15 : 0); return true; } if (LOOT.MODS.includes(k)) { c.mods[k] = !!v; return true; }
+      const top = typeof k === 'string' && Object.prototype.hasOwnProperty.call(LOOT.CARRY, k) || k === 'kit' ? most(k) : 0; if (!top || !Number.isFinite(v)) return false; const n = clamp(Math.round(v), 0, top); if (k === 'kit') c.kits = n; else c.bag[k] = n; return true;
+    }
     /** The other weapon goes on the roof. Only from the driver's seat: the trunk is shut to whoever is out of the car. */
     function swap(id) { const c = by.get(id); if (!c || c.state !== 'live' || !c.spare || c.foot > 0 || S.over) return false; [c.weapon, c.spare] = [c.spare, c.weapon]; return true; }
     /** A weapon goes up a level for the rest of the match, paid with cards: one on the car, or one the driver carries. In the car only, like all that is in the trunk. */
@@ -520,8 +531,8 @@
     // Everybody picks a place to go: some like it quiet, and half of those bound for a place with red crates make straight for one. A squad goes together.
     rideTo(0); cars.forEach(seat); const home = {}; for (const c of cars) if (!c.human) { const T = c.team; if (!home[T]) { const p = any(w.places.filter((q) => q.id !== 'radar' && q.id !== 'peaks')), a = rnd() * 6.283, d = rnd() * p.r * .55; const red = crates.filter((q) => q.tier === 3 && hyp(q.x - p.x, q.z - p.z) < p.r + 60), q = red.length && rnd() < .5 ? any(red) : null; home[T] = q ? { x: q.x, z: q.z } : { x: p.x + Math.sin(a) * d, z: p.z + Math.cos(a) * d }; }
       c.ai.home = home[T]; c.ai.jam = 0; let b = 1e9, bs = 0; for (const q of route) { const s = Math.abs(q.s - route[0].s); if (s < 230 || s > span - 160) continue; const d = hyp(q.x - home[T].x, q.z - home[T].z); if (d < b) { b = d; bs = s; } } c.ai.jump = clamp(bs - 60 + (c.i % 4) * 26 + rng(-60, 60), 215, span - 135); }
-    if (opts.raid) raid = RAID.begin(S, { W: WORLD, seed: opts.seed, drop: opts.drop, free, say, goal, by, veiled, hurt, shove, arm: (id) => S.pool.car.includes(id) ? id : 'rattler' });
-    return Object.assign(S, { tick, move, hand, swing, hit, hurt: (id, n, from, how) => { const c = by.get(id); return c ? hurt(c, n, from, how) : 0; }, deploy, power, skill, skilled, able, field, shielded, veiled, found, kit, swap, take, toss, may, use, usable, lob, upgrade, bring, spend, rescue, leave, order, exit, enter, knock, holds, gate, through, rift, machines, beside, parked, sizeOf, empties, box, rigs, back, board, reclaim, fall, stowRig, setCar, fallen, hoist, recallTick, calls, free, zoneTick, rideTo, seat, ground, trail, say, front, outside, left: () => cars.filter(alive).length, sides, snapshot, speedOf, drain: () => ev.splice(0, ev.length), top: (c) => speedOf(c) });
+    if (opts.raid) raid = RAID.begin(S, { W: WORLD, seed: opts.seed, drop: opts.drop, free, sizeOf, foot: FOOT, say, goal, by, veiled, hurt, shove, arm: (id) => S.pool.car.includes(id) ? id : 'rattler' });
+    return Object.assign(S, { gear, most, tick, move, hand, swing, hit, hurt: (id, n, from, how) => { const c = by.get(id); return c ? hurt(c, n, from, how) : 0; }, deploy, power, skill, skilled, able, field, shielded, veiled, found, kit, swap, take, toss, may, use, usable, lob, upgrade, bring, spend, rescue, leave, order, exit, enter, knock, holds, gate, through, rift, machines, beside, parked, sizeOf, empties, box, rigs, back, board, reclaim, fall, stowRig, setCar, fallen, hoist, recallTick, calls, free, zoneTick, rideTo, seat, ground, trail, say, front, outside, left: () => cars.filter(alive).length, sides, snapshot, speedOf, drain: () => ev.splice(0, ev.length), top: (c) => speedOf(c) });
   }
   return { LOOT, floorAt: (w, x, z, y) => WORLD.floor(w, x, z, y + .5).y, create, seatOf, ROWS, SLOW, CARS, POWERS, SKILLS, ZONES, WIDEST, SKY, DROPS, REACH, bale, unbale, HIT, DRUM, KIT, KITTIME, KITS, BLEED, TOW, DECK, PACE, RECALL, PAD, padOf, AGAIN, GATE, FOOT, FOOTBLEED, ENTER, RIGS, RIG, reward, points, RANKS, STEP, tier, FEATS, feats, settle };
 });

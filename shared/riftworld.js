@@ -356,8 +356,9 @@
       for (const s of w.cells[c]) { if (s.wide || y > s.top - .3 || y + 1.4 < s.y || s.loose && w.fallen && w.fallen.has(s.i)) continue; const box = s.a || s.b; FAT.x = s.x; FAT.z = s.z; FAT.c = s.c; FAT.s = s.s; FAT.a = box ? s.a + r : 0; FAT.b = box ? s.b + r : 0; FAT.r = box ? 0 : s.r + r; const t = cut(FAT, x, z, dx * len, dz * len); if (t !== null && t < AH.t) { AH.t = t; AH.s = s; AH.side = (s.x - x) * dz - (s.z - z) * dx > 0 ? 1 : -1; } } }
     return AH.s ? AH : null;
   }
+  /** lock: the lockers with weapons and gear along both walls before the ramp, on the way in (middle and half sizes). */
   /** The transport helicopter as something to drive into. In metres, seen from its middle, nose ahead: half the width and half the length of the hold, its floor and height, how long and how wide (half) the ramp behind it is, the nose; and the four places in the hold. */
-  const SHIP = { a: 3.5, b: 10, f: 1.35, h: 4.2, ramp: 6.8, side: 3, nose: 7.2, top: 6.6, seats: [[-1.65, 5.4], [1.65, 5.4], [-1.65, -1.6], [1.65, -1.6]] };
+  const SHIP = { a: 3.5, b: 10, f: 1.35, h: 4.2, ramp: 6.8, side: 3, nose: 7.2, top: 6.6, seats: [[-1.65, 5.4], [1.65, 5.4], [-1.65, -1.6], [1.65, -1.6]], lock: { u: 3.3, v: -6.4, a: .22, b: 1.9 } };
   /** Where (u to its left, v ahead) is on the ground, and the other way round. */
   const aboard = (q, u, v) => [q.x + u * q.c + v * q.s, q.z - u * q.s + v * q.c], within = (q, x, z) => { const dx = x - q.x, dz = z - q.z; return [dx * q.c - dz * q.s, dx * q.s + dz * q.c]; };
   /** Finds how it stands best at (x, z): level enough, and the ramp towards ground one can drive on. */

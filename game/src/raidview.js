@@ -80,10 +80,11 @@
     for (const H of sim.raid.parked) { if (!H) continue; const o = H.kind === 'plane' ? window.SKYLIFTER && SKYLIFTER.plane() : window.RIFTGATE && RIFTGATE.portal(); if (!o) continue; all.add(o.g); o.g.position.set(H.x, H.y, H.z); o.g.rotation.y = H.ry; if (H.kind === 'plane') { jet = o; air = { H, down: 0, o: 0, s: 0, d: 0 }; } else { gate = o; rift = { H, k: 0, s: 0, n: 0 }; } }
   }
   // ---- the way in: what brings the squad. Its place comes from shared/protocol.js (raid.ride).
-  let inn = null, off1 = null; const QY = new X.Quaternion().setFromAxisAngle(new X.Vector3(0, 1, 0), PI);
+  let inn = null, off1 = null, kit1 = null; const QY = new X.Quaternion().setFromAxisAngle(new X.Vector3(0, 1, 0), PI);
   /** Puts it where it is now, before the cars in its hold are drawn. */
   function lead(M, dt) {
-    const r = M.raid.ride, ship = r.kind === 'ship'; if (!all) return; if (!inn) { inn = ship ? ferry : window.SKYLIFTER && SKYLIFTER.make(); if (!inn) return; if (!ship) all.add(inn.g); off1 = { f: 0, s: 0, d: 0 }; } if (r.phase === 'gone') { if (!ship && inn.g.visible) { inn.g.visible = false; SKYLIFTER.sound(0); } return; }
+    const r = M.raid.ride, ship = r.kind === 'ship'; if (!all) return; if (!inn) { inn = ship ? ferry : window.SKYLIFTER && SKYLIFTER.make(); if (!inn) return; if (!ship) all.add(inn.g); if (window.LOADOUT && M.cars.some((c) => c.human && c.place0)) { kit1 = LOADOUT.lockers(LOADOUT.wall()); if (kit1) inn.g.add(kit1); } off1 = { f: 0, s: 0, d: 0 }; } if (r.phase === 'gone') { if (!ship && inn.g.visible) { inn.g.visible = false; SKYLIFTER.sound(0); } return; }
+    if (kit1 && r.phase === 'leave' && r.t > 12) { kit1.parent.remove(kit1); kit1.userData.dispose(); kit1 = null; }
     const g = inn.g; g.rotation.order = 'YXZ'; g.rotation.set(r.tip, r.ry, r.roll); g.position.set(r.x, r.y, r.z); g.updateMatrixWorld(true); inn.ramp(r.ramp, r.H.foot - r.H.y);
   }
   /** A car in the hold, before it is free to drive. */
@@ -148,6 +149,6 @@
   }
   /** Lorry number i goes up. */
   function boom(i, sys) { for (const o of set) if (o.boom && o.q.tank === i) o.boom(); if (window.TANKERS) TANKERS.blow(i, sys); }
-  function drop() { for (const [c, e] of lost) { const i = c.indexOf(e); if (i >= 0) c.splice(i, 1); } lost = []; for (const h of people) h.g.traverse((o) => { if (o.isSkinnedMesh) o.skeleton.dispose(); if (o.isMesh) o.geometry.dispose(); }); people = []; if (all && root) root.remove(all); if (bird) bird.dispose(); if (jet) jet.dispose(); if (inn && inn !== ferry) inn.dispose(); inn = off1 = null; if (window.WADING) WADING.stop(); if (gate) gate.dispose(); if (window.SKYLIFTER) SKYLIFTER.sound(0); if (ferry) { ferry.dispose(); LANDER.sound(0); } all = root = exit = bird = ferry = sea = jet = gate = air = rift = M1 = null; set = []; }
+  function drop() { for (const [c, e] of lost) { const i = c.indexOf(e); if (i >= 0) c.splice(i, 1); } lost = []; for (const h of people) h.g.traverse((o) => { if (o.isSkinnedMesh) o.skeleton.dispose(); if (o.isMesh) o.geometry.dispose(); }); people = []; if (all && root) root.remove(all); if (bird) bird.dispose(); if (jet) jet.dispose(); if (inn && inn !== ferry) inn.dispose(); if (kit1) kit1.userData.dispose(); inn = off1 = kit1 = null; if (window.WADING) WADING.stop(); if (gate) gate.dispose(); if (window.SKYLIFTER) SKYLIFTER.sound(0); if (ferry) { ferry.dispose(); LANDER.sound(0); } all = root = exit = bird = ferry = sea = jet = gate = air = rift = M1 = null; set = []; }
   window.RAIDVIEW = { lead, sit, get inn() { return inn && inn.g; }, get bird() { return bird; }, get ferry() { return ferry; }, /** What the squad leaves in, or through. */ ride(Q) { return !Q || !Q.ship ? null : { boat: ferry, plane: jet, gate, heli: bird }[Q.ship.kind]; }, build, tick, boom, drop, get people() { return people; } };
 })();

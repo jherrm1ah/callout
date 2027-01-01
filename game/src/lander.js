@@ -19,7 +19,7 @@
       L.push([pull([[-B + .9, -.5], [-6, -1.5], [B + .2, -1.5], [B + .2, .55], [-B, .55], [-B, .1]], th, s * mid), LOW], [pull([[-B, .55], [B + .2, .55], [B + .2, 3.7], ...rim.slice().reverse().slice(1)], th, s * mid), HULL]);
       for (let i = 0; i < rim.length - 1; i++) L.push([bar(.1, [s * (OUT + .02), rim[i][1], rim[i][0]], [s * (OUT + .02), rim[i + 1][1], rim[i + 1][0]], 8), LIGHT], [bar(.07, [s * IN, rim[i][1] + .02, rim[i][0]], [s * IN, rim[i + 1][1] + .02, rim[i + 1][0]], 6), LIGHT]);
       L.push([box(.16, .2, 2 * B + 9.6, s * (OUT + .06), 1.75, 4.6), LINE], [box(.1, .1, 2 * B + .2, s * (OUT + .03), .5, .1), DARK]);
-      for (let k = 0; k < 13; k++) { const z = -B + .5 + k * 1.58, h = z < -5.4 ? 2.9 : 2.25; L.push([box(.12, h, .16, s * (IN - .03), F, z), LINE]); if (k % 2) L.push([box(.05, 2, .05, s * (OUT + .02), .6, z), LINE]); }
+      for (let k = 0; k < 13; k++) { const z = -B + .5 + k * 1.58, h = z < -5.4 ? 2.9 : 2.25; if (Math.abs(z - SH.lock.v) > SH.lock.b + .1) L.push([box(.12, h, .16, s * (IN - .03), F, z), LINE]); if (k % 2) L.push([box(.05, 2, .05, s * (OUT + .02), .6, z), LINE]); }
       for (const y of [2.15, 3.05]) L.push([box(.07, .1, 2 * B - .4, s * (IN - .02), y, 0), LINE]);
       // what hangs outside: old tyres on ropes, a ladder, streaks below the scuppers
       for (const z of [-6.2, -2.4, 1.4, 5.2, 9, 14.5, 18.2]) L.push([new X.TorusGeometry(.43, .16, 8, 18).rotateY(PI / 2).translate(s * (OUT + .2), 1.35, z), '#141514'], [bar(.018, [s * (OUT + .16), 1.8, z], [s * (OUT + .05), 3.68, z], 3), '#6b6250']);
