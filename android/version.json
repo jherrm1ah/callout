@@ -1,12 +1,12 @@
 {
-  "n": 41,
-  "name": "2.9.21",
+  "n": 42,
+  "name": "2.9.22",
   "native": 14,
   "news": [
-    "Last Protocol: every way out is now a real port, with lights, cabins and freight",
-    "Two lit helipads, a steel road through the portal, and a landing beach for the ship",
-    "The Old Refinery is fuller: chimneys, cooling towers, pumps, and pipes you can drive under",
-    "Friends find their way round freight when they board",
-    "No more gap in the ground beside the concrete"
+    "Last Protocol: go in by truck, by helicopter or by ship",
+    "The ship stops in the shallows: drive through the water to the beach",
+    "Everybody in a squad has a colour of their own, the same on every screen",
+    "Radio voices: Command and your squad talk to you on the mission",
+    "Jumps come only from the speed you bring, also onto the truck in Police Chase"
   ]
 }
