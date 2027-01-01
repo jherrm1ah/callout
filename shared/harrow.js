@@ -19,6 +19,13 @@
   /** Where the plane rolls: nothing stands or grows there. It looks along +x. */
   const strip = (x, z, r = 0) => x > 345 - r && x < 560 + r && Math.abs(z - 850) < (x > 440 ? 14 : 21) + r;
   // The line of the front. Near it the land is low; away from it the hills begin.
+  /** Where the ship lands a squad: x, z the edge of the water, (s, c) the way inland. In front of it the bed is a shelf of sand, LONG metres of it to drive through, and it ends in the deep. */
+  const LANDING = { x: -535, z: 0, s: -.5, c: -Math.sqrt(.75), LONG: 44, deep: .95 };
+  function beach(x, z, h) {
+    const L = LANDING, dx = x - L.x, dz = z - L.z, u = dx * L.s + dz * L.c, o = Math.abs(dx * L.c - dz * L.s); if (o > 40 || u < -84 || u > 46) return h;
+    const bed = u > 0 ? u * .11 : u > -L.LONG - 7 ? Math.max(u, -L.LONG) * L.deep / L.LONG + (fbm(x * .13, z * .13, 2) - .5) * .3 * Math.min(1, -u / 9) * Math.min(1, Math.max(0, u + L.LONG) / 8) : -L.deep + (u + L.LONG + 7) * .3;
+    return mix(h, bed, (1 - sm((o - 17) / 20)) * sm((u + 84) / 14) * (1 - sm((u - 10) / 34)));
+  }
   const FRONT = [[-820, -660], [-560, -540], [-270, -300], [10, -30], [250, 250], [320, 520], [300, 900]], GULLY = [[-120, -560], [60, -400], [260, -270], [380, -60], [540, 120], [560, 420], [660, 620]], LAKE = [-545, 200, 262, 236];
   const off = (L, x, z) => { let b = 1e12; for (let k = 0; k < L.length - 1; k++) { const [ax, az] = L[k], [bx, bz] = L[k + 1], dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))), q = (x - ax - dx * t) ** 2 + (z - az - dz * t) ** 2; if (q < b) b = q; } return Math.sqrt(b); };
   const layout = {
@@ -44,7 +51,7 @@
       const far = Math.hypot(x, z), in1 = sm((1820 - far + (fbm(x * .003, z * .003, 3) - .5) * 240) / 160), lake = Math.hypot((x - LAKE[0]) / LAKE[2], (z - LAKE[1]) / LAKE[3]) + (fbm(x * .006 + 4, z * .006 + 8, 3) - .5) * .5;
       const hill = sm((off(FRONT, x, z) - 330) / 430) * sm((lake - 1.35) / .9), n = fbm(x * .0034 + 11, z * .0034 + 5, 5), crest = 1 - Math.abs(2 * n - 1);
       let h = 13 + (fbm(x * .0042 + 40, z * .0042 + 13, 4) - .5) * 15 + hill * (26 + 105 * crest * crest + 40 * n); h -= 8.5 * Math.exp(-(((off(GULLY, x, z) + (fbm(x * .02, z * .02, 2) - .5) * 16) / 15) ** 2)) * (1 - hill);
-      h = flats(x, z, h); h = mix(-7, h, sm((lake - .82) / .34)); return mix(-14, h, in1);
+      h = flats(x, z, h); h = mix(-7, h, sm((lake - .82) / .34)); h = beach(x, z, h); return mix(-14, h, in1);
     },
     soil: (x, z, y) => y < 5 ? 'open' : off(FRONT, x, z) > 440 ? 'wood' : 'open',
     wide: 1240, trees: 2500, rocks: 420, bushes: 1500,
@@ -200,6 +207,8 @@
         return e; }); w.strip = strip;
       // The other way out: a landing ship with its bow on the beach by the hospital. x, z: the middle of its hold; it looks out on the lake, its ramp comes down on the land.
       { const ry = 2.56 - Math.PI, s = Math.sin(ry), c = Math.cos(ry); w.quay = { x: -427, z: 22, ry, s, c, y: -.3, tall: 3.9, nose: 11, wide: 4.3, r: 20, kind: 'boat' }; w.quay.foot = w.height(...W.aboard(w.quay, 0, -W.SHIP.b - W.SHIP.ramp)); }
+      // The ways in: the ship stops where its ramp comes down on the far end of the shelf, in the water; the helicopter sets down on one of these fields.
+      { const L = LANDING, d = L.LONG + W.SHIP.ramp + W.SHIP.b, s = -L.s, c = -L.c; w.landing = { kind: 'boat', x: L.x + s * d, z: L.z + c * d, s, c, ry: Math.atan2(s, c), y: -.3, tall: 3.9, nose: 11, wide: 4.3, foot: 0, wet: L.LONG }; w.landing.foot = w.height(...W.aboard(w.landing, 0, -W.SHIP.b - W.SHIP.ramp)); w.fields = [[-520, -200], [240, -200], [-140, 220], [-20, 920]]; }
 
       // The yards at work: jets in the hangars and on the field, stores, pipes and generators on the concrete, lamps on masts, a goods platform and signals at the depot.
       // w.marks: what is painted or spilt on the concrete, [what, x, z, turn, width, length]; only to look at. Last of all, so that nothing above it moves.

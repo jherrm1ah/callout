@@ -401,7 +401,9 @@
     const map = K.bake(lg, tex, own() ? valley(PAINT) : PAINT, [1024, 2048, 2048][gfx] || 2048, L), keep = new X.Mesh(lg, new X.MeshBasicMaterial()); keep.visible = false; keep.isLand = true; G.add(keep); yield .16; const skin = art ? skinOf(map, K.bake(lg, tex, own() ? valley(KIND, true) : KIND, 512, L)) : K.ground('rift', tex, map, L, '', 'c=mix(c,mix(vec3(.06,.052,.048),vec3(.42,.36,.31),e.b*e.b*1.5),k*(1.-smoothstep(.45,.66,n.y)));');
     for (let j = 0; j < NC; j++) { for (let i = 0; i < NC; i++) { const m = square(i, j, skin); tiles.push(m); G.add(m); } yield .16 + .3 * j / NC; }
     // The sea goes on far past the island, so that its edge is never in sight.
-    { const o = COAST.water(map, L, 0, 0, 0, null, ['.12,.125,.075', '.03,.055,.042', '.007,.024,.032'], .45, gfx ? .06 : .26, '1.', .45); o.scale.set(5, 1, 5); S.remove(o); G.add(o); } yield .5; roads(); yield .56; floors(); yield .64; buildings(); yield .76; decks(); yield .8; grow(); grass(); yield .92; extras(); chart(); yield 1;
+    { const o = COAST.water(map, L, 0, 0, 0, null, ['.12,.125,.075', '.03,.055,.042', '.007,.024,.032'], .45, gfx ? .06 : .26, '1.', .45); o.scale.set(5, 1, 5); S.remove(o); G.add(o);
+      // Two triangles of 26 km are too big to lie still in front of the eye: the surface would jump up and down by a hand's width and more. So: many, small ones where one drives.
+      { const n = 48, g = new X.PlaneGeometry(2, 2, n, n).rotateX(-Math.PI / 2), a = g.attributes.position, far = (s) => 2600 * (.12 * s + .88 * s ** 5); for (let k = 0; k < a.count; k++) { a.setX(k, far(a.getX(k))); a.setZ(k, far(a.getZ(k))); } g.computeBoundingSphere(); o.geometry.dispose(); o.geometry = g; } } yield .5; roads(); yield .56; floors(); yield .64; buildings(); yield .76; decks(); yield .8; grow(); grass(); yield .92; extras(); chart(); yield 1;
   }
   const photos = {}, PZ = 1536; let chartC = null;
   /** The island from above like a photo from a reconnaissance plane: dark, hardly any colour, with grain, every tree and roof with its shadow. */

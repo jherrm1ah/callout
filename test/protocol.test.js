@@ -1,7 +1,7 @@
 const test = require('node:test'), assert = require('node:assert');
 const W = require('../shared/riftworld'); require('../shared/harrow'); const R = require('../shared/riftsim'), P = require('../shared/protocol');
 const first = W.build(); W.use('harrow'); const world = W.build();
-const make = (seed, squad = 1, human = 1) => { const Z = P.size(squad), cars = []; for (let i = 0; i < squad; i++) cars.push({ id: i, name: 'S' + i, car: 'vanta', team: 0, human: i < human }); for (let i = 0; i < Z.posts + Z.wave; i++) cars.push({ id: squad + i, name: 'G' + i, car: 'razor', team: 1 }); return R.create({ seed, squad, route: seed % 4, cars, world, raid: true }); };
+const make = (seed, squad = 1, human = 1) => { const Z = P.size(squad), cars = []; for (let i = 0; i < squad; i++) cars.push({ id: i, name: 'S' + i, car: 'vanta', team: 0, human: i < human }); for (let i = 0; i < Z.posts + Z.wave; i++) cars.push({ id: squad + i, name: 'G' + i, car: 'razor', team: 1 }); return R.create({ seed, squad, route: seed % 4, cars, world, raid: true, drop: 'truck' }); };
 const run = (M, s) => { const L = []; for (let t = 0; t < s && !M.over; t += .05) { M.tick(.05); L.push(...M.drain()); } return L; };
 const still = (M) => { for (const c of M.cars) if (c.sentry && c.state === 'live') c.state = 'wait'; };
 const put = (c, q) => { c.x = q.x; c.z = q.z; c.y = q.y == null ? world.height(q.x, q.z) : q.y; c.v = 0; c.air = false; c.moved = null; };

@@ -79,6 +79,27 @@
     held(r, sim); if (window.TANKERS) TANKERS.reset(); if (sim.raid.boat && window.LANDER) { ferry = LANDER.make(); if (ferry) { all.add(ferry.g); sea = { down: 0, o: 0, s: 0, f: 0 }; float(0, sim.raid, null, 0, cam.position, sim); } }
     for (const H of sim.raid.parked) { if (!H) continue; const o = H.kind === 'plane' ? window.SKYLIFTER && SKYLIFTER.plane() : window.RIFTGATE && RIFTGATE.portal(); if (!o) continue; all.add(o.g); o.g.position.set(H.x, H.y, H.z); o.g.rotation.y = H.ry; if (H.kind === 'plane') { jet = o; air = { H, down: 0, o: 0, s: 0, d: 0 }; } else { gate = o; rift = { H, k: 0, s: 0, n: 0 }; } }
   }
+  // ---- the way in: what brings the squad. Its place comes from shared/protocol.js (raid.ride).
+  let inn = null, off1 = null; const QY = new X.Quaternion().setFromAxisAngle(new X.Vector3(0, 1, 0), PI);
+  /** Puts it where it is now, before the cars in its hold are drawn. */
+  function lead(M, dt) {
+    const r = M.raid.ride, ship = r.kind === 'ship'; if (!all) return; if (!inn) { inn = ship ? ferry : window.SKYLIFTER && SKYLIFTER.make(); if (!inn) return; if (!ship) all.add(inn.g); off1 = { f: 0, s: 0, d: 0 }; } if (r.phase === 'gone') { if (!ship && inn.g.visible) { inn.g.visible = false; SKYLIFTER.sound(0); } return; }
+    const g = inn.g; g.rotation.order = 'YXZ'; g.rotation.set(r.tip, r.ry, r.roll); g.position.set(r.x, r.y, r.z); g.updateMatrixWorld(true); inn.ramp(r.ramp, r.H.foot - r.H.y);
+  }
+  /** A car in the hold, before it is free to drive. */
+  function sit(c, g) { const [u, v] = c.place0; if (!inn) { g.position.set(c.x, c.y, c.z); return; } g.position.set(u, WD.SHIP.f + .02, v).applyMatrix4(inn.g.matrixWorld); g.quaternion.copy(inn.g.quaternion).multiply(QY); }
+  /** What it stirs up, and what one hears of it. */
+  function stir(dt, M, sys, t, eye) {
+    const r = M.raid.ride, o = off1, g = inn && inn.g; if (!g || r.phase === 'gone') return; const D = Math.hypot(r.x - eye.x, r.y - eye.y, r.z - eye.z), R = Math.random; if (r.kind === 'heli') {
+      inn.spin(dt, r.phase === 'open' ? .55 : 1); inn.lit(t); SKYLIFTER.sound(Math.min(1, 46 / Math.max(46, D)) * (r.phase === 'open' ? .5 : .9)); const h = r.y - r.H.y; if (sys && dt && h < 30 && r.phase !== 'open' && D < 260 && (o.d -= dt) <= 0) { o.d = .035; const a = R() * 6.283, e = 6 + R() * 6, x = r.x + Math.sin(a) * e, z = r.z + Math.cos(a) * e; sys.puff('dust', x, WD.world.height(x, z) + .5, z, Math.sin(a) * 11, 1 + R(), Math.cos(a) * 11, 1.2, 4.6, 1.3 + R() * .7); } return;
+    }
+    inn.lit(t, true); g.visible = D < 900; if (window.LANDER) LANDER.sound(D > 260 ? 0 : Math.min(1, 26 / Math.max(26, D)) * (r.phase === 'open' ? .5 : 1)); if (!sys || !dt || D > 420) return; const s = Math.sin(r.ry), c = Math.cos(r.ry), P = (u, v) => WD.aboard({ x: r.x, z: r.z, s, c }, u, v), go = r.phase === 'come' ? -1 : 1, sp = Math.min(1, r.v / 7);
+    if ((o.f -= dt) <= 0) { o.f = .09; const [x, z] = P(R() < .5 ? -1.5 : 1.5, 17.2); sys.puff('smoke', x, 6, z, .4 + R() * .5, 1.8 + R(), .3, .22, 2.2, 1.6); }
+    // white water along the bow and at the screws
+    const W1 = window.WADING; if (!W1) return; if (r.phase !== 'open' && sp > .06 && (o.s -= dt) <= 0) { o.s = .05; for (const e of [-1, 1]) { const [x, z] = P(e * (4.5 + R() * .5), go < 0 ? -9.8 + R() * 2 : 9 + R() * 3), a = (1.6 + R() * 1.6) * sp; W1.foam(x, z, 1.2, 4 + R() * 2, 2.6 + R() * 1.4, c * e * a, -s * e * a, .4 + .5 * sp); for (let n = 0; n < 4; n++) W1.spray(x, .05, z, c * e * a * (1 + R()), (1 + R() * 2.6) * sp, -s * e * a * (1 + R()), .4, 1.2 + R() * .8, .7 + R() * .4, .7 * sp); } const [x, z] = P((R() - .5) * 6, 20.5 + R() * 2); W1.foam(x, z, 2.4, 5 + R() * 3, 3.4 + R() * 2, -s * go * 1.5, -c * go * 1.5, .5 + .3 * sp); }
+    // the foot of the ramp drops into the water
+    if (r.phase === 'open' && r.ramp > .93 && !o.hit) { o.hit = true; for (const u of [-2, 0, 2]) { const [x, z] = P(u, -WD.SHIP.b - 5.2); W1.burst(x, z, 1.7, -s * 3, -c * 3); } if (window.GUN) { GUN.own('slam', .5, .7); GUN.own('plop', .9, .45); } }
+  }
   let M1 = null; const ease = (k) => k * k * (3 - 2 * k);
   /** Whoever is aboard goes along with it, each in their own place. */
   function carry(o, g, H, Q, M) { o.held = o.held || Q.aboard.map((id) => { const c = M.cars.find((q) => q.id === id), [a, b] = WD.within(H, c.x, c.z); return { c, p: new X.Vector3(a, c.y - H.y, b), h: c.h }; }); for (const e of o.held) { V1.copy(e.p).applyMatrix4(g.matrixWorld); e.c.x = V1.x; e.c.y = V1.y; e.c.z = V1.z; } }
@@ -118,7 +139,7 @@
   function tick(dt, M, sys, t, me, scorch) {
     if (!all || !M.raid) return 0; let shook = 0; if (window.FRONTLINE) FRONTLINE.tick(dt, sys, cam.position); if (window.HALLS) HALLS.tick(cam.position, t); if (window.TANKERS) TANKERS.tick(dt, cam.position, sys); crowd(dt, M, me);
     if (window.WARZONE && me) { const e = cam.matrixWorld.elements; shook = WARZONE.tick(dt, { eye: cam.position, yaw: Math.atan2(-e[8], -e[10]), me, sys, scorch, sound: window.RIFTHEAR && RIFTHEAR.war, calm: me.state === 'truck' || M.over }); } const Q = M.raid, p = cam.position; for (const o of set) { const near = Math.hypot(o.q.x - p.x, o.q.z - p.z) < 420; o.g.visible = near; if (near) o.tick(t, o.q, o.t); if (o.ring) { o.ring.visible = near && !o.t.done; o.ring.material.opacity = o.t.on ? .75 + .25 * Math.sin(t * 6) : .5; } }
-    M1 = M; if (ferry) float(dt, Q, sys, t, p, M); if (jet) roll(dt, Q, sys, t, p, M); if (gate) tear1(dt, Q, sys, p);
+    M1 = M; if (Q.ride) stir(dt, M, sys, t, p); if (ferry && !(Q.boat && Q.boat.away)) float(dt, Q, sys, t, p, M); if (jet) roll(dt, Q, sys, t, p, M); if (gate) tear1(dt, Q, sys, p);
     if (Q.phase !== 'exit' || !Q.exit || Q.ways[0].kind !== 'heli') return shook; const e = Q.ways[0].exit;
     if (!exit) { exit = { ring: ring(e.x, e.z, e.r, 0x4dff88, .55), t: 0, s: 0 }; { const H = Q.ways[0], [x, z] = H ? WD.aboard(H, 15, -14) : [e.x + 9, e.z - 9]; exit.gx = x - e.x; exit.gz = z - e.z; } all.add(exit.ring); exit.lamps = []; for (let k = 0; k < 6; k++) { const a = k / 6 * PI * 2 + .3, x = e.x + Math.sin(a) * e.r, z = e.z + Math.cos(a) * e.r, g = new X.Group(), m = mats(); tube(g, m.dark, .16, .5, 0, .25, 0); tube(g, m.steel, .19, .06, 0, .52, 0); exit.lamps.push(lamp(g, 0x4dff88, 1.9, 0, .66, 0)); g.position.set(x, WD.floor(WD.world, x, z, 400).y, z); all.add(g); } bird = window.SKYLIFTER ? SKYLIFTER.make() : null; if (bird) { all.add(bird.g); bird.ramp(0); } }
     exit.t += dt; exit.ring.material.opacity = Q.in && Q.ship === Q.ways[0] ? .7 + .3 * Math.sin(t * 7) : .7; exit.lamps.forEach((l, i) => { l.material.opacity = Math.max(.15, Math.sin(t * 5 - i * 1.05)); }); exit.s -= dt; if (exit.s <= 0 && Math.hypot(e.x - p.x, e.z - p.z) < 700) { exit.s = .11; const r = Math.random; sys.puff('green', e.x + exit.gx + r() * .5, e.y + .3, e.z + exit.gz + r() * .5, 1.7 + r() * 1.3, 2.1 + r() * 1.5, .5 + r() * .9, .35 + r() * .2, 2.6 + r() * 2.2, 4.5 + r() * 2); }
@@ -127,6 +148,6 @@
   }
   /** Lorry number i goes up. */
   function boom(i, sys) { for (const o of set) if (o.boom && o.q.tank === i) o.boom(); if (window.TANKERS) TANKERS.blow(i, sys); }
-  function drop() { for (const [c, e] of lost) { const i = c.indexOf(e); if (i >= 0) c.splice(i, 1); } lost = []; for (const h of people) h.g.traverse((o) => { if (o.isSkinnedMesh) o.skeleton.dispose(); if (o.isMesh) o.geometry.dispose(); }); people = []; if (all && root) root.remove(all); if (bird) bird.dispose(); if (jet) jet.dispose(); if (gate) gate.dispose(); if (window.SKYLIFTER) SKYLIFTER.sound(0); if (ferry) { ferry.dispose(); LANDER.sound(0); } all = root = exit = bird = ferry = sea = jet = gate = air = rift = M1 = null; set = []; }
-  window.RAIDVIEW = { get bird() { return bird; }, get ferry() { return ferry; }, /** What the squad leaves in, or through. */ ride(Q) { return !Q || !Q.ship ? null : { boat: ferry, plane: jet, gate, heli: bird }[Q.ship.kind]; }, build, tick, boom, drop, get people() { return people; } };
+  function drop() { for (const [c, e] of lost) { const i = c.indexOf(e); if (i >= 0) c.splice(i, 1); } lost = []; for (const h of people) h.g.traverse((o) => { if (o.isSkinnedMesh) o.skeleton.dispose(); if (o.isMesh) o.geometry.dispose(); }); people = []; if (all && root) root.remove(all); if (bird) bird.dispose(); if (jet) jet.dispose(); if (inn && inn !== ferry) inn.dispose(); inn = off1 = null; if (window.WADING) WADING.stop(); if (gate) gate.dispose(); if (window.SKYLIFTER) SKYLIFTER.sound(0); if (ferry) { ferry.dispose(); LANDER.sound(0); } all = root = exit = bird = ferry = sea = jet = gate = air = rift = M1 = null; set = []; }
+  window.RAIDVIEW = { lead, sit, get inn() { return inn && inn.g; }, get bird() { return bird; }, get ferry() { return ferry; }, /** What the squad leaves in, or through. */ ride(Q) { return !Q || !Q.ship ? null : { boat: ferry, plane: jet, gate, heli: bird }[Q.ship.kind]; }, build, tick, boom, drop, get people() { return people; } };
 })();
