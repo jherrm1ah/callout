@@ -1,10 +1,11 @@
 // What the lobby sounds like, and the warning of the zone. The music is the game's own, played by a sampled orchestra (tools/theme.py); the clicks are small
 // mechanical ones (tools/sounds.py). The lobby has a sound of its own, apart from the one of the races: that one sleeps in the menu.
-// Exposes window.TUNES {vol, set(0..100), click(kind), playing} and window.ALARM {zone(e, match, view), tick(match, view, dt), stop()}.
+// Exposes window.TUNES {vol, set(0..100), click(kind), win(shout), playing} and window.ALARM {zone(e, match, view), tick(match, view, dt), stop()}.
 (() => {
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC || typeof ASSETS === 'undefined') return;
   const LOOP = 72, FROM = .25, FULL = .5; let C = null, out = null, music = null, tune = null, asked = false, gain = null, woken = false, idle = 0, said = 0, vol = 70; const clicks = {};
   try { const n = parseInt(localStorage.getItem('apex-music'), 10); if (n >= 0 && n <= 100) vol = n; } catch (e) {}
+  const heard = (what, o) => { if (what === 'finish' && o && o.won) win(); };
   const quiet = () => typeof muted !== 'undefined' && muted, shown = (e) => !!e && e.style.display !== 'none' && e.getClientRects().length > 0, menu = () => shown(document.getElementById('m')) || typeof GU !== 'undefined' && shown(GU);
   const lobby = () => !document.hidden && menu() && !(typeof run !== 'undefined' && run) && !(window.RIFTFALL && RIFTFALL.on);
   function wake() {
@@ -12,9 +13,14 @@
   }
   const decode = (b) => new Promise((ok, no) => { const p = C.decodeAudioData(b, ok, no); if (p && p.catch) p.catch(() => {}); });
   /** The clicks out of sounds.bin: length, names, then the recordings. */
-  function load() { ASSETS.get('sounds').then((b) => { const n = new DataView(b).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))); for (const k of ['tap', 'page', 'back', 'pick', 'deny', 'go']) for (const [at, len] of H[k] || []) decode(b.slice(4 + n + at, 4 + n + at + len)).then((q) => { clicks[k] = q; }, () => {}); }).catch(() => {}); }
-  const LOUD = { tap: .5, page: .5, back: .5, pick: .6, deny: .5, go: .85 };
+  function load() { ASSETS.get('sounds').then((b) => { const n = new DataView(b).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))); for (const k of ['tap', 'page', 'back', 'pick', 'deny', 'go', 'win', 'won']) for (const [at, len] of H[k] || []) decode(b.slice(4 + n + at, 4 + n + at + len)).then((q) => { clicks[k] = q; }, () => {}); }).catch(() => {}); }
+  const LOUD = { tap: .5, page: .5, back: .5, pick: .6, deny: .5, go: .85, win: .9, won: .75 };
   function click(k = 'tap') { const now = performance.now(); if (now - said < 70 || quiet()) return; said = now; if (!C) return; idle = 0; if (C.state !== 'running') C.resume(); const b = clicks[k] || clicks.tap; if (!b) return; const s = C.createBufferSource(), g = C.createGain(); s.buffer = b; s.playbackRate.value = k === 'go' ? 1 : .97 + Math.random() * .06; g.gain.value = LOUD[k] || .5; s.connect(g); g.connect(out); s.start(); }
+  /** A match is won, whatever kind it was: the brass, and on its second hit the squad shouts "Riftborn!". shout false: the brass alone, where the radio speaks. */
+  let cheered = -1e9; function win(shout = true) {
+    const now = performance.now(), b = clicks[shout ? 'win' : 'won']; if (now - cheered < 6000 || quiet() || !C || !b) return false; cheered = now; idle = -6; const go = () => { const s = C.createBufferSource(), g = C.createGain(); s.buffer = b; g.gain.value = LOUD[shout ? 'win' : 'won']; s.connect(g); g.connect(out); s.start(); };
+    if (C.state === 'running') go(); else { const p = C.resume(); if (p && p.then) p.then(go, () => {}); else go(); } return true;
+  }
   /** What a button is for, by what stands on it. */
   function kind(b) {
     const t = (b.textContent || '').trim(), l = b.getAttribute('aria-label') || ''; if (b.disabled) return 'deny'; if (/^(start|play|go|deploy|find a match|find match|race|fight|enter|launch|ready)\b/i.test(t) && t.length < 26) return 'go';
@@ -23,6 +29,7 @@
   addEventListener('pointerdown', wake, true); addEventListener('keydown', wake, true);
   addEventListener('click', (e) => { const b = e.target && e.target.closest && e.target.closest('button,[role=button],summary'); if (b && lobby()) click(kind(b)); }, true);
   window.UIFX = () => click('tap');
+  const listen = () => window.MODES ? MODES.ears.push(heard) : setTimeout(listen, 200); listen();
 
   // ---- the music: there as long as the lobby is, and it goes on from where it was
   function play() {
@@ -37,7 +44,7 @@
     if (!on && idle > 3) { stop(); if (C.state === 'running') C.suspend(); if (idle > 12 && window.RIFTFALL && RIFTFALL.on) { gain = null; asked = false; } }
   }
   setInterval(look, 250); document.addEventListener('visibilitychange', () => { if (document.hidden && C) { if (C.state === 'running') C.suspend(); } else if (woken) look(); });
-  window.TUNES = { LOOP, FROM, click, kind, lobby, get vol() { return vol; }, set(n) { vol = Math.max(0, Math.min(100, Math.round(n))); try { localStorage.setItem('apex-music', vol); } catch (e) {} look(); }, get playing() { return !!tune; }, get ready() { return !!gain; }, get clicks() { return Object.keys(clicks); } };
+  window.TUNES = { LOOP, FROM, click, win, kind, lobby, get vol() { return vol; }, set(n) { vol = Math.max(0, Math.min(100, Math.round(n))); try { localStorage.setItem('apex-music', vol); } catch (e) {} look(); }, get cheering() { return performance.now() - cheered < 6000; }, get playing() { return !!tune; }, get ready() { return !!gain; }, get clicks() { return Object.keys(clicks); } };
 
   // ---- the zone: a siren over the whole land when it begins to close, a beat for the last ten seconds before, and one underfoot for whoever stands outside
   let left = 99, beat = 0; const own = (k, v, r) => { if (window.GUN) GUN.own(k, v, r); };

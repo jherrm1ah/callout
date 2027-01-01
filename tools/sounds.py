@@ -4,7 +4,7 @@ All sources are CC0 (free for any use):
   guns       https://github.com/buddingmonkey/FreeFirearmsSFXLibrary
   the rest   https://github.com/Robj1925/free-sfx-library (rubberduck's creature and RPG packs, Kenney's impact and interface packs)
   drums      https://github.com/sgossner/VSCO-2-CE (Versilian Studios)
-  run, slide and click   tools/chosen: made with ElevenLabs sound effects and picked by ear; NOT CC0, the terms of that account's plan apply
+  tools/chosen   run, slide, click, one roof gun, cannon, explosions, two aliens, the win and its shout: made with ElevenLabs sound effects and picked by ear; NOT CC0, the terms of that account's plan apply
 Usage: python3 -I tools/sounds.py <guns> <free-sfx-library> <VSCO-2-CE> [folder for listening copies]
 The file is like shots.bin: length, JSON {name: [[at, bytes], ...]}, then the mp3s one after another."""
 import sys, os, json, struct, subprocess, glob, importlib.util
@@ -102,7 +102,7 @@ S['pulse'] = [top(fade(lay(.5, (sub(.3, 78, 46, 13), 0, 1), (sub(.3, 66, 40, 13)
 
 # Picked by ear: the run, the slide and the click of the menus (tools/chosen). They take the place of the ones above, which stay as their grounds.
 def chosen(n): d = GS.read(os.path.join(HERE, 'chosen', n + '.mp3')).mean(1); return d / np.abs(d).max()
-def even(x, like): w = int(.06 * SR); loud = lambda v: np.sqrt(np.convolve(v * v, np.ones(w) / w, 'valid').max()); return np.tanh(x * (loud(like) / loud(x)) * 1.02) * .96
+even = GS.even
 def feet(x, n):
     """Single steps out of a run: where it gets loud at once after a quiet moment, and stays alone for a quarter of a second."""
     k = int(.005 * SR); e = np.sqrt(np.add.reduceat(x * x, np.arange(0, len(x) - k, k)) / k); at = []
@@ -116,12 +116,22 @@ was = S['slide'][0]; d = chosen('slide'); a = np.flatnonzero(np.abs(d) > .04)[0]
 c = chosen('click')[int(.034 * SR):int(.29 * SR)]   # without the quiet moment before it: a finger must not wait
 for k, v in (('tap', 1), ('page', .92), ('back', .84)): S[k] = [even(fade(pitch(c, v), .0005, .08), S['tap'][0] if k == 'tap' else S[k][0])]
 
+# The guns on the roof, explosions, the two big voices of the aliens.
+S['shot'] = GS.over('roofgun', S['shot'], 1, .8); S['cannon'] = GS.over('cannon', S['cannon'], .96, 1.5)
+S['blast'] = [top(fade(np.tanh(top(GS.chosen('blast%d' % k)[:int(2.6 * SR)]) * 1.6), .0005, .9)) for k in (1, 2)]
+def cry(n, k, a, long): return top(fade(pitch(GS.chosen(n), k)[int(a * SR):int((a + long) * SR)], .012, .35))
+S['roar'] = [even(cry('alien%d' % i, .84, 0, 2.3), S['roar'][0]) * .7 for i in (1, 2)]; S['shriek'] = [even(cry('alien%d' % i, 1.16, a, 1.5), S['shriek'][0]) for i, a in ((1, .25), (2, .9))]
+# Won: one drum and the brass, and on the second hit the whole squad shouts it.
+win = top(GS.chosen('win')[:int(4.2 * SR)]); S['won'] = [top(fade(win, .002, 1.2), .9)]
+w1, w2 = [top(band(GS.chosen('word%d' % k), 90)) for k in (1, 2)]; crowd = lay(2.0, (w1, 0, 1), (w2, .018, .7), (pitch(w1, .93), .03, .6), (pitch(w2, 1.07), .042, .45), (pitch(w2, .88), .055, .4)); crowd = top(room(drive(top(crowd), 1.5), 1.5, .5, 200, 5000))
+S['win'] = [top(fade(np.tanh(lay(4.4, (win * np.interp(np.arange(len(win)) / SR, [0, .9, 1.05, 2.3, 3], [1, 1, .6, .6, .9]), 0, .75), (crowd, .95, 1.0)) * 1.15), .002, 1.1), .95)]
+
 if __name__ == '__main__':
     head = {}; blob = b''
     for k, L in S.items():
         head[k] = []
         for n, v in enumerate(L):
-            raw = (np.clip(v, -1, 1) * 32767).astype('<i2').tobytes(); rate = '96k' if k in ('shot', 'cannon', 'scatter', 'rail', 'tap', 'page', 'back', 'pick', 'step') else '64k'
+            raw = (np.clip(v, -1, 1) * 32767).astype('<i2').tobytes(); rate = '96k' if k in ('shot', 'cannon', 'scatter', 'rail', 'tap', 'page', 'back', 'pick', 'step', 'win', 'won', 'blast') else '64k'
             z = subprocess.run(['ffmpeg', '-v', 'error', '-f', 's16le', '-ac', '1', '-ar', str(SR), '-i', '-', '-c:a', 'libmp3lame', '-b:a', rate, '-f', 'mp3', '-'], input=raw, capture_output=True, check=True).stdout; head[k].append([len(blob), len(z)]); blob += z
             if EAR: os.makedirs(EAR, exist_ok=True); subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 's16le', '-ac', '1', '-ar', str(SR), '-i', '-', os.path.join(EAR, '%s-%d.wav' % (k, n))], input=raw, check=True)
     j = json.dumps(head, separators=(',', ':')).encode(); open(OUT, 'wb').write(struct.pack('<I', len(j)) + j + blob); print(os.path.getsize(OUT) // 1024, 'KB', {k: '%dx%.2f' % (len(v), len(v[0]) / SR) for k, v in S.items()})

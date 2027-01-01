@@ -2,11 +2,11 @@
 const test = require('node:test'), assert = require('node:assert'), fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.join(__dirname, '..'), bin = fs.readFileSync(path.join(ROOT, 'game/assets/sounds.bin')), n = bin.readUInt32LE(0), head = JSON.parse(bin.subarray(4, 4 + n)), src = (f) => fs.readFileSync(path.join(ROOT, 'game/src', f), 'utf8');
 function tunes() {
-  const heard = [], g = { heard, AudioContext: function () {}, ASSETS: { get: async () => null }, localStorage: { getItem: () => null, setItem() {} }, document: { hidden: false, addEventListener() {}, getElementById: () => null }, addEventListener() {}, setInterval() {}, performance, Math, GUN: { own: (k) => heard.push(k) }, console }; g.window = g; vm.runInNewContext(src('tunes.js'), g); return g;
+  const heard = [], g = { heard, setTimeout: () => 0, AudioContext: function () {}, ASSETS: { get: async () => null }, localStorage: { getItem: () => null, setItem() {} }, document: { hidden: false, addEventListener() {}, getElementById: () => null }, addEventListener() {}, setInterval() {}, performance, Math, GUN: { own: (k) => heard.push(k) }, console }; g.window = g; vm.runInNewContext(src('tunes.js'), g); return g;
 }
 test('the file is whole, and holds every sound by name that the aliens, the boots, the clicks and the zone ask for', () => {
   let end = 0; for (const L of Object.values(head)) for (const [at, len] of L) { assert.ok(len > 300); end = Math.max(end, at + len); } assert.strictEqual(4 + n + end, bin.length); assert.ok(bin.length < 900e3);
-  for (const k of ['tap', 'page', 'back', 'pick', 'deny', 'go', 'siren', 'wall', 'pulse', 'slide', 'land', 'rustle', 'step', 'stepgrass', 'stepsnow', 'gravel', 'shot', 'cannon', 'scatter', 'rail', 'rasp', 'roar', 'gurgle', 'wail', 'shriek', 'groan', 'spat', 'bolt', 'splash', 'stomp', 'claw', 'sizzle']) assert.ok(head[k] && head[k].length, k);
+  for (const k of ['tap', 'page', 'back', 'pick', 'deny', 'go', 'win', 'won', 'blast', 'siren', 'wall', 'pulse', 'slide', 'land', 'rustle', 'step', 'stepgrass', 'stepsnow', 'gravel', 'shot', 'cannon', 'scatter', 'rail', 'rasp', 'roar', 'gurgle', 'wail', 'shriek', 'groan', 'spat', 'bolt', 'splash', 'stomp', 'claw', 'sizzle']) assert.ok(head[k] && head[k].length, k);
 });
 test('no name is asked for that neither was recorded nor can be made', () => {
   const made = new Set([...src('gun.js').matchAll(/^\s{4}([a-z0-9]+)[:(]/gim)].map((m) => m[1])), asked = new Set(); for (const f of ['riftfall.js', 'beasts.js', 'launcher.js', 'raidview.js', 'tunes.js']) for (const m of src(f).matchAll(/(?:GU|GUN)\.own\('([a-z0-9]+)'/g)) asked.add(m[1]);
@@ -24,4 +24,8 @@ test('the zone: a siren as it closes, a beat each second for the last ten before
 test('what came down on the valley stands clear of the roads, the ways out and the landing places', () => {
   const W = require('../shared/riftworld.js'); require('../shared/harrow.js'); const was = W.id; W.use('harrow'); const w = W.build(), P = w.props; for (const [k, least] of [['pod', 8], ['hive', 25], ['downed', 2], ['tower', 10], ['drop', 8], ['net', 6]]) assert.ok((P[k] || []).length >= least, `${k} ${(P[k] || []).length}`);
   for (const k of ['pod', 'hive', 'downed', 'tower', 'drop', 'net']) for (const q of P[k]) { const r = w.roadAt(q.x, q.z); assert.ok(!r.q || r.q.in || r.d > r.q.w + 1.5, k + ' on a road'); assert.ok(w.exits.every((e) => Math.hypot(e.x - q.x, e.z - q.z) > 45), k + ' at a way out'); assert.ok(w.fields.every(([a, b]) => Math.hypot(a - q.x, b - q.z) > 40), k + ' where we land'); assert.ok(w.height(q.x, q.z) > 2, k + ' in the water'); } if (was) W.use(was);
+});
+test('whoever wins hears it, in every mode, and nobody else does', () => {
+  const t = src('tunes.js'), r = src('riftfall.js'); assert.ok(/what === 'finish' && o && o\.won\) win\(\)/.test(t)); assert.ok(r.includes("H.msg('RIFTBORN!'")); assert.ok(r.includes('TUNES.win(false)'), 'the radio speaks over the brass, not over the shout');
+  assert.ok(head.win.length === 1 && head.won.length === 1 && head.blast.length === 2);
 });
