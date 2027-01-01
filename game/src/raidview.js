@@ -175,7 +175,7 @@
   }
   /** dt: seconds, M: the match, sys: smoke and fire, t: the time of the pictures. */
   function tick(dt, M, sys, t, me, scorch) {
-    if (!all || !M.raid) return 0; let shook = 0; if (window.FRONTLINE) FRONTLINE.tick(dt, sys, cam.position); if (window.HALLS) HALLS.tick(cam.position, t); if (window.DEEPSTATION) shook = DEEPSTATION.tick(dt, M, cam.position, sys); if (window.TANKERS) TANKERS.tick(dt, cam.position, sys); crowd(dt, M, me);
+    if (!all || !M.raid) return 0; let shook = 0; if (window.FRONTLINE) FRONTLINE.tick(dt, sys, cam.position); if (window.HALLS) HALLS.tick(cam.position, t); if (window.DEEPSTATION) shook = DEEPSTATION.tick(dt, M, cam.position, sys, me); if (window.TANKERS) TANKERS.tick(dt, cam.position, sys); crowd(dt, M, me);
     if (window.WARZONE && me) { const e = cam.matrixWorld.elements; shook = Math.max(shook, WARZONE.tick(dt, { eye: cam.position, yaw: Math.atan2(-e[8], -e[10]), me, sys, scorch, sound: window.RIFTHEAR && RIFTHEAR.war, calm: me.state === 'truck' || M.over || !!M.w.deep && M.w.deep.within(me.x, me.y, me.z) })); } const Q = M.raid, p = cam.position; for (const o of set) { const near = Math.hypot(o.q.x - p.x, o.q.z - p.z) < 420; o.g.visible = near; if (near) o.tick(t, o.q, o.t, Q.phase === 'exit'); if (o.ring) { o.ring.visible = near && !o.t.done; o.ring.material.opacity = o.t.on ? .75 + .25 * Math.sin(t * 6) : .5; } }
     planning(dt, Q, sys, t, p); M1 = M; if (Q.ride) stir(dt, M, sys, t, p); if (ferry && !(Q.boat && Q.boat.away)) float(dt, Q, sys, t, p, M); if (jet) roll(dt, Q, sys, t, p, M); if (gate) tear1(dt, Q, sys, p);
     if (Q.phase !== 'exit' || !Q.exit || Q.ways[0].kind !== 'heli') return shook; const e = Q.ways[0].exit;
