@@ -31,13 +31,13 @@
   function arena(GU, own, fresh) {
     const el = (t, p, x, c) => { const e = document.createElement(t); if (x != null) e.textContent = x; if (c) e.className = c; p.appendChild(e); return e; }, box = (id) => { const d = el('div', GU); d.id = id; return d; }, B = 'border:1px solid #fff4;background:#121314cc;border-radius:4px;color:#fff;padding:6px 14px;font-size:12px;';
     const H = box('par'), tab = (n, on, f) => { const b = el('button', H, n); b.style.cssText = B; if (on) b.dataset.tab = 'on'; b.onclick = f; return b; }; el('b', H, 'ARENA');
-    for (const n in MODES.groups) tab(n, n === evTab, () => { evTab = n; gDraw(); }); tab('Play with a Friend', false, () => privateMatch.open()); if (window.EVENTS) tab(EVENTS.now.e.name, false, () => EVENTS.open());
+    for (const n in MODES.groups) tab(n, n === evTab, () => { evTab = n; gDraw(); }); tab('Play with a Friend', false, () => { if (window.RIFTFALL) RIFTFALL.free(); privateMatch.open(); }); if (window.EVENTS) tab(EVENTS.now.e.name, false, () => EVENTS.open());
     el('u', H); for (const [w, v, k] of [['Time', TM[tm], tb], ['Weather', WX[wx].n, wb]]) { const b = tab(v, false, () => { k.click(); ui(); gDraw(); }); b.setAttribute('aria-label', `${w}: ${v}`); b.title = w; }
     const R = box('pac'); if (fresh) R.className = 'stag'; const now = window.DEPLOY ? DEPLOY.mode : '';
     for (const [n, d, tags, f] of MODES.cards(own, evTab)) {
       const c = el('div', R, null, 'pc' + (n === now ? ' on' : '') + (f ? '' : ' lk')), pic = window.PICS && PICS.modes && PICS.modes[n]; c.dataset.mode = n; const i = el('i', el('div', c)); if (pic) i.style.backgroundImage = `url(${pic})`;
       const t = el('h4', c, n.toUpperCase()), say = d || (tags || '').split(/\s*\|\s*/).join('  ·  '); if (say) el('small', t, say);
-      const far = n === 'Last Protocol' && window.DEPLOY, word = f ? far ? 'Select' : 'Start' : 'Locked', b = el('button', c, word.toUpperCase()); b.setAttribute('aria-label', `${word}: ${n}`); if (f) c.onclick = far ? () => { DEPLOY.pick(n); lscr = 'home'; gDraw(); } : f; else b.disabled = true;
+      const far = (n === 'Last Protocol' || n === 'Riftfall') && window.DEPLOY && !fresh, word = f ? far ? 'Select' : 'Start' : 'Locked', b = el('button', c, word.toUpperCase()); b.setAttribute('aria-label', `${word}: ${n}`); if (f) c.onclick = far ? f : () => { if (window.RIFTFALL) RIFTFALL.free(); f(); }; else b.disabled = true;
     }
   }
   // On Home, under today's missions: the free wheel. It fits itself into the room between them and the car's name.

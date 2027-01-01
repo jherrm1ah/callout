@@ -35,15 +35,17 @@
     far.set(c.id, { c, n, m, g, b, skin: MT.has(c), tag: tag(c.name, c.hue) });
   }
   function leave(id) { const f = far.get(id); far.delete(id); was.set(id, f); all.remove(f.m, f.g); f.tag.style.display = 'none'; }
+  /** Real friends who wait for the match first, then the three from the list. */
+  const bad = new Set(), here = () => [...(window.RIFTFALL ? RIFTFALL.friends() : []), ...(MT ? MT.here() : [])].filter((c) => !bad.has(c.id)).slice(0, 3);
   /** Who should be there and where. A place is kept until its friend goes. */
   function plan() {
-    const H = MT ? MT.here() : []; for (const id of [...seats.keys()]) if (!H.some((c) => c.id === id)) seats.delete(id);
-    for (const c of H) if (!seats.has(c.id)) { const taken = [...seats.values()], L = taken.length ? LIKES[c.id] : LIKES[c.id].filter((n) => n < 2); seats.set(c.id, L.find((n) => !taken.includes(n))); } return H;
+    const H = here(); for (const id of [...seats.keys()]) if (!H.some((c) => c.id === id)) seats.delete(id);
+    for (const c of H) if (!seats.has(c.id)) { const taken = [...seats.values()], W = LIKES[c.id] || [0, 1, 2], L = taken.length ? W : W.filter((n) => n < 2); seats.set(c.id, L.find((n) => !taken.includes(n))); } return H;
   }
   /** One step towards what the lobby should show; true while there is more to do. */
   function step(H) {
     for (const [id, f] of far) if (seats.get(id) !== f.n) { leave(id); return true; }
-    for (const c of H) if (!far.has(c.id)) { try { come(c, seats.get(c.id)); } catch (e) { console.warn('mate', e); MT.send(c.id); } return true; }
+    for (const c of H) if (!far.has(c.id)) { try { come(c, seats.get(c.id)); } catch (e) { console.warn('mate', e); bad.add(c.id); MT.send(c.id); } return true; }
     if (squad !== !!H.length) { squad = GA.squad = !!H.length; if (me) put(me.g, squad ? ME : ALONE); return true; } return false;
   }
   const cover = document.createElement('div'); cover.id = 'lbv'; stageEl.appendChild(cover); const shut = (on) => { cover.className = on ? 'on' : ''; };

@@ -37,3 +37,10 @@ test('every body on foot has a model of its own: a second weapon never leaves th
   const s = read('game/src/armour.js'); assert.match(s, /body = twin\(pure\[id\]\)/); assert.doesNotMatch(s, /src\.scene/);
 });
 test('nobody chooses the mission: DEPLOY in the lobby goes straight in, and the rules stand on the loading picture', () => { const s = read('game/src/rifthud.js'), f = read('game/src/riftfall.js'); assert.doesNotMatch(s, /data-m=/); assert.match(s, /className = 'mb'/); assert.match(f, /function protocol\(\) \{[^\n]*Math\.random\(\)[^\n]*join\(\)/); });
+test('no page stands before a match: solo, squad and ranked are chosen in the lobby, and friends wait there', () => {
+  const h = read('game/src/rifthud.js'), f = read('game/src/riftfall.js'), d = read('game/src/deploy.js'), p = read('game/src/friends.js');
+  assert.doesNotMatch(h, /#rfl\b|data-k="again"/); assert.match(d, /b\('1', !S, 'Solo'\)[^\n]*'Squad'[^\n]*'Ranked'/); assert.match(d, /'Riftfall': \(\) => RIFTFALL\.open\(\)/); assert.match(f, /function open\(\) \{[^\n]*if \(pt\.host\) LN\.begin\(\)[^\n]*join\(\)/);
+  for (const k of ['data-sl', 'data-kick', 'data-lv']) assert.ok(p.includes(k), k); assert.match(read('server/match.js'), /lk: r\.party === 1 \? x\.lk/);
+  // Two functions of one name in one file: the second would silently take the place of the first.
+  for (const [n, s] of [['riftfall', f], ['rifthud', h], ['deploy', d], ['friends', p]]) { const L = [...s.matchAll(/^ {2}(?:async )?function (\w+)/gm)].map((m) => m[1]); assert.deepStrictEqual(L.filter((x, i) => L.indexOf(x) !== i), [], n); }
+});

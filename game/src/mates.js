@@ -9,7 +9,7 @@
     { id: 'mate-sarah', hue: '#f0c02e', name: 'SARAH', av: 'spark', rank: 1, drv: 'zuri', car: 'razor', skin: 'hotrod', hex: 0xd9dde2 },
     { id: 'mate-michael', hue: '#e2493a', name: 'MICHAEL', av: 'goggles', rank: 3, drv: 'blaze', car: 'grudge', skin: 'nightcamo', hex: 0x8c1f1a },
   ];
-  const st = new Map(), of = (id) => CREW.find((c) => c.id === id) || null, has = (c) => !!(window.SKINS && SKINS.own(c.skin));
+  const st = new Map(), of = (id) => CREW.find((c) => c.id === id) || null, has = (c) => !!(c.skin && window.SKINS && SKINS.own(c.skin));
   const look = (c) => LOOKS.clean(Object.assign({ car: c.car, Paint: LOOKS.CUSTOM, hex: c.hex, plate: c.name }, has(c) ? { Skin: c.skin } : {}));
 
   // ---- coming and going

@@ -1,12 +1,11 @@
 {
-  "n": 52,
-  "name": "2.9.32",
+  "n": 53,
+  "name": "2.9.33",
   "native": 14,
   "news": [
-    "Last Protocol: deploy and invite friends from the lobby",
-    "You get one of 8 missions, its rules show while it loads",
-    "Fixed: your driver could be invisible on foot",
-    "The extraction is far away now, and the aliens chase you",
-    "Aliens are quieter"
+    "Riftfall: choose Solo, Squad or Ranked in the lobby, then deploy",
+    "Friends who join your squad stand in your lobby",
+    "Daniel, Sarah and Michael come with you to Riftfall too",
+    "Tap your rank to see all ranks and your numbers"
   ]
 }

@@ -284,7 +284,7 @@ class Rooms {
   }
   view(r) {
     return { code: r.code, v: r.v || 1, mode: r.mode, map: r.map, host: r.host, round: r.round, racing: racing(r), party: r.party === 1 ? true : r.party, near: !!r.near, runner: r.mode === 'chase' ? this.runner(r) : undefined, quick: r.quick ? { go: r.quick.go, since: r.quick.since, modes: r.quick.modes } : undefined,
-      players: r.players.map((x) => ({ id: x.id, name: x.name, car: x.car, av: x.av, rep: x.rep, lv: x.lv, up: x.up, fid: r.party === 1 ? x.fid : undefined, off: x.off ? true : undefined })) };
+      players: r.players.map((x) => ({ id: x.id, name: x.name, car: x.car, av: x.av, rep: x.rep, lv: x.lv, up: x.up, fid: r.party === 1 ? x.fid : undefined, lk: r.party === 1 ? x.lk : undefined, off: x.off ? true : undefined })) };
   }
 }
 

@@ -93,7 +93,7 @@ body.solo #hPos{display:none!important}#rs .bt button{white-space:nowrap}.mpage{
 
   /** GO buttons: opens an event of the Events page by its name. */
   const BASE = { 'Gun Race': () => gunRace.pick(), 'Stadium Battle': () => arenaIntro(), 'Call a Rival': () => garageCall.pick() };
-  function go(name) { const f = BASE[name] || (extra.map((q) => q()).find((c) => c[0] === name) || [])[3]; if (f) f(); return !!f; }
+  function go(name) { if (window.RIFTFALL && name !== 'Riftfall') RIFTFALL.free(); const f = BASE[name] || (extra.map((q) => q()).find((c) => c[0] === name) || [])[3]; if (f) f(); return !!f; }
 
   const toastE = document.createElement('div'); toastE.className = 'keep'; toastE.id = 'mtoast'; toastE.style.cssText = 'position:absolute;left:50%;bottom:calc(22px + var(--b));transform:translateX(-50%);background:#fff;color:#121314;border-radius:10px;padding:9px 16px;font-weight:800;font-size:13px;z-index:96;display:none;pointer-events:none;white-space:nowrap'; stage.appendChild(toastE);
   let toastT = 0; const toast = (t, ms) => { toastE.style.bottom = garage ? 'calc(58px + var(--b))' : 'calc(22px + var(--b))'; toastE.textContent = t; toastE.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => { toastE.style.display = 'none'; }, ms || 2600); };
