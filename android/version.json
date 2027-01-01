@@ -1,9 +1,9 @@
 {
-  "n": 59,
-  "name": "2.9.39",
+  "n": 60,
+  "name": "2.9.40",
   "native": 14,
   "news": [
-    "Deep Station is dark until you start the generator: your headlights show the way",
-    "Marked routes to Power, Control, the Store and the exits"
+    "The game opens even when the browser blocks saving",
+    "Stadium Battle no longer shows keyboard keys on a phone"
   ]
 }

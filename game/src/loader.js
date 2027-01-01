@@ -1,3 +1,9 @@
+// A browser may refuse to keep anything for a page (cookies blocked). Then the game gets a store that lasts until the page is closed, and opens like anywhere else.
+try { window.localStorage.getItem('apex-name'); } catch (e) {
+  const keep = {}, own = (k, value) => Object.defineProperty(keep, k, { value }), has = (k) => Object.prototype.hasOwnProperty.call(keep, k) && Object.prototype.propertyIsEnumerable.call(keep, k);
+  own('getItem', (k) => has(k) ? keep[k] : null); own('setItem', (k, v) => { keep[k] = String(v); }); own('removeItem', (k) => { if (has(k)) delete keep[k]; }); own('clear', () => { for (const k of Object.keys(keep)) delete keep[k]; }); own('key', (i) => Object.keys(keep)[i] || null);
+  try { Object.defineProperty(window, 'localStorage', { value: keep, configurable: true }); } catch (e2) {}
+}
 // Runs first, inline in the page: starts every download at once and drives the loading screen.
 // The game asks for files with ASSETS.get(name) -> Promise<ArrayBuffer>.
 window.ASSETS = (() => {
