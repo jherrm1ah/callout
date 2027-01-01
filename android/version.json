@@ -1,10 +1,8 @@
 {
-  "n": 57,
-  "name": "2.9.37",
+  "n": 58,
+  "name": "2.9.38",
   "native": 14,
   "news": [
-    "Blackout is easier alone: fewer aliens and more time to get out",
-    "Go slow or crouch in the dark and they miss you",
-    "Shoot the red fuel drums, or cut the fuse in the store for 30 more seconds"
+    "Deep Station looks more real: cleaner floor and roof, better crates"
   ]
 }
