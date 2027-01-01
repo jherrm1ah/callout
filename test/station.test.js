@@ -22,6 +22,9 @@ test('the ground is between the hill and the hall: nobody sees, shoots or falls 
   for (const [x, z] of [[32, -880], [-20, -920], [90, -840], [16, -790], [130, -880]]) { const y = world.height(x, z); assert.ok(y > D.G - 2); assert.ok(W.blocked(world, x, y + 1, z, x + 4, D.F + 1, z + 3)); assert.ok(W.floor(world, x, z, y).y > D.G - 2, 'stands on the hill'); assert.ok(W.floor(world, x, z, D.F + 2).y < D.MID, 'stands in the hall'); }
   assert.ok(!W.blocked(world, 16, D.F + 1.4, -846, 48, D.F + 1.4, -846)); for (const [x, z] of [[H.x0 + 2, -860], [H.x1 - 2, -895], [-10, H.z0 + 9]]) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { let p = [x, z]; for (let k = 0; k < 900; k++) p = W.push(world, p[0] + a * .3, p[1] + b * .3, D.F, 1.45, () => {}); assert.ok(D.under(...p), 'stays inside ' + p); }
 });
+test('the eye behind a player has a ceiling everywhere in there, and none outside', () => {
+  for (const r of D.ROOMS) assert.ok(Math.abs(D.ceiling(r.x, D.F + .3, r.z) - D.F - D.TALL - .3) < .01); assert.ok(D.ceiling(40, D.F, -880) < D.F + D.ROOF); for (const [x, z] of [[16, -740], [16, -830], [100, -880], [158, -880], [23, -790]]) { const f = W.floor(world, x, z, 8).y, h = D.ceiling(x, f, z) - f; assert.ok(h > 5 && h <= D.LOW + .01, x + ',' + z + ': ' + h); } assert.strictEqual(D.ceiling(32, world.height(32, -880), -880), Infinity);
+});
 test('nothing stands where people or cars have to go, and the crates can be reached', () => {
   const clear = (x, z, r) => world.solids.every((s) => s.y > D.F + 2 || s.top < D.F + .3 || W.dist(s, x, z) > r); for (let x = H.x0 + 16; x < H.x1; x += 32) for (let z = H.z0 + 16; z < H.z1; z += 32) assert.ok(clear(x, z, 2), x + ',' + z); assert.ok(clear(...D.GEN.at, 2.2)); for (const [x, z] of D.BOXES) assert.ok(clear(x, z, .6), 'crate ' + x + ',' + z);
 });
