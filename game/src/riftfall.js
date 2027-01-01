@@ -22,7 +22,7 @@
   const crew = () => raid && window.MATES ? MATES.here().slice(0, 3) : [];
   function open() { if (G) return; raid = false; begin(); }
   function protocol() { if (G) return; raid = true; begin(); }
-  function begin() { if (G || window.MODES && MODES.busy()) { raid = !!(G && G.sim.raid); return; } if (raid && ranked) ranked = false; WD.use(raid ? 'harrow' : 'island'); H.lobby({ raid: raid ? { crew: crew().map((c) => ({ n: c.name, av: c.av, car: CN[c.car] || c.car })), time: PROTOCOL.LIMIT } : null, invite: raid ? window.FRIENDS && crew().length < 3 ? () => { shut(); FRIENDS.open(); } : null : LN ? () => gather() : null, squad, ranked, car: ME(), rank: RK, start: join, rate(v) { ranked = v; save('apex-rift-rank', v ? '1' : '0'); open(); }, close: shut, pick(k) { squad = k; save('apex-rift-mode', k); open(); } }); if (WD.ready) H.state({ chart: MP.chart() }); else MP.prepare().then(() => H.state({ chart: MP.chart() })); }
+  function begin() { if (G || window.MODES && MODES.busy()) { raid = !!(G && G.sim.raid); return; } if (raid && ranked) ranked = false; WD.use(raid ? 'harrow' : 'island'); H.lobby({ raid: raid ? { crew: crew().map((c) => ({ n: c.name, av: c.av, car: CN[c.car] || c.car })), mission: PROTOCOL.missionOf(load('apex-raid-mission')).id } : null, choose: (id) => save('apex-raid-mission', id), invite: raid ? window.FRIENDS && crew().length < 3 ? () => { shut(); FRIENDS.open(); } : null : LN ? () => gather() : null, squad, ranked, car: ME(), rank: RK, start: join, rate(v) { ranked = v; save('apex-rift-rank', v ? '1' : '0'); open(); }, close: shut, pick(k) { squad = k; save('apex-rift-mode', k); open(); } }); if (WD.ready) H.state({ chart: MP.chart() }); else MP.prepare().then(() => H.state({ chart: MP.chart() })); }
   /** Friends in one squad: a new one with a link to send, or, with a code, into somebody else's. */
   function gather(code) {
     if (job || G) return; if (raid && H.up) shut(); if (squad !== 4 || !H.up) { const was = squad; squad = 4; open(); if (!H.up) { squad = was; return false; } }
@@ -40,7 +40,7 @@
   }
   /** Last Protocol: the player, the friends who are in the lobby, and the aliens. */
   function party(seed) {
-    const D = WD.dice(seed), L = RIVALS.slice(); for (let i = L.length - 1; i > 0; i--) { const j = D() * (i + 1) | 0; [L[i], L[j]] = [L[j], L[i]]; } const F = crew(), Z = PROTOCOL.size(1 + F.length);
+    const D = WD.dice(seed), L = RIVALS.slice(); for (let i = L.length - 1; i > 0; i--) { const j = D() * (i + 1) | 0; [L[i], L[j]] = [L[j], L[i]]; } const F = crew(), Z = PROTOCOL.size(1 + F.length, load('apex-raid-mission'));
     return [{ id: 0, av: window.AVATAR ? AVATAR.mine() : '', name: 'YOU', car: SM.CARS[curCar] ? curCar : 'vanta', team: 0, human: true, look: '' }, ...F.map((c, i) => ({ id: 1 + i, av: c.av, name: c.name, car: c.car, team: 0, human: false, look: c.drv, mate: c })), ...Array.from({ length: Z.all }, (_, i) => ({ id: 1 + F.length + i, av: '', name: 'Alien', car: L[i % L.length][1], team: 1, human: false, look: '' }))].map((c) => (SM.CARS[c.car] ? c : Object.assign(c, { car: 'vanta' })));
   }
   const WHY = { offline: 'No connection to the server', old: 'Your game needs an update to play online' };
@@ -59,7 +59,7 @@
     MP.staged = g; const ship = window.RIFTCARRIER.make(), stop = () => { ship.dispose(); unpack(); out(); }, K1 = unpack({}); P(.64); await next();
     for (let r, it = mine1(K1); !(r = it.next()).done;) { P(.64 + .08 * r.value); await next(); await next(); if (J.stop) return stop(); } let m = await got; if (J.stop) return stop(); const many = m ? m.seats.filter(Boolean).length : 1; if (m && many < 2) { out(); m = null; J.alone = true; }
     const seed = m ? m.seed : (D() * 1e9) | 0, way = m ? m.way : D(), route = way * world.routes.length | 0, id = m ? m.seats.indexOf(privateMatch.state.id) : 0, list = raid ? party(seed) : field(seed, m ? m.cars : [['YOU', curCar]], id); if (id < 0) return stop();
-    const hard = m || !window.LEVEL ? { harm: 1, think: 1 } : Object.assign({}, LEVEL.hard()); if (!m && ranked) { const t = SM.tier(RK.pts).i; hard.harm *= 1 + .06 * t; hard.think *= 1 - .05 * t; } const sim = SM.create({ seed, squad: raid ? 1 + list.filter((c) => c.mate).length : squad, route, cars: list, hard, world, raid, drop: !m && ['truck', 'heli', 'ship'].find((k) => k === WAYIN) });
+    const hard = m || !window.LEVEL ? { harm: 1, think: 1 } : Object.assign({}, LEVEL.hard()); if (!m && ranked) { const t = SM.tier(RK.pts).i; hard.harm *= 1 + .06 * t; hard.think *= 1 - .05 * t; } const sim = SM.create({ seed, squad: raid ? 1 + list.filter((c) => c.mate).length : squad, route, cars: list, hard, world, raid: raid && PROTOCOL.missionOf(load('apex-raid-mission')).id, drop: !m && ['truck', 'heli', 'ship'].find((k) => k === WAYIN) });
     list.forEach((c, i) => { sim.cars[i].av = c.av; sim.cars[i].look = c.look; sim.cars[i].mate = c.mate; });
     tell({ sim, route: world.routes[route], text2: !m && !raid && LN && LN.why ? WHY[LN.why] || '' : '' });
     others1(K1, sim, id, () => J.stop, P);
@@ -426,6 +426,7 @@
       case 'ramp': GU.own('servo', .8, .8); GU.own('clamp', .6, .7); break;
       case 'search': GU.own('ping', .6, .8); break;
       case 'map': GU.own('clamp', .6); GU.own('ping', .7, 1.2); H.msg('MAP FOUND', `${M.raid.tasks.length} tasks`, '#4dff88', 2600); if (window.RIFTHUD && RIFTHUD.found) RIFTHUD.found(); break;
+      case 'hold1': GU.own('hall', .7); H.msg('HOLD THE LINE', '', '#ffd23a', 2200); break;
       case 'nest': if (e.n < e.of) H.msg(`NEST ${e.n} OF ${e.of}`, '', '#ffd23a', 1300); break;
       case 'sample': GU.own('clamp', .7, 1.3); if (e.n < e.of) H.msg(`SAMPLE ${e.n} OF ${e.of}`, '', '#ffd23a', 1300); break;
       case 'case': GU.own('clamp', .8); if (e.n < e.of) H.msg(`CASE ${e.n} OF ${e.of}`, '', '#ffd23a', 1300); break;
@@ -446,7 +447,7 @@
   function upgrade(id) { if (!G) return; const n = RC.price(G.me.lv[id]); if (n && G.me.cards < n) { GU.own('empty', .4); return H.msg('NOT ENOUGH CARDS', `Level ${n} takes ${n}`, '#ffb03a', 1400); } if (!n || !G.sim.upgrade(G.id, id)) GU.own('empty', .4); }
   /** Pays for the match, once. */
   function settle(quit) {
-    if (G.paid) return; if (G.sim.raid) { const Q = G.sim.raid, won = !!Q.won && !quit, n = Q.tasks.filter((t) => t.done).length, c = quit ? 0 : PROTOCOL.reward({ won, tasks: n, kos: G.me.kos, squad: G.squad }).coins; G.paid = true; if (c) WALLET.give('coins', c, 'last protocol'); const T = RC.home(G.me, won && G.me.state === 'live'); if (T.coins) WALLET.give('coins', T.coins, 'last protocol trunk'); if (T.cards) store(atHome() + T.cards); G.res = { trunk: T, coins: c, won, n }; return; }
+    if (G.paid) return; if (G.sim.raid) { const Q = G.sim.raid, won = !!Q.won && !quit, n = Q.tasks.filter((t) => t.done).length, c = quit ? 0 : PROTOCOL.reward({ won, tasks: n, kos: G.me.kos, squad: G.squad, mission: Q.job }).coins; G.paid = true; if (c) WALLET.give('coins', c, 'last protocol'); const T = RC.home(G.me, won && G.me.state === 'live'); if (T.coins) WALLET.give('coins', T.coins, 'last protocol trunk'); if (T.cards) store(atHome() + T.cards); G.res = { trunk: T, coins: c, won, n }; return; }
     const M = G.sim, me = G.me, place = Math.max(1, me.place || M.sides()), won = place === 1 && !quit, sec = (me.lived || 0) + Math.max(0, (me.out || M.t) - (me.at || 0)), r = SM.reward({ place, teams: M.teams, kos: me.kos }); G.paid = true; const was = RK.pts, best = SM.tier(Math.max(RK.top || 0, was)).i, P = G.ranked ? SM.points({ place, teams: M.teams, squad: G.squad, sec, kos: me.kos, assists: me.assists, revives: me.revives, objectives: me.objectives, challenges: G.feats.filter((f) => f.done).length, quit }, was) : null;
     if (P) RK.pts = Math.max(0, RK.pts + P.total); RK.games++; RK.kos += me.kos; RK.dmg = (RK.dmg || 0) + Math.round(me.dmg); RK.sec = (RK.sec || 0) + Math.round(sec); RK.top = Math.max(RK.top || 0, RK.pts); if (won) RK.wins++; RK.best = RK.best ? Math.min(RK.best, place) : place; keepRank();
     const coins = quit ? 0 : r.coins; if (coins) WALLET.give('coins', coins, 'riftfall'); const trunk = RC.home(me, won && me.state === 'live'); if (trunk.coins) WALLET.give('coins', trunk.coins, 'riftfall trunk'); if (trunk.cards) store(atHome() + trunk.cards); G.res = { trunk, place, of: M.teams, coins, pts: P ? RK.pts - was : null, lines: P ? P.rows : null, was, now: RK.pts, won, card: P && SM.tier(RK.pts).i > best && window.AVATARDATA ? AVATARDATA.LIST.find((c) => c.kind === 'rank' && c.from === SM.tier(RK.pts).i) : null }; if (!quit && window.MODES) MODES.count('finish', { id: 'riftfall', place, rivals: M.cars.length - 1, time: M.t, map: -1, won, ko: me.kos, clean: false });
@@ -714,7 +715,7 @@
   function body1(other, held) {
     if (!window.RIG || !window.DRIVERS) return makePerson(); const D = DRIVERS, me = other ? { sel: other, lvl: 0 } : D.me, item = other ? HANDS.D.of(held || 'sentry') : HANDS.cur(), gun = () => other ? HANDS.make(item.id, 0xff5a3a, false, {}) : HANDS.make(item.id, D.glow || 0xff5a3a);
     try {
-      const real = armoured() && ARMOUR.make(SUITS.cur().id, me.sel, gun(), false, !!other); if (real) return real;            // an outfit with a model of its own
+      const real = armoured() && ARMOUR.make(SUITS.cur().id, me.sel, gun(), false); if (real) return real;            // an outfit with a model of its own
       // HELMET: off while we build the character, so the face is visible (flip FOOT_HELMET back to 1 when the look is finished).
       const FOOT_HELMET = 0;
       const g = new X.Group(), F = D.figure(me.sel, { helm: FOOT_HELMET, dense: 1, gaunt: 1 }), r = RIG.make(F, g); r.who = me.sel; { const q = window.SUITS && SUITS.cur(); if (window.KIT && !(q && q.kind === 'outfit')) KIT.wear(r, { vest: true }); }

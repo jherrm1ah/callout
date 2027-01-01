@@ -99,10 +99,10 @@
       h.v += (want - h.v) * Math.min(1, dt * 5); h.y += (WD.floor(M.w, h.x, h.z, h.y + 1).y - h.y) * Math.min(1, dt * 14); g.position.set(h.x, h.y, h.z); g.rotation.y = h.ry; if (g.visible) h.pose(dt, h.up, h.v, 1);
     }
   }
-  const MAKE = { search: papers, data: station, cases: hard, charges: bomb, samples: sample };
+  const MAKE = { search: papers, data: station, cases: hard, charges: bomb, samples: sample, hold: () => ({ g: new X.Group(), tick() {} }) };
   function build(r, sim) {
     drop(); root = r; all = new X.Group(); all.name = 'raid'; root.add(all); const w = sim.w, N = WD.HN;
-    for (const t of sim.raid.tasks) if (MAKE[t.k]) for (const q of t.spots) { const o = MAKE[t.k](); o.g.position.set(q.x, q.y + (t.k === 'search' ? .85 : 0), q.z); o.g.rotation.y = t.k === 'search' ? w.halls[q.hall].ry : WD.hash(q.x, q.z) * 6.28; o.q = q; o.t = t; o.g.traverse((e) => { if (e.isMesh) e.castShadow = e.receiveShadow = true; }); all.add(o.g); set.push(o); if (q.bx != null) { o.g.position.set(q.bx, q.by, q.bz); o.g.rotation.y = q.br; } if (t.k === 'data') { o.ring = ring(q.x, q.z, 13, 0x5ad4ff); all.add(o.ring); }
+    for (const t of sim.raid.tasks) if (MAKE[t.k]) for (const q of t.spots) { const o = MAKE[t.k](); o.g.position.set(q.x, q.y + (t.k === 'search' ? .85 : 0), q.z); o.g.rotation.y = t.k === 'search' ? w.halls[q.hall].ry : WD.hash(q.x, q.z) * 6.28; o.q = q; o.t = t; o.g.traverse((e) => { if (e.isMesh) e.castShadow = e.receiveShadow = true; }); all.add(o.g); set.push(o); if (q.bx != null) { o.g.position.set(q.bx, q.by, q.bz); o.g.rotation.y = q.br; } if (t.k === 'data') { o.ring = ring(q.x, q.z, 13, 0x5ad4ff); all.add(o.ring); } if (t.k === 'hold') { o.ring = ring(q.x, q.z, PROTOCOL.STAND.r, 0xffd23a); all.add(o.ring); }
       // A car cannot drive through a station. What was put there is taken away again when the raid is over.
       if (t.k === 'data') { const e = { k: 'crate', x: q.x, z: q.z, a: 1.05, b: .5, c: Math.cos(o.g.rotation.y), s: Math.sin(o.g.rotation.y), ry: o.g.rotation.y, r: .1, y: q.y - 1, top: q.y + 1.8, i: -1 }, i0 = Math.floor((q.x + WD.HALF) / WD.HC), j0 = Math.floor((q.z + WD.HALF) / WD.HC), c = w.cells[j0 * N + i0]; if (c) { c.push(e); lost.push([c, e]); } } }
     held(r, sim); if (window.TANKERS) TANKERS.reset(); if (sim.raid.boat && window.LANDER) { ferry = LANDER.make(); if (ferry) { all.add(ferry.g); sea = { down: 0, o: 0, s: 0, f: 0 }; float(0, sim.raid, null, 0, cam.position, sim); } }

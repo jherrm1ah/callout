@@ -145,7 +145,7 @@
   const of = (c) => G && G.bodies.find((b) => b.c === c);
   /** Drops of it fly: n of them, out of (x, y, z), mostly along (dx, dz). */
   function spray(k, x, y, z, n, dx = 0, dz = 0, big = 1) { for (let i = 0; i < n; i++) G.fx.add(x + rnd(.3 * big), y + rnd(.3 * big), z + rnd(.3 * big), dx * (2 + Math.random() * 5) + rnd(3.2 * big), 1.5 + Math.random() * 4.5 * big, dz * (2 + Math.random() * 5) + rnd(3.2 * big), (.05 + Math.random() * .13) * big, .9 + Math.random() * 1.6, i % 4 ? wet[k] : hue[k], false, .4); for (let i = 0; i < n / 3; i++) G.fx.add(x, y, z, dx * 3 + rnd(4 * big), 1 + Math.random() * 4, dz * 3 + rnd(4 * big), .28 * big, .22 + Math.random() * .2, hue[k], true, 2); }
-  const loud = (k, x, z, vol, rate) => { const d = hyp(G.at.x - x, G.at.z - z); if (d < 120 && G.sound) G.sound(k, vol * Math.min(1, 9 / Math.max(9, d)), rate); };
+  const LOUD = .42, loud = (k, x, z, vol, rate) => { const d = hyp(G.at.x - x, G.at.z - z); if (d < 120 && G.sound) G.sound(k, vol * LOUD * Math.min(1, 9 / Math.max(9, d)), rate); };
   function told(e, view) {
     if (!G) return; G.at = view; const c = e.id != null ? G.sim.by.get(e.id) : null;
     if (e.t === 'beast' && c) { const b = of(c), K = SWARM.KIND[c.alien]; if (b) { b.act = { k: e.k, t: 0, wind: (e.k === 'throw' ? K.far : K.near || K.far).wind }; b.side = Math.random() < .5 ? -1 : 1; if (e.k === 'leap') b.act = null; } loud({ stalker: 'rasp', crusher: 'roar', spitter: 'gurgle', wraith: 'wail', overlord: 'roar' }[c.alien], c.x, c.z, e.k === 'leap' ? .5 : .38, c.alien === 'overlord' ? .72 : .92 + Math.random() * .2); }

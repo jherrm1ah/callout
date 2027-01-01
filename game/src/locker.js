@@ -21,7 +21,7 @@
   /** The outfit as it is on foot in Riftfall, in place of the figure and the picture; false while its model is on the way. */
   function armour(o, id) {
     const key = o && window.ARMOUR && ARMOUR.has(o) ? [o, id, !!(window.PEOPLE && PEOPLE.on)].join() : '';
-    if (real && (real.userData.key !== key || !real.userData.mine())) { real.parent.remove(real); const h = real.getObjectByName('driver-head'); if (h) h.traverse((m) => { if (m.isMesh) m.geometry.dispose(); }); real = null; }
+    if (real && real.userData.key !== key) { real.parent.remove(real); const h = real.getObjectByName('driver-head'); if (h) h.traverse((m) => { if (m.isMesh) m.geometry.dispose(); }); real.traverse((m) => { if (m.isSkinnedMesh) m.skeleton.dispose(); }); real = null; }
     if (!key) { asked = ''; return false; } if (asked !== o) { asked = o; ARMOUR.get(o); }                     // asks once: without a connection the picture stays
     if (!real) { if (bad === key) return false; try { real = ARMOUR.make(o, id, null, true); } catch (e) { bad = key; console.warn('armour', e); } if (!real) return false; real.userData.key = key; real.position.copy(AT); stage.add(real); } return true;
   }

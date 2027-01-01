@@ -3,10 +3,10 @@
   "name": "2.9.31",
   "native": 14,
   "news": [
-    "You deploy with 3 free shields",
-    "Find more shields in loot boxes and carry up to 5",
-    "A new lobby with your whole squad and their cars",
-    "Daily spin on a real RIFT3 wheel",
-    "Cleaner extraction points in Last Protocol"
+    "Fixed: your driver could be invisible on foot",
+    "Last Protocol: 8 missions to choose from, rules on the board",
+    "The extraction is far away now, and the aliens chase you",
+    "Aliens are quieter",
+    "You deploy with 3 free shields, find more in loot boxes"
   ]
 }

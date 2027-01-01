@@ -15,7 +15,7 @@
   // ---- the people
   const all = new X.Group(), put = (o, p) => { o.position.set(p[0], Y, p[1]); o.rotation.y = p[2]; }, far = new Map(), was = new Map(), V = new X.Vector3(); all.userData.garage = true;
   let me = null, squad = false, seats = new Map(), veil = 0, asked = false;
-  const free = (o) => { all.remove(o); o.traverse((m) => { if (m.isMesh) m.geometry.dispose(); }); };
+  const free = (o) => { all.remove(o); o.traverse((m) => { if (m.isMesh) m.geometry.dispose(); if (m.isSkinnedMesh) m.skeleton.dispose(); }); };
   const tag = (name, hue) => { const e = document.createElement('div'); e.className = 'lbn'; e.innerHTML = '<span><b></b><i></i></span>'; e.querySelector('b').textContent = name; e.style.setProperty('--c', hue); stageEl.appendChild(e); return e; };
   /** Yourself as you are dressed now: the driver in use in a suit, or the whole outfit from the Market. False while its model is on the way. */
   function dress() {
