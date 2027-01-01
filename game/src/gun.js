@@ -369,10 +369,10 @@
   /** The same with no place in the world: the player's own gun. */
   function own(kind, vol = 1, rate = 1) { try { if (A && snd && A.state === 'running') play(A, snd.out, kind, vol, 0, rate); } catch (e) {} }
   /** Recordings that go on and on (the helicopter, the far battle), seconds of the part that repeats. Starts one at no loudness: {s, g}, or null while it is not there yet. */
-  const LOOP = { heli: 9, war: 20 };
+  const LOOP = { heli: 9, war: 20, tank: 8, tracks: 4, ship: 9 };
   function endless(kind) { try { if (!A || !snd || A.state !== 'running') return null; reals(); const b = REAL[kind] && REAL[kind][0]; if (!b) return null; const s = A.createBufferSource(), g = A.createGain(); s.buffer = b; s.loop = true; s.loopStart = .15; s.loopEnd = Math.min(b.duration, .15 + LOOP[kind]); g.gain.value = 0; s.connect(g); g.connect(snd.out); s.start(0, .15); return { s, g }; } catch (e) { return null; } }
   /** The gun rising out of the roof and locking itself down. */
-  function deploy(n = 0) { try { if (!A || !snd || A.state !== 'running') return; if (n < 8 && ['hall', 'servo', 'ratchet', 'clamp', 'load', 'slam'].some((k) => !made[k] || !made[k][0])) { ready(); setTimeout(() => deploy(n + 1), 150); return; } const t = A.currentTime + .02, o = room(A); play(A, o, 'servo', .8, t, .8); play(A, o, 'ratchet', .7, t + .35); play(A, o, 'clamp', .6, t + .95, .8); play(A, o, 'load', .7, t + 1.2); play(A, o, 'slam', .75, t + 1.62, 1.15); } catch (e) {} }
+  function deploy(n = 0) { try { if (!A || !snd || A.state !== 'running') return; if (n < 8 && ['hall', 'servo', 'ratchet', 'clamp', 'load', 'slam'].some((k) => !REAL[k] && (!made[k] || !made[k][0]))) { ready(); setTimeout(() => deploy(n + 1), 150); return; } const t = A.currentTime + .02, o = room(A); play(A, o, 'servo', .8, t, .8); play(A, o, 'ratchet', .7, t + .35); play(A, o, 'clamp', .6, t + .95, .8); play(A, o, 'load', .7, t + 1.2); play(A, o, 'slam', .75, t + 1.62, 1.15); } catch (e) {} }
   /** A way out through a big steel hall. */
   let rm = null; function room(A) { if (rm && rm.c === A) return rm.i; const i = A.createGain(), cv = A.createConvolver(), w = A.createGain(), k = A.createDynamicsCompressor(); k.threshold.value = -12; k.ratio.value = 5; { const b = buffer(A, 'hall', (q) => { cv.buffer = q; }); if (b) cv.buffer = b; } w.gain.value = .55; i.connect(k); i.connect(cv); cv.connect(w); w.connect(k); k.connect(snd.out); rm = { c: A, i }; return i; }
   // Brackets round whoever the gun is holding on to.

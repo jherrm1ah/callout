@@ -60,5 +60,11 @@
     u.muzzle = (v) => { gun.updateWorldMatrix(true, false); return v.set(0, 0, 4.15).applyMatrix4(gun.matrixWorld); };
     tracks(); u.roll(0, 0, 0, false); return g;
   }
-  window.RIFTTANK = { make, CANNON };
+  /** The one tank that is heard best, diesel and tracks. level: 0..1, nothing when it is 0; v: metres a second; work: somebody has a foot on it. Revs rise with the work, the tracks run as fast as it rolls. */
+  let voice = null; function sound(level, v = 0, work = false) {
+    if (typeof A === 'undefined' || !A || typeof snd === 'undefined' || !snd) return; if (!(level > .01)) { if (voice) { const q = voice; voice = null; for (const o of [q.e, q.t]) { o.g.gain.setTargetAtTime(0, A.currentTime, .15); try { o.s.stop(A.currentTime + .9); } catch (e) {} } } return; }
+    if (!voice) { const e = window.GUN && GUN.endless && GUN.endless('tank'), t = e && GUN.endless('tracks'); if (!t) { if (e) e.s.stop(); return; } voice = { e, t }; }
+    const n = A.currentTime, s = Math.min(1, Math.abs(v) / 16), r = Math.min(1, s * .75 + (work ? .25 : 0)); voice.e.s.playbackRate.setTargetAtTime(.82 + r * .5, n, .3); voice.e.g.gain.setTargetAtTime(level * (.42 + .3 * r), n, .15); voice.t.s.playbackRate.setTargetAtTime(.7 + s * .6, n, .2); voice.t.g.gain.setTargetAtTime(level * .5 * Math.min(1, s * 2.4), n, .15);
+  }
+  window.RIFTTANK = { make, sound, get voice() { return voice; }, CANNON };
 })();

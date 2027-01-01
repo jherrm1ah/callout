@@ -134,7 +134,9 @@
     } else {
       rpm = Math.max(0, Math.min(1, (g('RPM', 1000) - 1000) / 7000));
       thr = !!K.up && run;
-      set(V.master.gain, run ? .55 + e * .25 + w * .1 : 0, .1);
+      // On foot the car stands with its engine off, and in a tank one hears the tank.
+      const G1 = window.RIFTFALL && RIFTFALL.on && RIFTFALL.state, me = G1 && G1.me, off = !!me && (me.foot > 0 || me.inRig >= 0);
+      set(V.master.gain, run && !off ? .55 + e * .25 + w * .1 : 0, .1);
     }
     set(V.cabin.frequency, inside && !garage ? 1700 + w * 2500 : 20000, .1);
 

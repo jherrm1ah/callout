@@ -1,12 +1,12 @@
 {
-  "n": 47,
-  "name": "2.9.27",
+  "n": 48,
+  "name": "2.9.28",
   "native": 14,
   "news": [
-    "A new announcer in Riftfall: First blood, Double kill, Triple kill",
-    "He calls ten left, five left and the last enemy",
-    "Hear when the zone closes and when it is the final zone",
-    "Command talks you through more of Last Protocol",
-    "Playing alone? Now you get a bomb warning too"
+    "Tanks sound like tanks: a heavy diesel and steel tracks",
+    "Hear the loader put the next shell in",
+    "Hear an enemy tank before you see it",
+    "The landing ship has real engines",
+    "Real reload sound when your car gun gets ammo"
   ]
 }

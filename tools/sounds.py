@@ -142,12 +142,16 @@ S['flame'] = [like(top(fade(chosen('flame')[int(a * SR):int((a + .52) * SR)], .0
 S['beam'] = [like(top(fade(GS.chosen('beam%d' % k)[:int(.34 * SR)], .0005, .16)), .24) for k in (1, 2)]
 wreck = GS.chosen('crash'); S['crunch'] = [like(top(fade(pitch(wreck, k)[:int(1.5 * SR)], .0005, .6)), .5) for k in (1, .9, 1.1)]
 S['slam'] = [like(top(fade(room(lay(1.2, (metal('heavy', .5, i), 0, 1), (plate('heavy', .6, i), 0, .7), (sub(.6, 110, 38, 8), 0, .8)), .8, .3)[:int(1.5 * SR)], .0005, .5)), .5) for i in (0, 3)]
+S['load'] = [like(top(fade(GS.chosen('belt')[:int(1.9 * SR)], .0005, .3)), .24)]      # the belt goes in, the cover comes down, the bolt
+S['shell'] = [like(top(fade(GS.chosen('shell')[:int(1.3 * SR)], .0005, .5)), .5)]      # the loader of the tank
 S['empty'] = [like(top(fade(lay(.14, (snap(3, 1.6), 0, .6), (tick('switch_007', 1.2), .004, .8)), .0004, .06)), .2)]
 
 # What goes on and on. The end runs into the beginning: the first half second comes once more at the end, and the game loops inside that (long, in LOOP of gun.js).
 def loop(x, long, over=.6):
     n, m = int(long * SR), int(over * SR); x = x[:n + m].copy(); t = np.linspace(0, np.pi / 2, m); y = x[:n].copy(); y[:m] = x[:m] * np.sin(t) + x[n:n + m] * np.cos(t); return np.concatenate([y, y[:int(.5 * SR)]])
-LONG = {'heli': 9.0, 'war': 20.0}
+LONG = {'heli': 9.0, 'war': 20.0, 'tank': 8.0, 'tracks': 4.0, 'ship': 9.0}
+def steady(x): n = int(.5 * SR); return x / (np.sqrt(np.convolve(x * x, np.ones(n) / n, 'same')) + 1e-3)      # the same loudness all along
+S['tank'] = [top(loop(band(chosen('tank')[int(5 * SR):], 28, 7000), LONG['tank']), .6)]; S['tracks'] = [top(loop(steady(band(chosen('tracks'), 60, 9000))[int(9.6 * SR):], LONG['tracks']), .6)]; S['ship'] = [top(loop(band(chosen('ship')[int(5 * SR):], 28, 7000), LONG['ship']), .6)]
 S['heli'] = [top(loop(band(chosen('heli')[int(8 * SR):], 30, 7000), LONG['heli']), .6)]
 S['war'] = [top(loop(np.tile(rd('sounds/redeclipse-ambience/war_distant'), 3), LONG['war']), .6)]
 
