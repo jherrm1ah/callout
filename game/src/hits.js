@@ -25,7 +25,7 @@
   /** Somebody went down by your hand. dead: out of the match. plain: a Mythic car shows a card of its own, so the banner stays away. */
   function kill(c, dead, left, plain) {
     const now = performance.now(); mark = c; markT = now + 220; x.style.color = '#ff3b2c'; if (dead) { run = now - runT < 14000 ? run + 1 : 1; runT = now; }
-    GU.own('kill', dead ? .8 : .5, dead ? 1 + Math.min(4, run - 1) * .06 : .84); buzz(dead ? [45, 45, 110] : 55, true); if (plain) return;
+    GU.own('kill', dead ? .8 : .5, dead ? 1 + Math.min(4, run - 1) * .06 : .84); buzz(dead ? [45, 45, 110] : 55, true); if (plain || c.alien) return;
     const [u, b, i] = k.children; u.textContent = dead && run > 1 ? ['DOUBLE', 'TRIPLE', 'FOUR IN A ROW', 'UNSTOPPABLE'][Math.min(3, run - 2)] : ''; b.textContent = dead ? 'ELIMINATED' : 'KNOCKED DOWN'; i.textContent = c.name + (dead ? `${left ? `  ·  ${left} left` : ''}` : ''); const w = H.el.querySelector('.warn'); k.className = 'k on' + (dead ? '' : ' soft') + (w && w.style.display === 'block' ? ' low' : ''); kT = now + (dead ? 2000 : 1400);
     if (!calm && k.animate) k.animate([{ transform: 'translateX(-50%) scale(1.7)', opacity: 0 }, { transform: 'translateX(-50%) scale(.96)', opacity: 1, offset: .7 }, { transform: 'translateX(-50%)', opacity: 1 }], { duration: 260, easing: 'ease-out' });
   }
