@@ -107,3 +107,8 @@ test('the portal is shut until the tasks are done; who drives through is out, an
 test('each of the ways out has its own vehicle, and alone one leaves through the portal at once', () => {
   assert.deepStrictEqual(world.exits.map((e) => e.by).sort(), ['gate', 'heli', 'heli', 'plane']); const M = leaving('gate', 1), H = M.raid.ways[0], me = M.cars[0]; for (const v of [-20, -14]) { const [x, z] = W.aboard(H, 0, v); put(me, { x, z }); run(M, 3); } for (const v of [-5, 1]) { const [x, z] = W.aboard(H, 0, v); put(me, { x, z }); run(M, .05); } still(M); run(M, 3); assert.strictEqual(M.raid.won, true);
 });
+test('the yards are in use: jets, lamps and stores on the concrete, all clear of the roads, the runway and the way through the hangars', () => {
+  const P = world.props; for (const [k, n] of [['jet', 9], ['flood', 12], ['drums', 25], ['pallet', 30], ['spool', 12], ['pipes', 12], ['gen', 12], ['platform', 5], ['gantry', 2]]) assert.ok((P[k] || []).length >= n, k + ' ' + (P[k] || []).length);
+  for (const k of ['jet', 'flood', 'drums', 'pallet', 'spool', 'pipes', 'lift', 'gen', 'heap', 'platform']) for (const q of P[k]) { assert.ok(W.paved(q.x, q.z), k + ' off the concrete'); const n = world.roadAt(q.x, q.z); assert.ok(!n.q || n.d > n.q.w + 1, `${k} ${q.x | 0},${q.z | 0} on a road`); assert.ok(!world.strip(q.x, q.z, 1), k + ' on the runway'); }
+  for (const m of world.marks) assert.ok(m.length === 6 && m.every((v, i) => !i || Number.isFinite(v)) && W.paved(m[1], m[2])); for (const [x, z] of world.scars) assert.ok(!world.vaults.some((h) => Math.abs(h.x - x) < h.a && Math.abs(h.z - z) < h.b));
+});
