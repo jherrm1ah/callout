@@ -37,18 +37,24 @@
   function begin() { if (G || window.MODES && MODES.busy()) { raid = !!(G && G.sim.raid); return; } if (raid && ranked) ranked = false; WD.use(raid ? 'harrow' : 'island'); H.lobby({ raid: raid ? { crew: crew().map((c) => ({ n: c.name, av: c.av, car: CN[c.car] || c.car })), mission: task } : null, squad, ranked, close: shut }); }
   /** Friends in one squad: a new one with a link to send, or, with a code, into somebody else's. */
   function gather(code) {
-    if (job || G || MODES.busy()) return false; if (pt) { if (!code) return true; shut(); } raid = false; squad = 4; save('apex-rift-mode', 4); ranked = load('apex-rift-rank') === '1'; if (window.DEPLOY) DEPLOY.pick('Riftfall'); lscr = 'home'; begin(); if (!H.up) return false;
+    if (seeking()) shut(); if (job || G || MODES.busy()) return false; if (pt) { if (!code) return true; shut(); } raid = false; squad = 4; save('apex-rift-mode', 4); ranked = load('apex-rift-rank') === '1'; if (window.DEPLOY) DEPLOY.pick('Riftfall'); lscr = 'home'; begin(); if (!H.up) return false;
     const me = privateMatch.state; party1({ wait: code ? 'Joining the squad' : 'Making your link' });
     if (window.FRIENDS) FRIENDS.begin(); const on = (r) => { if (window.FRIENDS) FRIENDS.room(r); if (r.quick) { pt = null; return join(Array.isArray(r.party) && r.party.length > 1 ? { host: r.host === me.id } : null); }
       if (window.MATES) for (const c of MATES.here().slice(Math.max(0, 4 - r.players.length))) MATES.send(c.id);      // four seats: whoever really came goes first
       party1({ link: `${privateMatch.site}?squad=${r.code}`, host: r.host === me.id, boss: (r.players.find((p) => p.id === r.host) || {}).name || '', list: r.players.map((p) => ({ id: p.id, fid: p.fid, name: p.name, car: p.car, lk: p.lk, av: window.AVATAR ? AVATAR.who(p.name, p.av) : '', me: p.id === me.id, host: p.id === r.host, off: !!p.off })) }); };
     LN.party(code || '', on, (why) => { if (!pt) return; if (window.FRIENDS) FRIENDS.room(null); pt = null; if (!job && !G) H.lobby(null); again(); MODES.toast(why); }); return true;
   }
-  // Something else was started while the friends waited: then this player is no longer in the squad.
-  setInterval(() => { if (pt && !job && !G && MODES.busy()) shut(); }, 300);
+  // Something else was started while the friends waited, or while players were being found: then this player is out of it.
+  setInterval(() => { if ((pt && !job || seeking()) && !G && MODES.busy()) shut(); }, 300);
   // Another car or outfit while they wait: they see it too.
-  let worn = ''; setInterval(() => { if (!pt || !pt.list || !garage) { worn = ''; return; } const m = privateMatch.me(), k = [m.car, m.lk, m.name, m.av].join(); if (worn && worn !== k) privateMatch.send(Object.assign({ t: 'hello', fid: window.FRIENDS && FRIENDS.id || undefined }, m)); worn = k; }, 700);
-  function shut() { const was = pt; pt = null; if (was && window.FRIENDS) FRIENDS.room(null); if (LN) LN.leaveParty(); if (job) job.stop = true; job = null; if (LN) LN.leave(); if (LN) LN.now(); if (!G) { MP.staged = null; raid = false; WD.use('island'); } H.lobby(null); if (was) again(); }
+  let worn = ''; setInterval(() => { if (!(pt && pt.list || seeking() && privateMatch.state.room) || !garage) { worn = ''; return; } const m = privateMatch.me(), k = [m.car, m.lk, m.name, m.av].join(); if (worn && worn !== k) privateMatch.send(Object.assign({ t: 'hello', fid: window.FRIENDS && FRIENDS.id || undefined }, m)); worn = k; }, 700);
+  /** Players are being found while you stay in the lobby. The picture comes when the match is there. */
+  const seeking = () => !!(job && job.seek);
+  function found(J) {
+    if (job !== J || J.stop || !J.seek) return; J.seek = false; for (const p of stage.querySelectorAll('.mpage')) p.style.display = 'none'; if (window.callout && (callout.state.active || callout.card.style.display !== 'none')) callout.hangUp();
+    if (lscr !== 'home') { if (window.VAULT && VAULT.leave) VAULT.leave(); lscr = 'home'; } again(); H.state({ busy: true, text: 'Getting ready', from: J.k || 0 });
+  }
+  function shut() { const was = pt, sought = seeking(); pt = null; if (was && window.FRIENDS) FRIENDS.room(null); if (LN) LN.leaveParty(); if (job) job.stop = true; job = null; if (LN) LN.leave(); if (LN) LN.now(); if (!G) { MP.staged = null; raid = false; WD.use('island'); } H.lobby(null); if (was || sought) again(); }
   const idOf = (b, n) => (b.look && b.look.car) || b.car || (window.CALLOUT_RIVALS && CALLOUT_RIVALS.who(n).car) || 'concept';
   /** Everybody in this match: the real players first, in the order the server gave them, and AI rivals in every other place. cars: [[name, car, avatar], ...], me: which of them this is. */
   function field(seed, cars, me, off) {
@@ -65,15 +71,15 @@
   const WHY = { offline: 'No connection to the server', old: 'Your game needs an update to play online' };
   /** mates: this is a squad of friends that set out together, and whether this player leads it. */
   async function join(mates) {
-    if (job || G) return; if (mates && mates.host == null) mates = null; const J = job = { stop: false, alone: false, mates }, D = Math.random, tell = (o) => { if (job === J) H.state(o); }, wait = (ms) => new Promise((ok) => setTimeout(ok, ms)), next = () => new Promise((ok) => requestAnimationFrame(ok));
-    try { audio(); } catch (e) {} GU.ready(); GU.tapes(); let k = 0; const P = (v) => { k = Math.max(k, v); tell({ k }); }; tell({ busy: true, text: raid ? 'Getting ready' : 'Finding players', k: 0, text2: '' });
+    if (job || G) return; if (mates && mates.host == null) mates = null; const J = job = { stop: false, alone: false, mates, seek: !!LN && !raid, from: Date.now(), k: 0 }, D = Math.random, tell = (o) => { if (job === J) H.state(o); }, wait = (ms) => new Promise((ok) => setTimeout(ok, ms)), next = () => new Promise((ok) => requestAnimationFrame(ok));
+    try { audio(); } catch (e) {} GU.ready(); GU.tapes(); let k = 0; const P = (v) => { J.k = k = Math.max(k, v); tell({ k }); }; tell({ busy: !J.seek, text: 'Getting ready', k: 0, from: 0, text2: '' });
     // Looking for real players and getting the island ready happen at the same time.
-    const from = Date.now(), on = (r, left) => { const s = r && r.quick && r.quick.go ? left : Math.max(0, Math.ceil(FAIRDATA.RIFT.late - (Date.now() - from) / 1000)); tell({ text: s ? `Finding players  ${s}` : 'Starting' }); };
-    const got = LN && !raid ? LN.find(squad === 4 ? 'riftsquad' : 'riftfall', on) : Promise.resolve(null), out = () => { if (LN) LN.leave(); };
+    const got = LN && !raid ? LN.find(squad === 4 ? 'riftsquad' : 'riftfall', () => {}) : Promise.resolve(null), out = () => { if (LN) LN.leave(); };
+    if (J.seek) { again(); got.then(() => found(J)); } const slice = () => performance.now() + (J.seek ? 6 : 14);      // the lobby stays smooth meanwhile
     const suit = armoured() ? ARMOUR.get(SUITS.cur().id) : null, irons = [HANDS.cur(), HANDS.two()].filter((w) => w && window.IRONS && IRONS.has(w.id)).map((w) => IRONS.get(w.id)), iron = irons.length ? Promise.all(irons) : null;
     await MP.prepare((v) => P(v * .2)); if (J.stop) return; tell({ chart: MP.chart() });
-    await new Promise((ok) => GRANDPRIX.field((v) => { P(.2 + .2 * v); }, ok)); if (J.stop) return;
-    const world = WD.world, g = new X.Group(), it = MP.build(g); for (;;) { const t = performance.now() + 14; let r; do { r = it.next(); } while (!r.done && performance.now() < t); if (r.done) break; P(.4 + .22 * (r.value || 0)); await next(); if (J.stop) return; }
+    await new Promise((ok) => GRANDPRIX.field((v) => { P(.2 + .2 * v); if (J.stop) { ok(); return false; } }, ok, () => J.seek ? 8 : 60)); if (J.stop) return;
+    const world = WD.world, g = new X.Group(), it = MP.build(g); for (;;) { const t = slice(); let r; do { r = it.next(); } while (!r.done && performance.now() < t); if (r.done) break; P(.4 + .22 * (r.value || 0)); await next(); if (J.stop) return; }
     if (suit || iron) { await Promise.race([Promise.all([suit, iron]), wait(6000)]); if (J.stop) return; }
     MP.staged = g; const ship = window.RIFTCARRIER.make(), stop = () => { ship.dispose(); unpack(); out(); }, K1 = unpack({}); P(.64); await next();
     for (let r, it = mine1(K1); !(r = it.next()).done;) { P(.64 + .08 * r.value); await next(); await next(); if (J.stop) return stop(); } let m = await got; if (J.stop) return stop(); const many = m ? m.seats.filter(Boolean).length : 1; if (m && many < 2) { out(); m = null; J.alone = true; }
@@ -1069,7 +1075,7 @@
   const step0 = step; step = function (dt) { if (!G) return step0.apply(this, arguments); if (G.hold || G.late > 0) return; G.acc += dt; time += dt; try { mine(dt); } catch (e) { if (!G.err) { G.err = e; console.warn('riftfall drive', e); } } };
   const rain0 = rainTick; rainTick = function (dt) { const wet = G && G.sky && G.sky.rain; if (wet) wx = 1; const r = rain0.apply(this, arguments); if (wet) { wx = 0; if (WD.shed(G.sim.w, cam.position.x, cam.position.z)) rain.visible = false; } if (G) try { frame(dt || 0); hear1(dt || 0); } catch (e) { if (G && !G.err2) { G.err2 = e; console.warn('riftfall', e); } } return r; };
   const hud0 = hudDraw; hudDraw = function () { if (!G) return hud0.apply(this, arguments); }; const view0 = view; view = function () { if (!G) return view0.apply(this, arguments); };
-  window.RIFTFALL = { /** Every shader is waited for now: nothing may be left out of the picture. */ get firm() { return !!(G && G.firm); }, springs, pick: side, rate, free() { if (pt) shut(); }, friends, get party() { return pt; }, get squad() { return +load('apex-rift-mode') === 4; }, get ranked() { return load('apex-rift-rank') === '1'; }, body: { make: makeFootDriver, stance, moves, whirl, lean, topple }, open, protocol, leave, gather, get raid() { return !!(G && G.sim.raid); }, get on() { return !!G; }, get state() { return G; }, rank: RK, press, watch, get job() { return job; }, get menu() { return menu(); }, get words() { return words(); }, ping, field };
+  window.RIFTFALL = { /** Every shader is waited for now: nothing may be left out of the picture. */ get firm() { return !!(G && G.firm); }, springs, pick: side, rate, free() { if (pt || seeking()) shut(); }, get seek() { return seeking() ? job.from : 0; }, friends, get party() { return pt; }, get squad() { return +load('apex-rift-mode') === 4; }, get ranked() { return load('apex-rift-rank') === '1'; }, body: { make: makeFootDriver, stance, moves, whirl, lean, topple }, open, protocol, leave, gather, get raid() { return !!(G && G.sim.raid); }, get on() { return !!G; }, get state() { return G; }, rank: RK, press, watch, get job() { return job; }, get menu() { return menu(); }, get words() { return words(); }, ping, field };
   // Everything that leaves the arena alone leaves this alone too.
   window.arena = new Proxy(AR, { get: (t, k) => k === 'on' ? t.on || !!G : k === 'leave' ? G ? leave : t.leave : t[k], set: (t, k, q) => { t[k] = q; return true; } });
   // Opened from a friend's link: straight into their squad.

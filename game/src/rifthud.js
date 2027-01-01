@@ -207,7 +207,7 @@
       brd.querySelector('.b').onclick = () => LB && LB.close(); const cn = document.createElement('div'); cn.className = 'cn'; cn.setAttribute('role', 'timer'); cn.innerHTML = 'MATCH STARTS IN<b></b>'; brd.appendChild(cn); brd.className = 'cov on'; roll();
     }
     { const cn = brd.querySelector('.cn'), b = cn.lastChild, t = String(s.count || ''); cn.classList.toggle('on', !!s.count); if (b.textContent !== t) { b.textContent = t; if (t && b.animate && !still()) b.animate([{ transform: 'scale(1.45)', opacity: .2 }, { transform: 'scale(1)', opacity: 1 }], { duration: 240, easing: 'ease-out' }); } }
-    brd.querySelector('.br i').style.transform = `scaleX(${s.k || 0})`; brd.querySelector('.f b').textContent = s.text || 'Getting ready'; brd.querySelector('.f span').textContent = s.text2 || ''; brd.querySelector('.b').style.display = s.shut ? 'none' : '';
+    brd.querySelector('.br i').style.transform = `scaleX(${Math.max(0, ((s.k || 0) - (s.from || 0)) / (1 - (s.from || 0)))})`; brd.querySelector('.f b').textContent = s.text || 'Getting ready'; brd.querySelector('.f span').textContent = s.text2 || ''; brd.querySelector('.b').style.display = s.shut ? 'none' : '';
   }
   /** How far the match is: {busy, text, text2, k (0 to 1), count}. */
   function state(s) { if (!LB) return; Object.assign(LB, s); boarding(LB.busy ? LB : null); }

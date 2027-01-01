@@ -3,6 +3,7 @@
   "name": "2.9.40",
   "native": 14,
   "news": [
+    "Riftfall looks for players while you stay in the lobby: a timer at the top, and an X to stop",
     "The game opens even when the browser blocks saving",
     "Stadium Battle no longer shows keyboard keys on a phone"
   ]

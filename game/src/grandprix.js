@@ -46,9 +46,9 @@
     result: (place) => ({ title: place === 1 ? 'Grand Prix winner' : place < 4 ? 'On the podium' : place < 9 ? 'A strong finish' : 'Lost in the pack', line: place === 1 ? 'I beat fifteen cars to win the Grand Prix' : `P${place} of ${CARS} in the Grand Prix` }),
   };
   /** Build the ten extra cars a few a frame, with their lighter versions, so the event itself has nothing left to make. Riftfall uses the same ones. */
-  function field(progress, done) {
+  function field(progress, done, room = () => 60) {
     const jobs = EXTRA.slice(made.length).map((e) => () => make(e)); if (window.smooth && smooth.ready) for (let i = 0; i < CARS - 1; i++) jobs.push(() => smooth.ready(i < 5 ? ALL[i] : made[i - 5]));
-    const n = jobs.length; (function next() { if (!jobs.length) return done(); if (progress(1 - jobs.length / n) === false) return; const till = performance.now() + 60; do { try { jobs.shift()(); } catch (e) { console.warn('grand prix', e); } } while (jobs.length && performance.now() < till); requestAnimationFrame(next); })();
+    const n = jobs.length; (function next() { if (!jobs.length) return done(); if (progress(1 - jobs.length / n) === false) return; const till = performance.now() + room(); do { try { jobs.shift()(); } catch (e) { console.warn('grand prix', e); } } while (jobs.length && performance.now() < till); requestAnimationFrame(next); })();
   }
   function start() {
     if (lining || MODES.busy()) return; lining = true; const still = MODES.waiting(), w = COVER.wait('Grand Prix');
