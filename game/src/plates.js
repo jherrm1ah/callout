@@ -37,7 +37,7 @@
     for (const [n, d, tags, f] of MODES.cards(own, evTab)) {
       const c = el('div', R, null, 'pc' + (n === now ? ' on' : '') + (f ? '' : ' lk')), pic = window.PICS && PICS.modes && PICS.modes[n]; c.dataset.mode = n; const i = el('i', el('div', c)); if (pic) i.style.backgroundImage = `url(${pic})`;
       const t = el('h4', c, n.toUpperCase()), say = d || (tags || '').split(/\s*\|\s*/).join('  ·  '); if (say) el('small', t, say);
-      const b = el('button', c, f ? 'START' : 'LOCKED'); b.setAttribute('aria-label', `${f ? 'Start' : 'Locked'}: ${n}`); if (f) c.onclick = f; else b.disabled = true;
+      const far = n === 'Last Protocol' && window.DEPLOY, word = f ? far ? 'Select' : 'Start' : 'Locked', b = el('button', c, word.toUpperCase()); b.setAttribute('aria-label', `${word}: ${n}`); if (f) c.onclick = far ? () => { DEPLOY.pick(n); lscr = 'home'; gDraw(); } : f; else b.disabled = true;
     }
   }
   // On Home, under today's missions: the free wheel. It fits itself into the room between them and the car's name.

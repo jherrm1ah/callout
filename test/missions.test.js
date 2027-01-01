@@ -36,4 +36,4 @@ test('holding a place: they come in packs, and the clock stops while nobody is t
 test('every body on foot has a model of its own: a second weapon never leaves the first body empty', () => {
   const s = read('game/src/armour.js'); assert.match(s, /body = twin\(pure\[id\]\)/); assert.doesNotMatch(s, /src\.scene/);
 });
-test('the missions are chosen on the page that is there: no other screen', () => { const s = read('game/src/rifthud.js'); assert.match(s, /class="ms"/); assert.match(s, /function board\(id\)/); });
+test('nobody chooses the mission: DEPLOY in the lobby goes straight in, and the rules stand on the loading picture', () => { const s = read('game/src/rifthud.js'), f = read('game/src/riftfall.js'); assert.doesNotMatch(s, /data-m=/); assert.match(s, /className = 'mb'/); assert.match(f, /function protocol\(\) \{[^\n]*Math\.random\(\)[^\n]*join\(\)/); });

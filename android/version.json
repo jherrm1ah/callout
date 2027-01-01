@@ -1,12 +1,12 @@
 {
-  "n": 51,
-  "name": "2.9.31",
+  "n": 52,
+  "name": "2.9.32",
   "native": 14,
   "news": [
+    "Last Protocol: deploy and invite friends from the lobby",
+    "You get one of 8 missions, its rules show while it loads",
     "Fixed: your driver could be invisible on foot",
-    "Last Protocol: 8 missions to choose from, rules on the board",
     "The extraction is far away now, and the aliens chase you",
-    "Aliens are quieter",
-    "You deploy with 3 free shields, find more in loot boxes"
+    "Aliens are quieter"
   ]
 }
