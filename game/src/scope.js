@@ -23,8 +23,8 @@
   // ---------------------------------------------------------------- the weapon in front of the eye
   // DOT: guns with a window of their own, but no scope: a red dot stands in it.
   let gun = null, key = '', wipe = null; const DOT = { badger: 1, sandviper: 1, thunderclap: 1, cinder: 1, solstice: 1 };
-  /** The sight on a gun as it is looked through: {id: what is fitted, or '' for plain ones, own: its own window}. */
-  function sightOf(id, zoom) { if (zoom > 1.5) return { id: KIND[zoom] }; const A = PARTS.all(id); if (A.sight) return { id: A.sight }; const own = window.IRONS && IRONS.has(id) && IRONS.cross(id) || (DOT[id] ? 'firefly' : ''); return { id: own, own: !!own }; }
+  /** The sight on a gun as it is looked through: {id: what is fitted, own: its own window}. A gun whose model is still on its way gets a red dot. */
+  function sightOf(id, zoom) { if (zoom > 1.5) return { id: KIND[zoom] }; const A = PARTS.all(id); if (A.sight) return { id: A.sight }; const own = window.IRONS && IRONS.has(id) && IRONS.cross(id) || (DOT[id] ? 'firefly' : ''); return { id: own || 'firefly', own: !!own, lent: !own }; }
   /** Clears what is known of depth just before the weapon is drawn, so no wall cuts through it; it is drawn after everything else. */
   function wiper() { const g = new X.BufferGeometry(); g.setAttribute('position', new X.BufferAttribute(new Float32Array(9), 3)); const m = new X.Mesh(g, new X.MeshBasicMaterial({ colorWrite: false, depthTest: false, depthWrite: false, transparent: true })); m.frustumCulled = false; m.renderOrder = 900; m.onBeforeRender = (r) => r.clearDepth(); return m; }
   /** Black satin metal, lit the same way at every hour: a ball with light from above and a faint red edge low on one side, and each face of the sight takes its shade from it. */
@@ -42,9 +42,8 @@
   }
   const disc = { g: null, m: null };
   function hold(id, zoom) {
-    const far = zoom > 1.5, sg = sightOf(id, zoom), sel = far ? { ...PARTS.on(id), sight: sg.id } : undefined, k = id + sg.id + JSON.stringify(PARTS.on(id)) + (window.IRONS && IRONS.ready(id) ? 1 : ''); if (k === key) return gun; drop(); key = k; gun = new X.Group(); const g = HANDS.make(id, window.DRIVERS && DRIVERS.glow || 0xff5a3a, undefined, sel), H = g.userData.hold, had = new Map(), cm = 100;
-    if (!sg.id) { const b = H.axis || [0, H.muz[1] + .05, 0]; H.axis = [0, b[1] + .012, b[2]]; PARTS.irons(g, H.axis[1] * cm, b[2] * cm + 1, Math.max(b[2] * cm + 20, H.muz[2] * cm - 3), H.muz[1] * cm); }
-    const a = H.axis || [0, H.muz[1] + .06, 0], eye = g.userData.eye = !sg.id ? PARTS.AIM.irons : sg.own ? EYE : PARTS.AIM[sg.id] || EYE, on = new Set(); g.rotation.y = Math.PI; g.position.set(a[0], -a[1], a[2] - eye); g.userData.at = g.position.clone(); { const o = g.getObjectByName('sight'); if (o) o.traverse((q) => on.add(q)); }
+    const far = zoom > 1.5, sg = sightOf(id, zoom), sel = far || sg.lent ? { ...PARTS.on(id), sight: sg.id } : undefined, k = id + sg.id + JSON.stringify(PARTS.on(id)) + (window.IRONS && IRONS.ready(id) ? 1 : ''); if (k === key) return gun; if (gun) { if (gun.parent) gun.parent.remove(gun); gun.remove(wipe); rack.unshift([key, gun]); gun = null; } const old = rack.findIndex((q) => q[0] === k); if (old >= 0) { [[key, gun]] = rack.splice(old, 1); gun.add(wipe); return gun; } while (rack.length > 1) scrap(rack.pop()[1]); key = k; gun = new X.Group(); const g = HANDS.make(id, window.DRIVERS && DRIVERS.glow || 0xff5a3a, undefined, sel), H = g.userData.hold, had = new Map();
+    const a = H.axis || [0, H.muz[1] + .06, 0], eye = g.userData.eye = sg.own ? EYE : PARTS.AIM[sg.id] || EYE, on = new Set(); g.rotation.y = Math.PI; g.position.set(a[0], -a[1], a[2] - eye); g.userData.at = g.position.clone(); { const o = g.getObjectByName('sight'); if (o) o.traverse((q) => on.add(q)); }
     g.traverse((o) => { if (!o.isMesh && !o.isSprite) return; if (o.name === 'ray' || far && o.name === 'lens') { o.visible = false; return; } let m = had.get(o.material); if (!m) { m = on.has(o) && /^sight-/.test(o.material.name) ? satin(o.material) : null; if (!m) { m = o.material.clone(); if (o.material.isMeshStandardMaterial && window.GUNWORK) GUNWORK.keep(o.material, m); if (m.isMeshStandardMaterial && m.envMapIntensity > .5) m.envMapIntensity = Math.max(.5, m.envMapIntensity * .62); if (m.isMeshStandardMaterial && m.metalness > .5) { m.roughness = Math.min(1, m.roughness * 1.3); m.color.multiplyScalar(.72); } } if (!m.transparent) m.transparent = true; else if (!m.depthWrite && !m.isSpriteMaterial && m.opacity < 1 && m.blending === X.NormalBlending) m.opacity *= .3; had.set(o.material, m); } o.material = m; o.renderOrder = o.isSprite ? 903 : m.depthWrite ? 901 : 902; o.castShadow = o.receiveShadow = false; o.frustumCulled = false; });
     gun.userData.own = [...had.values()]; gun.userData.g = g; gun.userData.far = far; { const w = !far && !sg.own && PARTS.PANE[sg.id]; gun.userData.pane = w ? [w[0] / 100, w[1] / 100, eye + w[2] / 100] : null; } gun.scale.setScalar(BIG); gun.add(g); if (!wipe) wipe = wiper(); gun.add(wipe);
     // Nothing of the weapon shows in the glass: a disc that only counts for depth closes it.
@@ -60,9 +59,15 @@
     for (let i = 0; i < P.count; i++) { const t = Math.floor(i / 23) / 44, u = i % 23 / 22 * Math.PI * 2, w = .002 + .010 * Math.min(1, t * 1.5) + .0022 * Math.sin(t * 58 + Math.sin(u * 2 + 1) * 1.4) + .0018 * Math.sin(t * 33 + Math.sin(u * 3) * 1.2), k = t < .20 ? B2 : t < .235 ? C2 : A; P.setXYZ(i, P.getX(i) + N.getX(i) * w, P.getY(i) + N.getY(i) * w, P.getZ(i) + N.getZ(i) * w); C.push(k.r, k.g, k.b); } G.computeVertexNormals(); G.setAttribute('color', new X.Float32BufferAttribute(C, 3));
     const o = new X.Mesh(G, sm); gun.userData.arms = [h.g, o]; for (const x of [h.m, o]) { x.renderOrder = 901; x.frustumCulled = false; } g.add(h.g, o);
   }
-  function drop() { if (!gun) return; if (gun.parent) gun.parent.remove(gun); gun.remove(wipe); for (const m of gun.userData.own) m.dispose(); gun = null; key = ''; }
+  const rack = [];
+  function scrap(o) { const g = o.userData.g; for (const m of o.userData.own) m.dispose(); if (g) g.traverse((q) => { if (q.isMesh && q.geometry && q.geometry !== disc.g) q.geometry.dispose(); }); }
+  /** Looks through the sight of a weapon once, behind a closed cover, so the first real look does not wait for the gun, its shaders or the glass. */
+  function rehearse(id, zoom, cam, scene) {
+    const was0 = [S.id, S.zoom, S.foot]; S.id = id; S.zoom = zoom; S.foot = true; S.u = S.view = 1; S.op = 0; drawn = '';
+    try { camera(cam, scene); S.pip = S.pip || !!gun; if (!S.lens.r) S.lens.r = .2; frame(); } finally { S.hide(); [S.id, S.zoom, S.foot] = was0; }
+  }
 
-  const S = { u: 0, view: 0, jolt: 0, t: 0, zoom: 1, foot: true, pip: false, lens: { x: 0, y: 0, r: 0 }, tick, camera, frame, fov, kick: (k) => { S.jolt = Math.min(1.6, S.jolt + k); S.flash = .04; const w = gun && gun.userData.g.userData.works; if (w) w.fire(); }, hide: () => { S.u = S.view = 0; S.pip = false; light(0); el.style.display = 'none'; if (gun && gun.parent) gun.parent.remove(gun); } }; let drawn = '', yaw0 = null, pit0 = 0, base = null, sx = 0, sy = 0;
+  const S = { u: 0, view: 0, jolt: 0, t: 0, zoom: 1, foot: true, pip: false, lens: { x: 0, y: 0, r: 0 }, tick, camera, frame, fov, rehearse, kick: (k) => { S.jolt = Math.min(1.6, S.jolt + k); S.flash = .04; const w = gun && gun.userData.g.userData.works; if (w) w.fire(); }, hide: () => { S.u = S.view = 0; S.pip = false; light(0); el.style.display = 'none'; if (gun && gun.parent) gun.parent.remove(gun); } }; let drawn = '', yaw0 = null, pit0 = 0, base = null, sx = 0, sy = 0;
   /** Good glass gathers light: the picture is a little brighter while it is looked at through a scope. */
   function light(k) { if (typeof R === 'undefined') return; if (k > 0) { if (base == null) base = R.toneMappingExposure; R.toneMappingExposure = base * (1 + .16 * k); } else if (base != null) { R.toneMappingExposure = base; base = null; } }
   /** o: {on, id, foot, stats, dist}. */

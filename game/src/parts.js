@@ -46,7 +46,7 @@
 
   // ---------------------------------------------------------------- sights: one family, black with a little red. Each gives the height of its axis over the rail.
   // AIM: how far behind the middle of the sight the eye stands, in metres. GLASS: the radius of the glass of each scope, in centimetres; its rear face is always REAR ahead of the middle.
-  const AIM = { firefly: .078, doorway: .078, halfway: .106, ridgeline: .106, farnorth: .106, highpoint: .106, irons: .125 }, GLASS = { halfway: 1.59, ridgeline: 1.77, farnorth: 2.03, highpoint: 2.58 }, REAR = -3;
+  const AIM = { firefly: .078, doorway: .078, halfway: .106, ridgeline: .106, farnorth: .106, highpoint: .106 }, GLASS = { halfway: 1.59, ridgeline: 1.77, farnorth: 2.03, highpoint: 2.58 }, REAR = -3;
   /** A rectangle with round corners, its middle at (0, y). */
   const soft = (w, h, r, y = 0, n = 7) => { const P = []; for (const [cx, cy, a] of [[w / 2 - r, h / 2 - r, 0], [-w / 2 + r, h / 2 - r, 1], [-w / 2 + r, -h / 2 + r, 2], [w / 2 - r, -h / 2 + r, 3]]) for (let i = 0; i <= n; i++) { const u = (a + i / n) * PI / 2; P.push([cx + Math.cos(u) * r, cy + y + Math.sin(u) * r]); } return P; };
   /** The housing under a window: a wide lower step, a lid with cut corners, two bolts, a battery cap. */
@@ -89,12 +89,6 @@
     const pw = 1.05 + r * .22, py = a - R; q.frame(M.body, [[-pw * 1.25, py + .32], [-pw * .92, py - .74], [pw * .92, py - .74], [pw * 1.25, py + .32]], null, 1.3, 0, z + .02, .16); { const t = new X.MeshStandardMaterial({ map: number(n), metalness: 0, roughness: .6, transparent: true }); t.name = 'sight-number'; const e = new X.Mesh(new X.PlaneGeometry(.0132, .0066).rotateY(PI), t); e.position.set(0, (py - .22) * .01, (z + .01) * .01); q.put(e); }
     const m = Math.min(l - 3, 8) , c = z + .9 + m / 2; q.cut(M.body, 2.5, [c - m / 2, 0, c - m / 2, h - .2, c - m / 2 + .5, a - w, c + m / 2 - .5, a - w, c + m / 2, h - .2, c + m / 2, 0], 0, .12); q.box(M.body, 3.2, .8, m * .9, 0, .3, c); for (const s of [-1, 1]) { q.box(M.body, .55, 1.2, m * .8, s * 1.55, .1, c); q.cut(M.body, .5, [c - m * .36, .5, c - m * .28, h + .35, c + m * .28, h + .35, c + m * .36, .5], s * 1.42, .08); for (const d of [-.26, .26]) { q.pin(M.steel, .3, .3, .25, c + d * m, s * 1.85, 6); q.pin(M.dark, .17, .36, .25, c + d * m, s * 1.85, 6); } }
     return a;
-  }
-  /** Plain sights, for a gun without any other: a block with two ears that bend toward each other and a small ring between them, and far ahead a post with a lit dot. y, z: the line of sight, f: where the post stands, b: how high the barrel is there. */
-  function irons(g, y, z, f, b, dim) {
-    const o = group(g, 'sight', 0, 0, 0), q = bench(o, dim), { M } = q, ear = (s) => [[1.02, -1.3], [1.5, -1.3], [1.62, -.5], [1.56, .2], [1.22, .74], [.82, .98], [.74, .82], [1.02, .5], [1.16, 0], [1.14, -.6]].map(([x, v]) => [x * s, y + v]); for (const s of [-1, 1]) q.frame(M.body, s > 0 ? ear(1) : ear(-1).reverse(), null, .9, 0, z - .2, .08);
-    q.frame(M.body, [[-1.62, y - 2.3], [-1.62, y - 1.5], [-1.3, y - 1.18], [1.3, y - 1.18], [1.62, y - 1.5], [1.62, y - 2.3]], null, 1.7, 0, z - .5, .1); q.ring(M.body, .74, .10, y, z + .2); q.box(M.body, .34, .6, .24, 0, y - 1.02, z + .2); for (const s of [-1, 1]) { q.pin(M.body, .42, .4, y - 1.75, z + .3, s * 1.75, 18); q.pin(M.steel, .24, .1, y - 1.75, z + .3, s * 1.97, 6); }
-    q.box(M.dark, .34, 1.6, .3, 0, y - .86, f); q.k.add(M.hot, new X.SphereGeometry(.0024, 14, 10), 0, y * .01, (f - .2) * .01); q.ring(M.body, 2.0, .15, y, f); const t = y - 1.9, d = Math.max(.5, t - b); q.box(M.body, .8, d, 1.1, 0, t - d / 2, f); q.done(); tidy(o);
   }
 
   // ---------------------------------------------------------------- magazines: z the middle of the well, y its mouth, w along the gun, t half as thick, L long, lean and curve ahead
@@ -173,5 +167,5 @@
   }
     /** The opening of a window sight: half as wide, half as high, in centimetres, and how far ahead of the middle it stands. */
   const PANE = { firefly: [1.5, 1.15, 1.45], doorway: [1.55, 1.27, 1.5] };
-  window.PARTS = { D, PANE, st, own, on, set, buy, all, plain, dress, roof, make, irons, AIM, GLASS, REAR, FIT, stats: (gun, sel) => D.stats(gun, sel || on(gun)), get look() { return look; }, set look(v) { look = v; }, get now() { return now; }, set now(v) { now = v; } };
+  window.PARTS = { D, PANE, st, own, on, set, buy, all, plain, dress, roof, make, AIM, GLASS, REAR, FIT, stats: (gun, sel) => D.stats(gun, sel || on(gun)), get look() { return look; }, set look(v) { look = v; }, get now() { return now; }, set now(v) { now = v; } };
 })();

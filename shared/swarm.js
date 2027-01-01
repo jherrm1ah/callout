@@ -36,7 +36,7 @@
       if (!B.fly && wet(x, z, c.y)) { x = c.x; z = c.z; c.v = 0; A.path = null; } const p = W.push(w, x, z, c.y, B.r, () => {}); c.dist += hyp(p[0] - c.x, p[1] - c.z); c.x = p[0]; c.z = p[1]; const y = Math.max(W.floor(w, c.x, c.z, c.y + .5).y, B.fly ? 0 : -9) ;
       if (c.air) { c.vy -= 16 * dt; c.y += c.vy * dt; if (c.y <= y && c.vy <= 0) { c.y = y; c.vy = 0; c.air = false; } } else if (c.y - y > .7) { c.air = true; c.vy = 0; } else c.y += (y - c.y) * Math.min(1, dt * 18);
       // standing still where it wants to go on: another way, and in the end a new place, unless somebody is there to see it
-      if (S.t - A.pt > 1.2) { const m = hyp(c.x - A.px, c.z - A.pz); if (want > 2 && m < .8 && !(c.emp > 0)) { A.stuck++; A.path = null; A.goal = ''; A.think = 0; A.turn = (rnd() < .5 ? -1 : 1) * 1.5; A.see = .8; if (A.stuck > 4) { A.stuck = 0; if (c.alien && !cars.some((o) => o.human && hyp(o.x - c.x, o.z - c.z) < 130)) h.free(c); } } else if (m > 3) A.stuck = 0; A.px = c.x; A.pz = c.z; A.pt = S.t; }
+      if (S.t - A.pt > 1.2) { const m = hyp(c.x - A.px, c.z - A.pz); if (want > 2 && m < .8 && !(c.emp > 0)) { A.stuck++; A.path = null; A.goal = ''; A.think = 0; A.turn = (rnd() < .5 ? -1 : 1) * 1.5; A.see = .8; if (A.stuck > 1 && !c.alien && A.leg && c.husk) { A.stuck = 0; A.leg.back = true; } if (A.stuck > 4) { A.stuck = 0; if (c.alien && !cars.some((o) => o.human && hyp(o.x - c.x, o.z - c.z) < 130)) h.free(c); } } else if (m > 3) A.stuck = 0; A.px = c.x; A.pz = c.z; A.pt = S.t; }
     }
     /** The next point of the way it has found, or null. */
     function along(c, near = 7) { const A = c.ai, P = A.path; if (!P || !P.length) return null; while (A.k < P.length - 1 && (hyp(P[A.k][0] - c.x, P[A.k][1] - c.z) < near || hyp(P[A.k + 1][0] - c.x, P[A.k + 1][1] - c.z) < hyp(P[A.k + 1][0] - P[A.k][0], P[A.k + 1][1] - P[A.k][1]))) A.k++; const p = P[A.k]; if (A.k >= P.length - 1 && hyp(p[0] - c.x, p[1] - c.z) < 2.2) { A.path = null; A.think = Math.min(A.think, .2); return null; } return p; }
@@ -109,7 +109,9 @@
       } else if (L.why === 'rig') { const q = L.o; tx = q.x; tz = q.z; want = MAN.run; if (hyp(q.x - c.x, q.z - c.z) < 4.4) { h.board(c, q); A.leg = null; A.goal = ''; A.path = null; A.think = .2; A.lock = 0; c.load = 1.5; A.px = c.x; A.pz = c.z; A.pt = S.t; return; } }
       else if (L.why === 'box') { tx = L.o.x; tz = L.o.z; want = MAN.run; if (hyp(tx - c.x, tz - c.z) < 2.2) want = 0; }
       else if (foe) { const d = hyp(foe.x - c.x, foe.z - c.z), to = Math.atan2(foe.x - c.x, foe.z - c.z), s = Math.sin(L.t * .9 + c.i) > 0 ? 1 : -1, a = to + s * (d > 28 ? .5 : d < 10 ? 2.5 : 1.5); tx = c.x + Math.sin(a) * 9; tz = c.z + Math.cos(a) * 9; want = d > 28 || d < 10 ? MAN.run : MAN.walk + 1.2; c.low = foe.foot > 0 && d > 16 && Math.sin(L.t * 1.7 + c.i * 2) > .55; if (c.low) want = 1.4; }
-      const aims = foe && hyp(foe.x - c.x, foe.z - c.z) < MAN.reach; stride(c, dt, tx, tz, want, WALK, aims ? Math.atan2(foe.x - c.x, foe.z - c.z) : null); for (const o of h.parked(c)) { if (L.why === 'rig' && !L.back && o === L.o) continue; keep(c, o, o.car, .6); } if (aims) fire(c, foe, dt);
+      const aims = foe && hyp(foe.x - c.x, foe.z - c.z) < MAN.reach; stride(c, dt, tx, tz, want, WALK, aims ? Math.atan2(foe.x - c.x, foe.z - c.z) : null); const X = c.x, Z = c.z; for (const o of h.parked(c)) { if (L.why === 'rig' && !L.back && o === L.o) continue; keep(c, o, o.car, .6); }
+      // Squeezed between a car and a railing it is the car that gives way: nobody is pushed through the railing and left standing in the air.
+      if ((c.x !== X || c.z !== Z) && !c.air && W.floor(w, c.x, c.z, c.y + .5).y < c.y - 1.1) { c.x = X; c.z = Z; } if (aims) fire(c, foe, dt);
     }
     /** Out of the hand: shorter bursts than from the roof, and the same luck as everybody. */
     function fire(c, foe, dt) {

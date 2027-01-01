@@ -174,7 +174,9 @@ ao=(1.-.42*fold.y)*(1.-.30*deep)*(1.-.35*exp(-ax*ax*5.-(b.y+.8)*(b.y+.8)*1.6))*(
   const texOf = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new X.CanvasTexture(c); t.encoding = X.sRGBEncoding; t.anisotropy = 4; return t; };
   const css = (c) => '#' + new X.Color(c).getHexString();
   const lin = (c) => col(c).convertSRGBToLinear();
-  function patches(d) {
+  /** The badges of a driver. Painted once: every body of that driver wears the same two pictures. */
+  const badges = {}; function patches(d) { const k = [d.id, d.name, d.plain ? 1 : 0, d.suit.no, d.suit.a, d.suit.c].join(); return badges[k] = badges[k] || painted(d); }
+  function painted(d) {
     const S = d.suit, ink = lum(S.a) > .45 ? '#171819' : '#f2f4f6';
     if (d.plain) return {                                                                       // on a finished suit: a small mark in front, name and number behind
       front: texOf(256, 256, (x) => { x.fillStyle = ink; x.textAlign = 'center'; x.font = 'italic 900 24px Inter,Arial,sans-serif'; x.fillText('RIFT3', 184, 74); x.font = 'italic 900 17px Inter,Arial,sans-serif'; x.fillText(d.name.toUpperCase(), 72, 74); }),

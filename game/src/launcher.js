@@ -42,6 +42,8 @@
     off(); if (!mat) mat = B.metal(); if (!shells) shells = { nade: round('nade'), fog: round('fog') }; const m = unit0 || (unit0 = model()), g = new X.Group(); g.name = 'launcher'; g.userData.keep = true; const [x, y, z, tip] = spot(id); g.position.set(x, y, z); g.rotation.set(tip, 0, 0);
     const foot = new X.Mesh(m.foot, mat), head = new X.Mesh(m.head, mat); foot.castShadow = head.castShadow = true; g.add(foot, head); const cap = Array.from({ length: 6 }, (_, i) => { const o = new X.Mesh(shells.nade, mat), p = new X.Vector3((i % 2 - .5) * .1, (1 - (i >> 1)) * .1, .07).applyEuler(new X.Euler(TILT, 0, 0)); o.position.set(p.x, p.y + UPON, p.z); o.rotation.set(TILT, 0, 0); o.scale.setScalar(.98); o.visible = false; g.add(o); return o; }); root.add(g); unit = { g, head, cap, kick: 0, root };
   }
+  /** The model, its steel and the place it stands on this car, one after the other, while the match is being found. */
+  function* warm(id) { if (!mat) mat = B.metal(); yield; if (!shells) shells = { nade: round('nade'), fog: round('fog') }; yield; if (!unit0) unit0 = model(); yield; spot(id); }
   let unit0 = null; const off = () => { if (unit) unit.root.remove(unit.g); unit = null; };
 
   // ---- where it goes: at whoever the gun has, otherwise ahead, the further the longer the button is held
@@ -83,5 +85,5 @@
     if (!G) return; const c = G.me, k = held ? held.k : ready(c), wait = Math.max(0, Math.min(1, (G.sim.t - c.lobT) / LOB.wait)); but.classList.toggle('got', !!k && c.state === 'live'); if (!k) return;
     const t = `${sign(k, 32)}<em>${c.bag[k]}</em>${H.el.classList.contains('keys') ? `<kbd>${k === 'nade' ? 'H' : k === 'fog' ? 'J' : 'K'}</kbd>` : ''}`; if (but.__t !== t) { but.__t = t; but.lastChild.innerHTML = t; but.setAttribute('aria-label', KIND[k]); } but.firstChild.style.height = wait < 1 && k !== 'dome' ? Math.round(wait * 100) + '%' : 0;
   }
-  window.LAUNCHER = { KINDS, choose, ready, get pick() { return pick; }, sign, fit, off, start(g) { G = g; fly = []; was = {}; held = null; }, end() { off(); for (const q of fly) if (q.m.parent) q.m.parent.remove(q.m); fly = []; G = null; held = null; if (mark && mark.parent) mark.parent.remove(mark); but.classList.remove('got'); }, shot, burst, tick, hud, spot, get unit() { return unit; }, get flying() { return fly.length; } };
+  window.LAUNCHER = { warm, KINDS, choose, ready, get pick() { return pick; }, sign, fit, off, start(g) { G = g; fly = []; was = {}; held = null; }, end() { off(); for (const q of fly) if (q.m.parent) q.m.parent.remove(q.m); fly = []; G = null; held = null; if (mark && mark.parent) mark.parent.remove(mark); but.classList.remove('got'); }, shot, burst, tick, hud, spot, get unit() { return unit; }, get flying() { return fly.length; } };
 })();

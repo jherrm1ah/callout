@@ -8,7 +8,7 @@
 //  - Cars in the distance are drawn as their paint and one simple piece instead of some forty parts.
 //  - Close cars look exactly the same, but parts of one material are drawn together.
 //  - Without real shadows, a soft one keeps the cars on the ground.
-// Exposes window.smooth {frame(), skip(now), stats, level, thin(geometry, cell)}.
+// Exposes window.smooth {frame(), skip(now), stats, level, thin(geometry, cell), person(group)}.
 (() => {
   if (typeof R === 'undefined' || typeof bots === 'undefined') return;
   const X = THREE, get = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, put = (k, q) => { try { localStorage.setItem(k, q); } catch (e) {} };
@@ -114,6 +114,25 @@
       L.push({ o, r: /^(Rim|Tire)/.test(o.material.name) ? r * 2 : r, full, big });
     });
     seen.set(b, { list: L, until: T + 900 + Math.random() * 300 }); return L;
+  }
+  // ---- people in the distance: the same corners, a shorter list of triangles
+  /** The mesh `o` with every corner inside a cell of `cell` metres (as it stands in the world) taken as one. Only the list is new: places, folds and bones are the ones of the full mesh. */
+  const short = new WeakMap();
+  function shorter(o, cell) {
+    const g = o.geometry, had = short.get(g); if (had !== undefined) return had; short.set(g, null);
+    const p = g.attributes.position, nr = g.attributes.normal, I = g.index, N = p.count, M = I ? I.count : N, a = new X.Vector3(), b = new X.Vector3(), q = new X.Vector3(), R1 = []; if (M < 7500 || g.drawRange.count < M || g.attributes.position.isInterleavedBufferAttribute) return null;
+    o.getWorldScale(sc3); for (let i = 0; i < M - 2; i += 3 * Math.ceil(M / 120)) { const i0 = I ? I.getX(i) : i, i1 = I ? I.getX(i + 1) : i + 1; a.fromBufferAttribute(p, i0); b.fromBufferAttribute(p, i1); const d = a.distanceTo(b); if (d < 1e-7) continue; if (o.isSkinnedMesh) { o.boneTransform(i0, a); o.boneTransform(i1, q); } else q.copy(b); R1.push(a.distanceTo(q) * sc3.y / d); }
+    R1.sort((x, y) => x - y); const k = cell / (R1[R1.length >> 1] || 1), map = new Map(), to = new Uint32Array(N), e = (n) => n > .5 ? 1 : n < -.5 ? 2 : 0;
+    for (let i = 0; i < N; i++) { const side = nr ? e(nr.getX(i)) + 3 * e(nr.getY(i)) + 9 * e(nr.getZ(i)) : 0, key = (Math.round(p.getX(i) / k) + 512) + (Math.round(p.getY(i) / k) + 512) * 1024 + (Math.round(p.getZ(i) / k) + 512) * 1048576 + side * 1073741824, j = map.get(key); if (j === undefined) map.set(key, to[i] = i); else to[i] = j; }
+    const out = [], groups = [], parts = g.groups.length ? g.groups : [{ start: 0, count: M, materialIndex: 0 }]; for (const G of parts) { const from = out.length, end = Math.min(M, G.start + G.count); for (let i = G.start; i + 2 < end; i += 3) { const x = to[I ? I.getX(i) : i], y = to[I ? I.getX(i + 1) : i + 1], z = to[I ? I.getX(i + 2) : i + 2]; if (x !== y && y !== z && x !== z) out.push(x, y, z); } groups.push([from, out.length - from, G.materialIndex]); }
+    if (!out.length || out.length > M * .7) return null; const r = new X.BufferGeometry(); for (const n in g.attributes) r.setAttribute(n, g.attributes[n]); r.morphAttributes = g.morphAttributes; r.morphTargetsRelative = g.morphTargetsRelative; r.setIndex(N > 65535 ? new X.Uint32BufferAttribute(out, 1) : new X.Uint16BufferAttribute(out, 1)); if (g.groups.length) for (const [f, n, m] of groups) r.addGroup(f, n, m);
+    r.boundingSphere = g.boundingSphere; r.boundingBox = g.boundingBox; short.set(g, r); return r;
+  }
+  /** A person (any group of parts) that can be drawn with far fewer triangles. Returns set(far): true from a distance at which nobody can tell. */
+  function person(grp, cell = .024) {
+    const L = []; grp.updateMatrixWorld(true); grp.traverse((o) => { if (!o.isMesh || o.isInstancedMesh) return; try { const far = shorter(o, cell); if (far) L.push([o, o.geometry, far]); } catch (e) {} }); let was = false;
+    const set = (far) => { if (far === was) return; was = far; for (const q of L) { const at = far ? q[1] : q[2]; if (q[0].geometry === at) q[0].geometry = far ? q[2] : q[1]; } };      // a part that was changed for another keeps what it has
+    set.end = () => { set(false); for (const q of L) q[2].dispose(); }; return set;
   }
   // ---- slow work in slices of a few milliseconds, so it is never felt
   const slices = [];
@@ -283,7 +302,7 @@
     if (tick % 45 === 0) shade();
   }
   if (typeof btn === 'function' && typeof $ === 'function' && $('m')) { const name = () => 'Frame rate: ' + (only30 ? 'Steady 30' : 'Auto'), q = btn('Frame rate', $('m'), () => { only30 = !only30; put('apex-rate', only30 ? '30' : 'auto'); if (!only30) { half = false; put('apex-half', 0); } best = -1; lock = 0; clear(); q.textContent = name(); }); q.textContent = name(); }
-  window.smooth = { frame: each, ready,
+  window.smooth = { frame: each, ready, person,
     /** A bent copy of a panel (crash.js) stands in for the panel itself; from far away the straight one still does. */
     rejoin(root) { const J = joins.get(root); if (J && J.key) undo(J); if (J) { J.key = J.want = ''; J.until = 0; J.v = (J.v || 0) + 1; } }, /** A bent copy is gone: nothing may put it back. */ forget(own) { lows.delete(own); for (const b of field()) seen.delete(b); },
     joined(root) { const J = joins.get(root); return J ? J.key : ''; }, /** Its panels have been bent: a join made from the straight ones meanwhile starts again. */ dented(root, was) { const J = joins.get(root); if (J && (J.key !== was || J.want !== J.key)) this.rejoin(root); },
