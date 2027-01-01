@@ -68,7 +68,9 @@
   const bundle = (id) => BUNDLES.find((b) => b.id === id) || null;
   /** What a bundle costs somebody who already has parts of it: only the rest is paid for. value(r): coins; has(r): owned? 0 when nothing is left. */
   function bundlePrice(b, value, has) { let all = 0, rest = 0; for (const r of b.has) { const v = value(r); all += v; if (r.coins || !has(r)) rest += v; } const left = b.has.some((r) => !r.coins && !has(r)); return !left ? 0 : b.cur === 'gems' ? Math.max(5, Math.round(b.price * rest / all / 5) * 5) : Math.max(50, Math.round(b.price * rest / all / 50) * 50); }
+  // Music for the lobby, for gems. file: its name among the assets; one that is not in the build is not on sale.
+  const SONGS = [{ id: 'lightsout', file: 'theme4', name: 'Lights Out', line: 'Slow, heavy and dark. War drums under a deep beat.', price: 60 }];
   const ADS = Object.freeze({ on: false, coins: 150, day: 5 }); // a rewarded advert, by choice, never in a race
   const PACKS = Object.freeze({ on: false, list: Object.freeze([{ id: 'g100', gems: 100 }, { id: 'g550', gems: 550 }, { id: 'g1200', gems: 1200 }]) });
-  return { levelGems, SEASON, season, tier, reward, mine, ready, INSTEAD, bundlePrice, ADS, SPIN, odds, land, racer, cut, CARS, PREMIUM, AVATARS, cars, worth, BUNDLES, bundle, PACKS };
+  return { levelGems, SEASON, season, tier, reward, mine, ready, INSTEAD, bundlePrice, ADS, SPIN, odds, land, racer, cut, CARS, PREMIUM, AVATARS, cars, worth, BUNDLES, bundle, SONGS, PACKS };
 });

@@ -40,3 +40,7 @@ test('the lobby shuffles its music: the favourites oftenest, none left out, and 
   const h = tunes(), U = h.TUNES; h.ASSETS.has = () => true; const m = {}; for (let i = 0; i < 500; i++) { const k = U.draw(); m[k] = (m[k] || 0) + 1; } assert.deepEqual(m, { theme: 100, theme2: 200, theme3: 200 });
   for (const k of ['theme', 'theme2']) assert.ok(fs.existsSync(path.join(ROOT, 'game/assets', k + '.bin')), k);
 });
+test('music from the Market is heard only by who bought it, and can play alone', () => {
+  const D = require('../shared/market'), g = tunes(), T = g.TUNES; g.ASSETS.has = () => true; for (const q of D.SONGS) { assert.ok(q.price > 0 && T.SONGS[q.file].buy && q.name); assert.ok(!T.songs().includes(q.file)); T.only(q.file); assert.strictEqual(T.alone, ''); T.give(q.file); assert.ok(T.songs().includes(q.file)); T.only(q.file); assert.deepEqual([...T.songs()], [q.file]); T.only(''); assert.ok(T.songs().length > 1); }
+  const h = tunes(); h.ASSETS.has = (k) => k !== D.SONGS[0].file; h.TUNES.give(D.SONGS[0].file); h.TUNES.only(D.SONGS[0].file); assert.ok(!h.TUNES.songs().includes(D.SONGS[0].file) && h.TUNES.songs().length);
+});

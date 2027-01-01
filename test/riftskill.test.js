@@ -69,3 +69,8 @@ test('online: a phone that missed it still gets the wall, a refused skill comes 
   const b = phones('bear'); b.P[0].sim.by.get(1).emp = 1.5; b.P[1].me.emp = 0; const ok = b.P[1].sim.skill(1); assert.ok(ok); b.run(3); assert.strictEqual(b.P[1].me.sk, 0, 'the leader said no: it is ready again');
   b.P[0].net.hear(2, { a: [['skill', 'x'], ['skill', null, 1]] }, false); assert.strictEqual(b.P[0].sim.by.get(2).sk, 0, 'not from the car'); assert.strictEqual(b.P[0].sim.by.get(1).sk, 0);
 });
+test('a wall goes where its owner goes: it moves and turns with them, in the car and on foot, until its time is over or they are down', () => {
+  const { m, me } = ready('blaze'), ahead = (d) => { const f = m.fields[0]; assert.ok(f && Math.abs(f.x - me.x - Math.sin(me.h) * d) < .01 && Math.abs(f.z - me.z - Math.cos(me.h) * d) < .01 && Math.abs(f.h - me.h) < 1e-6, JSON.stringify([f && f.x, f && f.z, me.x, me.z, me.h])); };
+  assert.ok(m.skill(0)); for (const [dx, a] of [[1, .8], [2, -1.5], [0, 3]]) { me.x += dx; me.h = a; m.tick(.05); ahead(2.4); } const s = Math.sin(me.h), q = Math.cos(me.h), shot = (k) => m.shielded(1, me.x + s * 20 * k, me.y + 1, me.z + q * 20 * k, me.x, me.y + 1, me.z); assert.ok(shot(1) >= 0, 'from the front'); assert.strictEqual(shot(-1), -1, 'not from behind');
+  assert.ok(m.enter(0)); me.h = 1; m.tick(.05); ahead(4.6); me.state = 'down'; m.tick(.05); assert.strictEqual(m.fields.length, 0);
+});

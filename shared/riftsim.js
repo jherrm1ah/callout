@@ -30,7 +30,7 @@
   /** What each driver can do on foot. cd: seconds until the next one, last: how long it works, r: how far it reaches. Nobody is out of the car for long, so none of them takes long to come back. */
   const SKILLS = {
     ace: { k: 'dash', n: 'DASH', d: 'A burst of speed that is hard to hit.', cd: 7, last: .45, far: 5.6 }, nova: { k: 'pulse', n: 'PULSE', d: 'Shows every rival near you, even behind walls.', cd: 18, last: 6, r: 130 },
-    blaze: { k: 'wall', n: 'SHIELD WALL', d: 'Puts up a wall that stops rival shots. Yours go through.', cd: 16, last: 7, r: 2.7, up: 2.6 }, yuki: { k: 'smoke', n: 'SMOKE', d: 'A cloud that rivals cannot see or aim through.', cd: 16, last: 8, r: 7 },
+    blaze: { k: 'wall', n: 'SHIELD WALL', d: 'A wall that moves and turns with you and stops rival shots. Yours go through.', cd: 16, last: 7, r: 2.7, up: 2.6 }, yuki: { k: 'smoke', n: 'SMOKE', d: 'A cloud that rivals cannot see or aim through.', cd: 16, last: 8, r: 7 },
     bear: { k: 'slam', n: 'SLAM', d: 'Hits the ground. Rivals close by are hurt and thrown back.', cd: 12, last: .6, r: 10 }, zuri: { k: 'rush', n: 'RUSH', d: 'You and your squad close by are faster for five seconds.', cd: 16, last: 5, r: 25 },
   };
   // The zone: seconds of rest, seconds it takes to close, how wide it is after that, and what it costs to be outside, a second.
@@ -323,8 +323,13 @@
       const c = by.get(e.id), P = c && c.skill; if (!P || P.k !== e.k) return; c.sk = P.cd; c.skT = P.last;
       if (e.k === 'wall' || e.k === 'smoke') field(e.id, e.x, e.y, e.z, e.h, P.last); if (e.k === 'rush') for (const id of e.to || []) { const o = by.get(id); if (o) o.rush = P.last; }
     }
-    /** Something that stands on the island for a while: a wall or a cloud. One from each driver, and one of each kind out of a box (g: dome or fog). */
+    /** Something that is there for a while: a wall, which goes along with its owner, or a cloud, which stays. One from each driver, and one of each kind out of a box (g: dome or fog). */
     function field(id, x, y, z, h, t, g = '') { const c = by.get(id), P = g === 'dome' ? { k: 'wall', r: 3.6, up: 2.7, last: LOOT.DO.dome } : g === 'fog' ? { k: 'smoke', r: LOOT.LOB.wide, last: LOOT.LOB.smoke } : c && c.skill; if (!c || !P || ![x, y, z, h, t].every(Number.isFinite)) return; const i = S.fields.findIndex((f) => f.id === id && f.g === g); if (i >= 0) S.fields.splice(i, 1); S.fields.push({ id, g, k: P.k, team: c.team, r: P.r, up: P.up || 0, x, y, z, h, t, d: P.last }); }
+    /** A wall belongs to whoever put it up: it stays in front of them wherever they go and turn, and goes down with them. */
+    function carry(f) {
+      const c = by.get(f.id); if (!c || c.state !== 'live') return false; const d = c.inRig >= 0 ? 6 : c.foot > 0 ? 2.4 : 4.6; f.h = c.h; f.x = c.x + Math.sin(c.h) * d; f.z = c.z + Math.cos(c.h) * d; f.y = c.y;
+      if (!c.air) { const g = WORLD.floor(w, f.x, f.z, c.y + 1.5).y; if (Math.abs(g - c.y) < 1.6) f.y = g; } return true;
+    }
     /** Where along the way from a to b (0 to 1) a shot of this team meets a rival's wall, or -1. */
     function shielded(team, ax, ay, az, bx, by1, bz) {
       let b = -1; for (const f of S.fields) { if (f.k !== 'wall' || f.team === team) continue; const s = Math.sin(f.h), q = Math.cos(f.h), p0 = (ax - f.x) * s + (az - f.z) * q, p1 = (bx - f.x) * s + (bz - f.z) * q; if (p0 * p1 > 0 || p0 === p1) continue; const t = p0 / (p0 - p1), u = (ax + (bx - ax) * t - f.x) * q - (az + (bz - az) * t - f.z) * s, y = ay + (by1 - ay) * t - f.y; if (Math.abs(u) <= f.r && y > -1 && y < f.up && (b < 0 || t < b)) b = t; } return b;
@@ -471,7 +476,7 @@
     }
     /** Rift Gates and lifts. Every copy of the match runs these for itself. */
     function machines(dt) {
-      for (const c of cars) { if (c.sk > 0) c.sk = Math.max(0, c.sk - dt); if (c.skT > 0) c.skT = Math.max(0, c.skT - dt); if (c.rush > 0) c.rush = Math.max(0, c.rush - dt); } for (let i = S.fields.length - 1; i >= 0; i--) if ((S.fields[i].t -= dt) <= 0) S.fields.splice(i, 1);
+      for (const c of cars) { if (c.sk > 0) c.sk = Math.max(0, c.sk - dt); if (c.skT > 0) c.skT = Math.max(0, c.skT - dt); if (c.rush > 0) c.rush = Math.max(0, c.rush - dt); } for (let i = S.fields.length - 1; i >= 0; i--) { const f = S.fields[i]; if ((f.t -= dt) <= 0 || f.k === 'wall' && !carry(f)) S.fields.splice(i, 1); }
       for (const r of rifts) { if (r.open > 0) { r.open -= dt; if (r.open <= 0) { r.open = 0; r.cool = GATE.rest; } } else r.cool = Math.max(0, r.cool - dt); }
       for (const q of w.lifts) {
         // Somebody on it: up it goes. It comes back when the roof end is empty, when somebody drives on again up there, or when somebody waits below.

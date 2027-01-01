@@ -21,7 +21,7 @@ for (const s of ['engine', 'gear', 'bang', 'wind', 'gravel']) files[s] = [A(s + 
 files.radio = [A('radio.bin'), 0];                    // what is said on the radio in Last Protocol
 files.aliens = [A('aliens.bin'), 0];                  // the five aliens of Last Protocol (tools/aliens.js)
 files.sounds = [A('sounds.bin'), 0];                  // roof guns, boots, clicks, aliens, the siren of the zone (tools/sounds.py)
-for (const k of ['theme', 'theme2', 'theme3']) if (fs.existsSync(at('game/assets/' + k + '.bin'))) files[k] = [A(k + '.bin'), 0];   // the music of the lobby: tools/theme.py, and one made with ElevenLabs; how often each is heard: SONGS in tunes.js
+for (const k of ['theme', 'theme2', 'theme3', 'theme4']) if (fs.existsSync(at('game/assets/' + k + '.bin'))) files[k] = [A(k + '.bin'), 0];   // the music of the lobby: tools/theme.py, and one made with ElevenLabs; how often each is heard: SONGS in tunes.js
 files.shots = [A('shots.bin'), 0];                    // recorded guns, for whoever is on foot in Riftfall
 const manifest = {}; for (const k in files) manifest[k] = [emit(k, 'bin', files[k][0], true), files[k][0].length, 1, files[k][1]];
 
