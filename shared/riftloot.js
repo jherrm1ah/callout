@@ -3,7 +3,9 @@
 (function (root, factory) { const api = factory(typeof module === 'object' && module.exports ? require('./riftcards') : root.RIFTCARDS); if (typeof module === 'object' && module.exports) module.exports = api; else root.RIFTLOOT = api; })(typeof self !== 'undefined' ? self : this, function (CARDS) {
   'use strict';
   /** What goes into the trunk to be used later, and how many of each. The order is the one on the line: new ones go to the end. */
-  const CARRY = { band: 5, potion: 3, drink: 3, nade: 4, fog: 3, scan: 2, dome: 2, call: 1, beacon: 1 }, BAG = Object.keys(CARRY), MODS = ['barrel', 'mag', 'grip'];
+  const CARRY = { band: 5, potion: 3, drink: 3, nade: 4, fog: 3, scan: 2, dome: 5, call: 1, beacon: 1 }, BAG = Object.keys(CARRY), MODS = ['barrel', 'mag', 'grip'];
+  /** What every player has in the trunk when a match begins. Who is brought back later starts without. */
+  const START = { dome: 3 };
   const NAME = { band: 'Bandage', potion: 'Shield potion', drink: 'Energy drink', nade: 'Grenade', fog: 'Smoke grenade', scan: 'Scanner', dome: 'Portable shield', call: 'Revival device', beacon: 'Supply beacon', vest: 'Armor vest', helm: 'Helmet', ammo: 'Ammo', barrel: 'Long barrel', mag: 'Big magazine', grip: 'Grip' };
   /** Little things: whoever comes near picks them up without a tap. Everything else is chosen. */
   const SMALL = ['ammo', 'band', 'purse'];
@@ -27,5 +29,5 @@
   const pack = (c) => BAG.map((k) => c.bag[k]).join('') + (c.vest ? 1 : 0) + (c.helm ? 1 : 0) + MODS.map((k) => c.mods[k] ? 1 : 0).join('');
   function unpack(c, s) { if (typeof s !== 'string' || s.length < BAG.length + 2 + MODS.length) return; BAG.forEach((k, i) => { c.bag[k] = +s[i] || 0; }); c.vest = s[BAG.length] === '1'; c.helm = s[BAG.length + 1] === '1'; MODS.forEach((k, i) => { c.mods[k] = s[BAG.length + 2 + i] === '1'; }); }
   const none = () => ({ bag: Object.fromEntries(BAG.map((k) => [k, 0])), vest: false, helm: false, mods: { barrel: false, mag: false, grip: false }, mend: 0, lobT: -9 });
-  return { CARRY, BAG, MODS, NAME, SMALL, ODDS, DO, LOB, some, crate, pack, unpack, none };
+  return { CARRY, START, BAG, MODS, NAME, SMALL, ODDS, DO, LOB, some, crate, pack, unpack, none };
 });
