@@ -1,12 +1,12 @@
 {
-  "n": 45,
-  "name": "2.9.25",
+  "n": 46,
+  "name": "2.9.26",
   "native": 14,
   "news": [
-    "Your shield now moves and turns with you",
-    "All 30 guns on foot have their own sound",
-    "New lobby music, shuffled",
-    "Win a match and hear it: RIFTBORN!",
-    "New explosions, alien roars and screams"
+    "A countdown before Riftfall and Last Protocol",
+    "Last Protocol: the whole squad lands together",
+    "Your mission plan, one step at a time",
+    "New sounds for hits, bullets, rockets, crashes and the helicopter",
+    "Two new beats: one in the lobby, one in the Market"
   ]
 }
