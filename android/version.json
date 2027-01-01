@@ -1,12 +1,12 @@
 {
-  "n": 44,
-  "name": "2.9.24",
+  "n": 45,
+  "name": "2.9.25",
   "native": 14,
   "news": [
+    "Your shield now moves and turns with you",
+    "All 30 guns on foot have their own sound",
+    "New lobby music, shuffled",
     "Win a match and hear it: RIFTBORN!",
-    "Heavier guns, on the car and on foot",
-    "New explosions, alien roars and screams",
-    "New running, sliding and menu sounds",
-    "Last Protocol: five kinds of aliens, and a mission map to find first"
+    "New explosions, alien roars and screams"
   ]
 }
