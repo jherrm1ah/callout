@@ -1,12 +1,12 @@
 {
-  "n": 48,
-  "name": "2.9.28",
+  "n": 49,
+  "name": "2.9.29",
   "native": 14,
   "news": [
-    "Tanks sound like tanks: a heavy diesel and steel tracks",
-    "Hear the loader put the next shell in",
-    "Hear an enemy tank before you see it",
-    "The landing ship has real engines",
-    "Real reload sound when your car gun gets ammo"
+    "Real scopes: a metal body, a rubber ring and side knobs around the glass",
+    "The cross lights up red and is easy to see on dark ground",
+    "A shadow moves in the glass when you turn or fire",
+    "Aim from your car and still see the whole road",
+    "Clearer glass in the red dot and holo sights"
   ]
 }
