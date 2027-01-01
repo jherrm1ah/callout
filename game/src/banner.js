@@ -31,8 +31,10 @@
   const plate = (i) => `<span aria-hidden="true" style="position:absolute;inset:0;z-index:-1;overflow:hidden;border-radius:7px;background:#${BASE[i]};box-shadow:0 1px 5px #0007"><i style="position:absolute;right:0;top:0;bottom:0;aspect-ratio:3;background:url(${SHEET[i / 20 | 0]}) ${i % 4 * 100 / 3}% ${(i % 20 >> 2) * 25}%/400% 500%;-webkit-mask:linear-gradient(90deg,#0000,#000 35%);mask:linear-gradient(90deg,#0000,#000 35%)"></i></span>`;
   const g0 = gDraw; gDraw = function () {
     const r = g0.apply(this, arguments), p = document.getElementById('pfp'); if (!p || ten()) return r;
-    // The picture at the left; the player's banner lies softly behind the name. How it looks is in plates.js.
-    const n = mine(); p.parentElement.insertAdjacentHTML('afterbegin', `<span class="np" aria-hidden="true"><i style="background:url(${SHEET[n / 20 | 0]}) ${n % 4 * 100 / 3}% ${(n % 20 >> 2) * 25}%/400% 500%,#${BASE[n]}"></i></span>`); return r;
+    // A slim dark plate: the picture square at the left, the player's banner behind a slanted cut at the right, the level along the bottom edge. How it looks is in plates.js.
+    const q = p.parentElement, t = p.nextElementSibling, n = mine(), lv = window.LEVEL ? LEVEL.n : 0; q.id = 'nmp';
+    q.insertAdjacentHTML('afterbegin', `<span class="np" aria-hidden="true"><i style="background:linear-gradient(90deg,#17191dd9,#17191d59 55%,#17191d26),url(${SHEET[n / 20 | 0]}) ${n % 4 * 100 / 3}% ${(n % 20 >> 2) * 25}%/400% 500%,#${BASE[n]}"></i><u></u></span>`); if (lv) p.innerHTML = `<em>${lv}</em>`;
+    if (t && t.children[1]) t.children[1].textContent = `${prof.races} RACES  ·  ${prof.wins} WINS${window.REP ? '  ·  REP ' + REP.v : ''}`; if (t && t.children[2]) t.children[2].className = 'lv'; return r;
   };
   window.BANNER = { N, FREE, PRICE, name, st, shop, buy, pale, mine, now, list, wear, ten, plate };
 })();
