@@ -1,8 +1,9 @@
 {
-  "n": 58,
-  "name": "2.9.38",
+  "n": 59,
+  "name": "2.9.39",
   "native": 14,
   "news": [
-    "Deep Station looks more real: cleaner floor and roof, better crates"
+    "Deep Station: marked routes to Power, Control, the Store and the exits",
+    "Real concrete walls and softer shadows down there"
   ]
 }
