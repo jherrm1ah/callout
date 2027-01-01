@@ -1,0 +1,30 @@
+// The radio of Last Protocol: the lines are there, one is said at a time, the pressing ones first, and it never nags.
+const test = require('node:test'), assert = require('node:assert'), fs = require('fs'), path = require('path'), vm = require('vm');
+const ROOT = path.join(__dirname, '..'), bin = fs.readFileSync(path.join(ROOT, 'game/assets/radio.bin')), code = fs.readFileSync(path.join(ROOT, 'game/src/radio.js'), 'utf8');
+const n = bin.readUInt32LE(0), head = JSON.parse(bin.subarray(4, 4 + n));
+/** The radio with a clock of ours and a loudspeaker that only notes what it was given. */
+async function radio(opt = {}) {
+  const w = { said: [], t: 0 }, node = () => ({ connect() {}, gain: { value: 0, setTargetAtTime() {} }, start() { w.said.push(this.buffer.k); }, stop() { w.cut = true; } });
+  const names = Object.entries(head), A = { state: 'running', get currentTime() { return w.t; }, createBufferSource: node, createGain: node, decodeAudioData(b, ok) { ok({ duration: 4, k: names.find(([, v]) => v[1] === b.byteLength)[0] }); } };
+  const g = { A, snd: { out: {} }, VS: { an: 1, av: .9, ...opt }, performance: { now: () => w.t * 1000 }, ASSETS: { get: async () => bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.length) }, TextDecoder, DataView, Uint8Array, JSON, Math, console }; g.window = g;
+  vm.runInNewContext(code, g); w.R = g.RADIO; w.g = g; const me = w.me = { id: 0, team: 0, state: 'truck', x: 0, z: 0 }, mate = w.mate = { id: 1, team: 0, state: 'live', x: 5, z: 5 }, foe = w.foe = { id: 9, team: 1, sentry: true, state: 'live', x: 60, z: 0, ai: { foe: null } };
+  w.M = { over: false, cars: [me, mate, foe], by: new Map([[0, me], [1, mate], [9, foe]]), raid: { phase: 'tasks', tasks: [{}, {}, {}] } }; w.go = (s) => { for (let i = 0; i < s * 10; i++) { w.t += .1; w.R.tick(w.M, me); } }; w.go(.2); await new Promise((r) => setImmediate(r)); return w;
+}
+test('every line has its recording, every recording its line, and the file is whole and small', async () => {
+  const w = await radio(); assert.deepStrictEqual(Object.keys(head).sort(), Object.keys(w.R.LINES).sort()); let at = 0; for (const [a, len] of Object.values(head)) { assert.strictEqual(a, at); assert.ok(len > 5000); at += len; } assert.strictEqual(4 + n + at, bin.length); assert.ok(bin.length < 400e3);
+  assert.strictEqual(new Set(Object.values(head).map((v) => v[1])).size >= 12, true);
+});
+test('silent in the lorry, then Command once we are on the ground, and only once', async () => { const w = await radio(); w.go(5); assert.deepStrictEqual(w.said, []); w.me.state = 'live'; w.go(30); assert.deepStrictEqual(w.said, ['start']); });
+test('they have seen us: said once, and not again with every sentry that looks', async () => {
+  const w = await radio(); w.me.state = 'live'; w.go(8); w.said.length = 0; w.foe.ai.foe = w.me; w.go(30); assert.deepStrictEqual(w.said, ['contact']); w.foe.ai.foe = null; w.go(14); w.foe.ai.foe = w.me; w.go(6); assert.deepStrictEqual(w.said, ['contact', 'fire']);
+});
+test('alone there is nobody of the squad to hear', async () => { const w = await radio(); w.mate.state = 'out'; w.me.state = 'live'; w.foe.ai.foe = w.me; w.R.told({ t: 'raid', k: 'charge', n: 1, of: 3 }, w.M, w.me); w.go(20); assert.deepStrictEqual(w.said, ['start']); });
+test('the targets one after the other, and the last one opens the way out', async () => {
+  const w = await radio(), T = w.M.raid.tasks; w.me.state = 'live'; w.go(8); w.said.length = 0; for (let i = 0; i < 3; i++) { T[i].done = true; w.R.told({ t: 'raid', k: 'done', i }, w.M, w.me); if (i === 2) w.R.told({ t: 'raid', k: 'exit' }, w.M, w.me); w.go(8); } assert.ok(w.said.every((k) => ['next', 'last', 'exit'].includes(k))); assert.strictEqual(w.said.length, 3); assert.strictEqual(w.said[2], 'exit');
+});
+test('one at a time; the pressing one goes first and a stale one is dropped; the end cuts in', async () => {
+  const w = await radio(); w.me.state = 'live'; w.go(1); w.R.say('boom'); w.R.say('down'); w.go(1); assert.deepStrictEqual(w.said, ['start']); w.go(4); assert.deepStrictEqual(w.said, ['start', 'down']); w.go(8); assert.deepStrictEqual(w.said, ['start', 'down']); w.R.say('bomb'); w.go(1); w.M.over = true; w.R.say('won'); w.go(.2); assert.strictEqual(w.said.at(-1), 'won'); assert.ok(w.cut);
+});
+test('the announcer switch silences it, and a new match starts afresh', async () => {
+  const q = await radio({ an: 0 }); q.me.state = 'live'; q.go(10); assert.deepStrictEqual(q.said, []); const w = await radio(); w.me.state = 'live'; w.go(8); w.R.stop(); w.M = { ...w.M }; w.go(8); assert.deepStrictEqual(w.said, ['start', 'start']);
+});
