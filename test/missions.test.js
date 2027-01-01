@@ -44,3 +44,7 @@ test('no page stands before a match: solo, squad and ranked are chosen in the lo
   // Two functions of one name in one file: the second would silently take the place of the first.
   for (const [n, s] of [['riftfall', f], ['rifthud', h], ['deploy', d], ['friends', p]]) { const L = [...s.matchAll(/^ {2}(?:async )?function (\w+)/gm)].map((m) => m[1]); assert.deepStrictEqual(L.filter((x, i) => L.indexOf(x) !== i), [], n); }
 });
+test('the game brings its own letters, with their licence, and the Arena selects Riftfall without leaving the squad', () => {
+  const fs = require('fs'), path = require('path'), d = path.join(__dirname, '../game/assets/type'), L = fs.readdirSync(d).filter((f) => f.endsWith('.woff2')); assert.equal(L.length, 5); assert.ok(L.reduce((n, f) => n + fs.statSync(path.join(d, f)).size, 0) < 130e3); assert.match(read('game/assets/type/OFL.txt'), /SIL Open Font License/);
+  assert.match(read('build.js'), /@font-face\{font-family:Inter/); assert.match(read('game/src/plates.js'), /!MODES\.fresh\(\), word = f \? far \? 'Select'/);
+});

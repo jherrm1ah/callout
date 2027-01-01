@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>RIFT3</title><!--@LOADER@--><meta name="claude:search" content="RIFT3 is a 3D driving test stage. Drive a sports car along a sunset coastal road with steering, gas, brake, drift and nitro on keyboard or touch buttons.">
-<style>:root{color-scheme:dark}html,body{margin:0;height:100%;overflow:hidden;background:#161718;color:#fff;font:600 15px system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+<style>:root{color-scheme:dark}html,body{margin:0;height:100%;overflow:hidden;background:#161718;color:#fff;font:600 15px Inter,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
 #stage{position:fixed;top:0;left:0;overflow:hidden;transform-origin:0 0;--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px);--b:env(safe-area-inset-bottom,0px);--t:env(safe-area-inset-top,0px)}
 #stage.rot{--l:env(safe-area-inset-top,0px);--r:env(safe-area-inset-bottom,0px);--b:env(safe-area-inset-left,0px);--t:env(safe-area-inset-right,0px)}
 canvas{display:block}button{font:inherit;color:#fff;border:1px solid #fff7;background:#13141588;touch-action:none}
@@ -269,7 +269,7 @@ const MS=new T.Group();MS.visible=false;S.add(MS);
 const smt=(a,b,t)=>{t=Math.min(1,Math.max(0,(t-a)/(b-a)));return t*t*(3-2*t)},lrp=(a,b,k)=>a+(b-a)*k,angd=(p,q)=>Math.atan2(Math.sin(q-p),Math.cos(q-p));
 const MA=()=>6.6-10*len/N;                                             // she stands this far from the line, just ahead of the two cars
 function mpose(t){if(!MS.visible)return;const b=P[L0];const o=MA();MS.position.set(b.x+D[L0].x*o,b.y,b.z+D[L0].z*o);MS.rotation.y=Math.atan2(-D[L0].x,-D[L0].z);if(window.marshal)marshal.pose(t)}
-const cd=document.createElement('div'),cm=document.createElement('div');cd.style.cssText='position:absolute;left:24%;right:0;top:calc(20% + var(--t));text-align:center;font:italic 800 84px system-ui;color:#fff;text-shadow:0 3px 14px #000;pointer-events:none';cm.style.cssText='position:absolute;left:0;right:0;top:calc(46% + var(--t));text-align:center;font:800 24px system-ui;color:#ff5a4a;text-shadow:0 2px 8px #000;pointer-events:none';$('stage').append(cd,cm);
+const cd=document.createElement('div'),cm=document.createElement('div');cd.style.cssText='position:absolute;left:24%;right:0;top:calc(20% + var(--t));text-align:center;font:italic 800 84px Inter,system-ui,sans-serif;color:#fff;text-shadow:0 3px 14px #000;pointer-events:none';cm.style.cssText='position:absolute;left:0;right:0;top:calc(46% + var(--t));text-align:center;font:800 24px Inter,system-ui,sans-serif;color:#ff5a4a;text-shadow:0 2px 8px #000;pointer-events:none';$('stage').append(cd,cm);
 const skipPref=()=>{try{return localStorage.getItem('apex-skip')=='1'}catch(e){return false}};
 function skipCer(){if(cer&&!cer.rel&&cer.t<2.4){cer.t=2.4;cer.n=2}}
 const skB=btn('Skip start',$('stage'),skipCer);skB.style.cssText+=';position:absolute;margin:0;left:50%;transform:translateX(-50%);bottom:calc(112px + var(--b));display:none';

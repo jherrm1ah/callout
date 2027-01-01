@@ -128,7 +128,7 @@ function createApp({ cfg, store, makeClient, db, log = console, metrics = new Me
   }
 
   // ---- its files: names carry a content hash, so browsers may keep them for good ----
-  const assets = new Map(), TYPES = { js: 'text/javascript; charset=utf-8', jpg: 'image/jpeg', webp: 'image/webp' };
+  const assets = new Map(), TYPES = { js: 'text/javascript; charset=utf-8', jpg: 'image/jpeg', webp: 'image/webp', woff2: 'font/woff2' };
   function asset(req, res, name) {
     let a = assets.get(name);
     if (!a) {
