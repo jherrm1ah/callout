@@ -34,10 +34,10 @@ test('tasks done, then the way out: into the hold of the transport and the raid 
 /** Walks in a straight line the way a person on foot does, and says where they get to. */
 const walk = (p, q, y) => { let [x, z] = p, n = 0; while (Math.hypot(q[0] - x, q[1] - z) > .25 && n++ < 900) { const d = Math.hypot(q[0] - x, q[1] - z); [x, z] = W.push(world, x + (q[0] - x) / d * .08, z + (q[1] - z) / d * .08, y, .45, () => {}); const f = W.floor(world, x, z, y + 1).y; if (f - y > 1.05) return null; y = f; } return n < 900 ? [x, z, y] : null; };
 test('a train, a plane and a truck: one walks up the ramp, through the door and to everything inside, and no car gets in', () => {
-  assert.strictEqual(new Set(world.halls.map((h) => h.t)).size, 3); for (const p of world.places) assert.ok(world.halls.filter((h) => h.p === p.id).length > 1, p.id);
+  assert.strictEqual(new Set(world.halls.filter((h) => h.t !== 'room').map((h) => h.t)).size, 3); for (const p of world.places) assert.ok(world.halls.filter((h) => h.p === p.id).length > 1, p.id);
   for (const h of world.halls) {
-    assert.ok(W.path(world, -20, -40, h.gate.x, h.gate.z), h.p); const s = Math.sin(h.ry), c = Math.cos(h.ry), g = [h.gate.x, h.gate.z];
-    for (const o of [...h.seats, h.end]) { const A = walk(g, [h.x - s * (h.b - 1), h.z - c * (h.b - 1)], world.height(...g)); assert.ok(A, 'the door of ' + h.t + ' at ' + h.p); const v = o === h.end ? o.v - 1.2 : o.v, B = walk(A, [h.x + s * v, h.z + c * v], A[2]); assert.ok(B, h.t + ' inside'); assert.ok(Math.abs(B[2] - o.y) < .1 && Math.hypot(B[0] - o.x, B[1] - o.z) < 2.3, 'reach'); }
+    const y0 = h.t === 'room' ? h.y : world.height(h.gate.x, h.gate.z); assert.ok(W.path(world, -20, -40, h.gate.x, h.gate.z), h.p); const s = Math.sin(h.ry), c = Math.cos(h.ry), g = [h.gate.x, h.gate.z];
+    for (const o of [...h.seats, h.end]) { const A = walk(g, [h.x - s * (h.b - 1), h.z - c * (h.b - 1)], y0); assert.ok(A, 'the door of ' + h.t + ' at ' + h.p); const v = o === h.end ? o.v - 1.2 : o.v, B0 = walk(A, [h.x + s * v, h.z + c * v], A[2]), B = B0 && h.t === 'room' && o !== h.end ? walk(B0, [o.x - Math.sign(o.u) * c * 1.2, o.z + Math.sign(o.u) * s * 1.2], B0[2]) : B0; assert.ok(B, h.t + ' inside'); assert.ok(Math.abs(B[2] - o.y) < .1 && Math.hypot(B[0] - o.x, B[1] - o.z) < 2.3, 'reach'); }
 let x = h.gate.x, z = h.gate.z; for (let k = 0; k < 200; k++) { [x, z] = W.push(world, x + s * .15, z + c * .15, W.floor(world, x, z, h.y + 1).y, 1.45, () => {}); } assert.ok((x - h.x) * s + (z - h.z) * c < -h.b - 1 || Math.abs((x - h.x) * c - (z - h.z) * s) > h.a, 'a car stays out');
   }
 });

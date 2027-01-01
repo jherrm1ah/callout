@@ -2,7 +2,7 @@
 // has to find the field map first, which shows what there is to do and where: four tasks at four different places (people held in a wreck, bombs on the fuel lorries, and two more). When they are done the bombs go off
 // and the way out opens. Aliens (swarm.js) hold the places. No zone, no hundred cars.
 // riftsim.js calls begin() when a match is made with opts.raid and asks what comes back at a few points. No pictures in here.
-(function (root, factory) { const api = factory(typeof module === 'object' && module.exports ? require('./wade') : root.WADE); if (typeof module === 'object' && module.exports) module.exports = api; else root.PROTOCOL = api; })(typeof self !== 'undefined' ? self : this, function (WADE) {
+(function (root, factory) { const node = typeof module === 'object' && module.exports, api = factory(node ? require('./wade') : root.WADE, node ? require('./station') : root.STATION); if (typeof module === 'object' && module.exports) module.exports = api; else root.PROTOCOL = api; })(typeof self !== 'undefined' ? self : this, function (WADE, DEEP) {
   'use strict';
   const hyp = Math.hypot, SQUAD = 0, SENTRY = 1;
   const LIMIT = 1080, WARN = 120, HOLD = 7, BACKS = 2;      // seconds for the whole raid, when it is called, seconds aboard, how often somebody alone comes back
@@ -14,6 +14,7 @@
   const MAP = { near: 130, far: 260, r: 5.5, long: 1.2 };   // the field map: how far from where the squad comes down it lies, how close one has to be and for how long
   const DATA = 20, PLANT = 3, SEE = 105, CALM = 9;          // seconds at the terminal and for a charge, metres an alien sees, seconds until they lose somebody
   const STAND = { r: 38, t: [110, 140], rest: [16, 14], n: [1, 2] };      // holding a place: metres round it, seconds (alone, squad), seconds between two packs and how many come in each
+  const START = 6, FLEE = 50;                                 // the generator of Deep Station: seconds beside it until it runs; and how long there is to get out once the files are taken
   const AWAY = [480, 980], GRACE = 150;                       // the way out: how far from where the last task was done, and the least time there is left to get there
   const CHASE = { near: 75, far: 115, lost: 170, again: 14, n: [3, 4] };  // those that come after the squad then: where they appear behind it, when they have been shaken off, seconds until one that fell is replaced
   /** The missions one can choose from. kinds: the tasks (null: two fixed ones and two drawn), map: the field map has to be found first, row: in this order, limit: seconds, pay: what a task counts for, rules: what the board in the lobby says. */
@@ -26,6 +27,7 @@
     { id: 'boss', n: 'Overlord', kinds: ['boss'], limit: 720, pay: 3, rules: ['One Overlord and its pack', 'Bring it down', 'Get out before the rest of them reach you'] },
     { id: 'hold', n: 'Hold the Line', kinds: ['hold'], limit: 720, pay: 3, rules: ['Take one place and stay inside the ring', 'They come in packs, again and again', 'The clock stops while nobody is in the ring'] },
     { id: 'blitz', n: 'Blitz', kinds: ['cases', 'samples', 'data'], limit: 480, pay: 1.2, rules: ['Eight minutes for everything', 'Cases, samples and a download', 'Every second counts'] },
+    { id: 'blackout', n: 'Blackout', kinds: ['power', 'files'], at: 'deep', row: true, limit: 660, pay: 1.8, rules: ['Go down into Deep Station and start the generator', 'Take the files from the control room on foot', 'Then it blows. Fifty seconds to get out'] },
   ], missionOf = (id) => MISSIONS.find((m) => m.id === id) || MISSIONS[0];
   /** How many aliens there are at the places, how many more come for the way out, the nests, those round the map, those that hunt the squad, and all of them together. */
   const size = (squad, mission) => { const k = missionOf(mission).kinds, eggs = 3 * Math.max(1, k ? k.filter((q) => q === 'nest').length : 1), Z = squad > 1 ? { posts: 24, wave: 8, eggs, guard: 4, hunt: 8 } : { posts: 14, wave: 4, eggs, guard: 2, hunt: 4 }; Z.all = Z.posts + Z.wave + Z.eggs + Z.guard + Z.hunt; return Z; };
@@ -33,6 +35,7 @@
     rescue: { n: (p) => `Free the hostages at ${p}`, tip: 'They are held inside. Get out of the car and go in' }, search: { n: (p) => `Recover the intel at ${p}`, tip: 'It was left inside. Get out of the car and go in' },
     clear: { n: (p) => `Clear ${p}`, tip: 'Take out every alien there' }, nest: { n: (p) => `Destroy the nests at ${p}`, tip: 'Shoot all three. Aliens come out of them' }, samples: { n: (p) => `Collect the samples at ${p}`, tip: 'Stop beside all three' }, data: { n: (p) => `Download the data at ${p}`, tip: 'Stay in the ring until it is done' },
     cases: { n: (p) => `Recover the cases at ${p}`, tip: 'Drive over all three' }, charges: { n: (p) => `Plant bombs on the tankers at ${p}`, tip: 'Stop beside each one for three seconds. They go off when you leave' },
+    power: { n: (p) => `Start the generator in ${p}`, tip: 'Stop beside it. They will hear it' }, files: { n: () => 'Take the files from the control room', tip: 'Get out of the car and go in' },
     boss: { n: (p) => `Kill the Overlord at ${p}`, tip: 'Keep your distance and keep moving' }, hold: { n: (p) => `Hold ${p}`, tip: 'Stay inside the ring' },
   };
   /** What a finished raid pays. */
@@ -43,23 +46,32 @@
     const { W, w, say, goal } = Object.assign({ w: S.w }, h), rnd = W.dice(((h.seed >>> 0) ^ 0x3c6ef372) || 1), any = (a) => a[rnd() * a.length | 0], ours = S.cars.filter((c) => c.team === SQUAD), them = S.cars.filter((c) => c.team === SENTRY), N = W.HN;
     /** In a hangar: only one end is open, and nobody finds the way in from the other. */
     const inside = (x, z) => w.buildings.some((b) => { if (b.kind !== 'hangar') return false; const c = Math.cos(b.ry), n = Math.sin(b.ry), dx = x - b.x, dz = z - b.z; return Math.abs(dx * c - dz * n) < b.a + 4 && Math.abs(dx * n + dz * c) < b.b + 4; });
-    const open = (x, z, r) => { const y = w.height(x, z); if (y < 4 || W.shed(w, x, z, 8) || inside(x, z)) return false; const p = Math.floor((z + W.HALF) / 32) * N + Math.floor((x + W.HALF) / 32); if (!(w.cost[p] > 0)) return false; for (let k = 0; k < 8; k++) if (Math.abs(w.height(x + Math.sin(k * .785) * r, z + Math.cos(k * .785) * r) - y) > r * .35) return false; for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) for (const s of w.cells[p + j * N + i] || []) if (W.dist(s, x, z) < r) return false; return true; };
+    const open = (x, z, r) => { const y = w.height(x, z); if (y < 4 || W.shed(w, x, z, 8) || inside(x, z) || w.deep && DEEP.under(x, z, 4)) return false; const p = Math.floor((z + W.HALF) / 32) * N + Math.floor((x + W.HALF) / 32); if (!(w.cost[p] > 0)) return false; for (let k = 0; k < 8; k++) if (Math.abs(w.height(x + Math.sin(k * .785) * r, z + Math.cos(k * .785) * r) - y) > r * .35) return false; for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) for (const s of w.cells[p + j * N + i] || []) if (W.dist(s, x, z) < r) return false; return true; };
     /** A clear spot at a place, away from the ones there already, that a car can reach. */
     const FROM = W.map.start || [0, -105];
-    const spot = (p, r, off = [], far = 45) => { let b = null; for (let t = 0; t < 260; t++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * p.r * (t < 200 ? .62 : .9), x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d; if (!open(x, z, r) || w.crates.some((c) => hyp(c.x - x, c.z - z) < 8)) continue; b = b || { x, z }; if (off.every((o) => hyp(o.x - x, o.z - z) > (t < 120 ? far : far / 2)) && W.path(w, ...FROM, x, z)) { b = { x, z }; break; } } b = b || { x: p.x, z: p.z }; return { x: b.x, z: b.z, y: w.height(b.x, b.z), done: false, t: 0 }; };
+    /** The same down in Deep Station: nothing that stands on its floor is within r. */
+    const below = (x, z, r) => { const H = DEEP.HALL; if (x < H.x0 + r || x > H.x1 - r || z < H.z0 + r || z > H.z1 - r) return false; const p = Math.floor((z + W.HALF) / 32) * N + Math.floor((x + W.HALF) / 32); for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) for (const s of w.cells[p + j * N + i] || []) if (s.y < DEEP.F + 3 && s.top > DEEP.F + .3 && W.dist(s, x, z) < r) return false; return true; }, sunk = (c) => !!w.deep && DEEP.within(c.x, c.y, c.z);
+    const spot = (p, r, off = [], far = 45) => { if (p.under) { const H = DEEP.HALL; let q = { x: p.x, z: p.z - 32 }; for (let t = 0; t < 300; t++) { const x = H.x0 + rnd() * (H.x1 - H.x0), z = H.z0 + rnd() * (H.z1 - H.z0), d = t < 120 ? far : t < 220 ? far * .6 : 9; if (!below(x, z, r) || w.crates.some((c) => hyp(c.x - x, c.z - z) < 6) || !off.every((o) => hyp(o.x - x, o.z - z) > d)) continue; q = { x, z }; break; } return { x: q.x, z: q.z, y: DEEP.F, done: false, t: 0 }; } let b = null; for (let t = 0; t < 260; t++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * p.r * (t < 200 ? .62 : .9), x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d; if (!open(x, z, r) || w.crates.some((c) => hyp(c.x - x, c.z - z) < 8)) continue; b = b || { x, z }; if (off.every((o) => hyp(o.x - x, o.z - z) > (t < 120 ? far : far / 2)) && W.path(w, ...FROM, x, z)) { b = { x, z }; break; } } b = b || { x: p.x, z: p.z }; return { x: b.x, z: b.z, y: w.height(b.x, b.z), done: false, t: 0 }; };
     const mix = (L) => { L = L.slice(); for (let i = L.length - 1; i > 0; i--) { const j = rnd() * (i + 1) | 0; [L[i], L[j]] = [L[j], L[i]]; } return L; };
     const more = mix(['search', 'clear', 'data', 'cases', 'nest', 'samples']), Mi = missionOf(h.mission), kinds = Mi.kinds ? Mi.kinds.slice() : mix(['rescue', 'charges', more[0], more[1]]), FIRST = Mi.map ? 2 : 1, TIME = Mi.limit, at = mix(w.places);
-    { const i = kinds.indexOf('charges'), j = at.findIndex((p) => w.tankers.some((q) => q.p === p.id)); if (i >= 0 && j >= 0) [at[i], at[j]] = [at[j], at[i]]; at.length = kinds.length; }      // the lorries stand in one place only
+    { const i = kinds.indexOf('charges'), j = at.findIndex((p) => w.tankers.some((q) => q.p === p.id)); if (i >= 0 && j >= 0) [at[i], at[j]] = [at[j], at[i]]; const d = kinds.indexOf('hold'); if (d >= 0 && at[d].under) [at[d], at[kinds.length]] = [at[kinds.length], at[d]]; at.length = kinds.length; }      // the lorries stand in one place only, and nobody has to hold out down in the station: there is no way to give ground there
     /** Where one stops to hang a charge on a lorry: beside it, on the side with room. Not all three out of the same row while there are others. */
     const beside = (p) => { const L = []; for (const far of [40, 12]) for (const q of mix(w.tankers.filter((e) => e.p === p.id))) { const tank = w.tankers.indexOf(q); if (L.length > 2 || L.some((o) => o.tank === tank || hyp(o.bx - q.x, o.bz - q.z) < far)) continue; const c = Math.cos(q.ry), s = Math.sin(q.ry), P = (u, v) => [q.x + u * c + v * s, q.z - u * s + v * c]; for (const e of mix([-1, 1])) { const [x, z] = P(e * 4.4, -1), [bx, bz] = P(e * 1.27, -1); if (!open(x, z, 2) || !W.path(w, ...FROM, x, z)) continue; L.push({ x, z, y: w.height(x, z), done: false, t: 0, tank, bx, bz, by: q.y + 2.05, br: q.ry + e * Math.PI / 2 }); break; } } return L; };
-    const tasks = kinds.map((k, i) => { const p = at[i], L = []; let n = k === 'cases' || k === 'nest' || k === 'samples' ? 3 : 1; if (k === 'rescue' || k === 'search') { const H = mix(w.halls.filter((q) => q.p === p.id)), put = (q, o) => L.push({ x: o.x, z: o.z, y: o.y, done: false, t: 0, hall: w.halls.indexOf(q), gate: q.gate, long: k === 'rescue' ? FREE : TAKE }); if (k === 'rescue') for (const o of H[0].seats) put(H[0], o); else for (const q of H.slice(0, 2)) put(q, q.end); n = L.length; } else if (k === 'charges') { L.push(...beside(p)); n = L.length; } else for (let j = 0; j < n; j++) L.push(spot(p, k === 'data' || k === 'hold' ? 7 : 5, L)); return { i, k, p: p.id, place: p.n, n: KINDS[k].n(p.n), tip: KINDS[k].tip, x: L[0].x, z: L[0].z, y: L[0].y, spots: L, have: 0, need: k === 'data' ? DATA : k === 'hold' ? STAND.t[S.squad > 1 ? 1 : 0] : n, done: false }; });
+    if (Mi.at) at.fill(w.places.find((p) => p.id === Mi.at));
+    const tasks = kinds.map((k, i) => { if (k === 'power' || k === 'files') return station(k, i); const p = at[i], L = []; let n = k === 'cases' || k === 'nest' || k === 'samples' ? 3 : 1; if (k === 'rescue' || k === 'search') { const H = mix(w.halls.filter((q) => q.p === p.id)), put = (q, o) => L.push({ x: o.x, z: o.z, y: o.y, done: false, t: 0, hall: w.halls.indexOf(q), gate: q.gate, long: k === 'rescue' ? FREE : TAKE }); if (k === 'rescue') for (const o of H[0].seats) put(H[0], o); else for (const q of H.slice(0, 2)) put(q, q.end); n = L.length; } else if (k === 'charges') { L.push(...beside(p)); n = L.length; } else for (let j = 0; j < n; j++) L.push(spot(p, k === 'data' || k === 'hold' ? 7 : 5, L)); return { i, k, p: p.id, place: p.n, n: KINDS[k].n(p.n), tip: KINDS[k].tip, x: L[0].x, z: L[0].z, y: L[0].y, spots: L, have: 0, need: k === 'data' ? DATA : k === 'hold' ? STAND.t[S.squad > 1 ? 1 : 0] : n, done: false }; });
+    /** The two of Deep Station: the generator, and what lies in the control room. */
+    function station(k, i) {
+      const H = w.halls.find((q) => q.n === 'control'), g = DEEP.GEN.at, q = k === 'power' ? { x: g[0], z: g[1], y: DEEP.F, done: false, t: 0, long: START } : { x: H.end.x, z: H.end.z, y: H.end.y, done: false, t: 0, hall: w.halls.indexOf(H), gate: H.gate, long: TAKE };
+      return { i, k: k === 'files' ? 'search' : k, files: k === 'files', after: k === 'files' ? i - 1 : null, p: 'deep', place: 'Deep Station', n: KINDS[k].n('Deep Station'), tip: KINDS[k].tip, x: q.x, z: q.z, y: q.y, spots: [q], have: 0, need: 1, done: false };
+    }
+    if (w.deep) DEEP.cave(w, false, W.HC, N, W.HALF);
     // The landing ship lies at the lake, the plane stands on its field and the portal in its frame, from the start: shut until the tasks are done.
     for (const k of ['raid', 'boat', 'plane']) W.undock(w, k); const still = (q, kind) => { const H = Object.assign({}, q, { kind, key: kind, t: 0, come: 5, down: false, shut: 0, wait: 0 }); if (kind !== 'gate') W.dock(w, H, kind, 'sealed'); return H; }, boat = w.quay ? still(w.quay, 'boat') : null, parked = w.exits.map((e) => e.ship ? still(e.ship, e.by) : null);
     const ride = arrive(boat); const Q = S.raid = { ride, tasks, map: null, bombs: [], job: Mi.id, phase: Mi.map ? 'map' : 'tasks', exit: null, hold: 0, need: HOLD, limit: TIME, left: TIME, won: null, why: '', alarm: 0, backs: BACKS, boat, parked, ways: [], t0: 0, plan: tasks.slice(), steps: tasks.length + FIRST, mapAt: null };
 
     // ---- the aliens: more of them where there is something to do, the rest at the other places
     const K = size(S.squad, Mi.id), posts = them.slice(0, K.posts), wave = them.slice(K.posts, K.posts + K.wave), eggs = them.slice(K.posts + K.wave, K.posts + K.wave + K.eggs), guard = them.slice(K.posts + K.wave + K.eggs, K.all - K.hunt), hunt = them.slice(K.all - K.hunt);
-    const stand = (c, q, p) => { c.x = q.x; c.z = q.z; c.y = w.height(q.x, q.z) + .05; c.h = c.gait = rnd() * 6.283; c.state = 'live'; c.at = S.t; c.air = false; c.post = { x: q.x, z: q.z, p }; Object.assign(c.ai, { been: true, home: null, px: c.x, pz: c.z, pt: S.t, path: null, goal: '', know: -99 }); };
+    const stand = (c, q, p) => { c.x = q.x; c.z = q.z; c.y = (q.y == null ? w.height(q.x, q.z) : q.y) + .05; c.h = c.gait = rnd() * 6.283; c.state = 'live'; c.at = S.t; c.air = false; c.post = { x: q.x, z: q.z, p }; Object.assign(c.ai, { been: true, home: null, px: c.x, pz: c.z, pt: S.t, path: null, goal: '', know: -99 }); };
     // Packs of stalkers with something that spits or flies behind them, and one big one at every place where there is something to do. The Overlord comes for the way out.
     const MIX = ['stalker', 'spitter', 'stalker', 'wraith', 'stalker', 'stalker'], busy = tasks.map((t) => t.p), rest = w.places.filter((p) => !busy.includes(p.id)), used = {};
     posts.forEach((c, i) => { const n = i % 9 < 8 && i < busy.length * (S.squad > 1 ? 6 : 4) ? busy.length : 0, p = n ? w.places.find((q) => q.id === busy[i % n]) : rest[(n ? 0 : busy.length < 3 ? i : i / 9 | 0) % rest.length], L = used[p.id] = used[p.id] || [], q = spot(p, 4, L, 22); h.cast(c, n && L.length === (S.squad > 1 ? 2 : 3) ? 'crusher' : MIX[(L.length + i) % MIX.length]); L.push(q); stand(c, q, p.id); });
@@ -95,7 +107,16 @@
     function order(from) { let at = from; const left = tasks.filter((t) => !t.done), L = tasks.filter((t) => t.done); while (left.length) { left.sort((a, b) => hyp(a.x - at.x, a.z - at.z) - hyp(b.x - at.x, b.z - at.z)); at = left.shift(); L.push(at); } Q.plan = L; }
     const current = () => Q.plan.find((t) => !t.done) || null, step1 = (t) => Q.plan.indexOf(t) + FIRST;
     if (!Mi.map && !Mi.row) order(ride ? ride.H : { x: FROM[0], z: FROM[1] });
-    function finish(t) { t.done = true; t.have = t.need; for (const c of ours) if (live(c)) c.objectives++; say('raid', { k: 'done', i: t.i }); if (tasks.every((q) => q.done)) leaveNow(t); }
+    function finish(t) { t.done = true; t.have = t.need; for (const c of ours) if (live(c)) c.objectives++; say('raid', { k: 'done', i: t.i }); if (tasks.every((q) => q.done)) { leaveNow(t); if (t.files) flee(); } }
+    /** The files are out of their rack: the station counts down, and then it comes down on whoever is still in it. */
+    function flee() {
+      Q.blast = S.t + FLEE; say('raid', { k: 'siren', s: FLEE }); S.later.push([Q.blast, () => {
+        const yard = DEEP.GATES[0].yard; Q.caved = true; DEEP.cave(w, true, W.HC, N, W.HALF); say('raid', { k: 'cave' }); let n = 0;
+        for (const c of S.cars) { const body = c.state === 'live' || c.state === 'down'; if (!body || !sunk(c)) continue; if (c.team !== SQUAD) { h.hurt(c, 1e5, null, 'shock'); continue; } const out1 = [yard[0] + (n % 2 ? 3 : -3), yard[1] + (n >> 1) * 7]; n++; if (c.human) { c.guard = 0; h.hurt(c, 1e4, null, 'shock'); }      // the others were right behind the person and get out just in time
+          Object.assign(c, { x: out1[0], z: out1[1], y: w.height(...out1) + .05, v: 0, vy: 0, air: false, h: 0, moved: null, deck: null }); if (c.husk) Object.assign(c.husk, { x: out1[0] + 3, z: out1[1], y: w.height(out1[0] + 3, out1[1]) }); if (c.ai) Object.assign(c.ai, { path: null, goal: '', px: c.x, pz: c.z, pt: S.t }); }
+        for (const c of ours) if (c.husk && DEEP.within(c.husk.x, c.husk.y, c.husk.z)) Object.assign(c.husk, { x: yard[0], z: yard[1] + 14, y: w.height(yard[0], yard[1] + 14) });
+      }]);
+    }
     /** A clear, even field far from (x, z) where the helicopter can come down, with room before its ramp, that a car can reach. */
     function field(x, z) {
       let far = null; for (let n = 0, ways = 0; n < 2600 && ways < 14; n++) {
@@ -115,12 +136,14 @@
     }
     // ---- those that come after the squad: n of them appear out of its sight and know where it is for as long as it lasts
     /** Where one of them comes from: a clear spot round c, behind the way c looks. */
-    function behind(c, near1, far1) { for (let t = 0; t < 50; t++) { const a = c.h + Math.PI + (rnd() - .5) * (t < 30 ? 1.9 : 3), d = near1 + rnd() * (far1 - near1), x = c.x + Math.sin(a) * d, z = c.z + Math.cos(a) * d; if (open(x, z, 2.5) && ours.every((o) => !live(o) || hyp(o.x - x, o.z - z) > near1 * .8)) return { x, z }; } return null; }
+    function behind(c, near1, far1) { if (sunk(c)) return hidden(c); for (let t = 0; t < 50; t++) { const a = c.h + Math.PI + (rnd() - .5) * (t < 30 ? 1.9 : 3), d = near1 + rnd() * (far1 - near1), x = c.x + Math.sin(a) * d, z = c.z + Math.cos(a) * d; if (open(x, z, 2.5) && ours.every((o) => !live(o) || hyp(o.x - x, o.z - z) > near1 * .8)) return { x, z }; } return null; }
+    /** Down in the station they come out of the tunnels, or from the far end of the hall: never close to somebody, and where nobody looks if there is such a place. */
+    function hidden(c) { const L = []; for (let t = 0; t < 40; t++) { const u = rnd(), g = rnd() < .5, e = (rnd() - .5) * 9, q = t < 24 ? g ? { x: 16 + e, z: -828 + u * 84 } : { x: 100 + u * 54, z: -880 + e } : { x: DEEP.HALL.x0 + u * 128, z: DEEP.HALL.z0 + rnd() * 96 }; if (t > 23 && !below(q.x, q.z, 2.5)) continue; q.y = W.floor(w, q.x, q.z, 8).y; const d = Math.min(...ours.filter(live).map((o) => hyp(o.x - q.x, o.z - q.z))); if (d < 42) continue; if (W.blocked(w, c.x, c.y + 1.4, c.z, q.x, q.y + 1.5, q.z)) return q; L.push(q); } return L[0] || null; }
     const prey = (c) => ours.filter((o) => live(o) && !o.through).sort((a, b) => hyp(a.x - c.x, a.z - c.z) - hyp(b.x - c.x, b.z - c.z))[0] || null;
     function send(n, c) { for (const q of hunt) { if (!n) return; if (q.state !== 'wait' && !(q.state === 'out' && S.t - q.out > 8)) continue; const at = behind(c, CHASE.near, CHASE.far); if (!at) return; const k = q.alien; h.cast(q, k); q.hits = {}; q.last = null; q.scored = false; stand(q, at, 'hunt'); q.moved1 = S.t; n--; } }
     /** keep: they also catch up when they have been shaken off. */
     function pursue(keep) {
-      for (const q of hunt) { if (!live(q)) continue; const o = prey(q); if (!o) return; q.ai.know = S.t; q.ai.kx = o.x; q.ai.kz = o.z; q.post.x = o.x; q.post.z = o.z; if (!keep || hyp(o.x - q.x, o.z - q.z) < CHASE.lost || S.t - q.moved1 < 5) continue; const at = behind(o, CHASE.near, CHASE.far); if (at) { q.moved1 = S.t; q.x = at.x; q.z = at.z; q.y = w.height(at.x, at.z) + .05; q.ai.path = null; q.ai.px = q.x; q.ai.pz = q.z; } }
+      for (const q of hunt) { if (!live(q)) continue; const o = prey(q); if (!o) return; q.ai.know = S.t; q.ai.kx = o.x; q.ai.kz = o.z; q.post.x = o.x; q.post.z = o.z; if (!keep || hyp(o.x - q.x, o.z - q.z) < CHASE.lost || S.t - q.moved1 < 5) continue; const at = behind(o, CHASE.near, CHASE.far); if (at) { q.moved1 = S.t; q.x = at.x; q.z = at.z; q.y = (at.y == null ? w.height(at.x, at.z) : at.y) + .05; q.ai.path = null; q.ai.px = q.x; q.ai.pz = q.z; } }
     }
     // ---- the way in: the carrier of the other matches, a helicopter, or the landing ship that stops in the shallow water off the beach
     /** Which one it is, drawn apart from everything else (h.drop says it outright). The whole squad is set down together in one place; only the carrier (null), which has to be asked for, lets everybody jump where they like. */
@@ -231,7 +254,8 @@
     function tick(dt) {
       if (S.over) return; const was = Q.left; if (Q.ride && Q.ride.phase === 'come' && Q.ride.come > SAIL) Q.t0 = S.t; Q.left = Math.max(0, TIME - (S.t - Q.t0)); if (was > WARN && Q.left <= WARN) say('raid', { k: 'warn' }); if (!Q.left) return end(false, 'time'); if (Q.ride) rideTick(dt);
       if (Q.phase === 'map') seek(dt); else if (Q.phase === 'tasks') { for (const t of tasks) {
-        if (t.done) continue;
+        if (t.done || t.after != null && !tasks[t.after].done) continue;
+        if (t.k === 'power') { const q = t.spots[0], In = near(q, 6.5).filter((c) => Math.abs(c.v) < 3); q.on = In.length > 0; if (!q.on) { q.t = Math.max(0, q.t - dt * .5); continue; } if (!t.rung) { t.rung = true; alarm(q.x, q.z, 150); } q.t += dt; if (q.t < START) continue; q.on = false; q.done = true; Q.power = S.t; alarm(q.x, q.z, 330); say('raid', { k: 'power', i: t.i, id: In[0].id }); finish(t); send(CHASE.n[S.squad > 1 ? 1 : 0], In[0]); continue; }
         if (t.k === 'clear') { t.have = t.need - posts.filter((c) => c.post.p === t.p && live(c)).length; if (t.have >= t.need) finish(t); else { const c = posts.find((q) => q.post.p === t.p && live(q)); t.x = c.x; t.z = c.z; t.y = c.y; } }
         else if (t.k === 'nest') { for (const q of t.spots) if (!q.done && q.egg.state === 'out') { q.done = true; t.have++; alarm(q.x, q.z, 200); say('raid', { k: 'nest', i: t.i, n: t.have, of: t.need }); } const o = t.spots.find((e) => !e.done); if (!o) finish(t); else { t.x = o.x; t.z = o.z; t.y = o.y; } }
         else if (t.k === 'boss') { const c = t.foe; if (c.state === 'out') { finish(t); continue; } t.x = c.x; t.z = c.z; t.y = c.y; }
@@ -257,7 +281,7 @@
       if (S.t - c.hurtT < 1.5 && c.last != null) { const o = h.by.get(c.last); if (o && o.team === SQUAD) { if (S.t - A.know > 4) alarm(o.x, o.z, 150); A.know = S.t; A.kx = o.x; A.kz = o.z; } }
       if (A.foe) { A.know = S.t; A.kx = A.foe.x; A.kz = A.foe.z; if (bd > 34) return goal(c, 'foe', A.foe.x, A.foe.z); A.goal = 'close'; A.path = null; return; } const P = c.post, off = hyp(c.x - P.x, c.z - P.z);
       if (S.t - A.know < CALM * 2 && (off < 380 || P.p === 'exit' || P.p === 'hunt')) return goal(c, 'foe', A.kx, A.kz); if (off > 60) return goal(c, 'home', P.x, P.z);
-      if (A.goal !== 'round' || !A.path) { if (rnd() < .7) { A.goal = 'watch'; A.path = null; return; } for (let k = 0; k < 6; k++) { const a = rnd() * 6.283, d = 14 + rnd() * 32, x = P.x + Math.sin(a) * d, z = P.z + Math.cos(a) * d; if (open(x, z, 4)) return goal(c, 'round', x, z); } }
+      if (A.goal !== 'round' || !A.path) { if (rnd() < .7) { A.goal = 'watch'; A.path = null; return; } for (let k = 0; k < 6; k++) { const a = rnd() * 6.283, d = 14 + rnd() * 32, x = P.x + Math.sin(a) * d, z = P.z + Math.cos(a) * d; if (sunk(c) ? below(x, z, 3) : open(x, z, 4)) return goal(c, 'round', x, z); } }
     }
     /** What a driver of the squad does when nothing more pressing is on: into the circle with the others, or, with no person left at a wheel, on with the tasks. */
     function mission(c, lead) {
@@ -270,7 +294,9 @@
     /** The others of the squad jump right after the person does. */
     function jump(c) { const men = ours.filter((q) => q.human); if (!men.length) return S.truck.s > S.truck.span * .4 + c.i * 20; const m = men.find((q) => q.state !== 'truck'); return !!m && S.t - (m.at || 0) > .7 + c.i * .5; }
     const lost = () => { if (!ours.some((c) => c.state === 'live' || c.state === 'truck' || c.ret > 0)) end(false, 'lost'); };
-    return Object.assign(Q, { current, stepOf: step1, step, walk, seated, byCar, hurry, riding, ashore, tick, think, mission, jump, lost, alarm, end });
+    /** Where to head for when what one wants lies on the other side of the gates of Deep Station, or null. */
+    const via = (c, q) => w.deep ? DEEP.via(c, q) : null;
+    return Object.assign(Q, { via, current, stepOf: step1, step, walk, seated, byCar, hurry, riding, ashore, tick, think, mission, jump, lost, alarm, end });
   }
-  return { begin, size, reward, MISSIONS, missionOf, AWAY, STAND, KINDS, TRIP, CALL, LIMIT, HOLD, SQUAD, SENTRY };
+  return { begin, size, reward, MISSIONS, missionOf, AWAY, STAND, KINDS, TRIP, CALL, FLEE, LIMIT, HOLD, SQUAD, SENTRY };
 });

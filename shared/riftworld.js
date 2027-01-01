@@ -105,10 +105,10 @@
     for (const d of T) if (d.k === 'tube' && d.y0 == null) { const c = (d.x0 + d.x1) / 2; d.y0 = land(c, d.z0) - 17; d.y1 = land(c, d.z1) - 17; }
     const tube = (q) => T.find((d) => d.k === 'tube' && d.id === 'mountain tunnel' && inDeck(d, q.x, q.z));
     for (const r of roads) {
-      let y = r.p.map((q) => { const t = tube(q); return t ? deckY(t, q.x, q.z) : Math.max(5, land(q.x, q.z)); }); const pin = r.p.map((q) => !!tube(q)); r.p.forEach((q, i) => { const f = paved(q.x, q.z); if (f && !pin[i]) { y[i] = f[4]; pin[i] = true; } });
+      let y = r.p.map((q) => { const t = tube(q); return t ? deckY(t, q.x, q.z) : Math.max(5, land(q.x, q.z)); }); const pin = r.p.map((q) => !!tube(q)); r.p.forEach((q, i) => { const f = paved(q.x, q.z) || L.even && L.even(q.x, q.z); if (f && !pin[i]) { y[i] = f[4]; pin[i] = true; } });
       for (let pass = 0; pass < 4; pass++) { const s = [0]; for (const v of y) s.push(s[s.length - 1] + v); y = y.map((v, i) => { if (pin[i]) return v; const a = Math.max(0, i - 7), b = Math.min(y.length - 1, i + 7), k = Math.min(i - a, b - i); return (s[i + k + 1] - s[i - k]) / (2 * k + 1); }); }
       for (let pass = 0; pass < 2; pass++) { const top = .95; for (let i = 1; i < y.length; i++) if (!pin[i]) y[i] = clamp(y[i], y[i - 1] - top, y[i - 1] + top); for (let i = y.length - 2; i >= 0; i--) if (!pin[i]) y[i] = clamp(y[i], y[i + 1] - top, y[i + 1] + top); }
-      r.p.forEach((q, i) => { q.y = y[i]; q.in = !!tube(q); q.flat = !!paved(q.x, q.z); }); yield .05;
+      r.p.forEach((q, i) => { q.y = y[i]; q.in = !!tube(q); q.flat = !!(paved(q.x, q.z) || L.even && L.even(q.x, q.z)); }); yield .05;
     }
     // Where two roads meet they have to agree.
     const near = new Map(), key = (x, z) => (Math.floor((x + HALF) / 64) << 8) | Math.floor((z + HALF) / 64);
@@ -144,7 +144,7 @@
     /** Something a car cannot drive through: a box (half sizes a, b, turned by ry) or, with a = 0, a round thing of radius r. From y up to top. */
     const solid = (k, x, z, a, b, ry, h, r = 0, y0) => { const y = y0 == null ? w.height(x, z) : y0, s = { k, x, z, a, b, c: Math.cos(ry), s: Math.sin(ry), ry, r, y: y0 == null ? y - 3 : y, top: y + h }; s.i = w.solids.push(s) - 1; cellsOf(x, z, Math.hypot(a, b) + r, (q) => cells[q].push(s)); return s; };
     /** Is there room for something of radius r? It keeps off roads and water too. */
-    const free = (x, z, r, road = 3) => { const n = w.roadAt(x, z); if (n.q && n.d < n.q.w + r + road && !(n.q.in)) return false; if (w.height(x, z) < 2.2) return false; let ok = true; cellsOf(x, z, r + 2, (q) => { for (const s of cells[q]) if (ok && dist(s, x, z) < r) ok = false; }); for (const d of w.decks) if (d.k !== 'tube' && inDeck(d, x, z, r + 4)) return false; return ok; };
+    const free = (x, z, r, road = 3) => { if (L.keep && L.keep(x, z, r)) return false; const n = w.roadAt(x, z); if (n.q && n.d < n.q.w + r + road && !(n.q.in)) return false; if (w.height(x, z) < 2.2) return false; let ok = true; cellsOf(x, z, r + 2, (q) => { for (const s of cells[q]) if (ok && dist(s, x, z) < r) ok = false; }); for (const d of w.decks) if (d.k !== 'tube' && d.k !== 'room' && inDeck(d, x, z, r + 4)) return false; return ok; };
     const prop = (t, x, z, ry = 0, s = 1, y, v = 0) => { (w.props[t] || (w.props[t] = [])).push({ x, y: y == null ? w.height(x, z) : y, z, ry, s, v }); };
     const bld = (kind, x, z, a, b, ry, h, v = 0) => { const s = solid(kind, x, z, a, b, ry, h); w.buildings.push({ kind, x, z, a, b, ry, h, v, y: w.height(x, z) }); return s; };
     const crate = (x, z, tier, y) => { w.crates.push({ x, z, y: y == null ? w.height(x, z) : y, tier }); };
@@ -268,12 +268,13 @@
     for (const d of w.decks) { if (d.k !== 'bridge') continue; const X0 = d.ax === 'x', cx = (d.x0 + d.x1) / 2, cz = (d.z0 + d.z1) / 2, OUT = [8.35, 8.9, 10.2, 12.4]; for (const e of [-1, 1]) { if (d.gap === e) continue; const at = X0 ? (e < 0 ? d.x0 : d.x1) : e < 0 ? d.z0 : d.z1; for (const s of [-1, 1]) for (let k = 0; k < 3; k++) {
       const P = [k, k + 1].map((q) => X0 ? [at + e * q * 8, cz + s * OUT[q]] : [cx + s * OUT[q], at + e * q * 8]), [[ax, az], [bx, bz]] = P, x = (ax + bx) / 2, z = (az + bz) / 2, l = Math.hypot(bx - ax, bz - az), ry = Math.atan2(-(bz - az), bx - ax); let ok = P.every(([px, pz]) => { const n = w.roadAt(px, pz); return !n.q || n.d > n.q.w + .2; });
       cellsOf(x, z, 6, (q) => { for (const o of cells[q]) if (ok && o.k !== 'rail' && dist(o, x, z) < l / 2 + .6) ok = false; }); if (!ok) break; const ya = w.height(ax, az), yb = w.height(bx, bz), lo = Math.min(ya, yb) - 1, o = solid('rail', x, z, l / 2, .16, ry, Math.max(ya, yb) + .95 - lo, 0, lo), side = X0 ? -s * o.c : -s * o.s; o.tip = 1; o.in = Math.sign(side); w.guides.push({ ax, az, ay: ya, bx, bz, by: yb, last: k === 2, d: d.id }); } } }
+    if (L.last) L.last({ w, solid, crate });
   }
   const LIFT = { a: 3.9, b: 4.4 };
   /** The warehouse a point is in, or null. */
   function shed(w, x, z, m = 0) { for (const q of w.sheds) { const dx = x - q.x, dz = z - q.z; if (Math.abs(dx * q.c - dz * q.s) < q.a + m && Math.abs(dx * q.s + dz * q.c) < q.b + m) return q; } return null; }
   /** A roof stops what jumps up against it from below. */
-  function lid(w, c) { if (!c.air) return; const q = shed(w, c.x, c.z); if (q && c.y < q.top - 1 && c.y > q.top - 2.8) { c.y = q.top - 2.8; if (c.vy > 0) c.vy = 0; } }
+  function lid(w, c) { if (!c.air) return; for (const d of w.decks) if (d.roof && c.y < d.cap && inDeck(d, c.x, c.z)) { const t = deckY(d, c.x, c.z) + d.roof - 2.2; if (c.y > t) { c.y = t; if (c.vy > 0) c.vy = 0; } return; } const q = shed(w, c.x, c.z); if (q && c.y < q.top - 1 && c.y > q.top - 2.8) { c.y = q.top - 2.8; if (c.vy > 0) c.vy = 0; } }
   /** How far a point is from the skin of a solid (below 0: inside). */
   function dist(s, x, z) { const dx = x - s.x, dz = z - s.z; if (!s.a && !s.b) return Math.hypot(dx, dz) - s.r; const u = Math.abs(dx * s.c - dz * s.s) - s.a, v = Math.abs(dx * s.s + dz * s.c) - s.b; return u > 0 || v > 0 ? Math.hypot(Math.max(u, 0), Math.max(v, 0)) : Math.max(u, v); }
 
@@ -288,15 +289,17 @@
     }
   }
   function nav(w) {
-    const C = w.cost = new Float32Array(HN * HN), PX = w.wayX = new Float32Array(HN * HN), PZ = w.wayZ = new Float32Array(HN * HN), axis = w.axis = new Uint8Array(HN * HN);
+    const C = w.cost = new Float32Array(HN * HN), PX = w.wayX = new Float32Array(HN * HN), PZ = w.wayZ = new Float32Array(HN * HN), axis = w.axis = new Uint8Array(HN * HN), seal = w.seal = new Uint8Array(HN * HN);
     for (let j = 0, p = 0; j < HN; j++) for (let i = 0; i < HN; i++, p++) {
       const x = i * HC - HALF + HC / 2, z = j * HC - HALF + HC / 2, y = w.height(x, z); PX[p] = x; PZ[p] = z; let c = 1.7; const n = w.roadAt(x, z); if (n.q && !n.q.in && n.d < 22) { c = 1; if (n.d > 3) { PX[p] = n.q.x; PZ[p] = n.q.z; } } if (Math.abs(x - 16) < CITY && Math.abs(z - 16) < CITY && ((i % 3 === 0) || (j % 3 === 0) || true)) { const a = Math.abs(((x - 16) % 96 + 96) % 96), b = Math.abs(((z - 16) % 96 + 96) % 96); c = a < 1 || b < 1 ? 1 : 5; }
       const s = Math.max(Math.abs(w.height(x + 14, z) - w.height(x - 14, z)), Math.abs(w.height(x, z + 14) - w.height(x, z - 14))) / 28; if (s > .42) c += (s - .42) * 16; if (s > .85) c = 0;
       if (y < 1.6 || w.height(PX[p], PZ[p]) < 1.6) c = 0; if (c) for (const q of w.cells[p]) if (dist(q, PX[p], PZ[p]) < 2.6) { c = c === 1 ? 2.5 : 9; break; } if (shed(w, x, z, 10)) c = 0; C[p] = c;
     }
     // A bridge and a tunnel can only be crossed along their length, from the square before to the square after.
-    for (const d of w.decks) { if (d.gap || d.id === 'underpass') { if (d.k === 'cut') { const i = Math.floor(((d.x0 + d.x1) / 2 + HALF) / HC); for (let z = d.z0; z < d.z1; z += 16) C[Math.floor((z + HALF) / HC) * HN + i] = 0; } continue; }
+    for (const d of w.decks) { if (d.k === 'room') { for (let z = d.z0 + HC / 2; z < d.z1; z += HC) for (let x = d.x0 + HC / 2; x < d.x1; x += HC) { const p = Math.floor((z + HALF) / HC) * HN + Math.floor((x + HALF) / HC); C[p] = 1.1; PX[p] = x; PZ[p] = z; seal[p] = 1; } continue; } if (d.gap || d.id === 'underpass') { if (d.k === 'cut') { const i = Math.floor(((d.x0 + d.x1) / 2 + HALF) / HC); for (let z = d.z0; z < d.z1; z += 16) C[Math.floor((z + HALF) / HC) * HN + i] = 0; } continue; }
       const cx = (d.x0 + d.x1) / 2, cz = (d.z0 + d.z1) / 2; for (let t = (d.ax === 'x' ? d.x0 : d.z0) - 40; t <= (d.ax === 'x' ? d.x1 : d.z1) + 40; t += 8) { const x = d.ax === 'x' ? t : cx, z = d.ax === 'x' ? cz : t, i = Math.floor((x + HALF) / HC), j = Math.floor((z + HALF) / HC), p = j * HN + i, on = inDeck(d, x, z); C[p] = d.k === 'tube' ? 1.1 : 1; if (d.ax === 'x') PZ[p] = cz; else PX[p] = cx; if (on) axis[p] = d.ax === 'x' ? 1 : 2; } }
+    // The way into Deep Station is straight down its ramp: nobody finds one along the outside of its walls.
+    if (w.deep) for (const d of w.decks) if (d.k === 'cut') { const X0 = d.ax === 'x'; for (let t = (X0 ? d.x0 : d.z0) - 16; t <= (X0 ? d.x1 : d.z1) + 16; t += HC) for (const e of [-1, 1]) { const x = X0 ? t : (d.x0 + d.x1) / 2 + e * HC, z = X0 ? (d.z0 + d.z1) / 2 + e * HC : t, p = Math.floor((z + HALF) / HC) * HN + Math.floor((x + HALF) / HC); if (!seal[p] && !axis[p]) C[p] = 0; } }
   }
   const G = { g: null, from: null, seen: null, run: 0 };
   /** A way from a to b as a list of [x, z], or null. Costs a few milliseconds at most. */
@@ -305,7 +308,7 @@
     const open = (c) => { if (C[c]) return c; const i = c % HN, j = c / HN | 0; for (let r = 1; r < 5; r++) for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) { const q = (j + b) * HN + i + a; if (i + a >= 0 && i + a < HN && j + b >= 0 && j + b < HN && C[q]) return q; } return -1; }, S = open(cell(ax, az)), E = open(cell(bx, bz)); if (S < 0 || E < 0) return null; if (S === E) return [[bx, bz]];
     const run = ++G.run, heap = [], ex = E % HN, ez = E / HN | 0, est = (c) => 1.25 * Math.hypot(c % HN - ex, (c / HN | 0) - ez), push = (c, f) => { let i = heap.length; heap.push([f, c]); while (i) { const q = (i - 1) >> 1; if (heap[q][0] <= heap[i][0]) break; [heap[q], heap[i]] = [heap[i], heap[q]]; i = q; } }, pop = () => { const top = heap[0], e = heap.pop(); if (heap.length) { heap[0] = e; let i = 0; for (;;) { let a = i * 2 + 1; if (a >= heap.length) break; if (a + 1 < heap.length && heap[a + 1][0] < heap[a][0]) a++; if (heap[a][0] >= heap[i][0]) break; [heap[a], heap[i]] = [heap[i], heap[a]]; i = a; } } return top[1]; };
     G.seen[S] = run; G.g[S] = 0; G.from[S] = -1; push(S, est(S)); let found = false, left = 40000;
-    while (heap.length && left--) { const c = pop(); if (c === E) { found = true; break; } const i = c % HN, j = c / HN | 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { if (!a && !b || i + a < 0 || i + a >= HN || j + b < 0 || j + b >= HN) continue; const q = (j + b) * HN + i + a; if (!C[q]) continue; const A = w.axis[q] || w.axis[c]; if (A && (a && b || A === 1 && b || A === 2 && a)) continue; if (a && b && (!C[j * HN + i + a] || !C[(j + b) * HN + i])) continue; const g = Math.fround(G.g[c] + (a && b ? 1.414 : 1) * (C[c] + C[q]) / 2); if (G.seen[q] === run && g >= G.g[q]) continue; G.seen[q] = run; G.g[q] = g; G.from[q] = c; push(q, g + est(q)); } }
+    while (heap.length && left--) { const c = pop(); if (c === E) { found = true; break; } const i = c % HN, j = c / HN | 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { if (!a && !b || i + a < 0 || i + a >= HN || j + b < 0 || j + b >= HN) continue; const q = (j + b) * HN + i + a; if (!C[q]) continue; const A = w.axis[q] || w.axis[c]; if (A && (a && b || A === 1 && b || A === 2 && a) || !A && w.seal[q] !== w.seal[c]) continue; if (a && b && (!C[j * HN + i + a] || !C[(j + b) * HN + i])) continue; const g = Math.fround(G.g[c] + (a && b ? 1.414 : 1) * (C[c] + C[q]) / 2); if (G.seen[q] === run && g >= G.g[q]) continue; G.seen[q] = run; G.g[q] = g; G.from[q] = c; push(q, g + est(q)); } }
     if (!found) return null; const out = [[bx, bz]]; for (let c = G.from[E]; c !== S && c >= 0; c = G.from[c]) out.push([w.wayX[c], w.wayZ[c]]); return out.reverse();
   }
 
@@ -313,7 +316,7 @@
   const U = { y: 0, d: null }, onLift = (q, x, z) => { const dx = x - q.x, dz = z - q.z; return Math.abs(dx * q.c - dz * q.s) < LIFT.a && Math.abs(dx * q.s + dz * q.c) < LIFT.b; };
   /** The ground under a car that is at height y just now: {y, d}. d is the bridge or tunnel it is on, if any. */
   function floor(w, x, z, y) {
-    let h = w.height(x, z), d0 = null; for (const d of w.decks) { if (x < d.x0 || x > d.x1 || z < d.z0 || z > d.z1) continue; const f = deckY(d, x, z); if (d.k === 'bridge') { if (y > f - 2.6 && f > h - .6) { h = Math.max(h, f); d0 = d; } } else if (d.k === 'cut' || y < f + 7) { h = f; d0 = d; } }
+    let h = w.height(x, z), d0 = null; for (const d of w.decks) { if (x < d.x0 || x > d.x1 || z < d.z0 || z > d.z1) continue; const f = deckY(d, x, z); if (d.k === 'bridge') { if (y > f - 2.6 && f > h - .6) { h = Math.max(h, f); d0 = d; } } else if (d.k === 'cut' || y < (d.cap || f + 7)) { h = f; d0 = d; } }
     if (!d0) for (const r of w.ramps) { const dx = x - r.x, dz = z - r.z; if (dx * dx + dz * dz > 200) continue; const u = dx * r.s + dz * r.c, o = dx * r.c - dz * r.s; if (Math.abs(o) < r.w && Math.abs(u) < r.l / 2) { const t = u / r.l + .5, f = r.base + t * t * r.h; if (f > h && y > f - 1.3) { h = f; d0 = r; } } }
     { const q = shed(w, x, z); if (q && y > q.top - 1) h = q.top; }                              // the roof of a warehouse holds a car
     for (const q of w.vaults) { const u = (x - q.x) / q.a; if (u > -.99 && u < .99 && Math.abs(z - q.z) < q.b) { const f = q.y + q.h * Math.sqrt(1 - u * u); if (y > f - 1 && f > h) h = f; } }      // so does the round one of a hangar
@@ -333,7 +336,8 @@
   const over = (s, y) => s.k === 'rail' && y < s.y - .2;
   /** Is something in the way between two points? Buildings and hills; a tree or a wreck does not count. */
   function blocked(w, ax, ay, az, bx, by, bz) {
-    const dx = bx - ax, dy = by - ay, dz = bz - az, l = Math.hypot(dx, dz) || 1, n = Math.ceil(l / 14); for (let k = 1; k < n; k++) { const t = k / n; if (w.height(ax + dx * t, az + dz * t) > ay + dy * t + .4 && !w.decks.some((d) => d.k !== 'bridge' && inDeck(d, ax + dx * t, az + dz * t))) return true; }
+    for (const d of w.decks) if (d.cap && inDeck(d, ax, az) && inDeck(d, bx, bz) && ay < d.cap !== by < d.cap) return true;      // the ground lies between them
+    const dx = bx - ax, dy = by - ay, dz = bz - az, l = Math.hypot(dx, dz) || 1, n = Math.ceil(l / 14); for (let k = 1; k < n; k++) { const t = k / n; if (w.height(ax + dx * t, az + dz * t) > ay + dy * t + .4 && !w.decks.some((d) => d.k !== 'bridge' && inDeck(d, ax + dx * t, az + dz * t) && !(d.cap && ay + dy * t > deckY(d, ax + dx * t, az + dz * t) + d.roof))) return true; }
     let last = -1; for (let k = 0, m = Math.ceil(l / 12); k <= m; k++) { const t = k / m, c = clamp(Math.floor((az + dz * t + HALF) / HC), 0, HN - 1) * HN + clamp(Math.floor((ax + dx * t + HALF) / HC), 0, HN - 1); if (c === last) continue; last = c; for (const s of w.cells[c]) { if (s.wide || s.top - s.y < 4.4 || s.k === 'tree' || s.k === 'post') continue; const u = cut(s, ax, az, dx, dz); if (u !== null && ay + dy * u < s.top && !over(s, ay + dy * u)) return true; } } return false;
   }
   /** The first wall a shot from a to b meets: {t, nx, nz, s}, t along the way from 0 to 1, or null. The same walls stop it as in blocked(). */

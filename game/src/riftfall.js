@@ -444,6 +444,9 @@
       case 'done': H.msg('TASK COMPLETE', H.esc(t.n), '#4dff88', 2400); GU.own('ping', .7); break;
       case 'ramp': GU.own('servo', .8, .8); GU.own('clamp', .6, .7); break;
       case 'search': GU.own('ping', .6, .8); break;
+      case 'power': GU.own('servo', .9, .5); GU.own('clamp', .9, .6); break;
+      case 'siren': GU.own('hall', .8); break;
+      case 'cave': GU.own('blast', DEEPSTATION.near(G.view) > 0 ? 1 : .5, .6); break;
       case 'map': GU.own('clamp', .6); GU.own('ping', .7, 1.2); H.msg('MAP FOUND', `${M.raid.tasks.length} tasks`, '#4dff88', 2600); if (window.RIFTHUD && RIFTHUD.found) RIFTHUD.found(); break;
       case 'hold1': GU.own('hall', .7); H.msg('HOLD THE LINE', '', '#ffd23a', 2200); break;
       case 'nest': if (e.n < e.of) H.msg(`NEST ${e.n} OF ${e.of}`, '', '#ffd23a', 1300); break;
@@ -1059,5 +1062,5 @@
   const code = (new URLSearchParams(location.search).get('squad') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
   if (code && LN) { history.replaceState(null, '', location.pathname + location.hash); const go = () => { if (document.getElementById('ld') || !$('go') || $('go').disabled || !gather(code)) setTimeout(go, 400); }; go(); }
   MODES.groups.Action.unshift('Riftfall'); MODES.extra.push(() => ['Riftfall', '', '100 CARS  |  SOLO OR SQUAD  |  RANKED', () => home('Riftfall', open)]);
-  if (window.PROTOCOL && window.RAIDVIEW) { MODES.groups.Action.splice(1, 0, 'Last Protocol'); MODES.extra.push(() => ['Last Protocol', '', 'SOLO OR SQUAD  |  8 MISSIONS  |  EXTRACTION', () => home('Last Protocol', protocol)]); }
+  if (window.PROTOCOL && window.RAIDVIEW) { MODES.groups.Action.splice(1, 0, 'Last Protocol'); MODES.extra.push(() => ['Last Protocol', '', 'SOLO OR SQUAD  |  9 MISSIONS  |  EXTRACTION', () => home('Last Protocol', protocol)]); }
 })();

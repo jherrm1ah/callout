@@ -16,9 +16,9 @@ function play(M) {
     for (const q of t.spots) { if (q.gate && !(me.foot > 0)) { put(me, q.gate); assert.ok(M.exit(0)); } for (let i = 0; i < 4000 && !q.done && !t.done; i++) { if (me.foot > 0) me.foot = 20; put(me, q); still(M); run(M, .05); } } assert.ok(t.done, t.k); }
   assert.strictEqual(Q.phase, 'exit');
 }
-test('eight missions, every one with rules of its own, and each can be done from start to finish', () => {
-  assert.strictEqual(P.MISSIONS.length, 8); assert.strictEqual(new Set(P.MISSIONS.map((m) => m.rules.join())).size, 8); assert.strictEqual(P.missionOf('nonsense').id, 'full'); assert.strictEqual(P.missionOf(null).id, 'full');
-  for (const m of P.MISSIONS) { assert.strictEqual(m.rules.length, 3, m.id); const M = make(11, 1, m.id), Q = M.raid; assert.strictEqual(Q.job, m.id); assert.strictEqual(Q.limit, m.limit); if (m.kinds) assert.deepStrictEqual(Q.tasks.map((t) => t.k), m.kinds); assert.strictEqual(new Set(Q.tasks.map((t) => t.p)).size, Q.tasks.length); assert.strictEqual(Q.phase, m.map ? 'map' : 'tasks'); assert.strictEqual(Q.stepOf(Q.plan[0]), m.map ? 2 : 1); assert.strictEqual(Q.steps, Q.tasks.length + (m.map ? 2 : 1)); land(M); play(M); }
+test('nine missions, every one with rules of its own, and each can be done from start to finish', () => {
+  assert.strictEqual(P.MISSIONS.length, 9); assert.strictEqual(new Set(P.MISSIONS.map((m) => m.rules.join())).size, 9); assert.strictEqual(P.missionOf('nonsense').id, 'full'); assert.strictEqual(P.missionOf(null).id, 'full');
+  for (const m of P.MISSIONS) { assert.strictEqual(m.rules.length, 3, m.id); const M = make(11, 1, m.id), Q = M.raid; assert.strictEqual(Q.job, m.id); assert.strictEqual(Q.limit, m.limit); if (m.kinds) assert.deepStrictEqual(Q.tasks.map((t) => t.files ? 'files' : t.k), m.kinds); assert.strictEqual(new Set(Q.tasks.map((t) => t.p)).size, m.at ? 1 : Q.tasks.length); assert.strictEqual(Q.phase, m.map ? 'map' : 'tasks'); assert.strictEqual(Q.stepOf(Q.plan[0]), m.map ? 2 : 1); assert.strictEqual(Q.steps, Q.tasks.length + (m.map ? 2 : 1)); land(M); play(M); }
 });
 test('the way out is far from where the mission was done, clear, by road, and there is time to get there', () => {
   const kinds = {}; for (let seed = 1; seed < 41; seed++) { const M = make(seed, 1, 'boss'), me = land(M), Q = M.raid, t = Q.current(); Q.t0 = M.t - Q.limit + 20; put(me, { x: t.x + 25, z: t.z }); M.hurt(t.foe.id, 1e5, 0, 'gun'); run(M, .1); assert.strictEqual(Q.phase, 'exit'); assert.ok(Q.left > 140);

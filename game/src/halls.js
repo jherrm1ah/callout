@@ -104,7 +104,7 @@
   /** T: what riftmap.js has to build with. */
   function grow(T) {
     all = []; const w = T.w; if (!w.halls.length) return; const out = T.hazy(new X.MeshLambertMaterial({ vertexColors: true, side: X.DoubleSide }), 'lumps'), inn = T.hazy(new X.MeshLambertMaterial({ vertexColors: true, side: X.DoubleSide, emissive: 0x6b5f4c, emissiveIntensity: .0 }), 'plain');
-    w.halls.forEach((h, i) => {
+    w.halls.forEach((h, i) => { if (!MAKE[h.t]) return;      // the rooms of Deep Station: deepstation.js
       const o = MAKE[h.t](h, i), g = new X.Group(), a = new X.Mesh(T.model(o.L), out), b = new X.Mesh(T.model(o.In), inn); a.castShadow = true; a.receiveShadow = b.receiveShadow = true; g.add(a, b); g.position.set(h.x, h.y, h.z); g.rotation.y = h.ry; g.updateMatrixWorld(true); g.matrixAutoUpdate = false; for (const m of [a, b]) m.matrixAutoUpdate = false;
       const cell = lamps(o.lamps); g.add(cell); cell.updateMatrixWorld(true); T.G.add(g); all.push({ h, g, b, cell, far: [330, 430, 560][T.gfx] || 430 });
     });

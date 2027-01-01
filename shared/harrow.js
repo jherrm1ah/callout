@@ -2,7 +2,7 @@
 // from the north-west to the south, one sector after the other: the gate under the pass, a village where the transports came down, a rail depot, an old refinery and the fort. A lake lies to
 // the west of them, the highway goes round them in the east, and a watchpost looks down on it all. It runs on the same rules as the island of Riftfall
 // (riftworld.js); in here is only what is different: where things are, how the land lies and what stands on it.
-(function (root, factory) { if (typeof module === 'object' && module.exports) module.exports = factory(require('./riftworld')); else factory(root.RIFTWORLD); })(typeof self !== 'undefined' ? self : this, function (W) {
+(function (root, factory) { if (typeof module === 'object' && module.exports) module.exports = factory(require('./riftworld'), require('./station')); else factory(root.RIFTWORLD, root.STATION); })(typeof self !== 'undefined' ? self : this, function (W, DEEP) {
   'use strict';
   const { sm, mix, fbm } = W;
   // zone: the bounds of a sector as the map shows them. They lie side by side and make one field together.
@@ -13,6 +13,7 @@
     { id: 'refinery', n: 'Old Refinery', x: 250, z: 250, r: 200, tier: 3, flat: [140, 140, 11, 60], zone: [[56, 128], [214, 104], [262, 60], [410, 74], [474, 230], [440, 436], [240, 484], [84, 438]] },
     { id: 'base', n: 'Fort Sentinel', x: 300, z: 700, r: 290, tier: 3, flat: [260, 160, 12, 70], zone: [[82, 456], [240, 502], [446, 452], [600, 560], [612, 800], [470, 906], [120, 890], [18, 760], [16, 560]] },
     { id: 'radar', n: 'Watchpost 9', x: 690, z: -150, r: 110, tier: 3, zone: [[590, -240], [720, -270], [800, -170], [760, -50], [620, -40], [566, -130]] },
+    { id: 'deep', n: 'Deep Station', x: 32, z: -880, r: 120, tier: 3, under: true, zone: [[-96, -830], [-70, -950], [40, -992], [176, -960], [264, -916], [262, -842], [130, -800], [76, -700], [60, -634], [-36, -634], [-44, -740]] },
   ];
   // The way out: four places round the field where a helicopter can come down. Which one it is, the mission says at the end.
   const EXITS = [[-890, 90], [-170, 640], [740, 480], [395, 850]];      // a portal, the helicopter twice, and the plane on the field of the fort
@@ -44,14 +45,16 @@
       { id: 'hamlet', w: 5, pts: [[-330, -330], [-270, -430], [-300, -530], [-330, -620]] },
       { id: 'shore', w: 5, dirt: 1, pts: [[-230, -240], [-290, -130], [-250, 40], [-200, 200], [-190, 400], [-190, 560], [-180, 690]] },
       { id: 'watch', w: 5, dirt: 1, pts: [[420, -380], [560, -430], [700, -410], [800, -320], [810, -200], [740, -130]] },
+      { id: 'deep', w: 6, late: 1, pts: [[16, -593], [16, -632], [16, -672]] },
+      { id: 'rear', w: 5, dirt: 1, late: 1, pts: [[224, -880], [262, -878], [318, -836], [346, -750], [320, -650], [262, -580], [210, -520]] },
     ],
-    DECKS: [],
-    meet: [[-560, -560], [-760, -600], [-20, -40], [500, -210], [420, -380], [230, 260], [620, 260], [300, 700], [712, 660], [-330, -330], [-330, -620], [640, 960], [-230, -240], [-180, 690]],
+    DECKS: DEEP.DECKS, keep: DEEP.keep, even: DEEP.even, last: DEEP.walls,
+    meet: [[-560, -560], [-760, -600], [-20, -40], [500, -210], [420, -380], [230, 260], [620, 260], [300, 700], [712, 660], [-330, -330], [-330, -620], [640, 960], [-230, -240], [-180, 690], [16, -593], [210, -520]],
     land(x, z, flats) {
       const far = Math.hypot(x, z), in1 = sm((1820 - far + (fbm(x * .003, z * .003, 3) - .5) * 240) / 160), lake = Math.hypot((x - LAKE[0]) / LAKE[2], (z - LAKE[1]) / LAKE[3]) + (fbm(x * .006 + 4, z * .006 + 8, 3) - .5) * .5;
       const hill = sm((off(FRONT, x, z) - 330) / 430) * sm((lake - 1.35) / .9), n = fbm(x * .0034 + 11, z * .0034 + 5, 5), crest = 1 - Math.abs(2 * n - 1);
       let h = 13 + (fbm(x * .0042 + 40, z * .0042 + 13, 4) - .5) * 15 + hill * (26 + 105 * crest * crest + 40 * n); h -= 8.5 * Math.exp(-(((off(GULLY, x, z) + (fbm(x * .02, z * .02, 2) - .5) * 16) / 15) ** 2)) * (1 - hill);
-      h = flats(x, z, h); h = mix(-7, h, sm((lake - .82) / .34)); h = beach(x, z, h); return mix(-14, h, in1);
+      h = flats(x, z, h); h = mix(-7, h, sm((lake - .82) / .34)); h = DEEP.land(x, z, beach(x, z, h)); return mix(-14, h, in1);
     },
     soil: (x, z, y) => y < 5 ? 'open' : off(FRONT, x, z) > 440 ? 'wood' : 'open',
     wide: 1240, trees: 2500, rocks: 420, bushes: 1500,
@@ -145,7 +148,7 @@
       // The old refinery: baskets round the tanks, as far as they got with them.
       for (const [x, z] of [[348, 159], [155, 354]]) for (let k = 0; k < 40; k++) { const a = k / 40 * 6.283, c = Math.cos(a), s = Math.sin(a), m = Math.max(Math.abs(c) / 44, Math.abs(s) / 44); if (k % 10 > 1) put('hesco', x + c / m, z + s / m, Math.abs(c) > Math.abs(s) ? Math.PI / 2 : 0, 1); }
       const id0 = (p) => p.id === 'gate' || p.id === 'harrow';      // open ground: a camp and what is left of the armour fill it
-      for (const p of PLACES) {
+      for (const p of PLACES) { if (p.under) continue;
         // where a road comes in
         const door = []; for (let k = 0; k < 90; k++) { const a = k / 90 * 6.283, x = p.x + Math.sin(a) * p.r * .92, z = p.z + Math.cos(a) * p.r * .92, n = w.roadAt(x, z); if (!n.q || n.d > 6 || door.some((q) => Math.hypot(q.x - n.q.x, q.z - n.q.z) < 70)) continue; const q = n.q, W1 = q.w; door.push({ x: q.x, z: q.z });
           const f = Math.atan2(q.dx, q.dz), P = (u, v) => [q.x + u * Math.cos(f) + v * Math.sin(f), q.z - u * Math.sin(f) + v * Math.cos(f)]; for (const e of [-1, 1]) { for (const v of [-4.4, 0, 4.4]) put('hesco', ...P(e * (W1 + 2.1), v), f + 1.571, 1); put('hog', ...P(e * (W1 + 2), 8.5), 1, 1); put('hog', ...P(e * (W1 + 2.4), -8.5), 2, 1); put('sand', ...P(e * (W1 + 5.4), 6), f, 1); wire(...P(e * (W1 + 7.5), 9), f); } put('watch', ...P(W1 + 6.6, -1), f); }
@@ -159,7 +162,7 @@
       for (let k = 0, t = 0; k < 22 && t < 400; t++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * 960, x = Math.sin(a) * d, z = Math.cos(a) * d; if (PLACES.some((p) => Math.hypot(p.x - x, p.z - z) < p.r) || !free(x, z, 6, 3) || !clear(x, z, 5) || Math.abs(w.height(x + 5, z) - w.height(x - 5, z)) + Math.abs(w.height(x, z + 5) - w.height(x, z - 5)) > 4) continue; post(x, z, rnd() * 6.283, [0, 2, 3, 2][k % 4]); w.tracks.push([x + 6, z, rnd() * 6.283, (rnd() - .5) * .03, 80 + rnd() * 60]); k++; }
 
       // Along every road: wrecks on the shoulder, some still burning, and shell holes that reach into the asphalt.
-      for (const r of w.roads) for (let k = 5; k < r.p.length - 5; k += 3 + (rnd() * 5 | 0)) { const q = r.p[k], s = rnd() < .5 ? -1 : 1, o = q.w + vary(1.4, 4.5), x = q.x + q.dz * s * o, z = q.z - q.dx * s * o; if (Math.hypot(x, z) > 1150 || EXITS.some((e) => Math.hypot(e[0] - x, e[1] - z) < 60)) continue; if (rnd() < .6) w.scars.push([q.x + q.dz * vary(-9, 9), q.z - q.dx * vary(-9, 9), vary(1.6, 4)]); if (rnd() < .55 && free(x, z, 2.6, -1.5) && clear(x, z, 3)) { const ry = Math.atan2(q.dx, q.dz) + vary(-.9, .9); prop('wreck', x, z, ry, 1, null, rnd() * 5 | 0); solid('wreck', x, z, 1, 2.1, ry, 1.4); if (rnd() < .42) w.fires.push([x, z, .7, vary(.7, 1.15)]); } }
+      for (const r of w.roads) if (!r.late) for (let k = 5; k < r.p.length - 5; k += 3 + (rnd() * 5 | 0)) { const q = r.p[k], s = rnd() < .5 ? -1 : 1, o = q.w + vary(1.4, 4.5), x = q.x + q.dz * s * o, z = q.z - q.dx * s * o; if (Math.hypot(x, z) > 1150 || EXITS.some((e) => Math.hypot(e[0] - x, e[1] - z) < 60)) continue; if (rnd() < .6) w.scars.push([q.x + q.dz * vary(-9, 9), q.z - q.dx * vary(-9, 9), vary(1.6, 4)]); if (rnd() < .55 && free(x, z, 2.6, -1.5) && clear(x, z, 3)) { const ry = Math.atan2(q.dx, q.dz) + vary(-.9, .9); prop('wreck', x, z, ry, 1, null, rnd() * 5 | 0); solid('wreck', x, z, 1, 2.1, ry, 1.4); if (rnd() < .42) w.fires.push([x, z, .7, vary(.7, 1.15)]); } }
       // The big works burn too.
       for (const [x, z, y, s] of [[346, 178, 3, 5], [383, 140, 1, 3.4], [-90, -98, 12, 3.4], [125, 38, 11, 3], [205, 700, 0, 2.2], [160, 158, 12, 3.4], [250, 812, 10, 3]]) { w.fires.push([x, z, y, s]); w.smokes.unshift([x, z, 1]); } w.fires.push([374, 372, 54.5, 6]);
 
@@ -260,9 +263,9 @@
         const open1 = () => { const a = rnd() * 6.283, d = 120 + Math.sqrt(rnd()) * 920; return [Math.sin(a) * d, Math.cos(a) * d, rnd() * 6.283]; }, by = (L, a, b) => () => { const q = L[rnd() * L.length | 0], e = rnd() * 6.283, d = vary(a, b); return [q.x + Math.sin(e) * d, q.z + Math.cos(e) * d, rnd() * 6.283]; };
         const grown = (x, z, f, r) => { const v = rnd() * 3 | 0, g = vary(.75, 1.25); if (!fit(x, z, r, 2.5, 1.6) || !far(P.hive, x, z, 8)) return false; prop('hive', x, z, f, g, null, v); solid('post', x, z, 0, 0, 0, KIT['hive' + v][2] * g, KIT['hive' + v][3] * g); return true; };
         some(11, 900, open1, (x, z, f) => { if (!fit(x, z, 6, 4, 2.2) || !far(P.pod, x, z, 210)) return false; prop('pod', x, z, f); solid('wreck', x, z, 0, 0, 0, 6.4, 2.1); w.scars.push([x, z, 5.5]); w.smokes.push([x + 1, z, .5]); let n = 0; for (let t = 0; t < 30 && n < 3; t++) { const e = rnd() * 6.283, d = vary(9, 24); if (grown(x + Math.sin(e) * d, z + Math.cos(e) * d, rnd() * 6.283, 3)) n++; } return true; });
-        some(16, 700, by(PLACES, 40, 190), (x, z, f) => far(P.hive, x, z, 60) && grown(x, z, f, 3));
+        some(16, 700, by(PLACES.slice(0, 6), 40, 190), (x, z, f) => far(P.hive, x, z, 60) && grown(x, z, f, 3));
         some(4, 700, open1, (x, z, f) => { if (!fit(x, z, 9, 4, 2.4) || !far(P.downed, x, z, 420) || !far(P.pod, x, z, 60)) return false; prop('downed', x, z, f); solid('wreck', x, z, 1.3, 6.6, f, 2.2); for (let k = 1; k < 6; k++) w.scars.push([x - Math.sin(f) * (6 + k * 8), z - Math.cos(f) * (6 + k * 8), vary(2, 3.6)]); w.smokes.unshift([x - Math.sin(f) * 3, z - Math.cos(f) * 3, 1]); w.fires.push([x - Math.sin(f) * 3, z - Math.cos(f) * 3, 1.2, 1.5]); return true; });
-        some(18, 900, by([...PLACES, ...(P.gun || []), ...(P.ward || [])], 9, 120), (x, z, f) => { if (!fit(x, z, 2.6, 1.5, .9) || !far(P.tower, x, z, 75)) return false; const q = w.roadAt(x, z); if (q.q) f = Math.atan2(q.q.x - x, q.q.z - z); prop('tower', x, z, f); solid('block', x, z, .95, 1.3, f, 8); return true; });
+        some(18, 900, by([...PLACES.slice(0, 6), ...(P.gun || []), ...(P.ward || [])], 9, 120), (x, z, f) => { if (!fit(x, z, 2.6, 1.5, .9) || !far(P.tower, x, z, 75)) return false; const q = w.roadAt(x, z); if (q.q) f = Math.atan2(q.q.x - x, q.q.z - z); prop('tower', x, z, f); solid('block', x, z, .95, 1.3, f, 8); return true; });
         some(12, 900, open1, (x, z, f) => { if (!fit(x, z, 5, 3, 1.5) || !far(P.drop, x, z, 190)) return false; prop('drop', x, z, f); solid('block', x, z, .9, .8, f, 1.5); return true; });
         some(13, 900, by([...(P.gun || []), ...(P.tent || [])], 9, 46), (x, z, f) => { if (!fit(x, z, 4.6, 2.5, 1) || !far(P.net, x, z, 70)) return false; prop('net', x, z, f); const c = Math.cos(f), s1 = Math.sin(f); for (const [u, v, a, b] of [[-1.5, .2, .6, 1], [1.35, 0, .6, 1]]) solid('block', x + u * c + v * s1, z - u * s1 + v * c, a, b, f, 1); return true; });
       }
