@@ -101,12 +101,18 @@
   }
   /** The generator of Deep Station: a beacon on its board, amber until it runs. */
   function engine() { const g = new X.Group(), l = lamp(g, 0xffa030, 1.6, 4.6, 2.5, 2.9); tube(g, mats().dark, .1, .3, 4.6, 2.4, 2.9); return { g, tick(t, q, k) { l.material.color.setHex(k.done ? 0x4dff88 : 0xffa030); l.material.opacity = k.done ? .8 : Math.sin(t * (q.on ? 14 : 4)) > 0 ? 1 : .15; } }; }
+  /** The fuse box on the counter of the store: open, a red lever and a lamp that goes out when it is cut. */
+  function fusebox() {
+    const m = mats(), g = new X.Group(); box(g, m.steel, .62, .78, .2, 0, .39, .12); box(g, m.dark, .54, .7, .03, 0, .39, .01); const d = box(g, m.steel, .6, .76, .03, -.56, .39, -.14, .95); for (let k = 0; k < 4; k++) box(g, m.cover, .07, .2, .06, -.18 + k * .12, .5, -.02); const e = box(g, m.orange, .05, .26, .05, .12, .2, -.05), l = lamp(g, 0xffb030, .7, .2, .66, -.03);
+    return { g, tick(t, q) { e.rotation.x = q.done ? 1.1 : -.35 * (q.t / q.long); l.material.opacity = q.done ? 0 : Math.sin(t * (q.on ? 16 : 3.4)) > -.2 ? .9 : .2; } };
+  }
   const MAKE = { power: engine, search: papers, data: station, cases: hard, charges: bomb, samples: sample, hold: () => ({ g: new X.Group(), tick() {} }) };
   function build(r, sim) {
     drop(); root = r; all = new X.Group(); all.name = 'raid'; root.add(all); if (window.DEEPSTATION) DEEPSTATION.begin(); const w = sim.w, N = WD.HN;
     for (const t of sim.raid.tasks) if (MAKE[t.k]) for (const q of t.spots) { const o = MAKE[t.k](); o.g.position.set(q.x, q.y + (t.k === 'search' ? .85 : 0), q.z); if (t.k === 'power') o.g.position.set(STATION.GEN.x - .8, q.y, STATION.GEN.z - 1.9); o.g.rotation.y = t.k === 'search' ? w.halls[q.hall].ry : t.k === 'power' ? 0 : WD.hash(q.x, q.z) * 6.28; o.q = q; o.t = t; o.g.traverse((e) => { if (e.isMesh) e.castShadow = e.receiveShadow = true; }); all.add(o.g); set.push(o); if (q.bx != null) { o.g.position.set(q.bx, q.by, q.bz); o.g.rotation.y = q.br; } if (t.k === 'data') { o.ring = ring(q.x, q.z, 13, 0x5ad4ff, .35, t.p === 'deep' ? q.y + 1 : 400); all.add(o.ring); } if (t.k === 'power') { o.ring = ring(q.x, q.z, 6.5, 0xffa030, .3, q.y + 1); all.add(o.ring); } if (t.k === 'hold') { o.ring = ring(q.x, q.z, PROTOCOL.STAND.r, 0xffd23a); all.add(o.ring); }
       // A car cannot drive through a station. What was put there is taken away again when the raid is over.
       if (t.k === 'data') { const e = { k: 'crate', x: q.x, z: q.z, a: 1.05, b: .5, c: Math.cos(o.g.rotation.y), s: Math.sin(o.g.rotation.y), ry: o.g.rotation.y, r: .1, y: q.y - 1, top: q.y + 1.8, i: -1 }, i0 = Math.floor((q.x + WD.HALF) / WD.HC), j0 = Math.floor((q.z + WD.HALF) / WD.HC), c = w.cells[j0 * N + i0]; if (c) { c.push(e); lost.push([c, e]); } } }
+    if (sim.raid.fuse) { const q = sim.raid.fuse, o = fusebox(); o.q = q; o.t = {}; o.g.position.set(q.x, q.y + .86, q.z); o.g.rotation.y = q.ry; all.add(o.g); set.push(o); }
     held(r, sim); if (window.TANKERS) TANKERS.reset(); if (sim.raid.boat && window.LANDER) { ferry = LANDER.make(); if (ferry) { all.add(ferry.g); sea = { down: 0, o: 0, s: 0, f: 0 }; float(0, sim.raid, null, 0, cam.position, sim); } }
     for (const H of sim.raid.parked) { if (!H) continue; const o = H.kind === 'plane' ? window.SKYLIFTER && SKYLIFTER.plane() : window.RIFTGATE && RIFTGATE.portal(); if (!o) continue; all.add(o.g); o.g.position.set(H.x, H.y, H.z); o.g.rotation.y = H.ry; if (H.kind === 'plane') { jet = o; air = { H, down: 0, o: 0, s: 0, d: 0 }; } else { gate = o; rift = { H, k: 0, s: 0, n: 0 }; } }
   }

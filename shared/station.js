@@ -71,5 +71,9 @@
     const D = w.deep; if (!D) return; for (const [L, s] of D.rubble) { const i = L.indexOf(s); if (i >= 0) L.splice(i, 1); } D.rubble = []; D.shut = !!on; if (!on) return;
     for (const g of GATES) { const x = g.x + g.s * 5, z = g.z + g.c * 5, a = g.c ? 8.2 : 4, b = g.c ? 4 : 8.2, s = { k: 'wall', x, z, a, b, c: 1, s: 0, ry: 0, r: 0, y: MID - 4, top: MID + 8, i: -1 }; for (let j = Math.floor((z - b + half) / hc); j <= Math.floor((z + b + half) / hc); j++) for (let i = Math.floor((x - a + half) / hc); i <= Math.floor((x + a + half) / hc); i++) { const L = w.cells[j * hn + i]; L.push(s); D.rubble.push([L, s]); } }
   }
-  return { G, F, MID, ROOF, LOW, HALL, DECKS, GATES, ROOMS, FLOOR, TALL, DOOR, STEP, PILLARS, GEN, CAGES, THINGS, BOXES, land, ceiling, within, under, keep, even, via, down, walls, cave };
+  /** Drums that went up are out of the way (q), or all of them stand there again (null). */
+  function clear(w, q) {
+    const D = w.deep; if (!D) return; if (!q) { for (const [L, s] of D.gone || []) if (!L.includes(s)) L.push(s); D.gone = []; return; } D.gone = D.gone || []; for (const L of w.cells) { const i = L.findIndex((s) => s.k === 'drums' && s.x === q.x && s.z === q.z && s.y < F); if (i >= 0) { D.gone.push([L, L[i]]); L.splice(i, 1); } }
+  }
+  return { G, F, MID, ROOF, LOW, HALL, DECKS, GATES, ROOMS, FLOOR, TALL, DOOR, STEP, PILLARS, GEN, CAGES, THINGS, BOXES, land, ceiling, within, under, keep, even, via, down, walls, cave, clear };
 });

@@ -1,10 +1,10 @@
 {
-  "n": 56,
-  "name": "2.9.36",
+  "n": 57,
+  "name": "2.9.37",
   "native": 14,
   "news": [
-    "New driver sounds: you hear it when you are hit or knocked down on foot",
-    "Healing, reviving and the shield have sounds of their own",
-    "Men and women among the drivers sound different"
+    "Blackout is easier alone: fewer aliens and more time to get out",
+    "Go slow or crouch in the dark and they miss you",
+    "Shoot the red fuel drums, or cut the fuse in the store for 30 more seconds"
   ]
 }
