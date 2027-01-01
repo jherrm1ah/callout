@@ -191,11 +191,11 @@
       t.left -= dt; const back = dl > 24 ? 14 : 0; t.v += clamp(TV + back - t.v, -4 * dt, 4 * dt);
       if (!t.told && dl > -330) { t.told = 1; MODES.say('There is the truck', '', '#39ff88', 2400); } if (t.told < 2 && t.left < 15) { t.told = 2; MODES.say('15 seconds', 'The truck is about to leave', '#ffd27a', 1800); } if (dl > 40 && t.told < 3) { t.told = 3; MODES.say('You passed the truck', '', '#ffd27a', 2400); }
       if (dl > -34 && dl < -RAMP - 1 && Math.abs(dw) < 2.7) { const i = wrap(idx), s = clamp(-dw * 1.9, -3.4, 3.4) * dt; x += D[i].z * s; z -= D[i].x * s; }                        // a little help to line up
-      if (dl > -RAMP - 2.2 && dl < -RAMP + 3 && Math.abs(dw) < 1.45 && v > t.v - 1) { M.in = { t: 0, z: dl, w: dw, v: Math.max(3, v - t.v) }; document.body.classList.add('esc'); if (inside) { view(); M.eye = true; } CO.card.style.display = 'none'; own('clamp', .8); MODES.say('You are in', '', '#39ff88', 1800); K.nitro = false; return; }
-      if (t.left <= 0 && !(dl > -45 && dl < 0 && t.left > -4)) { t.open = false; t.gone = 0; M.missed++; M.next = time + 20; T.keep(-1); star(M.stars + 1); MODES.say('The truck is gone', '', '#ff7a6a', 3000); }
+      if (dl > -RAMP - 2.2 && dl < -RAMP + 3 && Math.abs(dw) < 1.45 && v > t.v && !M.up) { M.up = { t: 0, z: dl, w: dw, u: v - t.v, y: 0, vy: 0, air: false }; own('clamp', .5); }
+      if (t.left <= 0 && !M.up && !(dl > -45 && dl < 0 && t.left > -4)) { t.open = false; t.gone = 0; M.missed++; M.next = time + 20; T.keep(-1); star(M.stars + 1); MODES.say('The truck is gone', '', '#ff7a6a', 3000); }
     }
     if (!t.open) { t.gone += dt; if (t.gone > 1) t.v = Math.min(85, t.v + 13 * dt); t.k = Math.max(0, t.k - dt / 1.1); truck.set(t.k); truck.beam.visible = false; if (dl < -620 || dl > 260) { S.remove(truck.g); M.truck = null; return; } }
-    if (!M.in) solid(t, dl, dw, t.open ? -2 : -2.3); t.p += t.v * dt / m; seat();
+    if (!M.in && !M.up) solid(t, dl, dw, t.open ? -2 : -2.3); t.p += t.v * dt / m; seat();
   }
   /** The outside of the truck, from its back edge (metres from the sill) to the cab. */
   function solid(t, dl, dw, from) {
@@ -203,17 +203,23 @@
       const i = wrap(idx), back = Math.min(-2.3, from); if (dl < back + 3.7) { x -= D[i].x * (dl - back); z -= D[i].z * (dl - back); if (v > t.v) { if (v > t.v + 6 && !M.cop) { hurt(5); shake = Math.max(shake, .7); thud(1); MODES.say('Missed the ramp', '', '#ffd27a', 1400); } v = Math.max(0, t.v - 4); } } else if (dl > LONG + 4) { v = Math.max(v, t.v + 1.5); } else { const s = Math.sign(dw) * (2.75 - Math.abs(dw)); x += D[i].z * s; z -= D[i].x * s; }
     }
   }
-  /** Inside: the car rolls up to the front wall, the doors shut, the police go past. */
+  /** Up the ramp with the speed the car has (shared/flight.js), gas and brake still in the player's hands. Too slow: it rolls back down onto the road. Over the sill: it is in, brakes, the doors shut, the police go past. */
+  const HOLD = { rise: FL, ramp: RAMP, stop: LONG / 2 + .4, wall: LONG - 2.3, roof: 1.5 };
   function ride(dt) {
-    const I = M.in, t = M.truck; I.t += dt; const end = LONG / 2 + .4, k = 1 - Math.exp(-3.1 * I.t); I.zz = I.z + (end - I.z) * k; I.ww = I.w * Math.exp(-7 * I.t); t.v += clamp((I.t > 2.2 ? 31 : TV) - t.v, -3 * dt, 3 * dt);
-    if (I.t > .95) { t.k = Math.max(0, t.k - dt / 1.25); truck.set(t.k); if (!I.shut && t.k < .1) { I.shut = true; own('slam', 1); shake = Math.max(shake, .25); MODES.say('Doors shut', '', '#39ff88', 2600); } truck.beam.visible = false; }
-    v = t.v; h = va = t.h; steer = 0; const c = Math.cos(t.h), s = Math.sin(t.h), q = truck.g.position; x = q.x + s * I.zz + c * I.ww - s * v * dt; z = q.z + c * I.zz - s * I.ww - c * v * dt;
+    const I = M.in || M.up, t = M.truck; if (!M.in) I.u = v - t.v; const flew = I.air, hit = FLIGHT.board(I, dt, HOLD); I.w *= Math.exp(-5 * dt); if (flew && !I.air) { shake = Math.max(shake, .25); thud(.5); }
+    if (hit === 'out') { M.up = null; v = Math.max(0, t.v + I.u); return; } if (hit > 2) { shake = Math.max(shake, Math.min(.8, hit * .05)); thud(Math.min(1, hit / 12)); hurt(Math.min(hit * .8, Math.max(0, M.hp - 1))); }
+    if (!M.in && I.z > .8) { M.in = I; M.up = null; document.body.classList.add('esc'); if (inside) { view(); M.eye = true; } CO.card.style.display = 'none'; own('clamp', .8); MODES.say('You are in', '', '#39ff88', 1800); K.nitro = false; }
+    if (!M.in) { v = t.v + I.u; h = va = t.h; carry(I, t, dt); return; } I.t += dt; t.v += clamp((I.t > 2.2 ? 31 : TV) - t.v, -3 * dt, 3 * dt);
+    if (I.t > .95 && I.z > 2.6) { t.k = Math.max(0, t.k - dt / 1.25); truck.set(t.k); if (!I.shut && t.k < .1) { I.shut = true; own('slam', 1); shake = Math.max(shake, .25); MODES.say('Doors shut', '', '#39ff88', 2600); } truck.beam.visible = false; }
+    v = t.v; h = va = t.h; carry(I, t, dt);
     if (I.t > 5) { M.free = true; MODES.finish(); }
   }
+  /** Puts the car where it stands on the truck. One step back, because the game moves it on by v. */
+  function carry(I, t, dt) { steer = 0; const c = Math.cos(t.h), s = Math.sin(t.h), q = truck.g.position; x = q.x + s * I.z + c * I.w - s * v * dt; z = q.z + c * I.z - s * I.w - c * v * dt; }
   // How high the car stands on the ramp or the floor, and how it tilts. The game asks STUNT for both every frame.
-  const up = () => { if (!M || !M.in || M.in.zz == null) return 0; const q = M.in.zz; return FL * clamp((q + RAMP) / RAMP, 0, 1); };
+  const up = () => { const I = M && (M.in || M.up); return I ? I.y : 0; };
   if (window.STUNT) {
-    const lift0 = STUNT.lift, pose0 = STUNT.pose; STUNT.lift = () => lift0() + up(); STUNT.pose = function () { const r = pose0.apply(this, arguments); if (M && M.in && M.in.zz != null) { const f = clamp((M.in.zz + RAMP + 1.3) / 2.6, 0, 1) * clamp((1.3 - M.in.zz) / 2.6, 0, 1); car.rotation.x = M.truck.rx - Math.atan(FL / RAMP) * f; } return r; };
+    const lift0 = STUNT.lift, pose0 = STUNT.pose; STUNT.lift = () => lift0() + up(); STUNT.pose = function () { const r = pose0.apply(this, arguments); const I = M && M.truck && (M.in || M.up); if (I) { const f = clamp((I.z + RAMP + 1.3) / 2.6, 0, 1) * clamp((1.3 - I.z) / 2.6, 0, 1), to = I.air ? -clamp(I.vy * .05, -.12, .17) : -Math.atan(FL / RAMP) * f; I.tip = I.tip == null ? to : I.tip + (to - I.tip) * .35; car.rotation.x = M.truck.rx + I.tip; } return r; };
   }
   const rain0 = rainTick; rainTick = function () {
     const r = rain0.apply(this, arguments); if (M && !garage && run) for (const c of cops) c.g.visible = c.g.position.distanceToSquared(cam.position) > 12;       // never inside the camera
@@ -266,7 +272,7 @@
         if (M.flat > 0) { M.flat -= dt; if (v > 36) v -= 16 * dt; h += Math.sin(time * 21) * .0035; }
         for (const s of strips) { const d = (s.at - me) * m; if (!s.called && d < Math.max(260, v * 6.5) && d > 60) phone(s); if (!s.done && d <= 0) cross(s, off); }
       }
-      chase(dt, me, off, m); smash(dt, me, off, m); haul(dt, me, off, m); fly(dt, me, off, m); if (M.in) ride(dt);
+      chase(dt, me, off, m); smash(dt, me, off, m); haul(dt, me, off, m); fly(dt, me, off, m); if (M.in || M.up) ride(dt);
       wail(); if (siren) siren.g.gain.setTargetAtTime(M.in && M.in.shut ? .02 : .16 * clamp(1 - M.near / 130, .06, 1), A.currentTime, .15); if (M.heli) { chop(); if (rotor) rotor.g.gain.setTargetAtTime(M.in ? .05 : .2 * clamp(70 / Math.max(30, M.heli.d), .1, 1), A.currentTime, .25); }
       const t = M.truck && M.truck.open ? M.truck : null, d = t ? Math.round(Math.abs(t.p - me) * m) : 0; MODES.strip(M.in ? [] : [[STARS(), 'WANTED', '#ffd27a']].concat(t ? [[d + ' m', t.p > me ? 'TRUCK' : 'TRUCK BEHIND', '#39ff88'], [clock(Math.max(0, t.left)), 'IT LEAVES IN', t.left < 15 ? '#ff7a6a' : '']] : [[clock(time), 'ON THE RUN']], [[Math.ceil(M.hp) + '%', 'CAR', M.hp < 35 ? '#ff7a6a' : ''], [Math.round(M.bust * 100) + '%', 'BUSTED', M.bust > .5 ? '#ff7a6a' : '']]));
       if (!M.in && (M.bust >= 1 || M.hp <= 0)) { M.busted = true; M.wrecked = M.hp <= 0; MODES.finish(); }

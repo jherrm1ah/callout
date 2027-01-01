@@ -67,7 +67,7 @@
   // ------------------------------------------------------------------ over the match
   function mine(d) {
     if (!G || !G.run || !PO.state) return; const s = PO.state, t = s.truck, r2 = (n) => +n.toFixed(2);
-    d.c = [s.stars, r2(s.hp), r2(s.bust), s.in ? s.in.t > .95 ? 2 : 1 : 0, r2(window.STUNT ? STUNT.lift() : 0), s.heli ? 1 : 0, PO.cops.map((c) => [r2(c.p), r2(c.off), r2(c.v)]), t ? [r2(t.p), r2(t.v), t.open ? 1 : 0, r2(Math.max(0, t.left))] : 0]; if (G.n++ % 4 === 0) d.t = T.report();
+    d.c = [s.stars, r2(s.hp), r2(s.bust), s.in ? s.in.t > .95 ? 2 : 1 : s.up ? 1 : 0, r2(window.STUNT ? STUNT.lift() : 0), s.heli ? 1 : 0, PO.cops.map((c) => [r2(c.p), r2(c.off), r2(c.v)]), t ? [r2(t.p), r2(t.v), t.open ? 1 : 0, r2(Math.max(0, t.left))] : 0]; if (G.n++ % 4 === 0) d.t = T.report();
   }
   function theirs(id, d) {
     if (!G || G.run || id !== G.who) return; if (Array.isArray(d.t)) T.hear(d.t.slice(0, 46)); const c = d.c; if (!Array.isArray(c)) return; const t = c[7];

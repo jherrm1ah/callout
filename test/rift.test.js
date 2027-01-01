@@ -93,7 +93,7 @@ test('a Recall Station: a car stops under it, the time runs, and everybody of th
   }
 });
 test('assists, boxes with a name on them, and mates who go where a player points', () => {
-  const m = R.create({ seed: 6, squad: 4, cars: field(40, 4, 0), world }); while (!m.truck.open) m.tick(1 / 30); for (let i = 0; i < 8; i++) m.deploy(i); for (let i = 0; i < 240; i++) m.tick(1 / 30); const [me, a, , , x] = m.cars; x.hp = x.max; x.armour = 0; x.hits = {}; m.hurt(x.id, 20, 1, 'gun'); m.hurt(x.id, 900, 0, 'gun'); assert.strictEqual(me.kos, 1); assert.strictEqual(a.assists, 1); assert.strictEqual(me.assists, 0);
+  const m = R.create({ seed: 7, squad: 4, cars: field(40, 4, 0), world }); while (!m.truck.open) m.tick(1 / 30); for (let i = 0; i < 8; i++) m.deploy(i); for (let i = 0; i < 240; i++) m.tick(1 / 30); const [me, a, , , x] = m.cars; x.hp = x.max; x.armour = 0; x.hits = {}; m.hurt(x.id, 20, 1, 'gun'); m.hurt(x.id, 900, 0, 'gun'); assert.strictEqual(me.kos, 1); assert.strictEqual(a.assists, 1); assert.strictEqual(me.assists, 0);
   m.hurt(x.id, 900, 0, 'gun'); const b = m.crates[m.crates.length - 1]; assert.strictEqual(b.own.who, 4); m.drain(); Object.assign(me, { x: b.x, y: b.y, z: b.z, v: 0 }); m.tick(1 / 30); assert.ok(m.drain().some((e) => e.t === 'stash' && e.id === 0 && e.i === b.i)); assert.ok(b.hold.length > 0 && !b.open, 'nobody of the squad takes the rest while a player stands there');
   assert.ok(!m.order(0, 'constructor', 0, 0)); assert.ok(!m.order(0, 'go', 1e9, 0)); const to = world.recalls.slice().sort((p, q) => Math.hypot(p.x - a.x, p.z - a.z) - Math.hypot(q.x - a.x, q.z - a.z))[0]; for (const c of m.cars) if (c.team) { c.state = 'out'; } m.cars[8].state = 'live'; m.cars[8].human = true; const d0 = Math.hypot(a.x - to.x, a.z - to.z); Object.assign(me, { x: to.x + 30, z: to.z, moved: m.t }); Object.assign(m.zone, { i: -1, t: 999, r: R.WIDEST, nr: R.WIDEST }); assert.ok(m.order(0, 'go', to.x, to.z)); assert.ok(!m.order(0, 'go', to.x, to.z), 'not twice at once'); let near = d0; for (let i = 0; i < 400; i++) { m.tick(1 / 30); near = Math.min(near, Math.hypot(a.x - to.x, a.z - to.z)); } assert.ok(near < d0 * .75 || d0 < 40, 'on the way');
 });
@@ -183,3 +183,8 @@ test('the wrecked airliners stop a car at the body and at the wing that is still
   }
   for (const c of w.crates) for (const s of w.solids) if (s.k === 'plane') { const x = c.x - s.x, z = c.z - s.z; assert.ok(Math.abs(x * s.c - z * s.s) > s.a || Math.abs(x * s.s + z * s.c) > s.b, 'a crate inside a plane'); }
 });
+
+test('the ground throws a car up only as far as its own speed: crawling over an edge it stays down, fast over a ramp it flies further', () => {
+  const r = world.ramps[0], run = (v) => { const c = { x: r.x - r.s * (r.l / 2 + 4), z: r.z - r.c * (r.l / 2 + 4), v, vy: 0, air: false, fly: 0 }; c.y = W.floor(world, c.x, c.z, 400).y; let air = 0, top = 0; for (let i = 0; i < 60 * 12; i++) { c.x += r.s * v / 60; c.z += r.c * v / 60; const f = W.floor(world, c.x, c.z, c.y).y; R.settle(c, f, 1 / 60); if (c.air) { air += 1 / 60; top = Math.max(top, c.vy); } else if (air) break; } return { air, top }; };
+  const a = run(4), b = run(20), d = run(40); assert.ok(a.top <= 2, 'slow: ' + a.top); assert.ok(b.top > a.top && d.top > b.top, [a.top, b.top, d.top].join(' ')); assert.ok(d.air > b.air);
+  const c = { x: 0, y: 0, z: 0, v: 2, vy: 0, air: false }; R.settle(c, .4, 1 / 60); R.settle(c, .4, 1 / 60); assert.ok(c.vy < 1); });

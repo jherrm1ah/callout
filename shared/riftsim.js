@@ -66,11 +66,12 @@
   /** Where car number i of n stands on the carrier: [to the side, along it, which row]. Two abreast, or four when it is full. Ten rows fit on
    *  the deck, the others wait below it. me: whose phone this is; their own row is the one in the middle of the door, and they stand next to it. */
   const ROWS = 10, seatOf = (i, n, me = -1) => { if (n <= 20) return [i % 2 ? 1.5 : -1.5, 9 - Math.floor(i / 2) * 4.9, i >> 1]; let r = Math.floor(i / 4), k = i % 4; if (me >= 0) { const all = Math.ceil(n / 4); r = (r - Math.floor(me / 4) + 2 + all) % all; k = (k - me % 4 + 6) % 4; } return [[-1.4, .9, -3.7, 3.2][k], 9 - Math.min(r, ROWS - 1) * 4.9, r]; };
+  const STEEP = .5, LIP = .1;                                           // the steepest the ground can throw a car, and the edge of the carrier's door, both for every metre a second
   /** Falls or rolls: puts something with y, vy, air on the ground at height f. Returns how hard it landed (metres a second), or 0. */
   function settle(c, f, dt) {
     if (c.air) { c.vy -= 14 * dt; c.y += c.vy * dt; c.fly = (c.fly || 0) + dt; if (c.y <= f) { const hit = -c.vy; c.y = f; c.vy = 0; c.air = false; c.fly = 0; return Math.max(.01, hit); } return 0; }
     const up = (f - c.y) / Math.max(dt, .001); if (c.y - f > .22 && c.vy - up > 3.2) { c.air = true; c.fly = 0; c.vy = Math.min(c.vy, 13); c.y += c.vy * dt; if (c.y < f) { c.y = f; c.air = false; } return 0; }
-    c.vy = mix(c.vy, clamp(up, -20, 20), Math.min(1, dt * 12)); c.y = f; return 0;
+    c.vy = mix(c.vy, clamp(up, -20, c.v == null ? 20 : Math.min(20, Math.abs(c.v) * STEEP)), Math.min(1, dt * 12)); c.y = f; return 0;      // the ground throws a car up only with the speed it brings
   }
 
   /** opts: {seed, squad (1 to 4), route, cars: [{id, name, car, team, human}], hard: {harm, think}, world}. */
@@ -97,7 +98,7 @@
     const seat = (c) => { const [o, u] = seatOf(c.i, raid ? S.squad : cars.length, S.own), s = Math.sin(truck.h), q = Math.cos(truck.h); c.x = truck.x + s * u + q * o; c.z = truck.z + q * u - s * o; c.y = truck.y + DECK; c.h = truck.h; c.v = truck.v; };
     function deploy(id) {
       const c = by.get(id); if (!c || c.state !== 'truck' || !truck.open || truck.gone) return false; const s = Math.sin(truck.h), q = Math.cos(truck.h), sd = -1; // the ramp is on the right
-      c.x = truck.x + s * -2 + q * sd * 8.2; c.z = truck.z + q * -2 - s * sd * 8.2; c.y = truck.y + DECK; c.h = ang(truck.h - .42); c.v = truck.v * .72; c.vy = 9; c.air = true; c.state = 'live'; c.at = S.t; c.aim = null; c.moved = S.t; c.ai.px = c.x; c.ai.pz = c.z; c.ai.pt = S.t; say('deploy', { id }); return true;
+      c.x = truck.x + s * -2 + q * sd * 8.2; c.z = truck.z + q * -2 - s * sd * 8.2; c.y = truck.y + DECK; c.h = ang(truck.h - .42); c.v = truck.v * .72; c.vy = c.v * LIP; c.air = true; c.state = 'live'; c.at = S.t; c.aim = null; c.moved = S.t; c.ai.px = c.x; c.ai.pz = c.z; c.ai.pt = S.t; say('deploy', { id }); return true;
     }
 
     // ---------------------------------------------------------------- the zone

@@ -193,7 +193,7 @@
         if (d >= 0 && d < 6 && me.skip !== s && o > 2.3 && !me.air) { if (v < 15) { me.skip = s; say('TOO SLOW', '', '#ff5a4a'); } else { me.loop = s; me.rel = o - LO; me.u = 0; me.sv -= Math.min(2.6, v * .05); if (W.ring) W.ring.fire(1); sound('thud', .5); sound('hall', .6); return; } }
         const lim = RING.wall(d); if (d > -34 && !me.air && o > lim && (o < 2.6 || me.skip === s)) { push(-Math.min(o - lim, 14 * dt)); if (o - lim > .25 && v > 12) { v *= 1 - .5 * dt; shake = Math.max(shake, .08); } } continue;   // past it on the right
       }
-      if (d >= -s.L - 1 && d <= 0 && Math.abs(o - s.o) <= s.w + .7) { const g = rise(s, d, o); if (g - me.H > .55 && !me.air) { push(Math.sign(o - s.o || 1) * 6 * dt); v *= 1 - 1.5 * dt; } else { g0 = Math.max(g0, g); on = s; } }
+      if (d >= -s.L - 1 && d <= 0 && Math.abs(o - s.o) <= s.w + .7) { const g = rise(s, d, o); if (g - me.H > .2 + sp * dt * .4 && !me.air) { push(Math.sign(o - s.o || 1) * 6 * dt); v *= 1 - 1.5 * dt; } else { g0 = Math.max(g0, g); on = s; } }
       if (s.k === 'train' && Math.abs(d - s.gap) < 3.4 && me.H < 2.05) {                                        // into the side of the train
         wreck(s, d, !!(me.air && me.from === s)); return;
       }
