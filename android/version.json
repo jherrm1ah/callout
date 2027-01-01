@@ -1,12 +1,12 @@
 {
-  "n": 38,
-  "name": "2.9.18",
+  "n": 39,
+  "name": "2.9.19",
   "native": 14,
   "news": [
-    "A Shield button in Riftfall: it shows when you carry a portable shield, one tap puts it up",
-    "Cars wear armour vests on the bonnet and doors in Riftfall: three levels, by your plating",
-    "Suits bend and hang like real cloth, and boots stay joined to the legs",
-    "A free vest on every plain driving suit, and a new posture for each driver",
-    "Better slides and vaults"
+    "New mode, Last Protocol: go in alone or with three friends, do your tasks and get out",
+    "A new combat zone with six places, from North Gate to Fort Sentinel",
+    "Four ways out: a landing ship, a cargo plane, a portal and a huge helicopter",
+    "Daniel, Sarah and Michael can join your lobby, sitting on their own cars",
+    "A new look for the lobby in combat red"
   ]
 }
