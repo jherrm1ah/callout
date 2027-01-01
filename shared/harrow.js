@@ -222,6 +222,41 @@
       // the depot: a platform beside the lines in pieces of 14 m, and two bridges of signals over them
       for (let x = -138; x < 160; x += 14.2) { if ([-5, 0, 5].every((d) => free(x + d, -83.6, 2.4, 2.5) && clear(x + d, -83.6, 2.2))) { prop('platform', x, -83.6, 0, 1, null, rnd() * 4 | 0); solid('block', x, -83.6, 7.05, 2.1, 0, 1.1); } }
       for (const at of [[-112, -104, -120, -96], [70, 62, 78, 54, 86]]) for (const x of at) if (free(x, -57.6, .8, 1) && free(x, -80.6, .6, 1) && clear(x, -57.6, 1) && clear(x, -80.6, 1)) { prop('gantry', x, -69, 0); for (const z of [-57.6, -80.6]) solid('post', x, z, 0, 0, 0, 8, .35); break; }
+
+      // The ways out, each fitted out as what it is. w.mats: what lies on the ground there, [what, x, z, turn, width, length, 1 if it repeats]. u: to the right, v: ahead; the cars come from behind, so nothing stands there.
+      w.mats = []; Object.assign(KIT, { cabin: [3.1, 1.35, 2.9], sock: [0, 0, 6, .12], cargo: [1.5, 1.25, 1.9], bladder: [3.4, 2.5, 1.3], trafo: [1.5, 2.1, 3], coil: [0, 0, 6.4, .95], dolphin: [0, 0, 5.4, .9], stack: [0, 0, 62, 2.5], cooler: [10.4, 4.4, 8.4], pumps: [3.2, 1.5, 1.5], lines: [5, 1.15, .9], valves: [2.3, 1.3, 1.9], exch: [2.1, 3.9, 3.6] });
+      const port = (q) => { const P = (u, v) => W.aboard(q, u, v); return { stand(t, u, v, f = 0, wet) { const [x, z] = P(u, v), [a, b, h, r = 0] = KIT[t], e = Math.max(a, b, r); if (!wet && (!free(x, z, e, 2) || w.crates.some((c) => Math.hypot(c.x - x, c.z - z) < e + 3) || w.recalls.some((c) => Math.hypot(c.x - x, c.z - z) < e + 20))) return; const y = wet ? -.3 : Math.min(...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([i, j]) => w.height(x + i * a * .6, z + j * b * .6))); prop(t, x, z, q.ry + f, 1, y, rnd() * 4 | 0); solid(a ? 'block' : 'post', x, z, a, b, q.ry + f, h, r); }, mat(what, u, v, a, b, many = 0, f = 0) { w.mats.push([what, ...P(u, v), q.ry + f, a, b, many]); }, lamp(u, v, c = 0) { const [x, z] = P(u, v); prop('edge', x, z, q.ry, 1, null, c); } }; };
+      for (const e of w.exits) {
+        const q = e.ship || W.berth(w, e.x, e.z), { stand, mat, lamp } = port(q), H = Math.PI / 2;
+        if (e.by === 'heli') {
+          // a field for the heavy helicopter: steel planks on the earth, walls of earth baskets to both sides, a post for whoever guides it in, fuel and freight
+          e.pad = q.ry; mat('plank', 0, 0, 28, 36, 1); mat('plank', 0, -28, 12, 20, 1); mat('pad', 0, 0, 22, 22); mat('chevron', 0, -25, 8, 8);
+          for (let v = -17; v <= 17; v += 8.5) for (const u of [-14.4, 14.4]) lamp(u, v); for (const v of [-23, -30, -37]) for (const u of [-6.6, 6.6]) lamp(u, v, 1);
+          for (const u of [-25, 25]) for (const v of [-11, -6.8, 6.8, 11]) stand('hesco', u, v, H); for (const u of [-10, -5.8, 5.8, 10]) stand('hesco', u, 27, 0);
+          for (const u of [-21, 21]) { stand('flood', u, 23, u < 0 ? Math.PI - .7 : Math.PI + .7); stand('flood', u, -22, u < 0 ? .7 : -.7); }
+          stand('cabin', -17, 31, .2); stand('gen', -24, 30, .2); stand('sock', 17, 28); stand('bladder', 31, 4, H); stand('bladder', 31, -4, H); stand('drums', 30.5, 11, .4); for (const [u, v] of [[-30, -6], [-30, -2], [-30.5, 3], [-29.6, 8]]) stand('cargo', u, v, .1 * v); stand('lift', -33.5, -4, 1.2); stand('ammo', 24, 28, .3);
+        } else if (e.by === 'gate') {
+          // the portal: a strip of planks straight through it, coils along the run, and what feeds it
+          mat('plank', 0, -4, 16, 72, 1); mat('chevron', 0, -14, 9, 9); mat('chevron', 0, -26, 9, 9); mat('chevron', 0, -38, 9, 9); for (let v = -38; v <= 30; v += 8.5) for (const u of [-8.6, 8.6]) lamp(u, v, 2);
+          for (const v of [-21, -31, -41]) for (const u of [-17, 17]) stand('coil', u, v); for (const u of [-16, 16]) { stand('trafo', u, 8); stand('trafo', u, 14.5); stand('flood', u * 1.5, -12, u < 0 ? .9 : -.9); stand('gen', u * 1.4, 12, 0); }
+          stand('cabin', -28, 2, H); stand('cabin', 28, 2, -H); stand('mast', 30, 20); stand('spool', -20, 20, .4); stand('spool', -22.6, 21.4, 1.3); for (const v of [-34, -29.7, 14, 18.3]) for (const u of [-34, 34]) stand('hesco', u, v, H); stand('cargo', 20, 20.5, .2); stand('cargo', 24, 19, .5);
+        } else {
+          // the plane: lines to its ramp and the freight that stays behind
+          for (const [v, n] of [[-22, 8], [-33, 8], [-44, 8]]) mat('chevron', 0, v, n, n); for (let v = -18; v > -52; v -= 6.5) for (const u of [-6, 6]) lamp(u, v, 1);
+          for (const [u, v] of [[-16, -25], [-16, -29.5], [-19.5, -25], [-19.5, -30.2], [16, -27], [16.4, -31.5]]) stand('cargo', u, v, .06 * v); stand('lift', -16, -36, .5); stand('gen', 16.5, -21.5, 0); stand('cabin', 23, -30, -H); stand('sock', 25, -18); stand('flood', -23, -35, 1); stand('flood', 20, -37, -.9); stand('bladder', 24, -42, 0);
+        }
+      }
+      { // the landing place at the lake: planks up the beach, piles that hold the ship, lights that lead it in
+        const { stand, mat, lamp } = port(w.quay); mat('plank', 0, -38, 12, 44, 1); for (const v of [-26, -37, -48]) mat('chevron', 0, v, 7, 7); for (let v = -22; v > -62; v -= 7) for (const u of [-6.6, 6.6]) lamp(u, v, u < 0 ? 0 : 1);
+        for (const v of [-4, 7]) for (const u of [-9.6, 9.6]) stand('dolphin', u, v, 0, true); w.buoys = [[-15, 32], [15, 32], [-19, 58], [19, 58]].map(([u, v]) => W.aboard(w.quay, u, v)).filter(([x, z]) => w.height(x, z) < -2);
+        for (const u of [-19, 19]) stand('flood', u, -24, u < 0 ? .6 : -.6); stand('cabin', -24, -40, Math.PI / 2); stand('gen', -24, -47, 0); stand('sock', 19, -33); for (const [u, v] of [[21, -40], [21, -44.5], [24.5, -41], [-22, -32], [24.7, -45.5]]) stand('cargo', u, v, .05 * v); stand('drums', 21, -50, .3); stand('lift', 29, -44, 2); for (const u of [-34, -29.8, 29.8, 34]) stand('hesco', u, -33, 0); }
+
+      // The refinery closer to: a chimney, cooling towers, pumps and exchangers between the big pieces, and lines of pipe on the ground that climb over wherever one drives through.
+      { const [x0, x1, z0, z1] = F0.works, near = (ax, az, r, far = 44) => { for (let d = 0; d <= far; d += 4) for (let k = 0, m = Math.max(1, Math.round(d / 2)); k < m; k++) { const x = ax + Math.sin(k / m * 6.283) * d, z = az + Math.cos(k / m * 6.283) * d; if (x > x0 + r && x < x1 - r && z > z0 + r && z < z1 - r && ours(x, z, r)) return [x, z]; } return null; }, set1 = (t, ax, az, r, f = 0, far) => { const b = near(ax, az, r, far); if (!b) return null; const [a, d, h, rr = 0] = KIT[t]; prop(t, b[0], b[1], f, 1, null, rnd() * 4 | 0); solid(a ? 'block' : 'post', b[0], b[1], a, d, f, h, rr); return b; };
+        for (const [x, z] of [[330, 372], [204, 250]]) set1('stack', x, z, 5); for (const [x, z, f] of [[366, 212, 0], [150, 262, 0], [366, 290, 0]]) set1('cooler', x, z, 11.6, f);
+        for (const [x, z] of [[300, 196], [250, 312], [330, 200], [180, 250], [210, 355], [370, 352], [256, 340]]) set1('pumps', x, z, 4.4, rnd() < .5 ? 0 : Math.PI / 2, 30); for (const [x, z] of [[240, 170], [205, 330], [320, 218], [380, 232], [130, 240]]) set1('valves', x, z, 3.6, 0, 30); for (const [x, z] of [[262, 330], [320, 365], [196, 200], [345, 300]]) set1('exch', x, z, 5, rnd() < .5 ? 0 : Math.PI / 2, 30);
+        const run = (ax, az, f, n) => { const s = Math.sin(f), c = Math.cos(f); for (let k = 0; k < n; k++) { const x = ax + c * k * 10, z = az - s * k * 10, up = k % 3 === 2, feet = [-4.4, 4.4].map((u) => [x + u * c, z - u * s]); if (up ? feet.every(([X, Z]) => ours(X, Z, .8, 1.5)) : [-4, 0, 4].every((u) => ours(x + u * c, z - u * s, 2.6, 2.5))) { prop(up ? 'loop' : 'lines', x, z, f, 1, null, 0); if (up) for (const [X, Z] of feet) solid('post', X, Z, 0, 0, 0, 6, .6); else solid('block', x, z, 5, 1.15, f, .9); } } };
+        run(246, 250, 0, 15); run(118, 312, 0, 11); run(246, 190, 0, 3); run(212, 306, -Math.PI / 2, 8); run(384, 200, -Math.PI / 2, 6); }
     },
   };
   W.add('harrow', layout); return layout;

@@ -76,16 +76,18 @@
     }
     /** The others follow the person through it, one behind the other. */
     function follow(c, dt, need) {
-      const H = Q.ship; if (c.through || c.foot > 0 || need[0] && need[0].human && !need[0].through) return; const [u, v] = W.within(H, c.x, c.z); if (!c.queue && hyp(u, v + 8) > 24) return; c.queue = true;
+      const H = Q.ship; if (c.through || c.foot > 0 || need[0] && need[0].human && !need[0].through) return; const [u, v] = W.within(H, c.x, c.z); if (!c.queue && (hyp(u, v + 8) > 24 || !sees(H, c, -8))) return; c.queue = true;
       if (ours.some((o) => { if (o === c || !live(o) || o.through) return false; const [a, b] = W.within(H, o.x, o.z); return o.queue && hyp(a, b) < hyp(u, v) && hyp(a - u, b - v) < 6; })) { c.v = 0; return; }
       if (v < -7) c.lined = false; const gz = c.lined || Math.abs(u) < 1.5 && v > -9 ? 3 : -8; if (gz === 3) c.lined = true; const du = -u, dv = gz - v, d = hyp(du, dv) || 1, st = Math.min(d, dt * 9), to = H.ry + Math.atan2(du, dv), a = Math.atan2(Math.sin(to - c.h), Math.cos(to - c.h)); [c.x, c.z] = W.aboard(H, u + du / d * st, v + dv / d * st); c.y = W.floor(w, c.x, c.z, c.y + 1).y; c.v = 0; c.h += a * Math.min(1, dt * 5);
     }
     /** The others drive in one after the other: to the foot of the ramp, up, and into a place nobody stands in. */
+    /** Whether nothing stands on the straight line from a car to a spot of the transport. Only then does it join the queue; until then it drives there by road sense like anywhere else. */
+    function sees(H, c, v) { const [X, Z] = W.aboard(H, 0, v), d = hyp(X - c.x, Z - c.z), n = Math.ceil(d / 1.5), near = w.solids.filter((s) => !s.ship && s.top > c.y + .5 && hyp(s.x - c.x, s.z - c.z) < d + 12); for (let k = 1; k <= n; k++) { const x = c.x + (X - c.x) * k / n, z = c.z + (Z - c.z) * k / n; if (near.some((s) => W.dist(s, x, z) < 1.25)) return false; } return true; }
     function board(c, dt, need) {
       const H = Q.ship, SH = W.SHIP, [u, v] = W.within(H, c.x, c.z), foot = -SH.b - SH.ramp - 5; if (c.behind || H.shut && !inHold(c)) return; const come = need[0] && (!need[0].human || hyp(need[0].x - H.x, need[0].z - H.z) < 90);
             // On foot they do not come along; close to the ramp they stop and wait for their turn, the nearest one first. Which place it is is settled at the foot of the ramp, so that nobody has to get past anybody.
       const on = v > -SH.b - SH.ramp && Math.abs(u) < SH.a && v < SH.b && c.y > W.floor(w, c.x, c.z, H.y + 3).y - .6, gap = (o) => { const [a, b] = W.within(H, o.x, o.z); return hyp(a, b - foot); }, seat = () => { const i = [0, 1, 2, 3].find((n) => { const [x, z] = W.aboard(H, ...SH.seats[n]); return !S.cars.some((o) => o !== c && live(o) && (o.berth === n || hyp(o.x - x, o.z - z) < 3)); }); c.berth = i == null ? null : i; };
-      if (c.foot > 0) { c.queue = false; return; } if (!c.queue) { if (!on && (!come || v > foot + 9 || gap(c) > 22)) return; c.queue = true; c.lined = on; c.berth = null; }
+      if (c.foot > 0) { c.queue = false; return; } if (!c.queue) { if (!on && (!come || v > foot + 9 || gap(c) > 22 || !sees(H, c, foot))) return; c.queue = true; c.lined = on; c.berth = null; }
       if (!c.lined && ours.some((o) => o !== c && live(o) && o.queue && !o.seated && (o.lined ? W.within(H, o.x, o.z)[1] < -SH.b : gap(o) < gap(c) || gap(o) === gap(c) && o.i < c.i))) { c.v = 0; return; }
       if (c.lined && !c.seated) { if (c.berth != null) { const [x, z] = W.aboard(H, ...SH.seats[c.berth]); if (ours.some((o) => o !== c && live(o) && o.berth !== c.berth && hyp(o.x - x, o.z - z) < 3)) c.berth = null; } if (c.berth == null) seat(); if (c.berth == null) { c.v = 0; return; } }
       const [tu, tv] = SH.seats[c.berth || 0]; if (c.seated && !H.shut) { const [x, z] = W.aboard(H, tu, tv); if (S.cars.some((o) => o.human && live(o) && hyp(o.x - x, o.z - z) < 2.9)) { c.seated = false; c.berth = null; return; } } c.v = 0; c.w = 0; c.vy = 0; if (c.seated) { [c.x, c.z] = W.aboard(H, tu, tv); c.y = H.y + SH.f; c.h = H.ry; return; }
