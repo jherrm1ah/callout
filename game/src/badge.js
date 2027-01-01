@@ -23,7 +23,7 @@
   function draw() { if (garage) gDraw(); }
   const g0 = gDraw; gDraw = function () {
     const r = g0.apply(this, arguments), p = document.getElementById('pfp'); if (!p || !has() || window.BANNER && !BANNER.ten()) return r;
-    const q = p.parentElement, b = document.createElement('span'); q.style.cssText += ';position:relative;isolation:isolate;margin:-2px 0 -2px -8px;padding:2px 9px 2px 10px'; q.insertAdjacentHTML('afterbegin', plate()); p.style.borderRadius = '7px';
+    const q = p.parentElement, b = document.createElement('span'); q.style.cssText += ';margin:-2px 0 -2px -8px;padding:2px 9px 2px 10px'; q.insertAdjacentHTML('afterbegin', plate()); 
     b.innerHTML = svg(31); b.style.cssText = 'margin-left:62px'; b.setAttribute('role', 'img'); b.setAttribute('aria-label', 'Ten Star badge'); q.appendChild(b); return r;
   };
   window.BADGE = { svg, plate, has, when, draw };

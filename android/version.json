@@ -1,12 +1,12 @@
 {
-  "n": 49,
-  "name": "2.9.29",
+  "n": 50,
+  "name": "2.9.30",
   "native": 14,
   "news": [
-    "New scopes from 1x to 6x: only the glass brings things nearer",
-    "A red dot on every gun that comes without a sight",
-    "Smoother matches: everything is made ready while you wait",
-    "Race buttons are always there after a Riftfall match",
-    "Matches start within 30 seconds, sooner when players are around"
+    "A new lobby: you stand beside your car",
+    "Invite friends and your whole squad lines up with their cars",
+    "Pick the mode right from the squad lobby",
+    "Daily spin on a real RIFT3 wheel",
+    "Cleaner menus with more room for your car"
   ]
 }

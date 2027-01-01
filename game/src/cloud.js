@@ -82,6 +82,5 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden && code && !clash && calm() && (sum(pack()) !== sy.sum || (WALLET.st.p || []).length)) sync(); });
   { const t = setInterval(() => { if (document.getElementById('ld')) return; clearInterval(t); if (code) { if (!WALLET.st.p) WALLET.track(true); sync(); } else ask(); }, 500); }
   const row = document.createElement('button'), label = () => { row.textContent = !code ? 'Save online' : clash ? 'Saved online: choose a save' : why ? 'Saved online: waiting for internet' : 'Saved online'; }; row.onclick = () => clash ? choose() : open(); label(); $m.appendChild(row);
-  if (window.LOGIN && LOGIN.news) LOGIN.news.push(() => on && !code && prof.races >= 3 && { k: 'KEEP IT SAFE', t: 'Save online', s: 'No email, no phone number', go: () => open() });
   window.CLOUD = { open, sync, start, enter, forget, pack, get code() { return code; }, get on() { return on; }, get clash() { return clash; }, get why() { return why; }, st: () => sy };
 })();
