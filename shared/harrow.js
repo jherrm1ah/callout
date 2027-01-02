@@ -61,6 +61,7 @@
     kick: [],
     recalls: [[-700, -430, .4], [-90, -450, 1.1], [330, -30, -.3], [-20, 520, .8], [570, 400, 0], [-840, 320, .5], [500, 930, .2]],
     gates: [[-420, -90], [560, 40], [-760, -260], [160, -400]], exits: EXITS,
+    relics: [['giant', -400, -60, .7], ['giant', 420, 470, -2.2], ['rocket', 600, 60, 1.9], ['rocket', -680, -380, -.4], ['bus', -60, 420, .9]],
     fill({ w, rnd, vary, pick, solid, free, prop, bld, crate, lot, station, at, RAD, dist }) {
       const raw = (kind, x, z, a, b, ry, h, v = 0) => w.buildings.push({ kind, x, z, a, b, ry, h, v, y: w.height(x, z) });
       const tank = (x, z, r, h, v) => { raw('tank', x, z, r, r, 0, h, v); solid('tank', x, z, 0, 0, 0, h, r); }, cool = (x, z) => { raw('cooling', x, z, 19, 19, 0, 46); solid('tank', x, z, 0, 0, 0, 46, 19); }, stack = (x, z) => { raw('chimney', x, z, 3, 3, 0, 62); solid('tank', x, z, 0, 0, 0, 62, 3); }, crane = (x, z, ry) => { raw('crane', x, z, 1.4, 1.4, ry, 58); solid('post', x, z, 0, 0, 0, 58, 1.5); };

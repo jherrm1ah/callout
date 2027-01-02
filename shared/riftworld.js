@@ -268,9 +268,26 @@
     for (const d of w.decks) { if (d.k !== 'bridge') continue; const X0 = d.ax === 'x', cx = (d.x0 + d.x1) / 2, cz = (d.z0 + d.z1) / 2, OUT = [8.35, 8.9, 10.2, 12.4]; for (const e of [-1, 1]) { if (d.gap === e) continue; const at = X0 ? (e < 0 ? d.x0 : d.x1) : e < 0 ? d.z0 : d.z1; for (const s of [-1, 1]) for (let k = 0; k < 3; k++) {
       const P = [k, k + 1].map((q) => X0 ? [at + e * q * 8, cz + s * OUT[q]] : [cx + s * OUT[q], at + e * q * 8]), [[ax, az], [bx, bz]] = P, x = (ax + bx) / 2, z = (az + bz) / 2, l = Math.hypot(bx - ax, bz - az), ry = Math.atan2(-(bz - az), bx - ax); let ok = P.every(([px, pz]) => { const n = w.roadAt(px, pz); return !n.q || n.d > n.q.w + .2; });
       cellsOf(x, z, 6, (q) => { for (const o of cells[q]) if (ok && o.k !== 'rail' && dist(o, x, z) < l / 2 + .6) ok = false; }); if (!ok) break; const ya = w.height(ax, az), yb = w.height(bx, bz), lo = Math.min(ya, yb) - 1, o = solid('rail', x, z, l / 2, .16, ry, Math.max(ya, yb) + .95 - lo, 0, lo), side = X0 ? -s * o.c : -s * o.s; o.tip = 1; o.in = Math.sign(side); w.guides.push({ ax, az, ay: ya, bx, bz, by: yb, last: k === 2, d: d.id }); } } }
+    // Old machines nobody came back for: a giant tank, a rocket carrier, a hover bus. Each goes to the best even, empty spot near where it should be. No dice, and nothing else moves.
+    w.relics = []; for (const [t, ax, az, ry] of L.relics || [['giant', -900, -420, .6], ['giant', -800, 530, 2.3], ['giant', 1180, 640, -1.9], ['rocket', -930, -800, -.5], ['rocket', 720, -900, 2.7], ['rocket', -1040, 950, 1.1], ['bus', -600, 420, .9], ['bus', 90, -1040, 2.2], ['bus', 960, 1380, -1.2], ['bus', -1330, 760, .3]]) {
+      const { a, b, nose, walls } = RELIC[t], c = Math.cos(ry), s = Math.sin(ry), P = (x, z, u, v) => [x + u * c + v * s, z - u * s + v * c], far = (q, x, z, r) => !q || q.every((e) => Math.hypot((e.x == null ? e[0] : e.x) - x, (e.z == null ? e[1] : e.z) - z) > r); let best = null, bd = 1e9;
+      for (let r = 0; r < 260 && r < bd; r += 9) for (let k = 0, m = Math.max(1, Math.round(r / 5)); k < m; k++) {
+        const g = k / m * 6.283, x = ax + Math.sin(g) * r, z = az + Math.cos(g) * r, y = w.height(x, z); if (y < 4 || PLACES.some((p) => p.id === 'city' && Math.hypot(p.x - x, p.z - z) < 480) || land(x, z, 70) || !far(w.crates, x, z, b + 5) || !far(w.stations, x, z, 36) || !far(w.recalls, x, z, 26) || !far(w.gates, x, z, 48) || !far(w.ramps, x, z, 42) || !far(w.halls, x, z, 34) || !far(w.lifts, x, z, 20) || !far(w.relics, x, z, 90) || w.quay && Math.hypot(w.quay.x - x, w.quay.z - z) < 90) continue;
+        const Y = [[-a, -b], [a, -b], [-a, b], [a, b]].map(([u, v]) => w.height(...P(x, z, u, v))), e = Math.max(...Y, y) - Math.min(...Y, y); if (e > 1.5 || r + e * 60 >= bd) continue; let ok = true; for (let v = -b; ok && v <= b + nose; v += 2.5) if (!free(...P(x, z, 0, v), a + 2.6, 3)) ok = false;
+        if (ok) { bd = r + e * 60; best = { t, x, z, ry, y: (Y[0] + Y[1] + Y[2] + Y[3]) / 4, lean: Math.atan2((Y[1] + Y[3] - Y[0] - Y[2]) / 2, 2 * a), dip: -Math.atan2((Y[2] + Y[3] - Y[0] - Y[1]) / 2, 2 * b) }; }
+      }
+      if (!best) continue; w.relics.push(best); for (const [u, v, p, q, y0, y1, turn = 0] of walls) solid('relic', ...P(best.x, best.z, u, v), p, q, ry + turn, y1 - y0, 0, best.y + y0);
+      for (const k of ['bush', 'rock']) if (w.props[k]) w.props[k] = w.props[k].filter((q) => Math.abs((q.x - best.x) * c - (q.z - best.z) * s) > a + 1 || Math.abs((q.x - best.x) * s + (q.z - best.z) * c) > b + 1);
+    }
     if (L.last) L.last({ w, solid, crate });
   }
   const LIFT = { a: 3.9, b: 4.4 };
+  // What an old machine takes up: half its width and length, how far its guns stand out, and its walls: middle (u, v), half sizes, from how high to how high, turned by. Nothing drives, shoots or looks through them.
+  const TURN = .2, RELIC = {
+    giant: { a: 3.6, b: 4.85, nose: 5, walls: [[0, 0, 3.55, 4.8, -3, 2.5], [0, -.3, 2.05, 3.1, 0, 4.5, TURN], [Math.sin(TURN) * 5, Math.cos(TURN) * 5, 1, 2.9, 2.5, 3.6, TURN]] },
+    rocket: { a: 1.85, b: 3.9, nose: 1, walls: [[0, 0, 1.8, 3.85, -3, 2.3], [0, 0, 1.7, 2.3, 1.9, 7.4]] },
+    bus: { a: 2.4, b: 7.7, nose: 0, walls: [[0, 0, 2.35, 7.6, -3, 3.8]] },
+  };
   /** The warehouse a point is in, or null. */
   function shed(w, x, z, m = 0) { for (const q of w.sheds) { const dx = x - q.x, dz = z - q.z; if (Math.abs(dx * q.c - dz * q.s) < q.a + m && Math.abs(dx * q.s + dz * q.c) < q.b + m) return q; } return null; }
   /** A roof stops what jumps up against it from below. */
