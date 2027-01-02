@@ -50,13 +50,6 @@ add('kneeskirt', 'cloth', G.skin([-.285, -.290, -.300, -.312], 24, off=np.array(
 for y, w in ((-.196, .012), (-.272, .012)): add('kneestrap', 'web', G.strap(y, y, pi / 2 + .6, pi * 2.5 - .6, w, .006, .0024, 20), legW, mirror=True, tone=(92, 84, 70), size=.6); add('kneebuckle', 'metal', place(box(.012, .015, .005, .0015), *G.seat(y, .15, .009)), legW, mirror=True, rigid=True, size=.7, tone=(150, 146, 136))
 
 # ------------------------------------------------------------------ pouches: a body, a flap with its strap, a buckle
-def pouch(w, h, d, style=0):
-    c = min(w, h, d) * .16; L = [box(w, h, d, c)]
-    if style == 0: f = box(w * 1.06, h * .42, d * .30, c * .8); f['V'] = f['V'] + [0, h * .30, d * .44]; t_ = box(w * 1.06, h * .07, d * .95, c * .5); t_['V'] = t_['V'] + [0, h * .49, d * .08]; L += [f, t_]
-    if style == 1:
-        for s in (-1, 0, 1): f = box(w * .27, h * .82, d * .26, c * .7); f['V'] = f['V'] + [s * w * .32, -h * .04, d * .52]; L.append(f)
-    if style == 2: f = box(w * .86, h * .62, d * .34, c); f['V'] = f['V'] + [0, -h * .10, d * .52]; L.append(f)
-    return join(*L)
 def hang(tube, W, y, a, off, w, h, d, tone, style=0, buckle=True, part='pouch', lean=.5, **k):
     o, x, u, n = tube.seat(y, a, off + d / 2, lean); add(part, 'web', place(pouch(w, h, d, style), o, x, u, n), W, rigid=True, tone=tone, size=.9, **k)
     if buckle:
@@ -147,7 +140,7 @@ def tabard(front):
     fold = np.cos(z * 130 + 1.3 * np.sin(s * 2.4)) * .0080 * s ** .5 + np.cos(z * 61 + 2 + s * 1.6) * .008 * s ** .7 + (creases(np.stack([0 * zz, y, zz], -1), 10, .35, 51 + front) - .4) * .007 * s ** .5; out = np.where(front, .100, .104) + .026 * sm(0, .30, s) + .012 * s - 2.0 * zz ** 2
     P = np.stack([.086 + g * (out + fold), np.broadcast_to(y, zz.shape), zz], -1); a = unit(np.cross(np.gradient(P, axis=1), np.gradient(P, axis=0))); a *= np.sign(a[..., 0].mean()) * g; gr = grid(P, flip=None); n = np.cross(gr['V'][gr['F'][:, 1]] - gr['V'][gr['F'][:, 0]], gr['V'][gr['F'][:, 2]] - gr['V'][gr['F'][:, 0]])[:, 0].sum() * g
     if n < 0: gr['F'], gr['uv'] = gr['F'][:, ::-1], gr['uv'][:, ::-1]
-    gr['lo'] = np.stack([np.broadcast_to(z * g, zz.shape), np.broadcast_to(y, zz.shape)], -1).reshape(-1, 2); gr['e'] = np.broadcast_to(np.maximum(sm(.93, 1, np.abs(z) / .080)[None], sm(.985, 1, s)), zz.shape).ravel().copy(); add('tabard', 'tabard', gr, skirtW, size=1.25, sharp=80, look=dict(front=front)); B = dict(gr, V=(P - a * .0016).reshape(-1, 3), F=gr['F'][:, ::-1], uv=gr['uv'][:, ::-1]); add('lining', 'lining', B, skirtW, size=.35, sharp=80)
+    gr['lo'] = np.stack([np.broadcast_to(z * g, zz.shape), np.broadcast_to(y, zz.shape)], -1).reshape(-1, 2); gr['e'] = np.broadcast_to(np.maximum(sm(.93, 1, np.abs(z) / .080)[None], sm(.985, 1, s)), zz.shape).ravel().copy(); add('tabard', 'tabard', gr, skirtW, size=1.25, sharp=80, look=dict(front=front)); B = dict(gr, V=(P - a * .0046).reshape(-1, 3), F=gr['F'][:, ::-1], uv=gr['uv'][:, ::-1]); add('lining', 'lining', B, skirtW, size=.35, sharp=80)
 tabard(True); tabard(False)
 
 # ------------------------------------------------------------------ the hood, lying round the neck
@@ -205,7 +198,6 @@ def crossimg(tall):
     arm(1.0, (1, 0)); arm(1.0, (-1, 0)); arm(1.18 if tall else 1.05, (0, -1)); arm(1.72 if tall else 1.05, (0, 1)); return np.asarray(im.resize((512, 512), Image.LANCZOS)).astype(np.float32) / 255, c_ / 2, s / 2
 TALL, EVEN = crossimg(1), crossimg(0)
 def stamp(img, x, y, half): im, c_, s = img; return map_coordinates(im, [c_[1] - y / half * s, c_[0] + x / half * s], order=1, mode='constant')
-mixc = lambda a, b, k: a + (np.asarray(b, float) - a) * np.asarray(k)[..., None]
 def plate_(q):
     """White paint on steel, as the painting has it: chipped at the edges and scratched, rust running out of the chips, brown where nobody wipes."""
     P, e, ao = q['P'], q['e'], q['ao']; n1, n2, n3 = fbm(P, 14, 1), fbm(P, 70, 2), noise(P, 330, 3); C = mixc(np.tile(np.array([196., 189, 173]), (len(P), 1)), (162, 146, 120), sm(.45, .72, n1) * .7); C = mixc(C, (196, 200, 202), sm(.55, .75, fbm(P, 9, 6)) * .5)
@@ -218,9 +210,6 @@ def plate_(q):
     w_ = n2 + .22 * e * (.15 + n1) + .05 * (n1 - .5); chip = np.maximum(sm(.655, .675, w_), sm(.70, .72, fbm(P, 150, 4)) * .9); scr = sm(.97, .99, 1 - np.abs(noise(P * [1, .25, 1], 120, 12) * 2 - 1)) * sm(.58, .7, fbm(P, 20, 15)) * .55; bare = np.maximum(chip, scr); halo = np.clip(sm(.585, .66, w_) - chip, 0, 1)
     C = mixc(C, (142, 96, 58), halo * .55); run = sm(.55, .74, fbm(P * [1, .16, 1], 60, 21)) * sm(.40, .60, n1); C = mixc(C, (138, 100, 66), run * .40); C = mixc(C, (88, 74, 60), (1 - ao) * .75); C = mixc(C, (74, 64, 56), bare * .92); C = mixc(C, (112, 62, 36), bare * sm(.5, .7, n3) * .5)
     return C, .0005 * (1 - bare) + .0003 * (n1 - .5) + .0002 * red, .52 - .14 * bare + .2 * (n1 - .5) + .12 * (1 - ao), .12 + .62 * bare
-def metal_(q): t_ = np.array(q['tone'] or (64, 64, 66), float); n = fbm(q['P'], 90, 31); C = mixc(np.tile(t_, (len(n), 1)) * (.78 + .44 * n)[:, None], t_ * 1.5 + 14, sm(.3, .9, q['e'] * (.5 + n)) * .6); C = mixc(C, (96, 62, 40), sm(.6, .75, fbm(q['P'], 50, 33)) * .35); return C, .0002 * n, .46 + .2 * (n - .5), np.full(len(n), .72)
-def gun_(q): C, h, r, m = metal_(q); return C, h, r + .08, m * .55
-def polymer_(q): t_ = np.array(q['tone'], float); n = fbm(q['P'], 60, 35); C = np.tile(t_, (len(n), 1)) * (.82 + .36 * n)[:, None]; C = mixc(C, t_ * 1.35 + 12, sm(.45, .95, q['e'] * (.4 + n)) * .55); return C, .00016 * noise(q['P'], 700, 36), .62 + .16 * (n - .5), np.full(len(n), .04)
 def knee_(q):
     P = q['P']; n, n2 = fbm(P, 26, 41), fbm(P, 110, 42); C = mixc(np.tile(np.array([170., 140, 98]), (len(P), 1)), (196, 172, 130), sm(.45, .7, n)); r = np.linalg.norm(q['lo'] * [1, .85], axis=1); worn = sm(.040, .026, r) * ('holes' not in q); C = mixc(C, (138, 102, 64), worn * (.35 + .5 * n)); gouge = sm(.60, .68, n2) * (.35 + worn); C = mixc(C, (92, 68, 46), gouge * .75); C = mixc(C, (214, 196, 160), sm(.4, .9, q['e'] * (.4 + n2)) * .7); h = .0009 * (1 - worn) - .0006 * gouge * n2
     if 'holes' in q:
@@ -229,9 +218,6 @@ def knee_(q):
 def mail_(q):
     """Rings: every one goes through four others, so that every second row leans the other way."""
     u, v = q['lo'][:, 0] / .0062, q['lo'][:, 1] / .0046; j = np.floor(v); x = (u + .5 * (j % 2)) % 1 - .5; y = v - j - .5; r = np.hypot(x * 1.25, y * 1.05); ring_ = np.exp(-((r - .40) / .13) ** 2); hole = sm(.27, .14, r); tilt = .5 + .5 * np.where(j % 2 > .5, x, -x) * 1.6; h = ring_ * (.55 + .45 * tilt); n = fbm(q['P'], 30, 51); C = np.array([66., 69, 74]) * (.45 + .95 * h * (.7 + .6 * n))[:, None]; C = mixc(C, (17, 17, 19), hole * .9); C = mixc(C, (150, 152, 156), sm(.72, .98, h) * .55); C = mixc(C, (86, 62, 44), sm(.55, .75, fbm(q['P'], 12, 52)) * .3); return C, .0011 * h, .50 - .12 * h, .62 * ring_
-def weave(P, lo, f=.0011): return 0 * (np.sin(lo[:, 0] / f * pi) * np.sin(lo[:, 1] / f * pi))
-def cloth_(q):
-    P = q['P']; t_ = np.array(q['tone'], float); n, c_ = fbm(P, 22, 61), creases(P, 34, 1.6, 62); C = np.tile(t_, (len(P), 1)) * (.74 + .30 * n + .22 * c_)[:, None]; C = mixc(C, t_ * .55, (1 - q['ao']) * .6); return C, .0011 * c_ + weave(P, q['lo']), np.full(len(P), .94), np.zeros(len(P))
 def hood_(q):
     P = q['P']; n, c_ = fbm(P, 16, 65), creases(P, 24, 1.7, 66); C = np.tile(np.array([190., 180, 160]), (len(P), 1)) * (.56 + .18 * n + .42 * c_)[:, None]; C = mixc(C, (150, 128, 98), sm(.48, .72, fbm(P, 9, 67)) * .55); C = mixc(C, (104, 88, 70), (1 - q['ao']) * .75); c2 = creases(P, 60, 1.5, 68); C = C * (.88 + .2 * c2)[:, None]; return C, .0030 * c_ + .0010 * c2 + weave(P, q['lo'], .0016) * 2.5, np.full(len(P), .95), np.zeros(len(P))
 def tabard_(q):
@@ -244,15 +230,9 @@ def lining_(q): C, h, r, m = cloth_(dict(q, tone=(120, 104, 84))); return C, h, 
 def trousers_(q):
     """Worn field trousers: grey and sand in blotches that hardly show, paler on the ridges of the folds, seams, dust from the knee down."""
     P = q['P']; n, n2, c_ = fbm(P, 15, 81), fbm(P, 19, 85), creases(P, 21, 2.2, 82); C = np.tile(np.array([112., 106, 96]), (len(P), 1)); C = mixc(C, (92, 92, 88), sm(.50, .56, n) * .75); C = mixc(C, (134, 118, 92), sm(.55, .60, n2) * .65); C = mixc(C, (74, 70, 64), sm(.62, .66, fbm(P, 24, 88)) * .6); C = C * (.56 + .52 * c_ + .20 * fbm(P, 90, 89))[:, None]; C = mixc(C, (142, 116, 82), sm(-.15, -.36, P[:, 1]) * .55); C = mixc(C, (48, 42, 36), (1 - q['ao']) * .55); c2 = creases(P, 48, 1.7, 86); C = C * (.74 + .46 * c2)[:, None]; pk = sm(.0016, .0006, np.abs(np.abs(q['lo'][:, 0] - q['lo'][:, 0].max() * .5) - .004)) * (q['part'] == 'leg'); C = C * (1 - .35 * pk)[:, None]; return C, .0030 * c_ + .0022 * c2 - .0008 * pk + weave(P, q['lo']), np.full(len(P), .93), np.zeros(len(P))
-def web_(q):
-    """Nylon with a coarse weave, a seam along the edge, and rows of webbing where a carrier has them."""
-    P, lo = q['P'], q['lo']; t_ = np.array(q['tone'], float); t_ = (t_ * .72 + t_.mean() * .28) * .86; n, c_ = fbm(P, 30, 91), creases(P, 30, 1.2, 92); C = np.tile(t_, (len(P), 1)) * (.76 + .34 * n + .10 * c_)[:, None]; h = .0006 * c_
-    if 'molle' in q: b = (lo[:, 1] / .0135) % 1; band = sm(.10, .16, b) * sm(.74, .68, b); st = sm(.12, .04, np.abs((lo[:, 0] / .0205) % 1 - .5)) * band; h = h + .0016 * band - .0009 * st; C = mixc(C, t_ * 1.28 + 6, band * .55); C = mixc(C, t_ * .5, st * .7)
-    c2 = creases(P, 75, 1.1, 95); C = C * (.58 + .62 * c2)[:, None] * (.80 + .40 * fbm(P, 140, 96))[:, None]; h = h + .0026 * c2 + .0016 * c_; C = mixc(C, t_ * 1.15 + 14, sm(.55, .95, q['e'] * (.45 + n)) * .30); C = mixc(C, (132, 112, 84), sm(.50, .75, fbm(P, 22, 94)) * .42); C = mixc(C, t_ * .30, (1 - q['ao']) * .8); return C, h, np.full(len(P), .86), np.zeros(len(P))
 def leather_(q): P = q['P']; t_ = np.array(q['tone'] or (80, 60, 42), float); n, c_ = fbm(P, 24, 101), creases(P, 42, 1.6, 102); C = np.tile(t_, (len(P), 1)) * (.62 + .50 * n + .16 * c_)[:, None]; C = mixc(C, (134, 106, 74), sm(.50, .80, fbm(P, 22, 103)) * .5 + .25 * sm(-.44, -.478, P[:, 1])); C = mixc(C, (38, 28, 20), (1 - q['ao']) * .65); return C, .0017 * c_ + .0008 * creases(P, 95, 1.4, 105) + .0003 * fbm(P, 220, 104), .74 - .10 * c_, np.zeros(len(P))
 def rubber_(q): P = q['P']; n = fbm(P, 40, 111); d = P - heel; u = d @ fw; side_ = np.abs(q['N'][:, 1]) < .5; lug = ((u / .0125) % 1 < .30) & side_ & (P[:, 1] < -.487); C = np.tile(np.array([62., 52, 42]), (len(P), 1)) * (.7 + .5 * n)[:, None]; C = mixc(C, (128, 102, 72), sm(.45, .75, fbm(P, 20, 112)) * .6); C[lug] *= .35; return C, -.0025 * lug + .0003 * n, np.full(len(P), .9), np.zeros(len(P))
 def lace_(q): n = noise(q['P'], 300, 121); return np.array([92., 80, 64]) * (.7 + .5 * n)[:, None], .0002 * n, np.full(len(n), .9), np.zeros(len(n))
-def void_(q): n = len(q['P']); return np.full((n, 3), 7.), np.zeros(n), np.full(n, 1.), np.zeros(n)
 def patch_(q):
     x, y = q['lo'][:, 0], q['lo'][:, 1]; C = np.tile(np.array([150., 52, 30]), (len(x), 1)); k = (np.abs(x) < .0135) & (np.abs(y) < .0085); C[k] = (34, 38, 50); k = ((np.abs(x) < .0016) & (np.abs(y) < .0062)) | ((np.abs(y - .0046) < .0016) & (np.abs(x) < .0062)); C[k] = (206, 120, 60); return C * (.8 + .3 * fbm(q['P'], 60, 131))[:, None], weave(q['P'], q['lo']) * 3, np.full(len(x), .9), np.zeros(len(x))
 PAINT = dict(plate=plate_, metal=metal_, gun=gun_, polymer=polymer_, knee=knee_, mail=mail_, cloth=cloth_, hood=hood_, tabard=tabard_, lining=lining_, trousers=trousers_, web=web_, leather=leather_, rubber=rubber_, lace=lace_, void=void_, patch=patch_)

@@ -172,6 +172,18 @@ def pack(R, S):
             else: sky.append((a, b, c))
     return at
 
+# ------------------------------------------------------------------ the build: what is modelled is broad and short; this gives it the long legs, the narrow waist and the head of an athlete
+LEGS, KNEE, FOOT = 1.15, (-.019, -.007), (-.003, -.014)                                          # how much longer the legs are, and how far the knee and the foot go back and in, so that he stands up straight. tools/armour.mjs moves the bones by the same
+def figure(P, W, head=.83, arm=.86, leg=.77):
+    """Every point draws in towards the bone it hangs on; below the hips everything goes down as far as the longer legs take it."""
+    s = np.sign(P[:, 2]) + (P[:, 2] == 0); y = P[:, 1]; w = lambda *b: W[:, list(b)].sum(1)
+    hd, ar, cl, ft = w(5) + .6 * w(4), w(*range(7, 19), *range(20, 32)), w(6, 19), w(34, 35, 38, 39); lg = w(32, 33, 36, 37); tr = np.clip(1 - hd - ar - cl - ft - lg, 0, 1); D = np.zeros_like(P)
+    D += hd[:, None] * (P - [.094, .368, 0]) * (head - 1); D += (tr + .5 * cl)[:, None] * (P - [.086, 0, 0]) * (I(y, [-.05, .03, .11, .19, .27, .36], [.86, .84, .80, .88, .95, .88]) - 1)[:, None] * [1, 0, 1]
+    ax = np.stack([I(y, [.024, .137, .305], [.135, .092, .084]), y, s * I(y, [.024, .137, .305], [.189, .157, .103])], -1); D += ar[:, None] * ((P - ax) * [arm - 1, 0, arm - 1]);
+    ax = np.stack([I(y, [-.436, -.206, .04], [.111, .135, .104]), y, s * I(y, [-.436, -.206, .04], [.103, .083, .068])], -1); D += lg[:, None] * (P - ax) * [leg - 1, 0, leg - 1]; D += ft[:, None] * (P - ax) * [0, 0, .90 - 1]
+    q = [-.436, -.206, .04]; D += (lg + ft)[:, None] * np.stack([I(y, q, [FOOT[0], KNEE[0], 0]), 0 * y, s * I(y, q, [FOOT[1], KNEE[1], 0])], -1)
+    low = np.where(y > .04, 0, np.where(y > -.436, (y - .04) * (LEGS - 1), -.476 * (LEGS - 1))); D[:, 1] += low * (1 - ar); return P + D
+
 def finish(M, out, paint, S=2048, samples=48, grain=.35, cape=False, glow=.06, cut=None):
     """Sheet, paint and files for tools/armour.mjs."""
     L = M.L; PAD = 5
@@ -223,5 +235,28 @@ def finish(M, out, paint, S=2048, samples=48, grain=.35, cape=False, glow=.06, c
     shade = (.30 + .70 * np.clip(ao * 1.12, 0, 1) ** 1.35)[near[0], near[1]]; C = np.clip(C * shade[..., None], 0, 255)
     Image.fromarray(np.dstack([C, al * 255]).astype(np.uint8), 'RGBA').save(f'{out}/{M.name}.png'); Image.fromarray(((n3 * .5 + .5) * 255).astype(np.uint8)).save(f'{out}/{M.name}-n.png'); Image.fromarray((np.dstack([np.zeros_like(ro), ro, me_]) * 255).clip(0, 255).astype(np.uint8)).resize((512, 512), Image.LANCZOS).save(f'{out}/{M.name}-m.png')
     o = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, o, 1); w /= w.sum(1, keepdims=True)
+    P = figure(P, W)
     for q, v, t in (('p', P, np.float32), ('n', N, np.float32), ('u', U, np.float32), ('j', o, np.uint8), ('w', w, np.float32), ('f', F, np.uint16)): v.astype(t).tofile(f'{out}/{M.name}.{q}')
-    assert np.isfinite(P).all(); json.dump(dict(name=M.name, cape=cape, metal=1, rough=1, glow=glow, size=S, fine=1024, grain=grain), open(f'{out}/{M.name}.json', 'w')); print(M.name, 'done', flush=True)
+    assert np.isfinite(P).all(); json.dump(dict(name=M.name, cape=cape, metal=1, rough=1, glow=glow, legs=LEGS, knee=KNEE, foot=FOOT, size=S, fine=1024, grain=grain), open(f'{out}/{M.name}.json', 'w')); print(M.name, 'done', flush=True)
+
+# ------------------------------------------------------------------ what more than one of them wears: bags, and the paint for cloth, webbing, plastic and metal
+def pouch(w, h, d, style=0):
+    c = min(w, h, d) * .16; L = [box(w, h, d, c)]
+    if style == 0: f = box(w * 1.06, h * .42, d * .30, c * .8); f['V'] = f['V'] + [0, h * .30, d * .44]; t_ = box(w * 1.06, h * .07, d * .95, c * .5); t_['V'] = t_['V'] + [0, h * .49, d * .08]; L += [f, t_]
+    if style == 1:
+        for s in (-1, 0, 1): f = box(w * .27, h * .82, d * .26, c * .7); f['V'] = f['V'] + [s * w * .32, -h * .04, d * .52]; L.append(f)
+    if style == 2: f = box(w * .86, h * .62, d * .34, c); f['V'] = f['V'] + [0, -h * .10, d * .52]; L.append(f)
+    return join(*L)
+mixc = lambda a, b, k: a + (np.asarray(b, float) - a) * np.asarray(k)[..., None]
+def metal_(q): t_ = np.array(q['tone'] or (64, 64, 66), float); n = fbm(q['P'], 90, 31); C = mixc(np.tile(t_, (len(n), 1)) * (.78 + .44 * n)[:, None], t_ * 1.5 + 14, sm(.3, .9, q['e'] * (.5 + n)) * .6); C = mixc(C, (96, 62, 40), sm(.6, .75, fbm(q['P'], 50, 33)) * .35); return C, .0002 * n, .46 + .2 * (n - .5), np.full(len(n), .72)
+def gun_(q): C, h, r, m = metal_(q); return C, h, r + .08, m * .55
+def polymer_(q): t_ = np.array(q['tone'], float); n = fbm(q['P'], 60, 35); C = np.tile(t_, (len(n), 1)) * (.82 + .36 * n)[:, None]; C = mixc(C, t_ * 1.35 + 12, sm(.45, .95, q['e'] * (.4 + n)) * .55); return C, .00016 * noise(q['P'], 700, 36), .62 + .16 * (n - .5), np.full(len(n), .04)
+def weave(P, lo, f=.0011): return 0 * (np.sin(lo[:, 0] / f * pi) * np.sin(lo[:, 1] / f * pi))
+def cloth_(q):
+    P = q['P']; t_ = np.array(q['tone'], float); n, c_ = fbm(P, 22, 61), creases(P, 34, 1.6, 62); C = np.tile(t_, (len(P), 1)) * (.74 + .30 * n + .22 * c_)[:, None]; C = mixc(C, t_ * .55, (1 - q['ao']) * .6); return C, .0011 * c_ + weave(P, q['lo']), np.full(len(P), .94), np.zeros(len(P))
+def web_(q):
+    """Nylon with a coarse weave, a seam along the edge, and rows of webbing where a carrier has them."""
+    P, lo = q['P'], q['lo']; t_ = np.array(q['tone'], float); t_ = (t_ * .72 + t_.mean() * .28) * .86; n, c_ = fbm(P, 30, 91), creases(P, 30, 1.2, 92); C = np.tile(t_, (len(P), 1)) * (.76 + .34 * n + .10 * c_)[:, None]; h = .0006 * c_
+    if 'molle' in q: b = (lo[:, 1] / .0135) % 1; band = sm(.10, .16, b) * sm(.74, .68, b); st = sm(.12, .04, np.abs((lo[:, 0] / .0205) % 1 - .5)) * band; h = h + .0016 * band - .0009 * st; C = mixc(C, t_ * 1.28 + 6, band * .55); C = mixc(C, t_ * .5, st * .7)
+    c2 = creases(P, 75, 1.1, 95); C = C * (.58 + .62 * c2)[:, None] * (.80 + .40 * fbm(P, 140, 96))[:, None]; h = h + .0026 * c2 + .0016 * c_; C = mixc(C, t_ * 1.15 + 14, sm(.55, .95, q['e'] * (.45 + n)) * .30); C = mixc(C, (132, 112, 84), sm(.50, .75, fbm(P, 22, 94)) * .42); C = mixc(C, t_ * .30, (1 - q['ao']) * .8); return C, h, np.full(len(P), .86), np.zeros(len(P))
+def void_(q): n = len(q['P']); return np.full((n, 3), 7.), np.zeros(n), np.full(n, 1.), np.zeros(n)

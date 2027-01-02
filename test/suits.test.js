@@ -1,6 +1,6 @@
 const test = require('node:test'), assert = require('node:assert'), fs = require('fs'), path = require('path'), D = require('../shared/suits.js'), M = require('../shared/market.js'), A = path.join(__dirname, '../game/assets');
-test('25 race suits and 26 outfits, each with its own name and picture', () => {
-  assert.equal(D.RACE.length, 25); assert.equal(D.OUTFITS.length, 26); assert.equal(new Set(D.LIST.map((q) => q.id)).size, 51); assert.equal(new Set(D.LIST.map((q) => q.name)).size, 51); assert.equal(new Set(D.OUTFITS.map((q) => q.i)).size, 26);
+test('25 race suits and 27 outfits, each with its own name and picture', () => {
+  assert.equal(D.RACE.length, 25); assert.equal(D.OUTFITS.length, 27); assert.equal(new Set(D.LIST.map((q) => q.id)).size, 52); assert.equal(new Set(D.LIST.map((q) => q.name)).size, 52); assert.equal(new Set(D.OUTFITS.map((q) => q.i)).size, 27);
   for (const q of D.LIST) assert.ok(fs.existsSync(path.join(A, 'suits', `${q.kind}-${String(q.i).padStart(2, '0')}.webp`)), q.id);
 });
 test('every player has five race suits of their own: always the same, never all, and different from others', () => {
@@ -23,7 +23,7 @@ test('a damaged save is made safe', () => {
 });
 test('every outfit has gloves of its own, and the race suits keep theirs', () => {
   const seen = new Set(); for (const q of D.OUTFITS) { const g = q.glove; assert.ok(g && ['plate', 'shell', 'pad', 'neon'].includes(g.k), q.id); for (const c of [g.c, g.p, g.t]) assert.ok(Number.isInteger(c) && c >= 0 && c <= 0xffffff, q.id); seen.add([g.c, g.p, g.t].join()); }
-  assert.equal(seen.size, 26); assert.ok(D.RACE.every((q) => !q.glove));
+  assert.equal(seen.size, 27); assert.ok(D.RACE.every((q) => !q.glove));
 });
 
 test('what the others see on foot: a real driver and a real suit, or nothing', () => {

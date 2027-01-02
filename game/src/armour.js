@@ -9,7 +9,7 @@
   const X = THREE, V3 = X.Vector3, Q4 = X.Quaternion, PI = Math.PI, got = {}, ready = {}, pure = {}, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   // hips, spine, chest, neck, head; then for L and R: collar bone, upper arm, forearm, hand, thigh, shin, foot
   const BONE = { hips: 0, sp1: 1, sp2: 2, chest: 3, neck: 4, head: 5, clL: 6, upL: 7, loL: 8, haL: 9, clR: 19, upR: 20, loR: 21, haR: 22, thL: 32, shL: 33, foL: 34, toL: 35, thR: 36, shR: 37, foR: 38, toR: 39 };
-  const HIPX = .084, FLOOR = -.5, NECK = .386, STRIDE = { walk: 2.2, run: 4.2 };                 // where the hips stand, the soles, the collar; metres per turn of a clip
+  const HIPX = .084, NECK = .386, STRIDE = { walk: 2.2, run: 4.2 };                 // where the hips stand, the collar; metres per turn of a clip
   // The inside of a cape or a skirt is lining: dark and dull (onBeforeCompile). Up close every surface has a grain of its own: a weave
   // where it is cloth, hammering and scratches where it is metal. One small tile holds both: slopes of the weave in r and g, of the metal in b and a.
   let tile = null; const grain = () => {
@@ -57,6 +57,7 @@
   function make(id, sel, rifle, hero, other) {
     const src = ready[id]; if (!src) return null;
     // Every body is a copy with bones of its own. The player has up to three at once (one for each weapon, one in the lobby): sharing one model left the others empty.
+    let FLOOR = -.5; src.scene.traverse((o) => { if (o.isMesh && o.material.userData.floor) FLOOR = o.material.userData.floor; });      // where the soles are: some have longer legs
     const g = new X.Group(), F = DRIVERS.figure(sel, {}), J = F.J.neck, k = J.y / (NECK - FLOOR), body = twin(pure[id]), B = {}, mix = new X.AnimationMixer(body), act = {};
     const skin = []; body.traverse((o) => { if (!o.isSkinnedMesh) return; skin.push(o); const m = o.material, w = m.userData.day = m.userData.day || [m.envMapIntensity, m.emissiveIntensity]; m.envMapIntensity = w[0] * (rifle ? 1 : 2.6); m.emissiveIntensity = w[1] + (rifle ? 0 : .10); /* the garage is dark: more of its light there */ }); for (const o of skin) o.skeleton.pose(); const bone = (i) => skin[0].skeleton.bones.find((b) => b.name === 'bone_' + i); for (const n in BONE) B[n] = bone(BONE[n]); for (const o of skin) if (o.material.cloth) CLOTH.joints(o, o.material.cloth, FOLDS.map(([p, q, r, f]) => [p && B[p], B[q], B[r], f])); const cape = [0, 1].map((i) => body.getObjectByName('cape_' + i)).filter(Boolean); for (const o of cape.length ? skin : []) { const S = o.skeleton, i = S.bones.indexOf(cape[0]); if (i >= 0) o.material.cloth.uWave.value.set(0, 0, new V3().setFromMatrixPosition(S.boneInverses[i].clone().invert()).y, i); } const old = B.head.getObjectByName('driver-head'); if (old) B.head.remove(old); for (const s of ['L', 'R']) { const o = B['lo' + s].getObjectByName('driver-cuff'); if (o) B['lo' + s].remove(o); }
     if (hero && window.HERO) HERO.stern(F.g, F.J, HERO.STERN[id]); const turn = new X.Group(); turn.rotation.y = -PI / 2; turn.scale.setScalar(k); turn.position.set(0, -FLOOR * k, -HIPX * k); turn.add(body); g.add(turn); g.updateMatrixWorld(true);
