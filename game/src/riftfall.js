@@ -20,7 +20,7 @@
   const ME = () => ({ n: CN[curCar] || curCar, K: SM.CARS[curCar] || SM.CARS.vanta });
   let raid = false;      // Last Protocol instead of Riftfall: another island, a squad of one to four, tasks (shared/protocol.js)
   let pt = null;      // a squad of real friends that waits in the lobby: {wait} while it is being made, then {link, host, boss, list}
-  const HUES = ['#4aa3ff', '#ff8a3c', '#b98cff'], others = () => pt && pt.list ? pt.list.filter((p) => !p.me) : [];
+  const HUES = ['#4aa3ff', '#ff8a3c', '#b98cff'], whole = () => pt && pt.list || seeking() && job.squad || null, others = () => (whole() || []).filter((p) => !p.me);      // the friends stay in the picture while all of you are being matched
   /** Those friends as the lobby shows them: in their own outfit, with their own car. */
   const friends = () => others().slice(0, 3).map((p, i) => { const drv = String(window.SUITDATA && SUITDATA.look(p.lk) || 'ace').split('.')[0], k = SM.CARS[p.car] ? p.car : 'vanta'; return { id: [p.id, drv, k].join(), name: String(p.name || 'RIFTBORN').slice(0, 12), drv, car: k, hex: 0x8d949c, hue: HUES[i], real: true }; });
   const crew = () => window.MATES && (raid || squad === 4) ? MATES.here().slice(0, 3 - others().length) : [];
@@ -39,7 +39,7 @@
   function gather(code) {
     if (seeking()) shut(); if (job || G || MODES.busy()) return false; if (pt) { if (!code) return true; shut(); } raid = false; squad = 4; save('apex-rift-mode', 4); ranked = load('apex-rift-rank') === '1'; if (window.DEPLOY) DEPLOY.pick('Riftfall'); lscr = 'home'; begin(); if (!H.up) return false;
     const me = privateMatch.state; party1({ wait: code ? 'Joining the squad' : 'Making your link' });
-    if (window.FRIENDS) FRIENDS.begin(); const on = (r) => { if (window.FRIENDS) FRIENDS.room(r); if (r.quick) { pt = null; return join(Array.isArray(r.party) && r.party.length > 1 ? { host: r.host === me.id } : null); }
+    if (window.FRIENDS) FRIENDS.begin(); const on = (r) => { if (window.FRIENDS) FRIENDS.room(r); if (r.quick) { const was = pt && pt.list; pt = null; return join(Array.isArray(r.party) && r.party.length > 1 ? { host: r.host === me.id } : null, was); }
       if (window.MATES) for (const c of MATES.here().slice(Math.max(0, 4 - r.players.length))) MATES.send(c.id);      // four seats: whoever really came goes first
       party1({ link: `${privateMatch.site}?squad=${r.code}`, host: r.host === me.id, boss: (r.players.find((p) => p.id === r.host) || {}).name || '', list: r.players.map((p) => ({ id: p.id, fid: p.fid, name: p.name, car: p.car, lk: p.lk, av: window.AVATAR ? AVATAR.who(p.name, p.av) : '', me: p.id === me.id, host: p.id === r.host, off: !!p.off })) }); };
     LN.party(code || '', on, (why) => { if (!pt) return; if (window.FRIENDS) FRIENDS.room(null); pt = null; if (!job && !G) H.lobby(null); again(); MODES.toast(why); }); return true;
@@ -70,8 +70,8 @@
   }
   const WHY = { offline: 'No connection to the server', old: 'Your game needs an update to play online' };
   /** mates: this is a squad of friends that set out together, and whether this player leads it. */
-  async function join(mates) {
-    if (job || G) return; if (mates && mates.host == null) mates = null; const J = job = { stop: false, alone: false, mates, seek: !!LN && !raid, from: Date.now(), k: 0 }, D = Math.random, tell = (o) => { if (job === J) H.state(o); }, wait = (ms) => new Promise((ok) => setTimeout(ok, ms)), next = () => new Promise((ok) => requestAnimationFrame(ok));
+  async function join(mates, was) {
+    if (job || G) return; if (mates && mates.host == null) mates = null; const J = job = { stop: false, alone: false, mates, squad: mates && was || null, seek: !!LN && !raid, from: Date.now(), k: 0 }, D = Math.random, tell = (o) => { if (job === J) H.state(o); }, wait = (ms) => new Promise((ok) => setTimeout(ok, ms)), next = () => new Promise((ok) => requestAnimationFrame(ok));
     try { audio(); } catch (e) {} GU.ready(); GU.tapes(); let k = 0; const P = (v) => { J.k = k = Math.max(k, v); tell({ k }); }; tell({ busy: !J.seek, text: 'Getting ready', k: 0, from: 0, text2: '' });
     // Looking for real players and getting the island ready happen at the same time.
     const got = LN && !raid ? LN.find(squad === 4 ? 'riftsquad' : 'riftfall', () => {}) : Promise.resolve(null), out = () => { if (LN) LN.leave(); };

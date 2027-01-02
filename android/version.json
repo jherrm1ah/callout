@@ -1,10 +1,10 @@
 {
-  "n": 63,
-  "name": "2.9.43",
+  "n": 64,
+  "name": "2.9.44",
   "native": 14,
   "news": [
+    "Your friends stay in the lobby while your squad looks for a Riftfall match",
     "Cars are slower in Riftfall and Last Protocol, so you can see, aim and feel the fight",
-    "Riftfall: other players hold the gun they really carry, also right after they change it",
-    "Every shot of another player can be seen and heard, on foot and from the car"
+    "Riftfall: other players hold the gun they really carry, also right after they change it"
   ]
 }
