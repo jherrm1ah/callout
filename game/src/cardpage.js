@@ -1,5 +1,5 @@
-// The Avatars page of the Vault: a dark stage instead of the garage. The card that was tapped last stands large in the middle under a
-// light in the colour of its rarity; all the others are down the right side. Avatars are in avatar.js, banners in banner.js and badge.js.
+// The Avatars page of the Vault: a dark stage instead of the garage. The card that was tapped last stands large on the right under a
+// light in the colour of its rarity; all of them are beside the kinds, as the cards of the other pages are. Avatars are in avatar.js, banners in banner.js and badge.js.
 // Exposes window.CARDPAGE.
 (() => {
   const V = window.AVATAR, N = window.BANNER; if (!V || !N) return;
@@ -17,10 +17,10 @@
     const go = () => gDraw(), now = face ? N.now() : V.mine(), at = pick === null || !face && !V.D.of(pick) ? now : pick, won = BADGE.has();
     const kindOf = (k) => face ? k === 'ten' ? 'ten' : N.FREE.includes(k) ? 'free' : 'premium' : V.premium(k) ? 'premium' : V.D.of(k).kind, own = (k) => face ? N.list().includes(k) : V.own(k), [word, tone] = KIND[kindOf(at)], has = own(at);
     // The stage: the garage goes dark, and the light takes the colour of the card.
-    const bg = E('div', `position:absolute;inset:0;background:radial-gradient(42% 62% at 40% 46%,${tone}38,#0000 72%),linear-gradient(115deg,#0000 38%,#ffffff08 38.2% 46%,#0000 46.2% 51%,#ffffff06 51.2% 54%,#0000 54.2%),linear-gradient(#0c0d10fa,#08090bfd)`); bg.dataset.stage = ''; GU.insertBefore(bg, GU.firstChild);
+    const bg = E('div', `position:absolute;inset:0;background:radial-gradient(42% 62% at 74% 46%,${tone}38,#0000 72%),linear-gradient(115deg,#0000 38%,#ffffff08 38.2% 46%,#0000 46.2% 51%,#ffffff06 51.2% 54%,#0000 54.2%),linear-gradient(#0c0d10fa,#08090bfd)`); bg.dataset.stage = ''; GU.insertBefore(bg, GU.firstChild);
 
     // ---- the one that was tapped
-    const W = 'min(312px,38%)', H = E('div', `position:absolute;left:${c.LEFT};right:calc(28px + var(--r) + ${W});top:calc(56px + var(--t));bottom:calc(54px + var(--b));display:flex;flex-direction:${face ? 'column' : 'row'};align-items:${face ? 'flex-start' : 'center'};justify-content:center;gap:${face ? 'min(20px,4vh)' : 'min(24px,2.6vw)'};text-align:left`, null, GU);
+    const H = E('div', `position:absolute;left:calc(${c.MID} + 8px);right:calc(14px + var(--r));top:calc(56px + var(--t));bottom:calc(70px + var(--b0,0px));display:flex;flex-direction:${face ? 'column' : 'row'};align-items:${face ? 'flex-start' : 'center'};justify-content:center;gap:${face ? 'min(20px,4vh)' : 'min(24px,2.6vw)'};text-align:left`, null, GU);
     const h = E('div', face ? 'width:min(100%,430px);height:min(124px,30vh);border-radius:4px;isolation:isolate' : 'width:min(168px,40vh,19vw);aspect-ratio:1;border-radius:6px', null, H); h.className = 'cph' + (shown === face + at ? '' : ' new'); shown = face + at; tint(h, tone); h.dataset.hero = at;
     if (face) { // as others see it: with your picture and your name on it
       const dark = at !== 'ten' && N.pale(at); h.innerHTML = at === 'ten' ? BADGE.plate(won) : N.plate(at); if (at === 'ten') { h.querySelector('svg').setAttribute('width', '350'); const b = E('span', 'position:absolute;right:20px;top:50%;transform:translateY(-52%)', null, h); b.innerHTML = BADGE.svg(66, won); }
@@ -31,12 +31,12 @@
     const say = msg || (at === now || has ? '' : face ? at === 'ten' ? 'Reach ten stars in Police Chase and get away.' : '' : a.kind === 'shop' ? '' : V.how(a)); if (say) E('div', `font:500 12.5px/1.35 ${F};opacity:.9;margin-top:7px;max-width:280px`, say, t).setAttribute('role', 'status');
     const price = has ? null : face ? at === 'ten' ? null : [N.PRICE, 'gems'] : V.price(at);
     if (price) {
-      const [p, cur] = price, b = E('button', A + `margin-top:12px;width:auto;min-width:150px;min-height:42px;padding:0 20px;border-radius:0;clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);font:italic 900 15px ${F}`, '', t); b.className = 'vbuy r'; b.dataset[face ? 'bbuy' : 'abuy'] = at; if (WALLET.have(cur) < p) b.style.background = '#4a4c54'; b.innerHTML = `${sure === at ? 'TAP AGAIN' : 'BUY'} &nbsp;${c.big(p, cur)}`;
+      const [p, cur] = price, ft = E('div', 'position:absolute;right:calc(14px + var(--r));bottom:calc(16px + var(--b0,0px))', null, GU), b = E('button', A, '', ft); ft.className = 'mft'; b.className = 'vbuy r'; b.dataset[face ? 'bbuy' : 'abuy'] = at; if (WALLET.have(cur) < p) b.style.background = '#4a4c54'; b.innerHTML = `${sure === at ? 'TAP AGAIN' : 'BUY'} &nbsp;${c.big(p, cur)}`;
       b.onclick = () => { try { audio(); } catch (e) {} if (cur === 'gems' && WALLET.gems >= p && sure !== at) { sure = at; return go(); } sure = ''; const lack = face ? N.buy(at) : V.buy(at); if (lack < 0) return; if (lack) msg = WALLET.short(lack, cur); else { if (!face) V.wear(at); shown = ''; c.clunk(); } go(); };
     } else if (at === now) E('div', `margin-top:9px;font:800 11.5px ${F};letter-spacing:.1em;color:${tone}`, 'EQUIPPED', t);
 
     // ---- all of them
-    const P0 = E('div', A + `position:absolute;right:calc(12px + var(--r));top:calc(56px + var(--t));bottom:calc(50px + var(--b));width:${W};box-sizing:border-box;display:flex;flex-direction:column`, null, GU), g = E('div', 'display:flex;gap:18px;padding:0 2px 6px;border-bottom:1px solid #ffffff1f', null, P0);
+    const P0 = E('div', A + `position:absolute;left:${c.LEFT};top:calc(56px + var(--t));bottom:${c.LOW};width:${c.WIDE};box-sizing:border-box;display:flex;flex-direction:column`, null, GU), g = E('div', 'display:flex;gap:18px;padding:0 2px 6px;border-bottom:1px solid #ffffff1f', null, P0);
     for (const [k, n] of [['', 'AVATARS'], ['b', 'BANNERS']]) { const b = E('button', A + `position:relative;height:30px;padding:0;border:0;background:none;color:#fff;font:italic 900 14px ${F};letter-spacing:.05em;opacity:${k === face ? 1 : .6}`, n, g); if (k === face) E('i', 'position:absolute;left:0;right:0;bottom:-7px;height:3px;background:#d6201f', null, b); b.dataset.face = k || 'a'; b.setAttribute('aria-pressed', k === face); b.onclick = () => { face = k; pick = null; msg = ''; sure = ''; go(); }; }
     const P = E('div', 'touch-action:pan-y;flex:1 1 0;min-height:0;overflow-y:auto;padding:2px 4px 12px 3px', null, P0); P.dataset.keep = face ? 'Banners' : 'Avatars';
     const L0 = face ? [['Yours', won ? N.list() : [...N.list(), 'ten']], ['Premium', N.shop()]] : V.groups();
