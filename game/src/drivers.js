@@ -196,19 +196,19 @@ vec3 p=vec3(b.x*.9,w*2.1+b.x*.9*sign(b.x)+b.z*.55,b.z*.9);p+=(vec3(vn(b*1.7),vn(
   const figs = {};
   /**
    * Cloth, and not a second skin. b: the body in the pose they all share, bn: which way it faces there, P: this one's points, N: which way each of them faces; both
-   * are points of the same body. It stands off the limbs, hangs straight from the knee where the calf goes in, is gathered over belt, cuff and boot, and lies in
+   * are points of the same body. It is cut close, as athletes wear it: a little off the limbs, narrow from the knee to the boot, gathered a little over belt, cuff and boot, and lies in
    * folds that run slantwise, begin and end: never rings. strapped: where a strap goes round (on foot) it is held down. Gives how deep in a fold every point lies.
    */
   function drape(b, bn, P, N, strapped) {
     const n = P.length / 3, STEP = .3, mid = {}, no = CLOTH.noise, deep = new Float32Array(n), key = (x, y) => (x > 0 ? 1 : -1) * (100 + Math.round((y + 8) / STEP)); for (let i = 0; i < n; i++) { const y = b[i * 3 + 1]; if (y > .9 || Math.abs(b[i * 3]) > 3) continue; const m = mid[key(b[i * 3], y)] || (mid[key(b[i * 3], y)] = [0, 0, 0]); m[0] += P[i * 3]; m[1] += P[i * 3 + 2]; m[2]++; }
     // How far the cloth stands off, and how wide it is at least: by height, from the belt down to the boot (m).
-    const H = [[.9, 0, 0], [.2, .006, 0], [-1, .013, .084], [-2.4, .017, .088], [-3.6, .015, .084], [-4.3, .011, .074], [-5.2, .009, .069], [-5.72, .011, .070], [-6.08, 0, .050], [-6.5, 0, .044], [-7, 0, 0]], at = (y, k) => { let i = 0; while (i < H.length - 2 && H[i + 1][0] > y) i++; const u = sm(H[i][0], H[i + 1][0], y); return H[i][k] + (H[i + 1][k] - H[i][k]) * u; };
+    const H = [[.9, 0, 0], [.2, .006, 0], [-1, .009, .077], [-2.4, .009, .077], [-3.6, .008, .069], [-4.3, .007, .063], [-5.2, .006, .057], [-5.72, .006, .057], [-6.08, 0, .048], [-6.5, 0, .044], [-7, 0, 0]], at = (y, k) => { let i = 0; while (i < H.length - 2 && H[i + 1][0] > y) i++; const u = sm(H[i][0], H[i + 1][0], y); return H[i][k] + (H[i + 1][k] - H[i][k]) * u; };
     const axis = (x, y) => { const f = (y + 8) / STEP, a = Math.floor(f), s = x > 0 ? 1 : -1, p = mid[s * (100 + a)], q = mid[s * (100 + a + 1)]; if (!p || !q) { const o = p || q; return [o[0] / o[2], o[1] / o[2]]; } const u = f - a; return [p[0] / p[2] * (1 - u) + q[0] / q[2] * u, p[1] / p[2] * (1 - u) + q[1] / q[2] * u]; };
     const hump = (x, m, w) => Math.exp(-Math.pow((x - m) / w, 2));
     for (let i = 0; i < n; i++) {
       const x = b[i * 3], y = b[i * 3 + 1], z = b[i * 3 + 2], ax = Math.abs(x), side = x > 0 ? 1 : -1, out = bn[i * 3] * side, face = bn[i * 3 + 2]; if (y < -7 || y > 5.75) continue; const arm = ax > 1.85 && y > 2, al = (ax - 1.75) * .77 + (5.1 - y) * .64, w = arm ? al : y;
       // How much of it there is to fold: at the bend of the elbow and the knee, where it is gathered, at the hip and in the small of the back.
-      let k = arm ? .30 + .75 * hump(al, 1.25, .55) + .8 * hump(al, 2.3, .4) + .35 * hump(al, .1, .35) : y > .9 ? .22 + .85 * hump(y, 1.75, .5) + .25 * hump(y, 4.2, .6) * Math.max(0, out) : .40 + .75 * hump(y, -4.3, .75) * (face < 0 ? 1 : .55) + 1.25 * hump(y, -5.65, .5) + .65 * hump(y, -.45, .7), hold = 0;
+      let k = arm ? .30 + .75 * hump(al, 1.25, .55) + .8 * hump(al, 2.3, .4) + .35 * hump(al, .1, .35) : y > .9 ? .22 + .85 * hump(y, 1.75, .5) + .25 * hump(y, 4.2, .6) * Math.max(0, out) : .40 + .75 * hump(y, -4.3, .75) * (face < 0 ? 1 : .55) + .55 * hump(y, -5.65, .5) + .65 * hump(y, -.45, .7), hold = 0;
       if (!arm && Math.abs(y - 1.05) < .24) k *= sm(.17, .24, Math.abs(y - 1.05)); k *= sm(-6.15, -5.85, y) * sm(5.75, 5.2, y);
       if (strapped && !arm && y < 0) { for (const m of side < 0 ? [-1.25, -1.95, -3.72, -4.62] : [-3.72, -4.62]) hold = Math.max(hold, sm(.34, .13, Math.abs(y - m))); hold = Math.max(hold, sm(1.0, .75, Math.abs(y + 4.17)) * sm(.05, .4, face) * .8); }
       const lean = 1.7 * face + .9 * out * side, a1 = w * 4.3 + lean + no(x * .6 + 3, y * .5, z * .6) * 5.5, a2 = w * 8.4 - lean * 1.3 + no(x * .9 + 40, y * .7, z * .9 + 7) * 7, m1 = sm(.30, .68, no(x * .85 + 11, y * .75, z * .85)), m2 = sm(.35, .7, no(x * 1.2 + 23, y * 1.1, z * 1.2 + 5));

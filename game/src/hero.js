@@ -83,7 +83,7 @@
       if (gun) {
         // Held still, it moves with the breath and with the shoulders; arms that are too short pull it in.
         way(a, 1, G1.to).normalize(); way(b, 1, G1.down).negate(); b.addScaledVector(a, -b.dot(a)).normalize(); c0.crossVectors(b, a); gun.quaternion.setFromRotationMatrix(M.makeBasis(c0, b, a)); way(gun.position, 1, G1.at).multiplyScalar(o.len).add(mid).addScaledVector(fore, w + br * .003); gun.position.y += br * .003;
-        gun.position.sub(b.fromArray(gun.userData.hold.R).applyQuaternion(gun.quaternion)); gun.updateMatrix(); gm.copy(gun.matrix); grip.tick(dt || 1, { hot: 0, open: 0 }, up, gm); const off = !!(mv && mv.L && w1 > .02); if (!(off && mv.gun)) gun.position.add(GRIP.near(grip, A)); for (const s of ['R', 'L']) out[s].copy(grip[s].p);
+        gun.position.sub(b.fromArray(gun.userData.hold.R).multiply(gun.scale).applyQuaternion(gun.quaternion)); gun.updateMatrix(); gm.copy(gun.matrix); grip.tick(dt || 1, { hot: 0, open: 0 }, up, gm); const off = !!(mv && mv.L && w1 > .02); if (!(off && mv.gun)) gun.position.add(GRIP.near(grip, A)); for (const s of ['R', 'L']) out[s].copy(grip[s].p);
         hand.L.g.visible = off; grip.hands.L.g.visible = !off; if (off) {
           const [at, wy, pm] = along(mv.L, mt, a2), p = way(hand.L.g.position, 1, at).multiplyScalar(o.len).add(mid).addScaledVector(fore, w); way(a, 1, wy).normalize(); way(b, 1, pm); b.addScaledVector(a, -b.dot(a)).normalize(); c0.crossVectors(b, a); qa.setFromRotationMatrix(M.makeBasis(a, c0, b));
           p.lerpVectors(out.L, p.clone(), w1); hand.L.g.quaternion.copy(grip.hands.L.g.quaternion).slerp(qa, w1); out.L.copy(p); out.el.L = mixed(arm.elL, mv.el, w1);

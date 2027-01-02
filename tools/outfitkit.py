@@ -174,8 +174,8 @@ def pack(R, S):
 
 # ------------------------------------------------------------------ the build: what is modelled is broad and short; this gives it the long legs, the narrow waist and the head of an athlete
 LEGS, KNEE, FOOT = 1.15, (-.019, -.007), (-.003, -.014)                                          # how much longer the legs are, and how far the knee and the foot go back and in, so that he stands up straight. tools/armour.mjs moves the bones by the same
-def figure(P, W, head=.83, arm=.86, leg=.77, trunk=1):
-    """trunk=0, the others 1: it is modelled slim already, and only the legs grow. Every point draws in towards the bone it hangs on; below the hips everything goes down as far as the longer legs take it."""
+def figure(P, W, head=.85, arm=.95, leg=.89, trunk=.45):
+    """Below 1 it draws in, above 1 it fills out; trunk the same, 0 leaves it, below 0 fills out (for one that is modelled slim already). Every point draws in towards the bone it hangs on; below the hips everything goes down as far as the longer legs take it."""
     s = np.sign(P[:, 2]) + (P[:, 2] == 0); y = P[:, 1]; w = lambda *b: W[:, list(b)].sum(1)
     hd, ar, cl, ft = w(5) + .6 * w(4), w(*range(7, 19), *range(20, 32)), w(6, 19), w(34, 35, 38, 39); lg = w(32, 33, 36, 37); tr = np.clip(1 - hd - ar - cl - ft - lg, 0, 1); D = np.zeros_like(P)
     D += hd[:, None] * (P - [.094, .368, 0]) * (head - 1); D += (tr + .5 * cl)[:, None] * (P - [.086, 0, 0]) * (I(y, [-.05, .03, .11, .19, .27, .36], [.86, .84, .80, .88, .95, .88]) - 1)[:, None] * trunk * [1, 0, 1]

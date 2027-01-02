@@ -135,7 +135,7 @@
    * tick(dt, arms, elbow, mat): mat is where the gun is in root; elbow(side, out) says where that arm comes from. Then R and L hold {p, q} for the wrists.
    */
   function pair(root, gun, o) {
-    const U = gun.userData, H = U.hold, id = U.id, c = G[U.shape || id] || {}, blade = window.HANDDATA.of(id).kind === 'blade', size = (o.size || 1) / (o.scale || 1), hands = { R: hand('R', o.id, { scale: o.size || 1 }), L: hand('L', o.id, { scale: o.size || 1 }) }, T = {}, out = { hands, R: { p: v(0, 0, 0), q: new Q4() }, L: { p: v(0, 0, 0), q: new Q4() }, tick, fit: T, blade }; root.add(hands.R.g, hands.L.g);
+    const U = gun.userData, H = U.hold, id = U.id, c = G[U.shape || id] || {}, blade = window.HANDDATA.of(id).kind === 'blade', big = gun.scale.x, size = (o.size || 1) / (o.scale || 1) / big, hands = { R: hand('R', o.id, { scale: o.size || 1 }), L: hand('L', o.id, { scale: o.size || 1 }) }, T = {}, out = { hands, R: { p: v(0, 0, 0), q: new Q4() }, L: { p: v(0, 0, 0), q: new Q4() }, tick, fit: T, blade }; root.add(hands.R.g, hands.L.g);
     const post = !o.bare && window.PARTS && PARTS.now !== undefined && PARTS.all(id).grip === 'upright', style = post ? 'post' : c.s || 'under';
     if (!blade) {
       const R = v().fromArray(c.R ? [0, c.R[0] / 100, c.R[1] / 100] : H.R), k = c.k || .35, tr = v(0, c.t[0] / 100, c.t[1] / 100 + .008); if (c.R) H.R = R.toArray();
@@ -145,7 +145,7 @@
       // The thumb goes over to the other side of the grip: the palm further in, further round or a little lower, until there is a way for it.
       const tw = c.tw || (k > .8 ? -.50 : -.75), rr = c.rr || .070; const n0 = FOUND[U.shape || id] || 0; for (let n = -1; n < SEATS.length; n++) { const [t, d, low] = SEATS[n < 0 ? n0 : n]; if ((T.R = seat(tw + t, rr - d, low, 1)).laid) { if (n >= 0) FOUND[U.shape || id] = n; break; } }
       if (!T.R.laid) T.R = seat(c.tw || (k > .8 ? -.30 : -.50), c.rr || .078, 0);
-      if (c.P) H.L[2] = c.P / 100; if (style !== 'cup' && !H.pump && !post && c.L) H.L[2] = Math.max(c.L / 100, Math.min(H.L[2], c.M / 100 || 9, H.R[2] + (o.span || .29)));
+      if (c.P) H.L[2] = c.P / 100; if (style !== 'cup' && !H.pump && !post && c.L) H.L[2] = Math.max(c.L / 100, Math.min(H.L[2], c.M / 100 || 9, H.R[2] + (o.span || .29) / big));
       const L = v().fromArray(H.L), nl = L.clone(); let QL, e = {};
       if (style === 'post') { const r = c.a || 0, al = v(0, Math.cos(r), Math.sin(r)); e = { lie: v(-.35, .05, .94) }; QL = axes(1, v(0, -Math.sin(r), Math.cos(r)).applyAxisAngle(al, .62), al); }
       else if (style === 'cup') { QL = axes(1, v(-.68, -.22, .70), v(0, .97, .24)); L.set(.004, H.R[1] - .012, H.R[2] + .030); e = { ref: .088, lie: v(.02, .12, .98), more: limbs(hands.R, T.R, size) }; }

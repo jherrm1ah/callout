@@ -205,4 +205,4 @@ def chev_(q):
     x_, y_ = q['lo'][:, 0], q['lo'][:, 1]; n = fbm(q['P'], 90, 271); C = np.tile(np.array([44., 44, 50]), (len(x_), 1)); m = np.minimum(poly([(-.0075, .0065), (0, -.0005), (.0075, .0065), (.0075, .0020), (0, -.0050), (-.0075, .0020)], x_, y_), poly([(-.0035, -.0060), (.0035, -.0060), (0, -.0090)], x_, y_)); C = mixc(C, (214, 70, 30), sm(.0004, -.0002, m)); return C * (.8 + .3 * n)[:, None], 0 * n, np.full(len(n), .6), np.zeros(len(n))
 def sole_(q): P = q['P']; t_ = np.array(q['tone'], float); n = fbm(P, 45, 281); C = np.tile(t_, (len(P), 1)) * (.62 + .5 * n)[:, None]; C = mixc(C, (104, 90, 74), sm(.5, .75, fbm(P, 22, 282)) * .6); C = mixc(C, t_ * .35, (1 - q['ao']) * .6); return C, .0003 * n, np.full(len(P), .85), np.zeros(len(P))
 PAINT = dict(steel=steel_, yellow=yellow_, shell=shell_, camo=camo_, collar=collar_, lens=lens_, paintred=red_, chev=chev_, sole=sole_, metal=metal_, gun=gun_, polymer=polymer_, cloth=cloth_, web=web_, void=void_)
-if __name__ == '__main__': finish(M, OUT, PAINT, grain=.30)
+if __name__ == '__main__': finish(M, OUT, PAINT, grain=.30, build=dict(head=.83, arm=.86, leg=.77, trunk=1))

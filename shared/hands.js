@@ -58,7 +58,10 @@
   const bars = (w) => ({ Power: Math.min(1, .15 + (w.n || 1) * w.hit / 9.5), Speed: Math.min(1, .12 + .06 / w.cd), Reach: Math.max(.05, w.reach / 140) });
   /** Whatever was saved, made safe: {got, on}, {two} for the second one a driver takes along (two and no more). */
   function clean(s) { s = s && typeof s === 'object' && !Array.isArray(s) ? s : {}; const got = [...new Set([FREE, ...(Array.isArray(s.got) ? s.got : []).filter((i) => typeof i === 'string' && is(i) && !of(i).off)])]; const on = got.includes(s.on) ? s.on : FREE, two = got.includes(s.two) && s.two !== on ? s.two : got.filter((i) => i !== on).pop(); return Object.assign({ got, on }, two ? { two } : null); }
+  // How large each gun is made in the hands, against how it was drawn: a carbine is some 84 cm long, a machine gun 97, the longest rifle 110, a hand cannon 38.
+  const SIZE = { sentry: .90, wasp: .88, gatekeeper: .90, longwatch: .86, blackscale: .84, frostfang: .84, goldmane: .83, anvil: .87, dune: .86, emberdrum: .90, bluejay: .80, ghostline: .88, redkite: .84, pinewood: .86, thunderclap: .78, fourfold: .78,
+    doorman: .90, badger: .88, mossback: .88, redliner: .96, timberline: .92, wraith: .92, vulcan: .80, sandviper: .94, kodiak: .92, cinder: .88, outlaw: .92, hammerhead: .92, bulwark: .92, solstice: .88 }, size = (id) => SIZE[id] || 1;
   // Every gun is recorded under its own name (GUNS in tools/gunsounds.py). `snd` is what is heard while the recordings are still on their way.
   for (const w of ITEMS) if (w.kind !== 'blade') w.rec = w.id;
-  return { ITEMS, COMBO, FREE, is, of, cur, pace, bars, clean };
+  return { ITEMS, COMBO, SIZE, size, FREE, is, of, cur, pace, bars, clean };
 });

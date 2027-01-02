@@ -18,6 +18,7 @@
 .sk{position:relative;overflow:hidden;border-radius:5px;padding:0;border:0;background-color:#17191d;box-shadow:inset 0 0 0 1px #ffffff24;color:#fff;text-align:left;flex:0 0 160px;height:90px}.sk>div:first-child{filter:saturate(.72)}.sk .gm path:first-child,.mpn .gm path:first-child,.mft .gm path:first-child{fill:#c3c9d1!important}.sk .gm path+path,.mpn .gm path+path,.mft .gm path+path{stroke:#33373e!important}@media (max-width:800px){.mft .vbuy{min-width:min(140px,17vw)!important;padding:0 14px!important;font-size:15px!important}.mft button:not(.vbuy){font-size:9.5px!important;padding:0 5px!important}}.sk.on{outline:2px solid #fff;outline-offset:1px;z-index:1}.sk b{position:absolute;left:0;right:0;bottom:0;padding:16px 7px 6px;font:italic 800 14px/1.1 Inter,system-ui,sans-serif;background:linear-gradient(#0000,#000d);white-space:nowrap}.sk i{position:absolute;left:0;right:0;bottom:0;height:2px;background:currentColor;box-shadow:0 0 12px 3px currentColor}
 .sk.gn b{background:linear-gradient(#0000,#0a0b0de6 75%)}.sk u{position:absolute;right:0;top:0;text-decoration:none;font:800 10.5px Inter,system-ui,sans-serif;background:#0b0c0ee0;border-radius:0 0 0 5px;padding:3px 7px;display:flex;gap:4px;align-items:center}.vstg,.mpn,.vstrip{--lit:radial-gradient(70% 80% at 50% 42%,#aab2bd,#59616c 60%,#23272d)}.dot{position:absolute;right:7px;top:7px;width:8px;height:8px;border-radius:50%;background:#ff3b2f}
 .vbuy{border:0;border-radius:8px;width:100%;min-height:42px;font:900 14px Inter,system-ui,sans-serif;letter-spacing:.02em;background:#fff;color:#121314}.vbuy.r{background:#a92422;color:#fff}.vbuy.r .gm path:first-child,.sea .ok .gm path:first-child,.sea .r1 .gm path:first-child{fill:#fff}.vbuy.r .gm path:last-child,.sea .ok .gm path:last-child,.sea .r1 .gm path:last-child{stroke:#8f0d0c}.mlv{flex:1;min-width:0;height:34px;border-radius:7px;border:2px solid #ffffff2a;background:#2b2d31;color:#fff;font:900 14px Inter,system-ui,sans-serif;padding:0;position:relative}.mlv.has{background:#d6201f;border-color:#d6201f}.mlv.on{border-color:#fff}.vbuy:disabled{background:#3c3f45;color:#fff;opacity:1}
+.mpn .sk.sm{height:58px}.sk.sm b{font-size:min(11.5px,1.4vw);padding:10px 7px 5px}.sk.sm u{font-size:9.5px;padding:2px 5px}
 .mft{display:flex;flex-direction:column;gap:9px;align-items:flex-end}.mft .vbuy{width:auto;white-space:nowrap;min-width:172px;min-height:46px;flex:none;padding:0 20px;border-radius:0;font-style:italic;font-size:17px;clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%)}.mft .vbuy:disabled{background:#33363d}.mft.sm .vbuy{min-width:0;padding:0 15px;font-size:min(15px,1.8vw)}.mft>div{max-width:100%}.mbar{display:flex;gap:12px;width:min(290px,100%);text-shadow:0 1px 4px #000}.mhero.new{animation:mhin .3s cubic-bezier(.2,.9,.3,1)}@keyframes mhin{from{transform:translateX(-14px);opacity:0}}@media (prefers-reduced-motion:reduce){.mhero.new{animation:none}}`; document.head.appendChild(css);
 
   // ---- a car wears a skin, or the look it left the factory with
@@ -80,7 +81,7 @@
   /** Where the buttons stand: bottom right, the main one last. */
   const foot0 = (E) => { const f = E('div', `position:absolute;left:${MID};right:calc(14px + var(--r));bottom:calc(16px + var(--b0,0px))`, null, GU); f.className = 'mft vstg'; return f; };
   /** The cards: [what stands still above them, what scrolls, a grid in it n abreast]. */
-  const shelf = (GU, E, key) => { const P0 = E('div', A + `position:absolute;left:${LEFT};top:calc(56px + var(--t));bottom:${LOW};width:${WIDE};box-sizing:border-box;display:flex;flex-direction:column`, null, GU); P0.className = 'mpn'; const HD = E('div', 'padding:0 4px', null, P0), P = E('div', 'touch-action:pan-y;flex:1 1 0;min-height:0;overflow-y:auto;padding:4px 4px 12px', null, P0); P.dataset.keep = key; return [HD, P, (n = 3) => E('div', `display:grid;grid-template-columns:repeat(${n},minmax(0,1fr));gap:7px`, null, P)]; }, strip = (GU, E) => shelf(GU, E, 'v' + gtab)[2]();
+  const shelf = (GU, E, key) => { const P0 = E('div', A + `position:absolute;left:${LEFT};top:calc(56px + var(--t));bottom:${LOW};width:${WIDE};box-sizing:border-box;display:flex;flex-direction:column`, null, GU); P0.className = 'mpn'; const HD = E('div', 'padding:0 4px', null, P0), P = E('div', 'touch-action:pan-y;flex:1 1 0;min-height:0;overflow-y:auto;padding:4px 4px 12px', null, P0); P.dataset.keep = key; return [HD, P, (n = 3) => E('div', `display:grid;grid-template-columns:repeat(${n},minmax(0,1fr));gap:7px`, null, P)]; }, strip = (GU, E, n) => shelf(GU, E, 'v' + gtab)[2](n);
   const side = (GU, E) => { const d = E('div', A + `touch-action:pan-y;position:absolute;top:calc(56px + var(--t));max-height:calc(100% - 78px - var(--t));left:${LEFT};width:${WIDE};box-sizing:border-box;overflow:auto;background:#121314d6;border:1px solid #fff2;border-radius:10px;padding:10px`, null, GU); d.dataset.side = ''; return d; };
 
   // ---- weapons and skills: the same card and the same words in the Vault and in the Market
@@ -91,8 +92,8 @@
   const price = (u, has, p, cur) => { if (has) u.textContent = 'Owned'; else if (cur === 'gems') u.innerHTML = gem(p); else u.textContent = p.toLocaleString(); };
   const big = (p, cur) => WALLET.cost(p, cur).replace(/var\(--gem[^)]*\)/g, '#fff'); // on a red button the gem is white
   function card2(E, id, on, box, style) {
-    const gun = AR.isGun(id), has = AR.own(id), b = E('button', A + (style || ''), null, box); b.className = 'sk' + (gun ? ' gn' : '') + (on ? ' on' : '') + (has ? sold : ' lk'); b.dataset.arm = id; b.style.setProperty('--c', GARAGE.rgb(gun ? AR.cur(id) === 'gems' ? '#ffa02c' : '#D94A38' : GARAGE.hue(sks()[id].col)));
-    if (gun) b.innerHTML = `<div style="position:absolute;left:0;right:0;top:-3px;aspect-ratio:48/25;background:${gunPic(id)}"></div>`; else { b.style.background = `radial-gradient(90% 120% at 12% 0,${sks()[id].col}55,#17191d 70%)`; b.innerHTML = `<div style="position:absolute;left:9px;top:8px">${icon(id)}</div>`; E('i', `color:${sks()[id].col}`, null, b); }
+    const gun = AR.isGun(id), has = AR.own(id), b = E('button', A + (style || ''), null, box); b.className = 'sk' + (gun ? ' gn' : ' sm') + (on ? ' on' : '') + (has ? sold : ' lk'); b.dataset.arm = id; b.style.setProperty('--c', GARAGE.rgb(gun ? AR.cur(id) === 'gems' ? '#ffa02c' : '#D94A38' : GARAGE.hue(sks()[id].col)));
+    if (gun) b.innerHTML = `<div style="position:absolute;left:0;right:0;top:-3px;aspect-ratio:48/25;background:${gunPic(id)}"></div>`; else { b.style.background = `radial-gradient(90% 120% at 12% 0,${sks()[id].col}55,#17191d 70%)`; b.innerHTML = `<div style="position:absolute;left:7px;top:6px">${icon(id, 23)}</div>`; E('i', `color:${sks()[id].col}`, null, b); }
     E('b', '', NM(id), b); b.onclick = () => { sel = id; msg = ''; if (gun) AR.show(id); gDraw(); };
     const u = E('u', '', null, b); if (on2(id)) { u.textContent = 'Equipped'; u.style.cssText = 'background:#fff;color:#121314'; } else if (lscr === 'market') price(u, has, AR.price(id), AR.cur(id)); else if (has) u.remove(); else u.innerHTML = LOCK; return b;
   }
@@ -158,7 +159,7 @@
       listOf(); return;
     }
     if (gtab === 'Weapons' || gtab === 'Skills') {
-      const gun = gtab === 'Weapons', id = pickOf(gun); detail(E, BT, id, foot0(E)); const C = strip(GU, E); for (const q of known(gun)) card2(E, q, q === id, C); if (gun) AR.show(id); return;
+      const gun = gtab === 'Weapons', id = pickOf(gun); detail(E, BT, id, foot0(E)); const C = strip(GU, E, gun ? 3 : 4); for (const q of known(gun)) card2(E, q, q === id, C); if (gun) AR.show(id); return;
     }
     const R0 = side(GU, E), lab = (x) => E('div', 'font-size:11px;font-weight:700;opacity:.85;margin:8px 0 5px', LOOKS.LABEL[x] || x, R0), on = (k) => LOOKS.on(k);
     const chip = (k) => { lab(k); const r = E('div', 'display:flex;gap:6px;flex-wrap:wrap', null, R0); OPT[k].forEach((o, i) => { const b = E('button', BT('padding:6px 9px;'), o[0], r); if (on(k) === i) b.dataset.tab = 'on'; b.onclick = () => pick(k, i); }); };
@@ -238,7 +239,7 @@
     if (shop === 'Cars') return cars(E, BT, { P, grid, foot });
     if (shop === 'Outfits') return window.SUITS && outfits(E, { grid, foot });
     if (shop === 'Weapons' || shop === 'Skills') {
-      const gun = shop === 'Weapons', id = pickOf(gun); if (gun && slot && benchOf === id) { AR.show(id); return bench(E, id, NM(id), { grid, foot }); } closeBench(); const g = grid(); for (const q of known(gun)) card2(E, q, q === id, g, 'width:100%;height:' + (gun ? 80 : 74) + 'px'); detail(E, BT, id, foot()); if (gun) AR.show(id); return;
+      const gun = shop === 'Weapons', id = pickOf(gun); if (gun && slot && benchOf === id) { AR.show(id); return bench(E, id, NM(id), { grid, foot }); } closeBench(); const g = grid(gun ? 3 : 4); for (const q of known(gun)) card2(E, q, q === id, g, gun ? 'width:100%;height:80px' : 'width:100%'); detail(E, BT, id, foot()); if (gun) AR.show(id); return;
     }
     if (shop === 'Upgrades') {
       stage('#c3cad6'); head(E, 'up' + curCar, CN[curCar], 'Upgrades', '#c3cad6', note ? note[0].toUpperCase() + note.slice(1) : '', !!note);

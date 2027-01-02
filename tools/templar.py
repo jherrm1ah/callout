@@ -1,6 +1,6 @@
 """The Templar: python tools/templar.py <work folder>, then node tools/armour.mjs <work folder>.
 Built from the owner's sheet "RIFT3 Templar Knight Soldier" (front, side and back, 1840 mm) and the painting that goes with it: a great helm of worn white
-steel with a red band, hood, mail, white plates on shoulders and arms, a rig full of pouches, a tabard in front and behind, and a second rifle on the back.
+steel with a red band, hood, mail, white plates on shoulders and arms, a rig full of pouches, a tabard in front and behind.
 fx, fy: where a point of the front view lies, in its own dots."""
 import sys
 import numpy as np, cv2
@@ -87,16 +87,8 @@ add('aerial', 'polymer', rod(o + n * .012 + u * .028 + x * .008, o + n * .012 + 
 w_ = np.linspace(0, 1, 12); o2, x2, u2, n2 = T.seat(.290, F_ - .52, .020, .5); P = np.array([o + n * .024 + u * .02 + (o2 - o - u * .02) * q + n * .010 * math.sin(q * pi) - u * .016 * math.sin(q * 2 * pi) for q in w_]); add('lead', 'polymer', ribbon(P, n, .0042, .0036), trunkW, tone=(28, 28, 30), size=.3); add('ptt', 'polymer', place(box(.016, .024, .012, .003), o2 + n2 * .004, x2, u2, n2), trunkW, rigid=True, tone=(38, 40, 42), size=.7)
 for a0, y0, a1, y1, t_ in ((F_ - .50, .298, F_ - .95, .135, GREY), (F_ + .50, .298, F_ + .98, .135, (88, 76, 62))): add('sling', 'web', T.strap(y0, y1, a0, a1, .013, .0175, .0024, 18), trunkW, tone=t_, size=.55)
 
-# ------------------------------------------------------------------ the back: two straps crossing, and the second rifle
+# ------------------------------------------------------------------ the back: two straps crossing
 for s in (-1, 1): add('cross', 'web', T.strap(.318, .115, B_ + s * .95, B_ - s * 1.05, .021, .0065 + .003 * (s > 0), .0032, 26), trunkW, tone=BROWN if s > 0 else (126, 96, 66), size=.75); q = T.seat(.245, B_ + s * .27, .012, .5); add('crossbuckle', 'metal', place(box(.026, .014, .005, .0015), q[0], unit(q[1] + q[2] * (.8 * s)), unit(q[2] - q[1] * (.8 * s)), q[3]), trunkW, rigid=True, tone=(96, 88, 74), size=.7)
-def rifle():
-    """Muzzle up, as it hangs: along y, its top towards the back. 940 mm with the suppressor."""
-    x0, z0 = -.040, .066; at = lambda y, d=0., e=0.: V3(x0 - d, y, z0 + e); r = lambda a, b, pr, t_, d=0., e=0., K=10, m='gun', s=.8: add('rifle', m, rod(at(a, d, e), at(b, d, e), pr, K), one(3), tone=t_, size=s); b_ = lambda w, h, d, y, back=0., t_=(54, 55, 57), m='gun', e=0., s=.8: add('rifle', m, place(box(w, h, d, .0022), at(y, back, e), V3(0, 0, -1), V3(0, 1, 0), V3(-1, 0, 0)), one(3), tone=t_, size=s)
-    r(.395, .500, [(0, .0100), (.02, .0118), (.9, .0118), (.94, .0100), (1, .0092)], (46, 47, 50)); [r(.405 + k * .021, .409 + k * .021, [(0, .0124), (1, .0124)], (34, 35, 37), s=.4) for k in range(4)]; r(.386, .395, [(0, .0112), (1, .0112)], (188, 128, 34), s=.6); r(.300, .386, [(0, .0058), (1, .0058)], (72, 74, 78))
-    b_(.024, .165, .030, .225, .001, (50, 52, 54)); [b_(.027, .010, .006, .160 + k * .017, .018, (38, 39, 41), s=.4) for k in range(9)]; [b_(.0275, .012, .010, .165 + k * .032, .0, (26, 27, 28), s=.4) for k in range(5)]; r(.300, .318, [(0, .010), (1, .010)], (60, 61, 64))
-    b_(.022, .125, .034, .085, .0, (58, 58, 58)); b_(.019, .082, .024, .072, -.026, (52, 53, 55)); r(.03, .135, [(0, .011), (.1, .014), (.3, .014), (.36, .0095), (.62, .0095), (.7, .016), (1, .016)], (34, 35, 37), .038, K=12); [b_(.016, .012, .016, y, .022, (40, 41, 43), s=.5) for y in (.06, .105)]
-    r(-.075, .025, [(0, .008), (1, .008)], (66, 67, 70)); add('rifle', 'gun', place(slab([(-.085, -.030), (-.085, .016), (-.010, .013), (.0, .004), (-.03, -.004), (-.055, -.014)], .018, .003), at(-.055, .004, -.009), V3(0, 1, 0), V3(-1, 0, 0), V3(0, 0, 1)), one(3), tone=(44, 45, 47), size=.8)
-rifle(); P = np.array([[-.030, .30, .060], [-.020, .315, .072], [.02, .345, .085], [.088, .352, .080]]); add('riflesling', 'web', ribbon(P, [[-1, .2, 0], [-1, .8, 0], [-.3, 1, 0], [0, 1, 0]], .012, .0024), one(3), tone=(70, 62, 50), size=.5)
 for y in (.255, .125): q = T.seat(y, B_ + .68, .012, .2); add('rest', 'web', place(box(.034, .016, .036, .004), q[0] + q[3] * .006, *q[1:]), trunkW, rigid=True, tone=(60, 56, 52), size=.5)
 
 # ------------------------------------------------------------------ shoulders and arms: white plates
@@ -236,4 +228,4 @@ def lace_(q): n = noise(q['P'], 300, 121); return np.array([92., 80, 64]) * (.7 
 def patch_(q):
     x, y = q['lo'][:, 0], q['lo'][:, 1]; C = np.tile(np.array([150., 52, 30]), (len(x), 1)); k = (np.abs(x) < .0135) & (np.abs(y) < .0085); C[k] = (34, 38, 50); k = ((np.abs(x) < .0016) & (np.abs(y) < .0062)) | ((np.abs(y - .0046) < .0016) & (np.abs(x) < .0062)); C[k] = (206, 120, 60); return C * (.8 + .3 * fbm(q['P'], 60, 131))[:, None], weave(q['P'], q['lo']) * 3, np.full(len(x), .9), np.zeros(len(x))
 PAINT = dict(plate=plate_, metal=metal_, gun=gun_, polymer=polymer_, knee=knee_, mail=mail_, cloth=cloth_, hood=hood_, tabard=tabard_, lining=lining_, trousers=trousers_, web=web_, leather=leather_, rubber=rubber_, lace=lace_, void=void_, patch=patch_)
-if __name__ == '__main__': finish(M, OUT, PAINT, grain=.30)
+if __name__ == '__main__': finish(M, OUT, PAINT, grain=.30, build=dict(head=.83, arm=.86, leg=.77, trunk=1))
