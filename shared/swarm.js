@@ -4,14 +4,14 @@
   'use strict';
   const hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v, ang = (a) => Math.atan2(Math.sin(a), Math.cos(a));
   // hp; top: metres a second; r: how wide, tall: how high, mid: where one aims; mass against a car (a car is 1); turn: how fast it comes round.
-  // near: what it does at arm's length: hit, reach, every so many seconds, wind: seconds before it lands, push. leap: from how far it jumps at somebody.
+  // near: what it does at arm's length: hit, reach, every so many seconds, wind: seconds before it lands, push.
   // far: what it throws: hit, reach, every, wind, speed of it, blast: metres round where it comes down, keep: how far off it likes to stand. fly: how high it hangs.
   const KIND = {
-    stalker: { n: 'Stalker', hp: 46, top: 16, acc: 26, r: .95, tall: 2, mid: 1.3, mass: .35, turn: 5.5, near: { hit: 9, reach: 2.6, every: 1.3, wind: .28, push: 2 }, leap: 13 },
     crusher: { n: 'Crusher', hp: 210, top: 9, acc: 10, r: 1.9, tall: 3.7, mid: 2, mass: 2.4, turn: 2.6, near: { hit: 24, reach: 4, every: 2.4, wind: .55, push: 11, wide: 7 } },
-    spitter: { n: 'Spitter', hp: 62, top: 9, acc: 14, r: 1.5, tall: 3.6, mid: 2.2, mass: .5, turn: 3.6, far: { hit: 13, reach: 62, every: 2.5, wind: .45, speed: 40, blast: 3.4, keep: 34 }, near: { hit: 7, reach: 2.6, every: 1.6, wind: .3, push: 1 } },
-    wraith: { n: 'Wraith', hp: 54, top: 14, acc: 13, r: 1.3, tall: 4, mid: 2.7, mass: .3, turn: 4, fly: 1.1, far: { hit: 8, reach: 52, every: 1.7, wind: .3, speed: 62, blast: 2.1, keep: 22 } },
     overlord: { n: 'Overlord', hp: 480, top: 8, acc: 9, r: 1.4, tall: 5.4, mid: 3.3, mass: 2.6, turn: 2.8, far: { hit: 17, reach: 78, every: 2.1, wind: .5, speed: 52, blast: 4.6, keep: 26 }, near: { hit: 22, reach: 3.6, every: 1.9, wind: .4, push: 9, wide: 4 } },
+    // Two machines. gun: how high over mid the barrel is; they shoot instead of spitting: walk: how fast they go when nothing is on; what they fire is there at once and hurts only who stands where it lands.
+    strider: { n: 'Strider', hp: 130, top: 13, acc: 13, r: 1.15, tall: 4.8, mid: 3.3, mass: 1.3, turn: 3.4, gun: .8, walk: 3.4, far: { hit: 11, reach: 84, every: 3, wind: .8, speed: 150, blast: 1.1, keep: 44 } },
+    breacher: { n: 'Breacher', hp: 34, top: 10.5, acc: 15, r: .7, tall: 1.9, mid: 1.25, mass: .5, turn: 4.6, gun: -.2, walk: 3.4, far: { hit: 4, reach: 22, every: 2.4, wind: .55, speed: 100, blast: 1.7, keep: 7 } },
     egg: { n: 'Nest', hp: 90, top: 0, acc: 0, r: 1.5, tall: 2.6, mid: 1.3, mass: 9, turn: 0 },
   };
   const stats = (k) => { const B = KIND[k]; return { top: B.top, acc: B.acc, hp: B.hp, grip: 1, rough: 1, mass: B.mass, kind: 'none' }; };
@@ -25,7 +25,7 @@
   function begin(S, h) {
     const { W, say, hurt, shove, rnd } = h, w = S.w, cars = S.cars;
     /** One of them: what it can take, and always on foot. */
-    function cast(c, k) { c.alien = k; c.K = stats(k); c.max = c.hp = c.K.hp; c.armour = 0; c.kits = 0; c.foot = 1e9; c.husk = null; c.sentry = true; c.wait = 1 + rnd(); c.act = null; c.name = KIND[k].n; c.car = c.base = 'vanta'; return c; }
+    function cast(c, k) { c.alien = k; c.K = stats(k); c.max = c.hp = c.K.hp; c.armour = 0; c.kits = 0; c.foot = 1e9; c.husk = null; c.sentry = true; c.sleep = false; c.wait = 1 + rnd(); c.act = null; c.name = KIND[k].n; c.car = c.base = 'vanta'; return c; }
     const sight = (c, o) => !W.blocked(w, c.x, c.y + midOf(c), c.z, o.x, o.y + midOf(o), o.z), wet = (x, z, y) => W.floor(w, x, z, y + .6).y < -.7, sinks = (c, x, z) => wet(x, z, c.y) && W.floor(w, x, z, c.y + .6).y <= c.y; // whoever is in the water already may climb out of it
     /** One step on legs: towards (tx, tz) at the speed it wants, round what is in the way, never into deep water. face: where it looks, when that is not where it goes. */
     function stride(c, dt, tx, tz, want, B, face) {
@@ -42,12 +42,12 @@
     function along(c, near = 7) { const A = c.ai, P = A.path; if (!P || !P.length) return null; while (A.k < P.length - 1 && (hyp(P[A.k][0] - c.x, P[A.k][1] - c.z) < near || hyp(P[A.k + 1][0] - c.x, P[A.k + 1][1] - c.z) < hyp(P[A.k + 1][0] - P[A.k][0], P[A.k + 1][1] - P[A.k][1]))) A.k++; const p = P[A.k]; if (A.k >= P.length - 1 && hyp(p[0] - c.x, p[1] - c.z) < 2.2) { A.path = null; A.think = Math.min(A.think, .2); return null; } return p; }
     /** They do not stand in one another, nor in a car. */
     function apart(c, B) {
-      for (const o of cars) { if (o === c || o.state !== 'live' && o.state !== 'down' || Math.abs(o.x - c.x) > 7 || Math.abs(o.z - c.z) > 7 || Math.abs(o.y - c.y) > 3.5) continue; if (o.foot > 0) { const r = o.alien ? (B.r + KIND[o.alien].r) * (B.leap && KIND[o.alien].leap ? 1.35 : 1.1) : B.r + .4, dx = c.x - o.x, dz = c.z - o.z, d = hyp(dx, dz) || .01; if (d < r) { const k = (r - d) * (o.human ? 1 : .5) / d; c.x += dx * k; c.z += dz * k; } } else if (!B.fly) keep(c, o, o.car, B.r); }
+      for (const o of cars) { if (o === c || o.state !== 'live' && o.state !== 'down' || Math.abs(o.x - c.x) > 7 || Math.abs(o.z - c.z) > 7 || Math.abs(o.y - c.y) > 3.5) continue; if (o.foot > 0) { const r = o.alien ? (B.r + KIND[o.alien].r) * 1.1 : B.r + .4, dx = c.x - o.x, dz = c.z - o.z, d = hyp(dx, dz) || .01; if (d < r) { const k = (r - d) * (o.human ? 1 : .5) / d; c.x += dx * k; c.z += dz * k; } } else if (!B.fly) keep(c, o, o.car, B.r); }
       if (!B.fly) for (const o of cars) if (o.husk && o.foot > 0 && !o.alien && Math.abs(o.husk.x - c.x) < 6 && Math.abs(o.husk.z - c.z) < 6) keep(c, o.husk, o.husk.car, B.r);
     }
     function keep(c, o, car, r) { const [a, b] = h.sizeOf(car), s = Math.sin(o.h), q = Math.cos(o.h), dx = c.x - o.x, dz = c.z - o.z, u = dx * q - dz * s, v = dx * s + dz * q, eu = a + r * .7 - Math.abs(u), ev = b + r * .7 - Math.abs(v); if (eu <= 0 || ev <= 0) return; const nu = eu < ev ? u + (u < 0 ? -eu : eu) : u, nv = eu < ev ? v : v + (v < 0 ? -ev : ev); c.x = o.x + nu * q + nv * s; c.z = o.z - nu * s + nv * q; }
     /** How hard it hits: alone one gets less of it, and somebody without a person behind them too. */
-    const harm = (o) => (S.squad > 1 ? 1.5 : .42) * (o.human ? h.hard.harm : .5) * (o.foot > 0 ? .8 : 1);
+    const harm = (o) => (S.squad > 1 ? S.raid ? 1.5 : .9 : .42) * (o.human ? h.hard.harm : .5) * (o.foot > 0 ? .8 : 1);
     const wide = (o) => o.foot > 0 ? .4 : o.inRig >= 0 ? 2.4 : 1.5;
     /** What it began lands now: on whoever is still there. */
     function strike(c, B, o) {
@@ -55,27 +55,26 @@
     }
     /** What it throws is on its way to where they will be; whoever turns or brakes is not there any more. */
     function spit(c, B, o) {
-      const F = B.far, d = hyp(o.x - c.x, o.z - c.z), T = Math.max(.12, d / F.speed), off = (.5 + d * .03) * Math.sqrt(rnd()), a = rnd() * 6.283, vx = Math.sin(o.h) * o.v, vz = Math.cos(o.h) * o.v, x = o.x + vx * T * .85 + Math.sin(a) * off, z = o.z + vz * T * .85 + Math.cos(a) * off, y = o.air ? o.y + .6 : W.floor(w, x, z, o.y + 1).y + .5, s = Math.sin(c.h), q = Math.cos(c.h), from = [c.x + s * B.r, c.y + B.mid + .5, c.z + q * B.r];
+      const F = B.far, d = hyp(o.x - c.x, o.z - c.z), T = Math.max(.12, d / F.speed), off = (.5 + d * (B.gun ? .055 : .03)) * Math.sqrt(rnd()), a = rnd() * 6.283, vx = Math.sin(o.h) * o.v, vz = Math.cos(o.h) * o.v, x = o.x + vx * T * .85 + Math.sin(a) * off, z = o.z + vz * T * .85 + Math.cos(a) * off, y = o.air ? o.y + .6 : W.floor(w, x, z, o.y + 1).y + (B.gun ? .9 : .5), s = Math.sin(c.h), q = Math.cos(c.h), from = [c.x + s * B.r, c.y + B.mid + (B.gun || .5), c.z + q * B.r];
       if (W.blocked(w, ...from, x, y + .4, z)) { c.wait = .5; return; } say('spit', { id: c.id, k: c.alien, a: from, b: [x, y, z], T });
-      S.later.push([S.t + T, () => { say('splat', { k: c.alien, x, y, z }); for (const e of cars) { if (e.team === c.team || e.state !== 'live' && e.state !== 'down' || Math.abs(e.y - y) > 3.5) continue; const r = Math.max(0, hyp(e.x - x, e.z - z) - wide(e)); if (r > F.blast || h.shut(c, e)) continue; hurt(e, F.hit * (1 - .6 * r / F.blast) * harm(e), c.id, 'acid'); } }]);
+      S.later.push([S.t + T, () => { say('splat', { k: c.alien, x, y, z }); for (const e of cars) { if (e.team === c.team || e.state !== 'live' && e.state !== 'down' || Math.abs(e.y - y) > 3.5) continue; const r = Math.max(0, hyp(e.x - x, e.z - z) - wide(e)); if (r > F.blast || h.shut(c, e)) continue; hurt(e, F.hit * (1 - .6 * r / F.blast) * harm(e), c.id, B.gun ? 'gun' : 'acid'); } }]);
     }
     /** An alien, one step. */
     function move(c, dt) {
-      const B = KIND[c.alien], A = c.ai; c.wait -= dt; A.think -= dt; if (!B.top) { c.v = 0; return; } if (A.think <= 0) { A.think = .4 + rnd() * .4; h.think(c); }
+      const B = KIND[c.alien], A = c.ai; c.wait -= dt; A.think -= dt; if (!B.top) { c.v = 0; return; } if (c.sleep) { c.v = 0; if (A.think <= 0) { A.think = .25; h.think(c); } return; } if (A.think <= 0) { A.think = .4 + rnd() * .4; h.think(c); }
       const o = A.foe && A.foe.state === 'live' && !A.foe.through ? A.foe : null, d = o ? hyp(o.x - c.x, o.z - c.z) : 1e9, gap = o ? d - B.r - wide(o) : 1e9, N = B.near, F = B.far, to = o ? Math.atan2(o.x - c.x, o.z - c.z) : 0, seen = o && d < 90 && sight(c, o);
       if (c.act) { const q = c.act; q.t += dt; if (!q.done && q.t >= q.at) { q.done = true; if (c.emp > 0) c.act = null; else if (q.far) spit(c, B, q.o); else strike(c, B, q.o); } if (q.t > q.at + .25) c.act = null; }
       if (o && !c.act && c.wait <= 0 && !(c.emp > 0) && Math.abs(ang(to - c.h)) < .7 && !h.veiled(c, o)) {
         if (N && gap < N.reach && Math.abs(o.y - c.y) < 3) { c.act = { t: 0, at: N.wind, o }; c.wait = N.every * (.85 + rnd() * .4); say('beast', { id: c.id, k: 'bite', to: o.id }); }
         else if (F && d < F.reach && seen) { c.act = { t: 0, at: F.wind, o, far: true }; c.wait = F.every * (.8 + rnd() * .5) * (o.human ? h.hard.think : 1); say('beast', { id: c.id, k: 'throw', to: o.id }); }
-        else if (B.leap && gap > 4 && gap < B.leap && seen && !c.air && rnd() < dt * 1.6) { c.air = true; c.vy = 5.4; c.v = Math.min(21, B.top + 3 + Math.abs(o.v) * .25); c.gait = to; c.wait = .25; say('beast', { id: c.id, k: 'leap', to: o.id }); }
       }
       if (c.air) { stride(c, dt, c.x + Math.sin(c.gait) * 9, c.z + Math.cos(c.gait) * 9, c.v, B); apart(c, B); return; }
       if (o && seen && d < 60) {
         const s = c.i % 2 ? 1 : -1; if (F && (d > F.keep * .55 || !N)) { const r = d > F.keep + 8 ? 0 : d < F.keep - 8 ? 2.4 : 1.35, a = to + s * r * (Math.sin(S.t * .5 + c.i) > -.5 ? 1 : -1); stride(c, dt, c.x + Math.sin(a) * 20, c.z + Math.cos(a) * 20, c.act ? B.top * .25 : r === 1.35 ? B.top * .55 : B.top, B, to); }
         else {
           // A pack does not come in a heap: each has its own side of them to come from, and close by they spread round.
-          const R = B.leap ? wide(o) + B.r + N.reach * .45 : 0, ring = to + Math.PI + clamp(ang(c.i * 2.399 - to - Math.PI), -1.25, 1.25) * clamp(1.6 - d / 22, 0, 1), lead = Math.min(.8, d / 40), x = o.x + Math.sin(o.h) * o.v * lead + Math.sin(ring) * R, z = o.z + Math.cos(o.h) * o.v * lead + Math.cos(ring) * R, side = B.leap && d > 16 ? s * Math.min(9, d * .3) * Math.sin(S.t * .8 + c.i * 2) : 0; stride(c, dt, x + Math.cos(to) * side, z - Math.sin(to) * side, gap < (N ? N.reach * .5 : 2) ? Math.min(B.top, Math.abs(o.v)) : B.top, B, d < 9 ? to : null); }
-      } else { const p = along(c), run = A.goal === 'foe' || A.goal === 'home'; if (p) stride(c, dt, p[0], p[1], run ? B.top : B.top * .32, B); else if (o && d < 200) stride(c, dt, o.x, o.z, B.top, B); else stride(c, dt, c.x + Math.sin(c.h) * 5, c.z + Math.cos(c.h) * 5, 0, B); }
+          const lead = Math.min(.8, d / 40), x = o.x + Math.sin(o.h) * o.v * lead, z = o.z + Math.cos(o.h) * o.v * lead; stride(c, dt, x, z, gap < (N ? N.reach * .5 : 2) ? Math.min(B.top, Math.abs(o.v)) : B.top, B, d < 9 ? to : null); }
+      } else { const p = along(c), run = A.goal === 'foe' || A.goal === 'home'; if (p) stride(c, dt, p[0], p[1], run ? B.top : B.walk || B.top * .32, B); else if (o && d < 200) stride(c, dt, o.x, o.z, B.top, B); else stride(c, dt, c.x + Math.sin(c.h) * 5, c.z + Math.cos(c.h) * 5, 0, B); }
       apart(c, B);
     }
     /** A car runs into one: a small one is thrown aside, a big one stops the car. Every one of them only once in a while. */

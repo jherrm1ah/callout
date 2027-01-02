@@ -168,7 +168,7 @@ test('the aliens come: each kind reaches or hits somebody who stands still, and 
 });
 test('a car runs a small one down, and a big one stops the car', () => {
   const go = (k) => { const M = make(3), me = M.cars[0]; run(M, 8); M.deploy(0); run(M, 4); still(M); const g = M.cars.find((c) => c.alien === k); put(me, { x: -20, z: -40 }); me.h = 0; me.v = 25; put(g, { x: -20, z: -37.5 }); g.state = 'live'; const hp = g.hp; let L = []; for (let i = 0; i < 3; i++) { me.v = 25; me.h = 0; L.push(...run(M, .05)); } return { lost: hp - g.hp, back: L.find((e) => e.t === 'shove' && e.id === 0), out: g.state === 'out' }; };
-  const a = go('stalker'), b = go('crusher'); assert.ok(a.out || a.lost > 30, 'stalker'); assert.ok(!b.out && b.lost > 15, 'crusher'); assert.ok(b.back && Math.abs(b.back.z) > 10 && Math.abs(a.back.z) < 6, 'the big one is a wall');
+  const a = go('breacher'), b = go('crusher'); assert.ok(a.out || a.lost > 30, 'breacher'); assert.ok(!b.out && b.lost > 15, 'crusher'); assert.ok(b.back && Math.abs(b.back.z) > 10 && Math.abs(a.back.z) < 6, 'the big one is a wall');
 });
 test('the squad is set down together in one place, by helicopter or ship, never jumping where they like', () => {
   const Z = P.size(4), kinds = new Set(); for (let seed = 1; seed < 13; seed++) { const cars = []; for (let i = 0; i < 4 + Z.all; i++) cars.push({ id: i, name: 'S' + i, car: 'vanta', team: i < 4 ? 0 : 1, human: !i }); const M = R.create({ seed, squad: 4, route: 0, cars, world, raid: true }), Y = M.raid.ride; assert.ok(Y, 'seed ' + seed); kinds.add(Y.kind); assert.ok(!M.deploy(0)); M.raid.hurry(M.cars[0]); run(M, 20); const L = M.cars.slice(0, 4); assert.ok(L.every((c) => c.state === 'live' && Math.hypot(c.x - Y.H.x, c.z - Y.H.z) < 75), Y.kind + seed); }

@@ -1,18 +1,16 @@
-// The aliens of Last Protocol, drawn: bodies out of aliens.bin (tools/aliens.js) on bones that are moved here, step by step, from what the rules
+// The aliens of Last Protocol (and the machines of droids.js), drawn: bodies out of aliens.bin (tools/aliens.js) on bones that are moved here, step by step, from what the rules
 // (shared/swarm.js) say: where each one is, where it goes and what it is doing. Also what they throw, what sprays when they are hit, and the nests.
 // window.BEASTS: load(), start(root, sim, {ground(x, z, y), sys, sound(kind, vol, rate), best}), tick(dt, cam, view), told(e, view), die(c, by), hit(c, n), end().
 (() => {
   if (!window.THREE || !window.SWARM) return;
   const X = THREE, PI = Math.PI, hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v, ang = (a) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
-  const HUE = { stalker: 0x4fd0ff, crusher: 0xff7a30, spitter: 0xa8ff30, wraith: 0x9a62ff, overlord: 0xff3018, egg: 0xa8ff30 };
+  const DR = window.DROIDS, HUE = Object.assign({ crusher: 0xff7a30, overlord: 0xff3018, egg: 0xa8ff30 }, DR && DR.HUE);
   // How each one walks. st: how far a foot reaches before and behind its place, slow / fast: the part of a step a foot is down, lift: how high it comes up,
   // ph: when each foot goes, as a part of the step (slow, fast), bob: how much the body goes up and down, r: how thick it is lying down.
-  const GAIT = {
-    stalker: { st: .72, slow: .66, fast: .42, lift: .34, ph: [[.0, .0], [.5, .12], [.5, .52], [.0, .64]], bob: .09, r: .42 },
+  const GAIT = Object.assign({
     crusher: { st: .8, slow: .68, fast: .48, lift: .36, ph: [[.0, .0], [.5, .16], [.5, .5], [.0, .66]], bob: .11, r: 1 },
-    spitter: { st: .78, slow: .68, fast: .5, lift: .5, ph: [[.0, .0], [.5, .5], [.5, .5], [.0, .0]], bob: .07, r: .7 },
-    overlord: { st: .95, slow: .62, fast: .5, lift: .42, ph: [[.0, .0], [.5, .5]], bob: .1, r: .5 }, wraith: { st: 0, bob: 0, r: .45 },
-  };
+    overlord: { st: .95, slow: .62, fast: .5, lift: .42, ph: [[.0, .0], [.5, .5]], bob: .1, r: .5 },
+  }, DR && DR.GAIT);
   let kinds = null, asked = null, G = null;
   const V = () => new X.Vector3(), Q = () => new X.Quaternion();
 
@@ -44,7 +42,7 @@
     };
     return m;
   }
-  /** The file: a list of five in front (bones, where everything stands), then the numbers. */
+  /** The file: a list of the kinds in front (bones, where everything stands), then the numbers. */
   function read(buf) {
     const n = new DataView(buf).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), o = 4 + n, out = {};
     for (const k of H) {
@@ -57,7 +55,7 @@
     }
     return out;
   }
-  const load = () => asked || (asked = ASSETS.get('aliens').then((b) => { kinds = read(b); return kinds; }).catch((e) => { asked = null; console.warn('aliens', e); }));
+  const load = (few) => few ? (kinds = kinds || DR && Object.assign({}, DR.kinds())) : asked || (asked = ASSETS.get('aliens').then((b) => { kinds = Object.assign(read(b), DR && DR.kinds()); return kinds; }).catch((e) => { asked = null; console.warn('aliens', e); }));
 
   // ------------------------------------------------------------------ the nests
   /** One egg as tall as a person, small ones leaning on it, roots on the ground. open: after it has burst. */
@@ -94,20 +92,9 @@
   function pose(b, dt, out) {
     const k = b.k, t = b.t, v = b.v, top = SWARM.KIND[k].top, run = clamp(v / top, 0, 1), w = b.ph * PI * 2, A = b.act, s = A ? swing(A.t, A) : { up: 0, go: 0 }, near = A && A.k === 'bite', far = A && A.k === 'throw', up = s.up * (1 - s.go), go = s.go, br = Math.sin(t * 1.9), lean = b.turn, hx = b.hit * Math.sin(t * 31) * .5, air = b.air, look = clamp(b.look, -.9, .9); out.x = out.y = out.z = 0;
     for (const q of b.r) q.identity();
-    if (k === 'stalker') {
-      const c = Math.sin(w) * run, d = Math.cos(w) * run; out.y = d * .07 * run - run * .1 - up * .16 * (near ? 1 : 0); out.z = near ? go * .75 - up * .25 : 0;
-      rot(b, 'hips', c * .15 + (near ? up * .12 : 0) + air * .18, lean * -.1, lean * -.22 + hx * .2); rot(b, 'chest', -c * .24 + br * .012 + (near ? up * .2 - go * .32 : 0) - air * .3, lean * .2, hx * .25); rot(b, 'neck', c * .12 + br * .03 + run * .12 - (near ? up * .5 - go * .35 : 0), look * .45 + lean * .2, 0); rot(b, 'head', -run * .1 + Math.sin(t * .9) * .05 * (1 - run) + (near ? -up * .5 + go * .55 : 0), look * .45 + Math.sin(t * .63) * .16 * (1 - run), near ? go * .35 * (b.side) : 0);
-      rot(b, 'tail', -c * .2 - .1 * run + air * .35, -lean * .5 + Math.sin(t * 1.3 + w * .5) * .16, 0); rot(b, 'tip', .25 * run + Math.sin(t * 1.7) * .1 - (near ? up * .3 : 0), -lean * .6 + Math.sin(t * 1.3 - .9) * .3, 0);
-    } else if (k === 'crusher') {
+    if (k === 'crusher') {
       const c = Math.sin(w) * run, d = Math.sin(w * 2) * run; out.y = d * .07 - run * .08 + br * .015 + (near ? up * .25 - go * .3 : 0); out.z = near ? go * .5 - up * .3 : 0;
       rot(b, 'hips', (near ? -up * .42 + go * .2 : 0) + c * .05, 0, Math.sin(w) * .05 * run - lean * .08); rot(b, 'chest', (near ? -up * .3 + go * .34 : 0) + d * .05 + br * .018 + run * .06, lean * .14, -Math.sin(w) * .09 * run + hx * .12); rot(b, 'neck', (near ? up * .35 + go * .05 : 0) - d * .05, look * .3 + lean * .15, 0); rot(b, 'head', (near ? -up * .5 + go * .3 : 0) + br * .03 - run * .1, look * .4 + Math.sin(t * .5) * .14 * (1 - run), 0);
-    } else if (k === 'spitter') {
-      const d = Math.sin(w * 2) * run, c = Math.sin(w) * run; out.y = d * .06 + br * .03 - run * .12 - (far ? up * .25 - go * .1 : 0); out.z = far ? go * .2 - up * .3 : near ? go * .5 : 0;
-      rot(b, 'hips', .05 * run + (far ? -up * .2 + go * .22 : 0), lean * .1, c * .05 + hx * .1); rot(b, 'sac', -d * .09 + br * .05 + (far ? up * .25 - go * .3 : 0), -lean * .25, -c * .08); rot(b, 'neck', (far || near ? -up * .6 + go * .55 : 0) + d * .05 + Math.sin(t * .8) * .05, look * .5 + Math.sin(t * .5) * .2 * (1 - run), 0); rot(b, 'head', (far || near ? up * .25 - go * .3 : 0) - d * .05, look * .5, Math.sin(t * .7) * .1 * (1 - run)); b.swell = 1 + br * .025 + (far ? up * .16 - go * .1 : 0);
-    } else if (k === 'wraith') {
-      const f = Math.sin(t * (3.2 + run * 2.6)), g = Math.sin(t * (3.2 + run * 2.6) - .9); out.y = Math.sin(t * 1.4) * .22 - f * .1; out.z = far ? -up * .3 + go * .25 : 0;
-      rot(b, 'hips', .12 + run * .38 * Math.cos(b.dir) + (far ? -up * .35 + go * .2 : 0), 0, -run * .4 * Math.sin(b.dir) - lean * .35 + hx * .2); rot(b, 'head', -run * .3 * Math.cos(b.dir) + (far ? up * .2 : 0), look * .6 + Math.sin(t * .8) * .15, 0); for (const [n, e] of [['wa', 1], ['wc', -1]]) rot(b, n, 0, e * (run * .25 + (far ? up * .4 - go * .3 : 0)), e * (f * .42 - .05 + (far ? up * .3 : 0))); for (const [n, e] of [['wb', 1], ['wd', -1]]) rot(b, n, 0, e * run * .2, e * (g * .5 - .1));
-      rot(b, 'tail', -run * .35 + Math.sin(t * 1.5) * .12, Math.sin(t * 1.1) * .2 - lean * .4, 0); rot(b, 'tip', Math.sin(t * 1.5 - 1) * .25, Math.sin(t * 1.1 - 1) * .4 - lean * .5, 0); for (const [n, e] of [['aa', 1], ['ab', -1]]) rot(b, n, (far ? -up * 1.5 - go * .9 : 0) + Math.sin(t * 1.2 + e) * .1 + run * .3, 0, e * (.05 + (far ? up * .3 : 0))); for (const [n, e] of [['ta', 1], ['tc', -1]]) rot(b, n, run * .6 + Math.sin(t * 1.8 + e) * .16, 0, Math.sin(t * 1.4 + e * 2) * .14); for (const [n, e] of [['tb', 1], ['td', -1]]) rot(b, n, run * .4 + Math.sin(t * 1.8 + e - 1) * .25, 0, Math.sin(t * 1.4 + e * 2 - 1) * .2);
     } else if (k === 'overlord') {
       const c = Math.sin(w), cr = c * run, d = Math.sin(w * 2 + .6) * run; out.y = d * .07 - run * .08 + br * .012; out.x = Math.cos(w) * .07 * run; out.z = near ? go * .5 - up * .2 : far ? go * .15 : 0;
       rot(b, 'hips', run * .06, cr * .14, Math.cos(w) * .05 * run - lean * .06); rot(b, 'chest', br * .012 + run * .05 + (near ? go * .28 - up * .1 : far ? -up * .12 + go * .12 : 0), -cr * .24 + (near ? up * -.55 + go * .6 : far ? up * .35 - go * .3 : 0), hx * .1); rot(b, 'neck', 0, look * .4 - (near ? go * .3 : 0), 0); rot(b, 'head', -run * .06 + Math.sin(t * .6) * .04 + (far ? -up * .15 : 0), look * .5 + Math.sin(t * .43) * .18 * (1 - run), 0); rot(b, 'cloak', -run * .35 - d * .06 - br * .03 + (near ? -go * .25 : 0), cr * .1 - lean * .3, Math.sin(t * 1.2) * .04); rot(b, 'tail', 0, -cr * .2 + Math.sin(t * .9) * .15 - lean * .4, 0);
@@ -117,26 +104,26 @@
   const O = { x: 0, y: 0, z: 0 }, pick = (a, u) => a[0] + (a[1] - a[0]) * u;
   /** The bones one after the other from the hips out, the legs so that their feet stand where they belong. */
   function bend(b, dt) {
-    const M = b.M, B = M.B, W = GAIT[b.k], run = clamp(b.v / SWARM.KIND[b.k].top, 0, 1), D = b.dead >= 0 ? b.dead : -1; pose(b, dt, O);
-    let fall = 0; if (D >= 0) { fall = ease(D / (b.k === 'crusher' || b.k === 'overlord' ? .95 : .6)); const e = b.side, low = B[0].a.y - W.r; for (const q of b.r) q.slerp(q0.identity(), fall * .8); O.x *= 1 - fall; O.z *= 1 - fall; O.y = O.y * (1 - fall) - low * fall * fall + Math.sin(Math.min(1, Math.max(0, D - .6) * 4) * PI) * .05; const roll = { stalker: 1.25, crusher: .42, spitter: .5, wraith: .55, overlord: .35 }[b.k] * e * fall, tip = (b.k === 'overlord' ? 1.28 : b.k === 'wraith' ? .25 : .1) * fall; b.r[0].premultiply(q0.setFromEuler(E0.set(tip, 0, roll))); rot(b, 'head', .35 * fall, e * .4 * fall, e * .3 * fall); if (b.k === 'wraith') for (const [n, s] of [['wa', 1], ['wc', -1], ['wb', 1], ['wd', -1]]) rot(b, n, 0, s * .5 * fall, -s * .28 * fall); }
+    if (b.M.bend) return b.M.bend(b, dt); const M = b.M, B = M.B, W = GAIT[b.k], run = clamp(b.v / SWARM.KIND[b.k].top, 0, 1), D = b.dead >= 0 ? b.dead : -1; pose(b, dt, O);
+    let fall = 0; if (D >= 0) { fall = ease(D / (b.k === 'crusher' || b.k === 'overlord' ? .95 : .6)); const e = b.side, low = B[0].a.y - W.r; for (const q of b.r) q.slerp(q0.identity(), fall * .8); O.x *= 1 - fall; O.z *= 1 - fall; O.y = O.y * (1 - fall) - low * fall * fall + Math.sin(Math.min(1, Math.max(0, D - .6) * 4) * PI) * .05; const roll = { crusher: .42, overlord: .35 }[b.k] * e * fall, tip = (b.k === 'overlord' ? 1.28 : .1) * fall; b.r[0].premultiply(q0.setFromEuler(E0.set(tip, 0, roll))); rot(b, 'head', .35 * fall, e * .4 * fall, e * .3 * fall); }
     const tilt = D >= 0 ? .9 : b.k === 'overlord' ? .12 : .75; if (M.legs.length) b.r[0].premultiply(q0.setFromEuler(E0.set(-Math.atan(b.gz) * tilt, 0, Math.atan(b.gx) * tilt)));
     for (let i = 0; i < B.length; i++) { const q = B[i]; if (q.up < 0) { b.p[i].set(q.a.x + O.x, q.a.y + O.y, q.a.z + O.z); b.q[i].copy(b.r[i]); } else { b.p[i].copy(q.off).applyQuaternion(b.q[q.up]).add(b.p[q.up]); b.q[i].copy(b.q[q.up]).multiply(b.r[i]); } }
     const half = W.st * clamp(.28 + run * .72, 0, 1) * clamp(b.v / 1.2, 0, 1), duty = pick([W.slow, W.fast], run), sd = Math.sin(b.dir), cd = Math.cos(b.dir); M.legs.forEach((L, n) => {
       const p = (b.ph + pick(W.ph[n], ease(run * 1.6 - .5))) % 1; let u, y = 0; if (p < duty) u = 1 - 2 * p / duty; else { const e = (p - duty) / (1 - duty); u = -1 + 2 * ease(e); y = Math.sin(e * PI) * W.lift * clamp(b.v / 1.5 + Math.abs(b.turn) * .6, 0, 1) * (.55 + .45 * run); }
       const at = b.p[L.i]; v0.set(L.x + sd * half * u, 0, L.z + cd * half * u); v0.y = L.foot.y + y + v0.x * b.gx + v0.z * b.gz; if (b.air > .01) { const f = L.z > 0 ? 1 : -1; v1.set(L.x * .8, b.M.B[0].a.y * .42, L.z + f * .55); v0.lerp(v1, b.air); }
-      if (b.act && b.act.k === 'bite' && (b.k === 'crusher' || b.k === 'stalker') && L.z > 0 && (b.k === 'crusher' || n % 2 === (b.side > 0 ? 0 : 1))) { const s = swing(b.act.t, b.act), h = s.up * (1 - s.go); v0.y += h * (b.k === 'crusher' ? 1.5 : .9); v0.z += s.go * .5; }
+      if (b.act && b.act.k === 'bite' && b.k === 'crusher' && L.z > 0) { const s = swing(b.act.t, b.act), h = s.up * (1 - s.go); v0.y += h * 1.5; v0.z += s.go * .5; }
       if (fall) { v1.copy(L.foot).sub(L.hip).multiplyScalar(.8).applyQuaternion(b.q[L.i]).add(at); v1.y = Math.max(v1.y, .12 + v1.x * b.gx + v1.z * b.gz); v0.lerp(v1, fall); }
       v1.copy(v0).sub(at); let d = v1.length(); const most = (L.l1 + L.l2) * .995, least = Math.abs(L.l1 - L.l2) + .06; v1.divideScalar(d || 1); d = clamp(d, least, most); const a = (L.l1 * L.l1 - L.l2 * L.l2 + d * d) / (2 * d), hh = Math.sqrt(Math.max(0, L.l1 * L.l1 - a * a)); v2.copy(L.pole); if (B[L.i].up > 0 || fall) v2.applyQuaternion(q1.identity().slerp(b.q[B[L.i].up], fall ? 1 : .5)); v2.addScaledVector(v1, -v2.dot(v1)).normalize(); v3.copy(at).addScaledVector(v1, a).addScaledVector(v2, hh); v4.copy(at).addScaledVector(v1, d);
       b.q[L.i].setFromUnitVectors(L.d1, v2.copy(v3).sub(at).normalize()); b.q[L.i + 1].setFromUnitVectors(L.d2, v4.sub(v3).normalize());
     });
-    for (let i = 0; i < B.length; i++) { const o = b.bones[i], u = B[i].up; if (u < 0) { o.position.copy(b.p[i]); o.quaternion.copy(b.q[i]); } else o.quaternion.copy(q2.copy(b.q[u]).invert()).multiply(b.q[i]); } if (b.k === 'spitter') b.bones[M.at.sac].scale.setScalar(D >= 0 ? 1 - .25 * fall : b.swell);
+    for (let i = 0; i < B.length; i++) { const o = b.bones[i], u = B[i].up; if (u < 0) { o.position.copy(b.p[i]); o.quaternion.copy(b.q[i]); } else o.quaternion.copy(q2.copy(b.q[u]).invert()).multiply(b.q[i]); }
   }
 
   // ------------------------------------------------------------------ a mission
   const FAR = 300, rnd = (a) => (Math.random() * 2 - 1) * a, hue = {};
   for (const k in HUE) hue[k] = new X.Color(HUE[k]); const wet = {}; for (const k in hue) wet[k] = hue[k].clone().multiplyScalar(.32).lerp(new X.Color(.05, .05, .045), .35);
   function start(root, sim, o) {
-    end(); load(); const shade = new X.InstancedMesh(new X.CircleGeometry(1, 18).rotateX(-PI / 2), new X.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 48); shade.count = 0; shade.frustumCulled = false; shade.renderOrder = 1; root.add(shade);
+    end(); load(!sim.raid); const shade = new X.InstancedMesh(new X.CircleGeometry(1, 18).rotateX(-PI / 2), new X.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 48); shade.count = 0; shade.frustumCulled = false; shade.renderOrder = 1; root.add(shade);
     G = Object.assign({ root, sim, bodies: [], free: {}, shade, fx: dots(root), shots: [], nests: null, t: 0 }, o);
   }
   function end() { if (!G) return; for (const b of G.bodies.concat(...Object.values(G.free))) { b.mesh.skeleton.dispose(); G.root.remove(b.g); } G = null; }
@@ -144,21 +131,37 @@
   function lay(b) { b.g.visible = false; b.c = null; G.bodies.splice(G.bodies.indexOf(b), 1); (G.free[b.k] = G.free[b.k] || []).push(b); }
   const of = (c) => G && G.bodies.find((b) => b.c === c);
   /** Drops of it fly: n of them, out of (x, y, z), mostly along (dx, dz). */
-  function spray(k, x, y, z, n, dx = 0, dz = 0, big = 1) { for (let i = 0; i < n; i++) G.fx.add(x + rnd(.3 * big), y + rnd(.3 * big), z + rnd(.3 * big), dx * (2 + Math.random() * 5) + rnd(3.2 * big), 1.5 + Math.random() * 4.5 * big, dz * (2 + Math.random() * 5) + rnd(3.2 * big), (.05 + Math.random() * .13) * big, .9 + Math.random() * 1.6, i % 4 ? wet[k] : hue[k], false, .4); for (let i = 0; i < n / 3; i++) G.fx.add(x, y, z, dx * 3 + rnd(4 * big), 1 + Math.random() * 4, dz * 3 + rnd(4 * big), .28 * big, .22 + Math.random() * .2, hue[k], true, 2); }
+  function spray(k, x, y, z, n, dx = 0, dz = 0, big = 1) {
+    if (SWARM.KIND[k].gun) { for (let i = 0; i < n; i++) G.fx.add(x, y, z, dx * 4 + rnd(4.5 * big), 1 + Math.random() * 4.5 * big, dz * 4 + rnd(4.5 * big), .07 + Math.random() * .05, .25 + Math.random() * .4, SPARK, true, .6, 11); for (let i = 0; i < n / 4; i++) G.fx.add(x, y, z, rnd(2), Math.random() * 2, rnd(2), .06 + Math.random() * .08, 1, OIL, false, .4); return; }
+    for (let i = 0; i < n; i++) G.fx.add(x + rnd(.3 * big), y + rnd(.3 * big), z + rnd(.3 * big), dx * (2 + Math.random() * 5) + rnd(3.2 * big), 1.5 + Math.random() * 4.5 * big, dz * (2 + Math.random() * 5) + rnd(3.2 * big), (.05 + Math.random() * .13) * big, .9 + Math.random() * 1.6, i % 4 ? wet[k] : hue[k], false, .4); for (let i = 0; i < n / 3; i++) G.fx.add(x, y, z, dx * 3 + rnd(4 * big), 1 + Math.random() * 4, dz * 3 + rnd(4 * big), .28 * big, .22 + Math.random() * .2, hue[k], true, 2); }
   const LOUD = .42, loud = (k, x, z, vol, rate) => { const d = hyp(G.at.x - x, G.at.z - z); if (d < 120 && G.sound) G.sound(k, vol * LOUD * Math.min(1, 9 / Math.max(9, d)), rate); };
   function told(e, view) {
     if (!G) return; G.at = view; const c = e.id != null ? G.sim.by.get(e.id) : null;
-    if (e.t === 'beast' && c) { const b = of(c), K = SWARM.KIND[c.alien]; if (b) { b.act = { k: e.k, t: 0, wind: (e.k === 'throw' ? K.far : K.near || K.far).wind }; b.side = Math.random() < .5 ? -1 : 1; if (e.k === 'leap') b.act = null; } loud({ stalker: 'rasp', crusher: 'roar', spitter: 'gurgle', wraith: 'wail', overlord: 'roar' }[c.alien], c.x, c.z, e.k === 'leap' ? .5 : .38, c.alien === 'overlord' ? .72 : .92 + Math.random() * .2); }
-    else if (e.t === 'spit') { G.shots.push({ k: e.k, a: e.a, b: e.b, T: e.T, t: 0, l: 0 }); loud(e.k === 'spitter' ? 'spat' : 'bolt', e.a[0], e.a[2], .5, e.k === 'overlord' ? .7 : 1); }
-    else if (e.t === 'splat') { const big = e.k === 'overlord' ? 1.7 : e.k === 'spitter' ? 1.25 : .8, f = G.ground(e.x, e.z, e.y + 1); spray(e.k, e.x, e.y + .1, e.z, 14 * big | 0, 0, 0, big); for (let i = 0; i < 5; i++) G.fx.add(e.x + rnd(.6), f + .2, e.z + rnd(.6), rnd(1), .6 + Math.random(), rnd(1), 1.5 * big, .3 + Math.random() * .25, hue[e.k], true, 2); if (G.sys) for (let i = 0; i < 2; i++) G.sys.puff('dust', e.x + rnd(1), f + .3, e.z + rnd(1), rnd(1.6), 1.6, rnd(1.6), .5, 2.4 * big, .8); loud('splash', e.x, e.z, .55 * big, e.k === 'wraith' ? 1.35 : e.k === 'overlord' ? .7 : 1); }
+    if (e.t === 'beast' && c) { const b = of(c), K = SWARM.KIND[c.alien]; if (b) { b.act = { k: e.k, t: 0, wind: (e.k === 'throw' ? K.far : K.near || K.far).wind }; b.side = Math.random() < .5 ? -1 : 1; } if (K.gun) { if (e.k === 'wake') { loud('load', c.x, c.z, 1.6, c.alien === 'strider' ? .5 : .7); if (b) b.woke = 1; } return; } loud('roar', c.x, c.z, .38, c.alien === 'overlord' ? .72 : .92 + Math.random() * .2); }
+    else if (e.t === 'spit' && SWARM.KIND[e.k].gun) fire(e, c);
+    else if (e.t === 'splat' && SWARM.KIND[e.k].gun) land(e);
+    else if (e.t === 'spit') { G.shots.push({ k: e.k, a: e.a, b: e.b, T: e.T, t: 0, l: 0 }); loud('bolt', e.a[0], e.a[2], .5, .7); }
+    else if (e.t === 'splat') { const big = 1.7, f = G.ground(e.x, e.z, e.y + 1); spray(e.k, e.x, e.y + .1, e.z, 14 * big | 0, 0, 0, big); for (let i = 0; i < 5; i++) G.fx.add(e.x + rnd(.6), f + .2, e.z + rnd(.6), rnd(1), .6 + Math.random(), rnd(1), 1.5 * big, .3 + Math.random() * .25, hue[e.k], true, 2); if (G.sys) for (let i = 0; i < 2; i++) G.sys.puff('dust', e.x + rnd(1), f + .3, e.z + rnd(1), rnd(1.6), 1.6, rnd(1.6), .5, 2.4 * big, .8); loud('splash', e.x, e.z, .55 * big, .7); }
   }
+  /** A machine fires: fire at the barrel, and a streak for every shot (a shotgun has seven) that is there almost at once. */
+  const mz = new X.Vector3(), ARM = { strider: 'timberline', breacher: 'gatekeeper' };
+  function fire(e, c) {
+    const b = c && of(c), pump = e.k === 'breacher', d = hyp(G.at.x - e.a[0], G.at.z - e.a[2]); if (b && b.g.visible) DR.muzzle(b, mz); else mz.set(...e.a); const dx = e.b[0] - mz.x, dy = e.b[1] - mz.y, dz = e.b[2] - mz.z, l = hyp(dx, dy, dz) || 1, u = [dx / l, dy / l, dz / l];
+    for (let i = 0; i < (pump ? 7 : 1); i++) { const s = pump ? l * .055 : 0; G.shots.push({ k: e.k, gun: pump ? .5 : 1, a: [mz.x, mz.y, mz.z], b: [e.b[0] + rnd(s), e.b[1] + rnd(s * .6), e.b[2] + rnd(s)], T: Math.max(.05, e.T), t: 0, l: 0 }); }
+    if (d < 160) { for (let i = 0; i < 4; i++) G.fx.add(mz.x + u[0] * i * .16, mz.y + u[1] * i * .16, mz.z + u[2] * i * .16, 0, 0, 0, (pump ? .75 : 1) * (1 - i * .18), .06, FLASH, true); if (G.sys) { G.sys.puff('blast', mz.x, mz.y, mz.z, 0, 0, 0, .4, 1, .05); G.sys.puff('dust', mz.x + u[0] * .4, mz.y, mz.z + u[2] * .4, u[0] * 2, .6, u[2] * 2, .25, 1.1, .5); } }
+    if (d < 200 && G.gun) G.gun(ARM[e.k], Math.min(.34, 6 / Math.max(12, d)), pump ? .82 : .74, d > 90);
+  }
+  /** Where it goes in: sparks and a little dust. */
+  function land(e) { const d = hyp(G.at.x - e.x, G.at.z - e.z); if (d > 130) return; const f = G.ground(e.x, e.z, e.y + 1); spray(e.k, e.x, e.y, e.z, 5, 0, 0, .5); if (G.sys) G.sys.puff('dust', e.x, f + .15, e.z, rnd(.8), 1.4, rnd(.8), .25, 1.1, .6); }
+  const FLASH = new X.Color(0xffd9a0), SPARK = new X.Color(0xffb766), OIL = new X.Color(.035, .03, .027);
   /** One of them was hit. */
   function hit(c, n, by, view) { if (!G || !c.alien) return; G.at = view || G.at; const b = of(c), K = SWARM.KIND[c.alien], dx = by ? c.x - by.x : 0, dz = by ? c.z - by.z : 0, d = hyp(dx, dz) || 1; if (b) b.hit = Math.min(1, b.hit + .25 + n * .02); if (hyp(G.at.x - c.x, G.at.z - c.z) < 90) spray(c.alien, c.x - dx / d * K.r * .6, c.y + K.mid + rnd(.3), c.z - dz / d * K.r * .6, clamp(2 + n * .3, 3, 9) | 0, dx / d * .3, dz / d * .3, .8); }
   /** It is dead: the body falls where it stood, and is gone a little later. */
   function die(c, by, view) {
     if (!G || !c.alien) return false; G.at = view || G.at; const K = SWARM.KIND[c.alien], b = of(c); if (c.alien === 'egg') { spray('egg', c.x, c.y + 1.2, c.z, 46, 0, 0, 1.9); loud('splash', c.x, c.z, 1, .62); return true; }
     if (b) { b.dead = 0; b.act = null; b.c0 = c; b.side = Math.random() < .5 ? -1 : 1; b.mesh.material = b.M.dead; const dx = by ? c.x - by.x : 0, dz = by ? c.z - by.z : 0, d = hyp(dx, dz) || 1; b.vx = dx / d * Math.min(9, 2 + (by ? Math.abs(by.v) * .25 : 0)) * (K.mass < 1 ? 1 : .3); b.vz = dz / d * Math.min(9, 2 + (by ? Math.abs(by.v) * .25 : 0)) * (K.mass < 1 ? 1 : .3); spray(c.alien, c.x, c.y + K.mid, c.z, 20, dx / d * .5, dz / d * .5, 1 + K.r * .25); }
-    loud({ stalker: 'shriek', crusher: 'groan', spitter: 'shriek', wraith: 'wail', overlord: 'groan' }[c.alien], c.x, c.z, .75, { spitter: .74, overlord: .74, wraith: .7 }[c.alien] || 1); return true;
+    if (K.gun) { loud('crunch', c.x, c.z, .9, c.alien === 'strider' ? .75 : 1.15); if (G.sys) for (let i = 0; i < 4; i++) G.sys.puff('dust', c.x + rnd(.5), c.y + K.mid, c.z + rnd(.5), rnd(1), 1.2, rnd(1), .4, 2, 1.1); return true; }
+    loud('groan', c.x, c.z, .75, c.alien === 'overlord' ? .74 : 1); return true;
   }
   const mt = new X.Matrix4();
   function tick(dt, cam, view) {
@@ -166,19 +169,19 @@
       const P = cam.position, best = G.best ? G.best() : 1, big = [18, 30, 46][best] || 30; let n = 0, close = 0; for (const c of G.sim.cars) { if (!c.alien || c.alien === 'egg' || c.state !== 'live' || of(c)) continue; if (hyp(c.x - P.x, c.z - P.z) < FAR && !(G.made > 1)) { if (!(G.free[c.alien] || []).length) G.made = (G.made || 0) + 1; body(c); } } G.made = 0;
       for (const b of G.bodies.slice()) {
         const c = b.c, d = hyp(b.x - P.x, b.z - P.z); if (b.dead < 0 && (c.state !== 'live' || d > FAR + 25)) { if (c.state === 'out' && d < FAR) die(c, null, view); else { lay(b); continue; } } b.t += dt; if (b.act && (b.act.t += dt) > b.act.wind + .45) b.act = null; b.hit = Math.max(0, b.hit - dt * 3.2);
-        if (b.dead >= 0) { b.dead += dt; const k = Math.exp(-3.5 * dt); b.vx *= k; b.vz *= k; b.x += b.vx * dt; b.z += b.vz * dt; const y = G.ground(b.x, b.z, b.y + 1); b.y = Math.max(y, b.y - 9 * dt); if (b.k === 'wraith') b.y = y; b.v *= Math.exp(-6 * dt); const sink = ease((b.dead - 5) / 1.8); if (b.dead > 6.9) { lay(b); continue; } b.g.position.set(b.x, b.y - sink * (b.M.size[1] * .32 + .5), b.z); if (b.dead < 1.6 || b.mesh.geometry !== b.M.lod[1] && b.dead < 2) bend(b, dt); }
+        if (b.dead >= 0) { b.dead += dt; const k = Math.exp(-3.5 * dt); b.vx *= k; b.vz *= k; b.x += b.vx * dt; b.z += b.vz * dt; const y = G.ground(b.x, b.z, b.y + 1); b.y = Math.max(y, b.y - 9 * dt); if (SWARM.KIND[b.k].gun && b.dead < 4 && Math.random() < dt * 5) { const a = b.h; spray(b.k, b.x + Math.sin(a) * .8 + rnd(.4), y + .7, b.z + Math.cos(a) * .8 + rnd(.4), 2, 0, 0, .5); if (G.sys && Math.random() < .5) G.sys.puff('dust', b.x + Math.sin(a) * .8, y + .8, b.z + Math.cos(a) * .8, rnd(.3), 1.3, rnd(.3), .3, 1.6, 1.3); } b.v *= Math.exp(-6 * dt); const sink = ease((b.dead - 5) / 1.8); if (b.dead > 6.9) { lay(b); continue; } b.g.position.set(b.x, b.y - sink * (b.M.size[1] * .32 + .5), b.z); if (b.dead < 1.6 || b.mesh.geometry !== b.M.lod[1] && b.dead < 2) bend(b, dt); }
         else {
-          const mx = c.x - b.x, mz = c.z - b.z, m = hyp(mx, mz), e = Math.min(1, dt * 9), dh = ang(c.h - b.h); if (dt > 0) { if (m < 6) { b.v += (m / dt - b.v) * e; if (m > .004) b.dir += ang(Math.atan2(mx, mz) - c.h - b.dir) * Math.min(1, dt * 7); } b.turn += (clamp(dh / dt * .35, -1, 1) - b.turn) * Math.min(1, dt * 6); } const W = GAIT[b.k], run = clamp(b.v / SWARM.KIND[b.k].top, 0, 1); b.x = c.x; b.z = c.z; b.h = c.h; b.y += (c.y - b.y) * (c.air ? 1 : Math.min(1, dt * 14)); if (Math.abs(c.y - b.y) > 2) b.y = c.y; b.air += ((c.air && b.k !== 'wraith' ? 1 : 0) - b.air) * Math.min(1, dt * 9);
-          if (W.st) { const half = W.st * clamp(.28 + run * .72, 0, 1) * clamp(b.v / 1.2, .25, 1), was = b.ph; b.ph = (b.ph + (Math.min(m, 3) + Math.abs(dh) * .5) / (2 * half / pick([W.slow, W.fast], run))) % 1; if (b.k === 'crusher' || b.k === 'overlord') { if (Math.floor(was * 2) !== Math.floor(b.ph * 2) && b.v > 1.5 && d < 70) { loud('stomp', b.x, b.z, .3 + run * .35, b.k === 'overlord' ? .85 : 1); if (G.sys && d < 45) G.sys.puff('dust', b.x + rnd(.8), b.y + .2, b.z + rnd(.8), rnd(1), .9, rnd(1), .4, 1.6, .7); } } }
+          const mx = c.x - b.x, mz = c.z - b.z, m = hyp(mx, mz), e = Math.min(1, dt * 9), dh = ang(c.h - b.h); if (dt > 0) { if (m < 6) { b.v += (m / dt - b.v) * e; if (m > .004) b.dir += ang(Math.atan2(mx, mz) - c.h - b.dir) * Math.min(1, dt * 7); } b.turn += (clamp(dh / dt * .35, -1, 1) - b.turn) * Math.min(1, dt * 6); } const W = GAIT[b.k], run = clamp(b.v / SWARM.KIND[b.k].top, 0, 1); b.x = c.x; b.z = c.z; b.h = c.h; b.y += (c.y - b.y) * (c.air ? 1 : Math.min(1, dt * 14)); if (Math.abs(c.y - b.y) > 2) b.y = c.y; b.air += ((c.air ? 1 : 0) - b.air) * Math.min(1, dt * 9);
+          if (W.st) { const half = W.st * clamp(.28 + run * .72, 0, 1) * clamp(b.v / 1.2, .25, 1), was = b.ph; b.ph = (b.ph + (Math.min(m, 3) + Math.abs(dh) * .5) / (2 * half / pick([W.slow, W.fast], run))) % 1; if (b.k === 'crusher' || b.k === 'overlord' || b.k === 'strider') { if (Math.floor(was * 2) !== Math.floor(b.ph * 2) && b.v > 1.5 && d < 70) { loud('stomp', b.x, b.z, (.3 + run * .35) * (b.k === 'strider' ? .6 : 1), b.k === 'overlord' ? .85 : b.k === 'strider' ? 1.3 : 1); if (G.sys && d < 45) G.sys.puff('dust', b.x + rnd(.8), b.y + .2, b.z + rnd(.8), rnd(1), .9, rnd(1), .4, 1.6, .7); } } }
           if ((b.gt -= dt) <= 0) { b.gt = d < 60 ? .07 : .4; const s = Math.sin(c.h), q = Math.cos(c.h), g = (u, v) => G.ground(c.x + q * u + s * v, c.z - s * u + q * v, c.y + 1.2), lz = b.M.legs.length ? 1.1 : 0; if (lz && d < 160 && !c.air) { b.sx = clamp((g(1, 0) - g(-1, 0)) / 2, -.8, .8); b.sz = clamp((g(0, lz) - g(0, -lz)) / (2 * lz), -.8, .8); } else b.sx = b.sz = 0; } b.gx += (b.sx - b.gx) * Math.min(1, dt * 10); b.gz += (b.sz - b.gz) * Math.min(1, dt * 10); const o = c.ai && c.ai.foe; b.look = (b.look || 0) + ((o && o.state === 'live' ? clamp(ang(Math.atan2(o.x - c.x, o.z - c.z) - c.h), -.9, .9) : 0) - (b.look || 0)) * Math.min(1, dt * 5);
-          b.g.position.set(b.x, b.y + (b.k === 'wraith' ? SWARM.KIND.wraith.fly - .55 : 0), b.z); b.g.rotation.y = b.h; if (b.act && b.act.k === 'throw' && d < 80 && Math.random() < dt * 40) { const a = b.g.rotation.y, K = SWARM.KIND[b.k]; G.fx.add(b.x + Math.sin(a) * K.r * 1.2, b.y + K.mid + .9, b.z + Math.cos(a) * K.r * 1.2, rnd(.6), rnd(.6), rnd(.6), .5, .25, hue[b.k], true); }
+          b.g.position.set(b.x, b.y, b.z); b.g.rotation.y = b.h; if (b.act && !SWARM.KIND[b.k].gun && b.act.k === 'throw' && d < 80 && Math.random() < dt * 40) { const a = b.g.rotation.y, K = SWARM.KIND[b.k]; G.fx.add(b.x + Math.sin(a) * K.r * 1.2, b.y + K.mid + .9, b.z + Math.cos(a) * K.r * 1.2, rnd(.6), rnd(.6), rnd(.6), .5, .25, hue[b.k], true); }
           const fine = d < big && close < (best ? 7 : 4); if (fine) close++; const g1 = b.M.lod[fine ? 0 : 1]; if (b.mesh.geometry !== g1) b.mesh.geometry = g1; b.skip = (b.skip || 0) + 1; if (d < 70 || b.skip % (d < 150 ? 2 : 4) === 0) bend(b, dt);
         }
-        if (d < 130 && n < 48) { const r = b.M.size[0] * (b.k === 'wraith' ? .22 : .32) * (b.dead > 5 ? 1 - ease((b.dead - 5) / 1.6) : 1); mt.makeRotationY(b.h); mt.scale(v0.set(r * .7, 1, r)); mt.setPosition(b.x, G.ground(b.x, b.z, b.y + 1) + .05, b.z); G.shade.setMatrixAt(n++, mt); }
+        if (d < 130 && n < 48) { const r = b.M.size[0] * .32 * (b.dead > 5 ? 1 - ease((b.dead - 5) / 1.6) : 1); mt.makeRotationY(b.h); mt.scale(v0.set(r * .7, 1, r)); mt.setPosition(b.x, G.ground(b.x, b.z, b.y + 1) + .05, b.z); G.shade.setMatrixAt(n++, mt); }
       }
       G.shade.count = n; if (n) G.shade.instanceMatrix.needsUpdate = true; eggs();
     }
-    for (let i = G.shots.length - 1; i >= 0; i--) { const q = G.shots[i]; q.t += dt; const u = Math.min(1, q.t / q.T), up = q.k === 'wraith' ? 0 : hyp(q.b[0] - q.a[0], q.b[2] - q.a[2]) * (q.k === 'spitter' ? .09 : .03) * 4, at = (w) => [q.a[0] + (q.b[0] - q.a[0]) * w, q.a[1] + (q.b[1] - q.a[1]) * w + up * w * (1 - w), q.a[2] + (q.b[2] - q.a[2]) * w], s = q.k === 'overlord' ? 1.5 : q.k === 'spitter' ? 1 : .8; const n = Math.max(1, Math.round((u - q.l) * q.T / .012)); for (let j = 1; j <= Math.min(n, 9); j++) { const p = at(q.l + (u - q.l) * j / Math.min(n, 9)); G.fx.add(...p, rnd(.3), rnd(.3), rnd(.3), .62 * s, .13, hue[q.k], true); if (q.k === 'spitter' && Math.random() < .25) G.fx.add(...p, rnd(1), 0, rnd(1), .1, .7, wet.spitter, false); } G.fx.add(...at(u), 0, 0, 0, 1.15 * s, .05, hue[q.k], true); q.l = u; if (u >= 1) G.shots.splice(i, 1); }
+    for (let i = G.shots.length - 1; i >= 0; i--) { const q = G.shots[i]; q.t += dt; if (q.gun) { const u = Math.min(1, q.t / q.T), l = hyp(q.b[0] - q.a[0], q.b[1] - q.a[1], q.b[2] - q.a[2]) || 1, n = q.gun < 1 ? 5 : 14; for (let j = 0; j < n; j++) { const w = u - j * (q.gun < 1 ? .22 : .28) / l; if (w < 0) break; G.fx.add(q.a[0] + (q.b[0] - q.a[0]) * w, q.a[1] + (q.b[1] - q.a[1]) * w, q.a[2] + (q.b[2] - q.a[2]) * w, 0, 0, 0, (q.gun < 1 ? .09 : .17) * (1 - j / n * .6), .03, FLASH, true); } if (u >= 1) G.shots.splice(i, 1); continue; } const u = Math.min(1, q.t / q.T), up = hyp(q.b[0] - q.a[0], q.b[2] - q.a[2]) * .12, at = (w) => [q.a[0] + (q.b[0] - q.a[0]) * w, q.a[1] + (q.b[1] - q.a[1]) * w + up * w * (1 - w), q.a[2] + (q.b[2] - q.a[2]) * w], s = 1.5; const n = Math.max(1, Math.round((u - q.l) * q.T / .012)); for (let j = 1; j <= Math.min(n, 9); j++) { const p = at(q.l + (u - q.l) * j / Math.min(n, 9)); G.fx.add(...p, rnd(.3), rnd(.3), rnd(.3), .62 * s, .13, hue[q.k], true); } G.fx.add(...at(u), 0, 0, 0, 1.15 * s, .05, hue[q.k], true); q.l = u; if (u >= 1) G.shots.splice(i, 1); }
     G.fx.tick(dt, cam, G.ground);
   }
   /** The nests stand where the rules put them; whoever is near sees them breathe. */

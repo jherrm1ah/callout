@@ -43,7 +43,7 @@ test('alone there are fewer of them, more time, and the fuse in the store gives 
   const M = make(4, 1), me = land(M), Q = M.raid, f = Q.fuse; start(M, me); put(me, f.gate.x, f.gate.z); assert.ok(M.exit(0)); for (let i = 0; i < 400 && !f.done; i++) { me.foot = 20; put(me, f.x, f.z, f.y); still(M); run(M, .05); } assert.ok(f.done, 'one can reach it'); M.enter(0); me.foot = 0; files(M, me); assert.ok(Math.abs(Q.blast - M.t - P.FLEE[0] - P.FUSE1.more) < 2);
 });
 test('in the dark they miss whoever goes slowly, and no longer with the power on', () => {
-  const M = make(4, 1), me = land(M); still(M); run(M, 7); const Q = M.raid, a = M.cars.find((c) => c.sentry && c.alien === 'stalker'); a.state = 'live'; const sees = (d, set) => { Object.assign(me, { foot: 0, low: false, v: 0 }, set); me.x = 40; me.z = -880; me.y = a.y = D.F; a.x = 40 + d; a.z = -880; a.ai.know = -99; a.hurtT = -99; Q.think(a); return a.ai.foe === me; };
+  const M = make(4, 1), me = land(M); still(M); run(M, 7); const Q = M.raid, a = M.cars.find((c) => c.sentry && c.alien === 'breacher' && !c.sleep); a.state = 'live'; const sees = (d, set) => { Object.assign(me, { foot: 0, low: false, v: 0 }, set); me.x = 40; me.z = -880; me.y = a.y = D.F; a.x = 40 + d; a.z = -880; a.ai.know = -99; a.hurtT = -99; Q.think(a); return a.ai.foe === me; };
   assert.ok(!sees(35, {})); assert.ok(sees(35, { v: 20 })); assert.ok(!sees(14, { foot: 20, low: true })); assert.ok(sees(14, { foot: 20 })); assert.ok(!sees(23.5, { foot: 20 })); Q.power = 1; assert.ok(sees(35, {}));
 });
 test('fuel drums go up once, take aliens with them, leave the floor free, and stand there again next time', () => {

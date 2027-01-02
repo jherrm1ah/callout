@@ -34,7 +34,7 @@
   }
   /** Somebody of Riftfall is out of the match. run: how many the player has taken out in a row, when it was the player. The bigger news goes first: one enemy left, then five, then ten. */
   function gone(M, me, mine, run) {
-    if (M !== M0 || M.raid || M.over) return; const L = M.cars.filter((c) => c.state !== 'out'), foes = L.filter((c) => c.team !== me.team).length, us = foes < L.length, n = seen.gone = (seen.gone || 0) + 1;
+    if (M !== M0 || M.raid || M.over) return; const L = M.cars.filter((c) => c.state !== 'out' && !c.alien), foes = L.filter((c) => c.team !== me.team).length, us = foes < L.length, n = seen.gone = (seen.gone || 0) + 1;
     if (mine) { const k = run > 4 ? 'unstop' : ['', n === 1 ? 'first' : '', 'double', 'triple', 'four'][run || 1]; if (k) say(k); }
     if (foes === 1 && us) { said.ten = said.five = said.ten || 1; say('one'); } else if (L.length <= 5 && foes) { said.ten = said.ten || 1; say('five'); } else if (L.length <= 10 && foes) say('ten');
   }
