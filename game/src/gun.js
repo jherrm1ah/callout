@@ -9,7 +9,7 @@
 
   // ------------------------------------------------------------------ model
   // Worn field colours, and how each takes the light: [colour, how much it is metal, how rough].
-  const LOOKS = { gun: [0x33373b, .82, .5], dark: [0x141517, .3, .66], steel: [0x868b91, 1, .36], white: [0x494c3e, .25, .6], brass: [0xb4853a, 1, .3], copper: [0x8f5434, 1, .36], lens: [0x24406e, .9, .07], red: [0x5c1712, .3, .5], blue: [0x25292e, .92, .4], black: [0x050506, 0, .95], hot: [0xff3a1e, 0, 1], pale: [0xfff1e6, 0, 1], amber: [0xffa23a, 0, 1] };
+  const LOOKS = { gun: [0x33373b, .82, .5], dark: [0x141517, .3, .66], steel: [0x868b91, 1, .36], white: [0x494c3e, .25, .6], brass: [0xb4853a, 1, .3], copper: [0x8f5434, 1, .36], lens: [0x24406e, .9, .07], red: [0x5c1712, .3, .5], blue: [0x25292e, .92, .4], black: [0x050506, 0, .95], hot: [0xff3a1e, 0, 1], pale: [0xfff1e6, 0, 1], amber: [0xffa23a, 0, 1], tan: [0x83775c, .14, .72] };
   const HUE = Object.fromEntries(Object.entries(LOOKS).map(([k, v]) => [k, v[0]]));
   function fuse(list) {                                                    // [geometry, colour] -> one mesh, colours and finish in the vertices
     const P = [], N = [], C = [], M = [], col = new X.Color();
@@ -113,7 +113,7 @@
   // pieces that kick back: [parts, x, y, z]. muz: how far ahead the muzzle is; mx: how far to the side when there are two.
   const MODELS = {}, shapes = {}, DATA = window.ARMDATA;
   function shape(id, plain) {
-    const key = id + (plain ? '-' : ''); if (shapes[key]) return shapes[key]; parts(); far = !!plain; try { const m = (MODELS[id] || MODELS.rattler)(); return shapes[key] = Object.assign(m, { head: fuse(m.head), bars: m.bars.map(([l, ...at]) => [fuse(l), ...at]), lit: m.lit ? fuse(m.lit) : null, eye: fuse(optic(m.top)) }); } finally { far = false; }
+    const key = id + (plain ? '-' : ''); if (shapes[key]) return shapes[key]; parts(); far = !!plain; try { const m = (MODELS[id] || MODELS.rattler)(); return shapes[key] = Object.assign(m, { head: fuse(m.head), head2: m.head2 ? fuse(m.head2) : null, bars: m.bars.map(([l, ...at]) => [fuse(l), ...at]), lit: m.lit ? fuse(m.lit) : null, eye: fuse(optic(m.top)) }); } finally { far = false; }
   }
   function remove(root) { const o = root.children.find((c) => c.name === 'cargun'); if (o) { root.remove(o); (o.userData.own || []).forEach((m) => m.dispose()); } }
   // The same weapon in the colours of a Mythic: from its second level on, whatever is on the roof belongs to the car. Numbers over
@@ -129,7 +129,7 @@
     dawnwing: { gun: 0xf6f2ea, dark: 0x6a5020, steel: 0xdcab3c, white: 0xffffff, blue: 0xcf9c30, brass: [0xffcf5c, 1.8], red: [0xffbe3a, 2], lens: [0xffe08a, 2.6], hot: 0xffc850, pale: 0xfff6dc, amber: 0xffd060 },
   }, tinted = new WeakMap(), lin = (n) => { const [x, k] = Array.isArray(n) ? n : [n, 1]; return new X.Color(x).convertSRGBToLinear().multiplyScalar(k); };
   function tint(geo, id) {
-    let m = tinted.get(geo); if (!m) tinted.set(geo, m = {}); if (m[id]) return m[id]; const from = Object.keys(HUE).map((k) => [lin(HUE[k]), THEME[id][k] == null ? lin(HUE[k]) : lin(THEME[id][k])]), a = geo.attributes.color, C = new Float32Array(a.count * 3);
+    let m = tinted.get(geo); if (!m) tinted.set(geo, m = {}); if (m[id]) return m[id]; const from = Object.keys(HUE).map((k) => [lin(HUE[k]), THEME[id][k === 'tan' ? 'white' : k] == null ? lin(HUE[k]) : lin(THEME[id][k === 'tan' ? 'white' : k])]), a = geo.attributes.color, C = new Float32Array(a.count * 3);
     for (let i = 0; i < a.count; i++) { let b = null, d = 9; for (const q of from) { const e = Math.abs(q[0].r - a.getX(i)) + Math.abs(q[0].g - a.getY(i)) + Math.abs(q[0].b - a.getZ(i)); if (e < d) { d = e; b = q[1]; } } C[i * 3] = b.r; C[i * 3 + 1] = b.g; C[i * 3 + 2] = b.b; }
     const g = new X.BufferGeometry(); for (const k of ['position', 'normal', 'aM']) if (geo.attributes[k]) g.setAttribute(k, geo.attributes[k]); g.setAttribute('color', new X.BufferAttribute(C, 3)); return m[id] = g;
   }
@@ -140,12 +140,15 @@
   }
   /** Bolts a weapon to the roof of a car. The rig remembers where it points (yaw is relative to the car). */
   function fit(root, id, gear, arm, plain) {
-    remove(root); const K = parts(), w = DATA.weapon(arm), M = shape(w.id, plain), g = new X.Group(), head = new X.Group(), z = gear && gear.rack > 1 ? .12 : -.28; g.name = 'cargun'; g.userData.keep = true;
-    let y = 1.25; try { y = window.GEARKIT.probe(id).top(0, z).y; } catch (e) {} g.position.set(0, y - .01, z);
+    remove(root); const K = parts(), w = DATA.weapon(arm), M = shape(w.id, plain), g = new X.Group(), head = new X.Group(); let z = gear && gear.rack > 1 ? .12 : -.28; g.name = 'cargun'; g.userData.keep = true;
+    let y = 1.25; try { y = window.GEARKIT.probe(id).top(0, z).y; } catch (e) {}
+    // Two guns on the bonnet instead of one on the roof: where they stand on this car, and how far their posts must come up to fire back over the roof.
+    let ox = 0, lift = 0; if (M.head2) { const roof = y; z = 1; ox = .6; y = roof - .35; try { const P = window.GEARKIT.probe(id); if (P.top(.6, z).y < P.top(.46, z).y - .1) ox = .46; y = P.top(ox, z).y; } catch (e) {} lift = Math.max(0, roof - y); y -= .09; }
+    g.position.set(0, y - .01, z);
     const all = new X.Group(), a = new X.Mesh(K.base[plain ? 1 : 0], K.mat), b = new X.Mesh(M.head, K.mat), bars = M.bars.map(([geo, bx, by, bz]) => { const m = new X.Mesh(geo, K.mat); m.position.set(bx, by, bz); m.rotation.order = 'ZXY'; m.userData.z = bz; m.userData.k = 0; return m; }); b.castShadow = true;
     const fl = new X.Sprite(new X.SpriteMaterial({ map: K.flash, blending: X.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false })); fl.position.set(0, UP, M.muz + .12); fl.visible = false; g.userData.own = [fl.material];
-    head.rotation.order = 'YXZ'; head.add(b, ...bars, fl); all.add(a, head); g.add(all); root.add(g);
-    const r = { g, all, up: 1, head, bars, fl, y: y - .01, z, yaw: 0, pitch: 0, spin: 0, kick: 0, ft: 0, lock: null, lost: 0, cd: 0, arm: w, muz: M.muz, mx: M.mx || 0, turns: !!M.spin, side: 0, heat: 0, on: 0 };
+    head.rotation.order = 'YXZ'; if (M.head2) { const h2 = new X.Group(), b2 = new X.Mesh(M.head2, K.mat); h2.rotation.order = 'YXZ'; b2.castShadow = true; head.add(b, bars[0], fl); h2.add(b2, bars[1]); head.position.x = ox; h2.position.x = -ox; all.add(head, h2); all.userData.h2 = h2; } else { head.add(b, ...bars, fl); all.add(a, head); } g.add(all); root.add(g);
+    const r = { g, all, up: 1, head, bars, fl, y: y - .01, z, yaw: 0, pitch: 0, spin: 0, kick: 0, ft: 0, lock: null, lost: 0, cd: 0, arm: w, muz: M.muz, mx: M.mx || 0, turns: !!M.spin, side: 0, heat: 0, on: 0, ox, lift, post: 0, head2: all.userData.h2 || null };
     if (M.lit) { const m = new X.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), l = new X.Mesh(M.lit, m); l.userData.live = 1; r.lit = m; g.userData.own.push(m); head.add(l); }
     if (w.kind === 'beam') { r.ray = new X.Group(); r.ray.position.set(0, UP, M.muz); r.ray.visible = false; for (const [q, c, o] of [[.022, 0xffffff, 1], [.06, 0xff3020, .75], [.17, 0xff1a10, .2]]) { const m = new X.MeshBasicMaterial({ color: c, opacity: o, transparent: true, blending: X.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false }), t = new X.Mesh(tube(), m); t.scale.set(q, q, 1); t.frustumCulled = false; t.userData.live = 1; g.userData.own.push(m); r.ray.add(t); } head.add(r.ray); }
     if (window.PARTS && typeof car !== 'undefined' && root === car) { PARTS.roof(r, w.id, M.head); if (!r.see) { r.see = M.top + .1; head.add(new X.Mesh(M.eye, K.mat)); } if (window.GUNWORK) { const mt = K.mat.clone(); g.userData.own.push(mt); g.traverse((q) => { if (q.isMesh && q.material === K.mat) q.material = mt; }); GUNWORK.finish(all, { s: 2.6, key: 'roof ' + w.id + JSON.stringify(PARTS.all(w.id)) }); } } else if (!plain) head.add(new X.Mesh(M.eye, K.mat)); voice(w); dress(root); return r;
@@ -156,11 +159,11 @@
     const step = 7.5 * dt, w = r.arm; r.yaw += clamp(ang(yaw - r.yaw), -step, step); r.pitch += clamp(pitch - r.pitch, -4 * dt, 4 * dt);
     if (r.turns) { r.spin += ((firing ? 42 : 0) - r.spin) * Math.min(1, dt * (firing ? 14 : 2.2)); r.bars[0].rotation.z += r.spin * dt; }
     const back = Math.exp((w.cd > .5 ? -7 : -22) * dt), far = r.turns ? .07 : w.cd > .5 ? .2 : .13; r.kick *= back; for (const b of r.bars) { b.userData.k *= back; b.position.z = b.userData.z - b.userData.k * far; }
-    r.head.rotation.set(-r.pitch, r.yaw, 0); r.ft -= dt; r.fl.visible = r.ft > 0; r.on = Math.max(0, r.on - dt);
+    r.head.rotation.set(-r.pitch, r.yaw, 0); if (r.head2) { const q = clamp((Math.abs(r.yaw) - .7) / .7, 0, 1); r.post = r.lift * q * q * (3 - 2 * q); r.head2.rotation.copy(r.head.rotation); r.head.position.y = r.head2.position.y = r.post; } r.ft -= dt; r.fl.visible = r.ft > 0; r.on = Math.max(0, r.on - dt);
     // What glows: the railgun fills up again after a shot, the others warm up while they fire.
     if (r.lit) { r.heat = w.kind === 'rail' ? 1 - clamp(r.cd / w.cd, 0, 1) : r.heat + ((r.on > 0 ? 1 : 0) - r.heat) * Math.min(1, dt * 9); const k = w.kind === 'rail' ? .06 + 1.5 * r.heat ** 3 : .5 + r.heat * (.9 + .3 * Math.random()); r.lit.color.setScalar(k); }
     if (r.ray) { r.ray.visible = r.on > 0; if (r.ray.visible) { const k = .8 + Math.random() * .4; r.ray.scale.set(k, k, r.len || w.reach); } }
-    if (r.up < 1) { r.up = Math.min(1, r.up + dt / 1.5); const k = 1 - r.up; r.all.position.y = -.72 * k * k; r.all.rotation.y = k * 2.4; }          // rising out of the roof
+    if (r.up < 1) { r.up = Math.min(1, r.up + dt / 1.5); const k = 1 - r.up; r.all.position.y = -.72 * k * k; if (!r.head2) r.all.rotation.y = k * 2.4; }          // rising out of the roof
   }
   /** Where to point to hit something moving: the target's place when the bullet gets there. */
   function lead(px, pz, tx, tz, tvx, tvz, speed) { const t = Math.hypot(tx - px, tz - pz) / speed; return [tx + tvx * t, tz + tvz * t]; }
@@ -190,8 +193,8 @@
     function spark(x, y, z, size = 1) { const f = F.find((o) => !o.s.visible) || F[0]; f.t = .07; f.s.position.set(x, y, z); f.s.scale.setScalar(size); f.s.material.rotation = Math.random() * 6; f.s.visible = true; }
     /** One shot of whatever is on the roof of a car at {x, y, z, h, vx, vz}. o: {speed, spread} of the machine gun here, `at`: who a rocket follows, `far`: how much further it reaches here. */
     function shoot(r, at, owner, o = {}) {
-      const w = r.arm, sp = (o.speed || 150) * w.speed, run = w.reach * (o.far || 1) / sp, base = at.y + r.y + UP, side = at.h + r.yaw - PI / 2, two = r.bars.length > 1 || r.mx; r.side = 1 - r.side; if (!r.mx && r.bars.length) r.bars[r.side % r.bars.length].userData.k = 1; r.kick = 1; r.on = w.cd + .05;
-      const sx = r.mx ? (r.side ? 1 : -1) * r.mx : two ? r.bars[r.side].position.x : 0, bx = at.x + Math.sin(at.h) * r.z, bz = at.z + Math.cos(at.h) * r.z, mx = bx - Math.sin(side) * sx, mz = bz - Math.cos(side) * sx, avx = at.vx || 0, avz = at.vz || 0;
+      const w = r.arm, sp = (o.speed || 150) * w.speed, run = w.reach * (o.far || 1) / sp, base = at.y + r.y + UP + r.post, side = at.h + r.yaw - PI / 2, two = !r.head2 && (r.bars.length > 1 || r.mx); r.side = 1 - r.side; if (!r.mx && r.bars.length) r.bars[r.side % r.bars.length].userData.k = 1; r.kick = 1; r.on = w.cd + .05;
+      const px = r.head2 ? (r.side ? -1 : 1) * r.ox : 0, sx = r.mx ? (r.side ? 1 : -1) * r.mx : two ? r.bars[r.side].position.x : 0, bx = at.x + Math.sin(at.h) * r.z + Math.cos(at.h) * px, bz = at.z + Math.cos(at.h) * r.z - Math.sin(at.h) * px, mx = bx - Math.sin(side) * sx, mz = bz - Math.cos(side) * sx, avx = at.vx || 0, avz = at.vz || 0;
       for (let k = 0; k < w.n; k++) {
         const sd = o.spread || 0, u = Math.random() + Math.random() - 1, yaw = at.h + r.yaw + (Math.random() - .5) * 2 * sd + (w.n > 1 ? u * w.fan * 1.5 : (Math.random() - .5) * 2 * w.fan), pit = r.pitch + (Math.random() - .5) * (sd + w.fan * 1.4), cp = Math.cos(pit), ux = Math.sin(yaw) * cp, uy = Math.sin(pit), uz = Math.cos(yaw) * cp;
         const b = { x: mx + ux * r.muz, y: base + uy * r.muz, z: mz + uz * r.muz, vx: ux * sp + avx, vy: uy * sp, vz: uz * sp + avz, o: owner, life: run, n: 1, k: w.kind, d: w.hit, arm: w, r };
@@ -203,7 +206,7 @@
       if (!o.later && w.kind !== 'beam' && w.kind !== 'flame') { const f = (w.cd > .3 ? 1.5 : .9) * (o.dim ? .3 : 1), yaw = at.h + r.yaw, cp = Math.cos(r.pitch) * (r.muz + .2); puff('blast', mx + Math.sin(yaw) * cp, base + Math.sin(r.pitch) * r.muz, mz + Math.cos(yaw) * cp, avx, 0, avz, .9 * f, 2.1 * f, .06); }
       if (w.brass && !o.later) { if (C.length >= NC) C.shift();                                                                                          // the brass goes out to the right
         C.push({ x: bx + Math.sin(side) * .2, y: base - .14, z: bz + Math.cos(side) * .2, vx: Math.sin(side) * (1.9 + Math.random()) + avx * .9, vy: 1.1 + Math.random() * .9, vz: Math.cos(side) * (2.2 + Math.random()) + avz * .9, a: Math.random() * 6, w: 14 + Math.random() * 14, t: 0, g: at.y + .04, s: w.casing || (w.id === 'rattler' ? 1 : 1.9) }); }
-      const big = { shell: 1.3, pellet: 2.1, rail: 2.6, rocket: .9, beam: .35, flame: 0 }[w.kind]; r.fl.position.x = sx; if (big !== 0) { r.ft = w.cd > .3 ? .06 : .035; r.fl.scale.setScalar((big || 1) * (.55 + Math.random() * .5) * (o.dim ? .4 : 1)); r.fl.material.rotation = Math.random() * 6; }
+      const big = { shell: 1.3, pellet: 2.1, rail: 2.6, rocket: .9, beam: .35, flame: 0 }[w.kind]; r.fl.position.x = sx; if (r.head2) (r.side ? r.head2 : r.head).add(r.fl); if (big !== 0) { r.ft = w.cd > .3 ? .06 : .035; r.fl.scale.setScalar((big || 1) * (.55 + Math.random() * .5) * (o.dim ? .4 : 1)); r.fl.material.rotation = Math.random() * 6; }
     }
     /** An empty case from a weapon in the hand: h is where that points. */
     function eject(x, y, z, h, vx, vz, s, g) { if (C.length >= NC) C.shift(); const a = h - PI / 2 - .35 + Math.random() * .3, e = 1.7 + Math.random() * .9; C.push({ x, y, z, vx: Math.sin(a) * e + vx, vy: 1.5 + Math.random() * .8, vz: Math.cos(a) * e + vz, a: Math.random() * 6, w: 16 + Math.random() * 16, t: 0, g: g + .015, s: s * 1.3 }); }
@@ -321,13 +324,14 @@
     hiss: [.7, (d, sr) => { let b = 0; for (let i = 0; i < d.length; i++) { const t = i / sr, n = rnd(); b += (n - b) * .35; d[i] = (n - b) * Math.min(1, t * 60) * Math.exp(-t * 6.5) * .4; } }],
     hall: [1.5, (d, sr) => { let b = 0; for (let i = 0; i < d.length; i++) { const t = i / sr; b += (rnd() - b) * (.5 * Math.exp(-t * 2.2) + .05); d[i] = b * Math.exp(-t * 3.6) * (t < .012 ? 0 : 1); } }],
   };
+  MAKE.heavy = [.5, MAKE.cannon[1]];
   return { MAKE, make(k, sr) { const d = new Float32Array(Math.ceil(MAKE[k][0] * sr)); MAKE[k][1](d, sr); return d; } };
   }
   const { MAKE } = workshop(); SOUNDWORK.add('gun', workshop);
   // The sounds of the weapons from the Market are only worked out when a car with that weapon turns up.
   /** The crash is long and thick, so it is made at half the detail: half the wait, and little to hear of the difference. */
   const rate = (A, k) => k === 'crunch' ? Math.max(16000, A.sampleRate / 2) : A.sampleRate;
-  const EXTRA = { swish: 2, cannon: 3, scatter: 2, flame: 3, beam: 1, rocket: 2, rail: 2, blast: 2 }, made = {}, VAR = Object.assign({ shot: 5, step: 4, ping: 3, crunch: 3, chip: 3, whack: 2, zip: 2 }, EXTRA), wants = [];
+  const EXTRA = { swish: 2, cannon: 3, heavy: 4, scatter: 2, flame: 3, beam: 1, rocket: 2, rail: 2, blast: 2 }, made = {}, VAR = Object.assign({ shot: 5, step: 4, ping: 3, crunch: 3, chip: 3, whack: 2, zip: 2 }, EXTRA), wants = [];
   /** Gets the sounds of a weapon ready, one after another, a moment apart. */
   function voice(w) { const L = [w.snd, ...(w.blast ? ['blast'] : [])].filter((k) => EXTRA[k] && !wants.includes(k)); if (!L.length) return; const go = wants.length; wants.push(...L); if (go) return; const next = () => { const k = wants[0]; if (!k) return; if (!A) return setTimeout(next, 700); if ((made[k] || []).filter(Boolean).length >= VAR[k]) wants.shift(); else { for (let i = 0; i < VAR[k]; i++) order(k); wants.shift(); } setTimeout(next, 45); }; setTimeout(next, 250); }
   const asked = {};

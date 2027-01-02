@@ -25,7 +25,7 @@
   const box = document.createElement('div'); box.id = 'tbx'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Trunkbox'); box.innerHTML = '<div class="lid"><b>TRUNKBOX</b><span class="st"></span><button class="cl">Close</button></div><div class="bed"></div>'; stage.appendChild(box);
   const RC = window.RIFTCARDS, top2 = box.querySelector('.st'), bed = box.querySelector('.bed'); let was2 = '', on = false, G = null, was = '', had = '', on2 = null;
   /** The pictures the Market uses, by the place of the weapon in its list. */
-  const roofPic = (id) => { const i = ARMDATA.WEAPONS.findIndex((w) => w.id === id); return `url(${PICS.arms}) ${(i % 4) / 3 * 100}% ${Math.floor(i / 4) * 100}% / 400% 200%`; }, handPic = (id) => { const L = HANDDATA.ITEMS, i = L.findIndex((w) => w.id === id); return `url(${PICS.hands}) 0 ${i / (L.length - 1) * 100}% / 100% ${L.length * 100}%`; };
+  const roofPic = (id) => { const i = ARMDATA.WEAPONS.findIndex((w) => w.id === id); return `url(${PICS.arms}) ${(i % 4) / 3 * 100}% ${Math.floor(i / 4) * 50}% / 400% 300%`; }, handPic = (id) => { const L = HANDDATA.ITEMS, i = L.findIndex((w) => w.id === id); return `url(${PICS.hands}) 0 ${i / (L.length - 1) * 100}% / 100% ${L.length * 100}%`; };
   const LT = SM.LOOT, svg = (d, c, w = 3.2) => `<svg width="31" height="31" viewBox="0 0 48 48" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${d}</svg>`;
   /** The signs of what lies in the boxes, each in the colour it has everywhere. */
   const THING = {

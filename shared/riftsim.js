@@ -36,7 +36,7 @@
   // The zone: seconds of rest, seconds it takes to close, how wide it is after that, and what it costs to be outside, a second.
   const ZONES = [[70, 60, 1300, 1], [45, 45, 760, 2], [40, 38, 400, 4], [28, 32, 200, 7], [22, 28, 90, 11], [16, 36, 6, 16]], WIDEST = 2950;
   const HIT = 2.1, DRUM = 120, KITS = 5, KIT = 45, KITTIME = 3, BLEED = 28, TOW = 4, DECK = 2.6, PACE = 56, PARTS = ['engine', 'armour', 'tyres', 'gun'];
-  const RANK = { rattler: 0, breaker: 1, hammer: 1, furnace: 1, cutter: 2, hornets: 3, needle: 3 };
+  const RANK = { rattler: 0, breaker: 1, hammer: 1, furnace: 1, longhorn: 1, tandem: 1, warden: 1, outlaws: 1, cutter: 2, hornets: 3, needle: 3 };
   const DROPS = [80, 165, 245, 315];
   /** A Skydrop: seconds from the call to the ground, how many of them under the parachute (the plane comes first), metres it sinks in a second. */
   const SKY = { fall: 34, free: 23, sink: 4.7, near: [170, 330] };
@@ -93,7 +93,7 @@
     const route = w.routes[(opts.route == null ? rnd() * w.routes.length | 0 : opts.route) % w.routes.length], L = route[route.length - 1], span = Math.abs(L.s - route[0].s);
     const truck = { s: 0, x: 0, y: 0, z: 0, h: 0, v: PACE, span, open: false, gone: false, k: 0 };
     const S = { w, cars, by, crates, stations, falls, recalls, rifts, fields: [], sweeps: {}, orders: {}, truck, teams: teams.length, t: 0, over: false, winner: null, zone: { i: -1, t: 6, still: true, x: 0, z: 0, r: WIDEST, nx: 0, nz: 0, nr: WIDEST, fx: 0, fz: 0, fr: WIDEST, hurt: 0 }, dropped: 0, squad: opts.squad || 1 };
-    const luck = WORLD.dice(((opts.seed >>> 0) ^ 0x2c1b3c6d) || 1); S.pool = POOL.draw(WORLD.dice(((opts.seed >>> 0) ^ 0x5f3759df) || 1)); const inIt = (...L) => { const q = L.filter((id) => S.pool.car.includes(id)); return q.length ? q : ['rattler']; }, BY = [['rattler'], inIt('breaker', 'hammer', 'furnace'), inIt('cutter', 'hammer', 'breaker', 'furnace'), inIt('hornets', 'needle', 'cutter')];
+    const luck = WORLD.dice(((opts.seed >>> 0) ^ 0x2c1b3c6d) || 1); S.pool = POOL.draw(WORLD.dice(((opts.seed >>> 0) ^ 0x5f3759df) || 1)); const inIt = (...L) => { const q = L.filter((id) => S.pool.car.includes(id)); return q.length ? q : ['rattler']; }, BY = [['rattler'], inIt('breaker', 'hammer', 'furnace', 'longhorn', 'tandem', 'warden', 'outlaws'), inIt('cutter', 'hammer', 'breaker', 'furnace', 'longhorn', 'tandem', 'warden', 'outlaws'), inIt('hornets', 'needle', 'cutter')];
     // What lies in every crate for a person. By the numbers of match and crate alone, so that nobody has to be told; a rival takes what `open` finds for it.
     crates.forEach((b, i) => { const R = WORLD.dice(((opts.seed >>> 0) * 31 + i * 7919 + 5) >>> 0 || 1), L = BY[b.tier === 3 ? 3 : clamp(b.tier - (R() < .45 ? 1 : 0) + (R() > .93 ? 1 : 0), 0, 3)]; for (let k = 0; k < 3; k++) R(); b.hold = LOOT.crate(b.tier, R, { car: b.tier === 3 || R() < .5 ? L[R() * L.length | 0] : null, hand: POOL.find(S.pool, b.tier, R), alone: S.squad < 2 }).map(([k, id, q, v], j) => ({ n: -(i * 16 + j + 1), k, id, q, v: v || 0 })); });
     const Z = S.zone, alive = (c) => c.state === 'live' || c.state === 'truck' || c.state === 'down', sides = () => new Set(cars.filter((c) => c.state === 'live' || c.state === 'truck' || c.ret > 0).map((c) => c.team)).size;

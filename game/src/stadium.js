@@ -79,7 +79,7 @@
   const wear = (f) => { if (window.GEARKIT) window.GEARKIT.fit(f.g, f.car, f.gear); f.rig = window.GUN.fit(f.g, f.car, f.gear, f.gun); };
   // What each car carries on its roof and which skill it has: yours from the Vault, a friend's from their phone, and the
   // rivals each their own, the way they like to fight.
-  const ROOF = { concept: 'hammer', veyronis: 'needle', auron: 'furnace', b8v: 'cutter', b8k: 'rattler', b8z: 'cutter', fiend: 'hammer', vanta: 'needle', razor: 'rattler', mantis: 'hornets', brute: 'breaker', kestrel: 'rattler', grudge: 'breaker', anvil: 'cutter', mastodon: 'hammer', outrider: 'rattler' };
+  const ROOF = { concept: 'hammer', veyronis: 'needle', auron: 'furnace', b8v: 'cutter', b8k: 'tandem', b8z: 'cutter', fiend: 'hammer', vanta: 'needle', razor: 'rattler', mantis: 'hornets', brute: 'outlaws', kestrel: 'rattler', grudge: 'longhorn', anvil: 'cutter', mastodon: 'warden', outrider: 'longhorn' };
   function arm(f) { const L = f.net ? (f.b.look || {}) : null, A1 = window.ARMS; f.gun = f.me ? A1.gun() : L ? L.gun || 'rattler' : ROOF[f.car] || 'rattler'; f.skl = f.me ? A1.skill() : L ? L.skl || f.car : f.car; if (!SK[f.skl]) f.skl = 'concept'; }
   const lvl = (n) => clamp(n | 0, 0, 3), chg = (f) => 1 + .15 * (f.slv || 0);
   // Two teammates' skills within COMBO_MS of each other set off a combined strike, named for the pair.
@@ -400,7 +400,7 @@
   // ---- the gun: it aims by itself at whoever is in front, and lets go once they leave the view
   const off = (f, o) => Math.abs(ang(Math.atan2(o.x - f.x, o.z - f.z) - f.h)), gap = (f, o) => Math.hypot(o.x - f.x, o.z - f.z);
   const inView = (f, o, cone, far) => o.alive && !o.gone && gap(f, o) < far && off(f, o) < cone && !blocked(f.x, f.z, o.x, o.z);
-  const HURT = 1.8, WHY = { rattler: 'the machine gun', hammer: 'the autocannon', breaker: 'the scatter gun', furnace: 'the flames', cutter: 'the laser', hornets: 'a rocket', needle: 'the railgun' };     // one bullet's harm
+  const HURT = 1.8, WHY = { rattler: 'the machine gun', hammer: 'the autocannon', breaker: 'the scatter gun', furnace: 'the flames', cutter: 'the laser', hornets: 'a rocket', needle: 'the railgun', longhorn: 'the heavy machine gun', tandem: 'the twin guns', warden: 'the turret', outlaws: 'the bonnet guns' };     // one bullet's harm
   /** A shot has reached a car: harm, a shove along the way it came, and fire if it burns. */
   function struck(o, b, k = 1) {
     const w = b.arm, by = b.o; damage(o, HURT * b.d * k, by, WHY[w.id]); if (w.push) { const l = Math.hypot(b.vx, b.vz) || 1; knock(o, b.vx / l * w.push * k, b.vz / l * w.push * k); }

@@ -5,7 +5,7 @@
 (function (root, factory) { const node = typeof module === 'object' && module.exports, api = factory(node ? require('./riftsim') : root.RIFTSIM, node ? require('./arms') : root.ARMDATA); if (node) module.exports = api; else root.RIFTNET = api; })(typeof self !== 'undefined' ? self : this, function (SIM, ARMS) {
   'use strict';
   const EVERY = .11, WHOLE = 1, NEAR = 280, FAR = 700, hyp = Math.hypot, ang = (a) => Math.atan2(Math.sin(a), Math.cos(a)), r1 = (n) => Math.round(n * 10) / 10, r2 = (n) => Math.round(n * 100) / 100;
-  const GUNS = ['rattler', 'breaker', 'hammer', 'furnace', 'cutter', 'hornets', 'needle'], PARTS = ['engine', 'armour', 'tyres', 'gun'], STATES = ['truck', 'live', 'down', 'out'], WAY = ['gun', 'ram', 'shock', 'emp', 'swarm', 'zone', 'water', 'crash', 'left', 'bleed'], KINDS = Object.keys(SIM.CARS);
+  const GUNS = ['rattler', 'breaker', 'hammer', 'furnace', 'cutter', 'hornets', 'needle', 'longhorn', 'tandem', 'warden', 'outlaws'], PARTS = ['engine', 'armour', 'tyres', 'gun'], STATES = ['truck', 'live', 'down', 'out'], WAY = ['gun', 'ram', 'shock', 'emp', 'swarm', 'zone', 'water', 'crash', 'left', 'bleed'], KINDS = Object.keys(SIM.CARS);
   const SMALL = { swing: 1, shot: 1, shell: 1, hurt: 1, bump: 1, power: 1, emp: 1, swarm: 1, shove: 1, knock: 1, fixed: 1, loot: 1 };        // only matters to people close by
   const good = (n) => Number.isFinite(n);
 

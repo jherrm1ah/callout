@@ -45,6 +45,8 @@ def deep(L, k, long, *more):
 metal = lambda n, k, i=0: pitch(rd(KI + 'impactMetal_%s_%03d' % (n, i)), k)
 S['shot'] = deep(GS.shot('AK-47/C_28P', 'SKS/U_19P', 4, .62, .95, 1.1, 1.5), .84, .6, (metal('light', 1.2), .05, .1))
 S['cannon'] = deep(GS.shot('Mosin Nagant/M_21P', 'Mosin Nagant/M_26P', 3, .8, .8, 1.1, 1.8, 1.3), .66, 1.05, (metal('medium', .7), .09, .2), (metal('heavy', .8), .2, .16))
+# The heavy machine guns: bigger rounds than the one that comes with every car, the bolt coming back after each, short enough to follow one another.
+S['heavy'] = deep(GS.shot('Mosin Nagant/M_26P', 'AK-47/C_28P', 4, .7, 1.35, 1.15, .95, 1.2), .8, .5, (metal('medium', .95), .055, .16), (metal('light', .8), .1, .12))
 S['scatter'] = deep(GS.shot('Nova/O_21P', 'Mossberg/N_26P', 2, 1.0, .9, 1.15, 1.8, 1.3), .76, 1.2, (metal('medium', .8, 1), .42, .22), (metal('medium', .95, 2), .55, .24))
 S['rail'] = [top(fade(np.tanh(1.3 * lay(1.5, (x, 0, 1), (hiss(1.2, 1800, 9000, lambda t: np.exp(-t * 7)), 0, .3), (np.sin(2 * np.pi * np.cumsum(190 + 900 * np.exp(-np.arange(int(1.3 * SR)) / SR * 5)) / SR) * np.exp(-np.arange(int(1.3 * SR)) / SR * 3.6), .01, .16))), .0005, .3)) for x in GS.shot('Tikka/W_24P', 'Tikka/W_24P', 2, 1.4, 1.2, 1.1, 1.5)]
 
@@ -165,7 +167,7 @@ if __name__ == '__main__':
     for k, L in S.items():
         head[k] = []
         for n, v in enumerate(L):
-            raw = (np.clip(v, -1, 1) * 32767).astype('<i2').tobytes(); rate = '96k' if k in ('shot', 'cannon', 'scatter', 'rail', 'tap', 'page', 'back', 'pick', 'step', 'win', 'won', 'blast') else '48k' if k in LONG else '64k'
+            raw = (np.clip(v, -1, 1) * 32767).astype('<i2').tobytes(); rate = '96k' if k in ('shot', 'cannon', 'heavy', 'scatter', 'rail', 'tap', 'page', 'back', 'pick', 'step', 'win', 'won', 'blast') else '48k' if k in LONG else '64k'
             z = subprocess.run(['ffmpeg', '-v', 'error', '-f', 's16le', '-ac', '1', '-ar', str(SR), '-i', '-', '-c:a', 'libmp3lame', '-b:a', rate, '-f', 'mp3', '-'], input=raw, capture_output=True, check=True).stdout; head[k].append([len(blob), len(z)]); blob += z
             if EAR: os.makedirs(EAR, exist_ok=True); subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 's16le', '-ac', '1', '-ar', str(SR), '-i', '-', os.path.join(EAR, '%s-%d.wav' % (k, n))], input=raw, check=True)
     j = json.dumps(head, separators=(',', ':')).encode(); open(OUT, 'wb').write(struct.pack('<I', len(j)) + j + blob); print(os.path.getsize(OUT) // 1024, 'KB', {k: '%dx%.2f' % (len(v), len(v[0]) / SR) for k, v in S.items()})
