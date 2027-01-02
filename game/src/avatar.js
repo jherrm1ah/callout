@@ -4,7 +4,7 @@
   const D = window.AVATARDATA; if (!D || !window.PICS || !window.MARKETDATA) return;
   const st = (() => { try { const s = JSON.parse(load('apex-avatar') || '{}') || {}; return { v: s.v, sel: D.clean(s.sel) || '', got: Array.isArray(s.got) ? D.renew(s.got, (k) => MARKETDATA.worth(...MARKETDATA.AVATARS[k])) : [] }; } catch (e) { return { sel: '', got: [] }; } })(), keep = () => save('apex-avatar', JSON.stringify(st)); keep();
   /** The highest Riftfall rank this player has ever had, 0 to 6. */
-  const top = () => { try { const r = JSON.parse(load('apex-rift') || '{}') || {}; return RIFTSIM.tier(Math.max(+r.top || 0, +r.pts || 0)).i; } catch (e) { return 0; } };
+  const top = () => { try { const r = JSON.parse(load('apex-rift') || '{}') || {}; return Math.max(r.had | 0, RIFTSIM.tier(Math.max(+r.top || 0, +r.pts || 0)).i); } catch (e) { return 0; } };
   const beaten = () => { try { return Math.min(6, Math.max(0, (JSON.parse(load('apex-career') || '{}') || {}).c | 0)); } catch (e) { return 0; } };
   const own = (id) => D.has(id, { got: st.got, level: window.LEVEL ? LEVEL.n : 1, career: beaten(), rank: top() });
   /** Cards that became premium stay with whoever had earned them. Once for every phone. */
