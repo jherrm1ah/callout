@@ -1,5 +1,5 @@
-// What a driver can wear. RACE: twenty-five race suits, free, handed out by the season. Every player has five of their own out of
-// the twenty-five, picked by chance when they first play, so two players seldom have the same ones. OUTFITS: twenty-five more for
+// What a driver can wear. RACE: twenty-five race suits, free, handed out by the seasons, five in each. Every player gets them in an
+// order of their own, shuffled by chance when they first play, so two players seldom have the same ones at the same time. OUTFITS: twenty-five more for
 // the Market, dearest last. Colours (a cloth, b panels, c stripes) are for whatever is only seen in part: sleeves, gloves, boots.
 (function (root, factory) { const api = factory(); if (typeof module === 'object' && module.exports) module.exports = api; else root.SUITDATA = api; })(typeof self !== 'undefined' ? self : this, function () {
   const RACE = [['redline', 'Red Line', 0xe9e9ea, 0x17181b, 0xd3201f], ['redhawk', 'Red Hawk', 0xcf1d1f, 0x17181b, 0xf0f0f0], ['nightsteel', 'Night Steel', 0x1b1c20, 0x101114, 0x7f9fc4], ['racinggreen', 'Racing Green', 0x0d5a3c, 0x0a3f2b, 0xe6d23a], ['bluevolt', 'Blue Volt', 0x1240b0, 0xeceef0, 0xd4ee2a],
@@ -24,16 +24,18 @@
   /** The outfit anybody may wear for nothing, once, for so many hours from the moment they ask for it. */
   const TRIAL = { id: 'reaper', hours: 10, ms: 10 * 3600e3 };
   const LIST = RACE.concat(OUTFITS), of = (id) => LIST.find((q) => q.id === id) || null, FIVE = 5;
-  /** The five race suits of a player, by the number they were given: always the same five, in the same order. */
-  function five(seed) {
+  /** All the race suits in a player's own order, by the number they were given: always the same order. */
+  function order(seed) {
     let s = Math.floor(Number(seed) || 0) >>> 0; const rnd = () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-    const L = RACE.map((q) => q.id); for (let i = 0; i < FIVE; i++) { const k = i + Math.floor(rnd() * (L.length - i)); [L[i], L[k]] = [L[k], L[i]]; } return L.slice(0, FIVE);
+    const L = RACE.map((q) => q.id); for (let i = 0; i < L.length - 1; i++) { const k = i + Math.floor(rnd() * (L.length - i)); [L[i], L[k]] = [L[k], L[i]]; } return L;
   }
+  /** The five that season n gives them. After five seasons they come round again, for whoever missed one. */
+  const five = (seed, n = 1) => { const k = (Math.max(1, Math.floor(n) || 1) - 1) % (RACE.length / FIVE) * FIVE; return order(seed).slice(k, k + FIVE); };
   /** Whatever was saved, made safe: {seed, got, on}, and {free}: when the free try ends or ended (ms). roll gives a new player their number. */
-  function clean(s, roll, now = Date.now()) { s = s && typeof s === 'object' && !Array.isArray(s) ? s : {}; const seed = Number.isInteger(s.seed) && s.seed >= 0 && s.seed < 4294967296 ? s.seed : Math.floor(roll() * 4294967296), mine = five(seed), got = (Array.isArray(s.got) ? s.got : []).filter((id, i, L) => { const q = typeof id === 'string' && of(id); return q && L.indexOf(id) === i && (q.kind === 'outfit' || mine.includes(id)); }); const free = Number.isFinite(s.free) ? s.free > now + TRIAL.ms ? 0 : s.free : null, on = got.includes(s.on) || free > now && s.on === TRIAL.id ? s.on : ''; return Object.assign({ seed, got, on }, free == null ? null : { free }); }
+  function clean(s, roll, now = Date.now()) { s = s && typeof s === 'object' && !Array.isArray(s) ? s : {}; const seed = Number.isInteger(s.seed) && s.seed >= 0 && s.seed < 4294967296 ? s.seed : Math.floor(roll() * 4294967296), got = (Array.isArray(s.got) ? s.got : []).filter((id, i, L) => { const q = typeof id === 'string' && of(id); return q && L.indexOf(id) === i; }); const free = Number.isFinite(s.free) ? s.free > now + TRIAL.ms ? 0 : s.free : null, on = got.includes(s.on) || free > now && s.on === TRIAL.id ? s.on : ''; return Object.assign({ seed, got, on }, free == null ? null : { free }); }
   /** How a player looks to the others on foot: 'driver.suit', the suit left out when it is the team's own. Whatever is no real driver or suit is dropped. */
   const DRIVERS = ['ace', 'nova', 'blaze', 'yuki', 'bear', 'zuri'], look = (s) => { const [d, q, more] = typeof s === 'string' && s.length < 40 ? s.split('.') : []; return DRIVERS.includes(d) && more == null ? of(q) ? d + '.' + q : d : undefined; };
   /** Where it lies on its menu picture, as CSS. */
   const place = (q) => `${q.place[0] * 25}% ${q.place[1] * 25}%/500% 500% no-repeat`;
-  return { DRIVERS, look, TRIAL, RACE, OUTFITS, LIST, FIVE, of, five, clean, place };
+  return { DRIVERS, look, TRIAL, RACE, OUTFITS, LIST, FIVE, of, order, five, clean, place };
 });

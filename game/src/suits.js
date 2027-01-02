@@ -7,8 +7,9 @@
   const st = D.clean((() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })(), Math.random), save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
   save();                                                                            // a player's five stay the same from the first day
   let shown = null;                                                                  // tried on in the menu: an id, or '' for the team's suit
-  const mine = () => D.five(st.seed), own = (id) => st.got.includes(id), cur = () => D.of(shown == null ? st.on : shown);
-  function give(id) { const q = D.of(id); if (!q || own(id) || q.kind === 'race' && !mine().includes(id)) return false; st.got.push(id); save(); return true; }
+  // mine: the five of this season, and every race suit they already have from an earlier one.
+  const own = (id) => st.got.includes(id), mine = () => { const M = window.MARKETDATA, L = D.five(st.seed, M && window.DAILY ? M.season(DAILY.dayOf(new Date())).n : 1); return [...L, ...D.order(st.seed).filter((id) => own(id) && !L.includes(id))]; }, cur = () => D.of(shown == null ? st.on : shown);
+  function give(id) { const q = D.of(id); if (!q || own(id)) return false; st.got.push(id); save(); return true; }
   // The free try: `left` is what is still to come of it in ms, `offer` whether it was never begun.
   const left = (id) => id === D.TRIAL.id && !own(id) ? Math.max(0, (st.free || 0) - Date.now()) : 0, has = (id) => own(id) || left(id) > 0, offer = (id) => id === D.TRIAL.id && !own(id) && st.free == null;
   function borrow(id) { if (!offer(id)) return false; st.free = Date.now() + D.TRIAL.ms; return wear(id); }
@@ -48,5 +49,5 @@
     return g;
   }
   window.SUITS = { D, st, mine, own, has, left, offer, borrow, spell, give, wear, buy, css, pic, when, uv, relief, cur, get key() { const q = cur(); return q ? q.id : ''; }, try(id) { shown = id; }, as(id, fn) { const was = shown; shown = id || ''; try { return fn(); } finally { shown = was; } },      // does something as if that suit were on: for the bodies of other players
-    get shown() { return shown; }, nth: (n) => D.of(mine()[Math.max(1, Math.min(D.FIVE, n | 0)) - 1]) };
+    get shown() { return shown; }, nth: (n) => D.of(D.order(st.seed)[Math.max(1, Math.min(D.RACE.length, n | 0)) - 1]) };
 })();

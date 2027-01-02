@@ -32,6 +32,12 @@
     ['dropzone', 'Drop Zone', 'ultra', 0, 'Not for sale. Only from the First Drop event.', [.34, .4, .9], [1.1, 0, 0]],
     ['ironclad', 'Ironclad', 'ultra', 0, 'Not for sale. Only from the Iron Fortnight event.', [.42, .85, .35]],
     ['nightshift', 'Night Shift', 'ultra', 0, 'Not for sale. Only from the Night Shift event.', [.12, .5, 1], [1.5, 0, 0]],
+    // One at the end of each season's pass (shared/market.js), from the second season on.
+    ['whiteout', 'Whiteout', 'ultra', 0, 'Not for sale. Only from the Cold Front season.', [.16, .2, 1], [0, .35, 0x8fc8f0]],
+    ['lasttrain', 'Last Train', 'ultra', 0, 'Not for sale. Only from the Deep Station season.', [.34, .5, .7], [1.3, 0, 0]],
+    ['mirage', 'Mirage', 'ultra', 0, 'Not for sale. Only from the Dead Desert season.', [.3, .35, .8], [0, .4, 0xffb765]],
+    ['xenoform', 'Xenoform', 'ultra', 0, 'Not for sale. Only from the Invasion season.', [.24, .2, 1], [1.5, 0, 0]],
+    ['afterburner', 'Afterburner', 'ultra', 0, 'Not for sale. Only from the Iron Sky season.', [.36, .7, .3], [1.3, 0, 0]],
   ].map(([id, name, tier, price, line, fin, fx]) => ({ id, name, tier, price, line, fin, fx: fx || [0, 0, 0], cur: tier === 'ultra' ? 'gems' : 'coins' }));
   const of = (id) => LIST.find((s) => s.id === id) || null, SALE = LIST.filter((s) => s.price > 0);
   const num = (day) => Math.floor(Date.parse(day + 'T00:00:00Z') / 864e5) || 0;

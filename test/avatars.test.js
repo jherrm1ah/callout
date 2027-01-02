@@ -2,6 +2,7 @@ const test = require('node:test'), assert = require('node:assert/strict'), A = r
 const me = (o) => Object.assign({ got: [], level: 1, career: 0, rank: 0 }, o), kind = (k) => A.LIST.filter((a) => a.kind === k);
 
 test('every reward card can really be got, and says where', () => {
+  for (const q of M.SEASONS.slice(1)) for (const id of [q.fa, q.fb]) { const a = A.of(id), p = M.AVATARS[id]; assert.ok(a && a.kind === 'shop' && p[1] === 'coins', id + ': also in the Market, and never a premium one'); }
   const given = new Set(); for (let t = 1; t <= M.SEASON.tiers; t++) for (const p of [false, true]) { const r = M.reward(t, p); if (r.av) { given.add(r.av); assert.equal(p, false, 'never behind the pass'); assert.ok(A.of(r.av).from.endsWith(`tier ${t}`), r.av); } }
   E.EVENTS.forEach((e, n) => { const r = E.TRACK.map((_, i) => E.reward(n, i)).filter((q) => q.av); assert.equal(r.length, 1); assert.equal(r[0].av, e.av); assert.ok(A.of(e.av).from.includes(e.name)); given.add(e.av); }); S.WEEK.forEach((w) => w.av && given.add(w.av));
   assert.deepEqual([...given].sort(), kind('gift').map((a) => a.id).sort());

@@ -9,16 +9,29 @@
   /** For reaching a level: a few each time, more on every fifth. */
   const levelGems = (n) => n < 2 ? 0 : n % 10 === 0 ? 50 : n % 5 === 0 ? 25 : 8;
 
-  // ---- the season: six weeks, thirty tiers, a free row for everybody and a second row for the pass
+  // ---- the season: six weeks, thirty tiers, a free row for everybody and a second row for the pass.
+  // SEASONS: six different ones, one after the other; the seventh is the first again. What belongs to one alone: fa and fb, two avatar cards
+  // (free tiers 8 and 18); sa and sb, two skins (free tiers 10 and 20); gun and skin (pass tiers 10 and 20); and top, the skin at the end of the pass.
+  // The first is as it always was: people are in the middle of it.
+  const SEASONS = [
+    { name: 'Open Line', line: 'The radio is on, and everybody is listening.', hue: '#ff5a48', fa: 'lionheart', fb: 'redshield', sa: 'nightcamo', sb: 'ink', gun: 'hornets', skin: 'shatter', top: 'openline' },
+    { name: 'Cold Front', line: 'The harbour has frozen over. Nobody is going home.', hue: '#9fd0f2', fa: 'snowpilot', fb: 'polarunit', sa: 'arctic', sb: 'carbon', gun: 'needle', skin: 'mercury', top: 'whiteout' },
+    { name: 'Deep Station', line: 'Lights out below. The last train is still running.', hue: '#f2c14a', fa: 'gasmask', fb: 'nightrain', sa: 'stealth', sb: 'nightraid', gun: 'breaker', skin: 'tracer', top: 'lasttrain' },
+    { name: 'Dead Desert', line: 'The sand takes the road first, and then the cars.', hue: '#e8a257', fa: 'redwanderer', fb: 'bronzemask', sa: 'sandstorm', sb: 'warpaint', gun: 'furnace', skin: 'mantle', top: 'mirage' },
+    { name: 'Invasion', line: 'They did not come to talk.', hue: '#8fdc6a', fa: 'ambervisor', fb: 'signal', sa: 'dazzle', sb: 'tiger', gun: 'cutter', skin: 'shift', top: 'xenoform' },
+    { name: 'Iron Sky', line: 'Whoever owns the air owns the road below it.', hue: '#a9b6c6', fa: 'orangecomms', fb: 'eyepatch', sa: 'hotrod', sb: 'maple', gun: 'hammer', skin: 'kintsugi', top: 'afterburner' },
+  ], theme = (n) => SEASONS[(Math.max(1, whole(n)) - 1) % SEASONS.length];
   const SEASON = { first: '2026-12-21', days: 42, tiers: 30, step: 150, price: 400 };
   /** The season a day falls in: {n, from, to, left}. Days before the first season count as the first. */
   function season(day) { const d = Math.max(0, num(day) - num(SEASON.first)), n = Math.floor(d / SEASON.days), from = num(SEASON.first) + n * SEASON.days, iso = (k) => new Date(k * DAY).toISOString().slice(0, 10); return { n: n + 1, from: iso(from), to: iso(from + SEASON.days), left: SEASON.days - d % SEASON.days }; }
+  /** The day season n starts. */
+  const begins = (n) => new Date((num(SEASON.first) + (Math.max(1, whole(n)) - 1) * SEASON.days) * DAY).toISOString().slice(0, 10);
   const tier = (points) => Math.min(SEASON.tiers, Math.floor(whole(points) / SEASON.step));
-  const FREE = { 2: { suit: 1 }, 5: { gems: 10 }, 7: { suit: 2 }, 8: { av: 'lionheart' }, 10: { skin: 'nightcamo' }, 12: { suit: 3 }, 15: { gems: 15 }, 17: { suit: 4 }, 18: { av: 'redshield' }, 20: { skin: 'ink' }, 22: { suit: 5 }, 25: { gems: 15 }, 30: { gems: 40 } };
-  // suit: 1 to 5 of the player's own five race suits (shared/suits.js), so the free row differs from player to player.
-  const PASS = { 1: { mythic: 1 }, 10: { gun: 'hornets' }, 15: { mythic: 1 }, 20: { skin: 'shatter' }, 25: { mythic: 1 }, 30: { skin: 'openline' } };
-  /** What a tier gives on the free row (pass false) or the pass row (pass true). */
-  function reward(t, pass) { if (!(t >= 1 && t <= SEASON.tiers)) return null; const s = (pass ? PASS : FREE)[t]; if (s) return s; return pass ? t % 3 === 0 ? { gems: 15 } : { coins: 400 + 10 * t } : { coins: 150 + 10 * t }; }
+  // suit: 1 to 25, a place in the player's own order of the race suits (shared/suits.js): five each season, so the free row differs from player to player.
+  const ROWS = SEASONS.map((q) => [{ 2: { suit: 1 }, 5: { gems: 10 }, 7: { suit: 2 }, 8: { av: q.fa }, 10: { skin: q.sa }, 12: { suit: 3 }, 15: { gems: 15 }, 17: { suit: 4 }, 18: { av: q.fb }, 20: { skin: q.sb }, 22: { suit: 5 }, 25: { gems: 15 }, 30: { gems: 40 } },
+    { 1: { mythic: 1 }, 10: { gun: q.gun }, 15: { mythic: 1 }, 20: { skin: q.skin }, 25: { mythic: 1 }, 30: { skin: q.top } }]);
+  /** What a tier gives on the free row (pass false) or the pass row (pass true) of season n. */
+  function reward(t, pass, n = 1) { if (!(t >= 1 && t <= SEASON.tiers)) return null; n = Math.max(1, whole(n)) - 1; const s = ROWS[n % ROWS.length][pass ? 1 : 0][t]; if (s && s.suit) return { suit: s.suit + n % 5 * 5 }; if (s) return s; return pass ? t % 3 === 0 ? { gems: 15 } : { coins: 400 + 10 * t } : { coins: 150 + 10 * t }; }
 
   /** One player's season out of whatever was saved: {n, pts, pass, f, p}. A new season starts empty. f and p: tiers already taken. */
   function mine(s, day) { const n = season(day).n, ok = !!s && s.n === n, L = (a) => ok && Array.isArray(a) ? [...new Set(a.map(whole))].filter((t) => t >= 1 && t <= SEASON.tiers) : []; return { n, pts: ok ? whole(s.pts) : 0, pass: ok && !!s.pass, f: L(s && s.f), p: L(s && s.p) }; }
@@ -72,5 +85,5 @@
   const SONGS = [{ id: 'lightsout', file: 'theme4', name: 'Lights Out', line: 'Slow, heavy and dark. War drums under a deep beat.', price: 60 }];
   const ADS = Object.freeze({ on: false, coins: 150, day: 5 }); // a rewarded advert, by choice, never in a race
   const PACKS = Object.freeze({ on: false, list: Object.freeze([{ id: 'g100', gems: 100 }, { id: 'g550', gems: 550 }, { id: 'g1200', gems: 1200 }]) });
-  return { levelGems, SEASON, season, tier, reward, mine, ready, INSTEAD, bundlePrice, ADS, SPIN, odds, land, racer, cut, CARS, PREMIUM, AVATARS, cars, worth, BUNDLES, bundle, SONGS, PACKS };
+  return { levelGems, SEASON, SEASONS, theme, begins, season, tier, reward, mine, ready, INSTEAD, bundlePrice, ADS, SPIN, odds, land, racer, cut, CARS, PREMIUM, AVATARS, cars, worth, BUNDLES, bundle, SONGS, PACKS };
 });

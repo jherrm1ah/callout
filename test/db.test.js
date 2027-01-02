@@ -11,7 +11,7 @@ test('save codes', () => {
 test('a gem has to come from a gift that exists', () => {
   const now = Date.parse('2026-12-30T12:00:00Z'), g = (r, n) => A.gift(r, n, now);
   assert.equal(g('welcome', 30), 30); assert.equal(g('welcome', 31), 0); assert.equal(g('level-5', 25), 25); assert.equal(g('level-5', 8), 0); assert.equal(g('level-1', 0), 0); assert.equal(g('level-61', 8), 0);
-  assert.equal(g('season-1-f5', 10), 10); assert.equal(g('season-1-p3', 15), 15); assert.equal(g('season-1-f1', 10), 0); assert.equal(g('season-2-f5', 10), 0); assert.equal(g('season-0-f5', 10), 0); assert.equal(g('season-1-f31', 40), 0);
+  assert.equal(g('season-1-f5', 10), 10); for (const t of [2, 8, 10]) assert.equal(g(`season-1-f${t}`, 10), 0); assert.equal(g('season-1-p3', 15), 15); assert.equal(g('season-1-f1', 10), 0); assert.equal(g('season-2-f5', 10), 0); assert.equal(g('season-0-f5', 10), 0); assert.equal(g('season-1-f31', 40), 0);
   assert.equal(g('spin-2026-12-30', 60), 60); assert.equal(g('spin-2026-12-30', 61), 0); assert.equal(g('spin-2027-01-09', 5), 0); assert.equal(g('spin-2026-13-45', 5), 0); assert.equal(g('gift', 5), 0);
   const r = A.check([['a-1', 'coins', 990, 'race'], ['a-2', 'coins', 2001, 'race'], ['a-3', 'gems', 5, 'x'], ['a-4', 'gems', -5, 'mythic'], ['a-5', 'coins', 1.5], ['a-6', 'gold', 5], ['paid:1', 'gems', -5], 'junk', ['a-7', 'coins', 0]], now);
   assert.deepEqual(r.ok.map((m) => m[0]), ['a-1', 'a-4']); assert.deepEqual(r.no, ['a-2', 'a-3', 'a-5', 'a-6', 'a-7']);

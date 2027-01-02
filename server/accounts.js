@@ -29,7 +29,7 @@ const TOP_COINS = 2000, OPEN_COINS = 250000;
 function gift(ref, n, now = Date.now()) {
   if (ref === 'welcome') return n === 30 ? n : 0; let r;
   if ((r = /^level-(\d{1,2})$/.exec(ref))) return +r[1] <= 60 && M.levelGems(+r[1]) === n ? n : 0;
-  if ((r = /^season-(\d{1,3})-([fp])(\d{1,2})$/.exec(ref))) { const s = M.season(iso(now + DAY)).n, w = M.reward(+r[3], r[2] === 'p'); return +r[1] >= 1 && +r[1] <= s && w && w.gems === n ? n : 0; }
+  if ((r = /^season-(\d{1,3})-([fp])(\d{1,2})$/.exec(ref))) { const s = M.season(iso(now + DAY)).n, w = M.reward(+r[3], r[2] === 'p', +r[1]); return +r[1] >= 1 && +r[1] <= s && w && w.gems === n ? n : 0; }
   if ((r = /^spin-(\d{4}-\d\d-\d\d)$/.exec(ref))) { const t = Date.parse(r[1] + 'T00:00:00Z'); return t <= now + DAY && t >= Date.parse(M.SEASON.first) && M.SPIN.some((s) => s.gems === n) ? n : 0; }
   if ((r = /^event-(\d{1,4})-(\d{1,2})$/.exec(ref))) { const w = +r[1] <= E.at(iso(now + DAY)).n && E.reward(+r[1], +r[2]); return w && w.gems === n ? n : 0; }
   return 0;

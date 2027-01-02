@@ -8,13 +8,18 @@ test('every player has five race suits of their own: always the same, never all,
   assert.equal(all.size, 25, 'every suit reaches somebody'); assert.ok(seen.size > 390, 'two players seldom share the same five');
 });
 test('the season hands out the five, on the free row', () => { const got = []; for (let t = 1; t <= M.SEASON.tiers; t++) { if (M.reward(t).suit) got.push(M.reward(t).suit); assert.ok(!M.reward(t, true).suit); } assert.deepEqual(got, [1, 2, 3, 4, 5]); assert.ok(M.INSTEAD.suit > 0); });
+test('five seasons give all twenty-five race suits, five in each, and then they come round again', () => {
+  for (const seed of [0, 7, 991, 4294967295]) { const all = D.order(seed); assert.equal(new Set(all).size, 25); const got = []; for (let n = 1; n <= 5; n++) { const s = []; for (let t = 1; t <= M.SEASON.tiers; t++) { const r = M.reward(t, false, n); if (r.suit) s.push(all[r.suit - 1]); } assert.deepEqual(s, D.five(seed, n)); got.push(...s); } assert.deepEqual(got, all); assert.deepEqual(D.five(seed, 6), D.five(seed)); }
+  // What players were promised before there were seasons of their own has not changed.
+  assert.deepEqual([D.five(7), D.five(991)], [['redline', 'nightsteel', 'firestarter', 'mintrun', 'cloudblue'], ['nightsteel', 'firestarter', 'redoak', 'cloudblue', 'viper']]);
+});
 test('outfit prices climb with their rank', () => {
   const worth = (q) => q.cur === 'gems' ? M.worth(q.price, 'gems') : q.price, order = ['Rare', 'Epic', 'Legendary'];
   const coins = D.OUTFITS.filter((q) => q.cur === 'coins'), gems = D.OUTFITS.filter((q) => q.cur === 'gems'); for (const L of [coins, gems]) for (let i = 1; i < L.length; i++) assert.ok(L[i].price >= L[i - 1].price && order.indexOf(L[i].rank) >= order.indexOf(L[i - 1].rank), L[i].id); assert.ok(worth(gems.at(-1)) > worth(coins.at(-1)));
 });
 test('a damaged save is made safe', () => {
   const r = () => .5; for (const s of [null, 3, 'x', [], {}, { seed: -1 }, { seed: 'a', got: 5, on: {} }, { seed: 7, got: [null, 'nope', 'prism', 'prism', {}], on: 'sunking' }]) { const c = D.clean(s, r); assert.ok(Number.isInteger(c.seed) && c.seed >= 0); assert.equal(D.five(c.seed).length, 5); assert.equal(c.on, ''); assert.ok(c.got.every((id) => D.of(id))); }
-  assert.deepEqual(D.clean({ seed: 7, got: ['prism', 'prism'], on: 'prism' }, r), { seed: 7, got: ['prism'], on: 'prism' }); const other = D.RACE.find((q) => !D.five(7).includes(q.id)).id; assert.deepEqual(D.clean({ seed: 7, got: [other] }, r).got, [], 'nobody holds a race suit that is not one of their five');
+  assert.deepEqual(D.clean({ seed: 7, got: ['prism', 'prism'], on: 'prism' }, r), { seed: 7, got: ['prism'], on: 'prism' }); const other = D.five(7, 3)[0]; assert.deepEqual(D.clean({ seed: 7, got: [other], on: other }, r), { seed: 7, got: [other], on: other }, 'a suit from a later season is kept');
 });
 test('every outfit has gloves of its own, and the race suits keep theirs', () => {
   const seen = new Set(); for (const q of D.OUTFITS) { const g = q.glove; assert.ok(g && ['plate', 'shell', 'pad', 'neon'].includes(g.k), q.id); for (const c of [g.c, g.p, g.t]) assert.ok(Number.isInteger(c) && c >= 0 && c <= 0xffffff, q.id); seen.add([g.c, g.p, g.t].join()); }
