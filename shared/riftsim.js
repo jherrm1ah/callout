@@ -19,8 +19,8 @@
   // A battlefield rig: nobody owns it, it waits on the map, and a driver on foot can climb aboard. Slow and very hard to stop.
   // It is NOT a roster car — it lives outside CARS so the car shop and the match field never offer it.
   const RIG = { top: 42, acc: 9, hp: 400, grip: .7, rough: .97, mass: 4, kind: 'shock' };
-  // Out here everybody drives a little slower than on a race track, so that there is time to see, aim and hide. Races are not touched by this.
-  const SLOW = .85; for (const k in CARS) CARS[k].top = Math.round(CARS[k].top * SLOW * 10) / 10;
+  // Out here everybody drives a good deal slower than on a race track, so that there is time to see, aim and hide. Races are not touched by this.
+  const SLOW = .62; for (const k in CARS) CARS[k].top = Math.round(CARS[k].top * SLOW * 10) / 10;
   RIG.top = Math.round(RIG.top * SLOW * 10) / 10;
   const POWERS = {
     surge: { n: 'SURGE', d: 'Four seconds of pure speed. Ramming hits much harder.', cd: 32, last: 4 }, shock: { n: 'SHOCKWAVE', d: 'Throws back and hurts everybody close to you.', cd: 34, last: 0 },
@@ -61,7 +61,7 @@
     const rows = L.filter((e) => e[1]); rows.push([`Entry, ${tier(at).rank}`, -(14 + 5 * tier(at).i)]); const sum = rows.reduce((a, e) => a + e[1], 0), had = Math.max(0, at || 0); if (had + sum < 0) rows.push(['No rank goes below zero', -had - sum]); return { rows, total: Math.max(0, had + sum) - had };
   }
   // Vehicle challenges: three in every match, the same three for everybody in it. k: what is measured, of: how much of it.
-  const FEATS = [{ k: 'far', of: 5, n: 'Drive 5 km' }, { k: 'air', of: 1.6, n: 'Stay in the air for 1.6 seconds' }, { k: 'fast', of: 190, n: 'Reach 190 km/h' }, { k: 'drift', of: 10, n: 'Drift for 10 seconds' }, { k: 'rough', of: 2, n: 'Drive 2 km off the road' }, { k: 'ram', of: 3, n: 'Ram rivals 3 times' }, { k: 'boost', of: 20, n: 'Use nitro for 20 seconds' }, { k: 'jump', of: 5, n: 'Take 5 jumps' }];
+  const FEATS = [{ k: 'far', of: 4, n: 'Drive 4 km' }, { k: 'air', of: 1.2, n: 'Stay in the air for 1.2 seconds' }, { k: 'fast', of: 140, n: 'Reach 140 km/h' }, { k: 'drift', of: 10, n: 'Drift for 10 seconds' }, { k: 'rough', of: 1.5, n: 'Drive 1.5 km off the road' }, { k: 'ram', of: 3, n: 'Ram rivals 3 times' }, { k: 'boost', of: 20, n: 'Use nitro for 20 seconds' }, { k: 'jump', of: 5, n: 'Take 5 jumps' }];
   const feats = (seed) => { const R = WORLD.dice((seed >>> 0) + 77), L = FEATS.slice(); return [0, 1, 2].map(() => L.splice(R() * L.length | 0, 1)[0]); };
   /** Where car number i of n stands on the carrier: [to the side, along it, which row]. Two abreast, or four when it is full. Ten rows fit on
    *  the deck, the others wait below it. me: whose phone this is; their own row is the one in the middle of the door, and they stand next to it. */
@@ -439,7 +439,7 @@
       if (c.cd <= 0 && c.hp < c.max * .95 && (d < 24 || (c.K.kind === 'swarm' && d < 90 && face > .9) || c.K.kind === 'surge' && d > 40 && d < 90 && face > .95) && rnd() < dt * 1.2) power(c.id);
       if (d > far || face < (foe.alien ? -2 : .35) || veiled(c, foe)) { A.lock = 0; return; } A.lock = (A.lock || 0) + dt; if (A.lock < (foe.human ? .6 * hard.think : .5)) return;
       if (c.burst <= 0) { A.rest = (A.rest || 0) - dt; if (A.rest > 0) return; c.burst = rng(.7, 1.6); } c.burst -= dt; if (c.burst <= 0) A.rest = rng(.35, 1.1) * (foe.human ? .75 * hard.think : .8); if (c.gunT > 0 || c.ammo < W.use) { if (c.ammo < W.use) { c.dry = (c.dry || 0) + dt; if (c.dry > 6) { c.dry = 0; c.ammo = DRUM * .5; } } return; }
-      c.gunT = Math.max(W.cd, .11); c.ammo = Math.max(0, c.ammo - W.use * (c.gunT / W.cd)); const aim = clamp((foe.human ? .80 : .74) - .42 * d / far - Math.min(.24, Math.abs(foe.v) * .0045) - (foe.air ? .15 : 0) - (foe.foot > 0 && foe.low ? .08 : 0), .1, .8) * (foe.skT > 0 && foe.foot > 0 && foe.skill.k === 'dash' ? .3 : 1), yes = rnd() < aim && !shut(c, foe); say('shot', { id: c.id, to: foe.id, w: c.weapon, hit: yes });
+      c.gunT = Math.max(W.cd, .11); c.ammo = Math.max(0, c.ammo - W.use * (c.gunT / W.cd)); const aim = clamp((foe.human ? .80 : .74) - .42 * d / far - Math.min(.24, Math.abs(foe.v) * .0062) - (foe.air ? .15 : 0) - (foe.foot > 0 && foe.low ? .08 : 0), .1, .8) * (foe.skT > 0 && foe.foot > 0 && foe.skill.k === 'dash' ? .3 : 1), yes = rnd() < aim && !shut(c, foe); say('shot', { id: c.id, to: foe.id, w: c.weapon, hit: yes });
       if (yes) { if (WORLD.blocked(w, c.x, c.y + 1.6, c.z, foe.x, foe.y + (foe.foot > 0 && foe.low ? .5 : .9), foe.z)) return; hurt(foe, HIT * W.n * W.hit * (c.gunT / W.cd) * (W.n > 1 ? .55 : 1) * (1 + .12 * c.up.gun) * (foe.human ? hard.harm * .70 : foe.inRig >= 0 ? 1 : .46) * (c.sentry ? S.squad > 1 ? 1.2 : .55 : 1), c.id, 'gun'); if (W.push) shove(foe, dx / d * W.push * .5, dz / d * W.push * .5, 0); }
     }
 

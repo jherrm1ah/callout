@@ -116,7 +116,7 @@
     /** Out of the hand: shorter bursts than from the roof, and the same luck as everybody. */
     function fire(c, foe, dt) {
       const A = c.ai; c.gunT -= dt; if (c.safe > S.t || Math.abs(ang(Math.atan2(foe.x - c.x, foe.z - c.z) - c.h)) > .35) { A.lock = 0; return; } A.lock = (A.lock || 0) + dt; if (A.lock < .55 * (foe.human ? h.hard.think : 1)) return; if (c.burst <= 0) { A.rest = (A.rest || 0) - dt; if (A.rest > 0) return; c.burst = .5 + rnd() * .7; } c.burst -= dt; if (c.burst <= 0) A.rest = (.5 + rnd() * .7) * (foe.human ? h.hard.think : 1); if (c.gunT > 0) return;
-      const pump = c.hand === 'gatekeeper'; c.gunT = pump ? .9 : MAN.every; const d = hyp(foe.x - c.x, foe.z - c.z), aim = clamp(.72 - .5 * d / MAN.reach - Math.min(.28, Math.abs(foe.v) * .006) - (foe.foot > 0 && foe.low ? .1 : 0), .08, .7), yes = rnd() < aim && !h.shut(c, foe) && sight(c, foe); say('shot', { id: c.id, to: foe.id, w: c.hand, hit: yes, foot: 1 }); if (yes) hurt(foe, (pump ? 10 * clamp(1.3 - d / 30, .1, 1) : MAN.hit) * (foe.human ? h.hard.harm * .7 : foe.inRig >= 0 ? .6 : .5), c.id, 'gun');
+      const pump = c.hand === 'gatekeeper'; c.gunT = pump ? .9 : MAN.every; const d = hyp(foe.x - c.x, foe.z - c.z), aim = clamp(.72 - .5 * d / MAN.reach - Math.min(.28, Math.abs(foe.v) * .0082) - (foe.foot > 0 && foe.low ? .1 : 0), .08, .7), yes = rnd() < aim && !h.shut(c, foe) && sight(c, foe); say('shot', { id: c.id, to: foe.id, w: c.hand, hit: yes, foot: 1 }); if (yes) hurt(foe, (pump ? 10 * clamp(1.3 - d / 30, .1, 1) : MAN.hit) * (foe.human ? h.hard.harm * .7 : foe.inRig >= 0 ? .6 : .5), c.id, 'gun');
     }
     return { cast, move, trample, halt, afoot, sight };
   }
