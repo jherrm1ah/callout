@@ -73,6 +73,8 @@
     const shut = set(), open = set(), pts = four(), touch = (j, r) => { for (let e = j ? .3 : .45; e <= 1; e += .23) { w.lerpVectors(pts[j], pts[j + 1], e).multiplyScalar(size).applyQuaternion(Q).add(p); if (near(w, r * size)) return true; } return false; };
     const close = (i, rate, out, from = -.12) => { const a = [from, .02, .02], n = i * 3; let free = 0; for (let step = 0; step < 80 && free < 3; step++) { for (let j = free; j < 3; j++) a[j] = Math.min(TOP[j], a[j] + rate[j] * .045); bend(H.J[i], i === 1 ? -(o.fan || 0) * H.s : 0, a, out.slice(n, n + 3), pts); for (let j = 2; j >= free; j--) if (touch(j, RAD[j])) { free = j + 1; break; } } return a; };
     const as = []; for (let i = 1; i < 5; i++) { as[i - 1] = close(i, i === 1 && o.trig ? RATE.flat : RATE.fist, shut); bend(H.J[i], (2.5 - i) * -.05 * H.s, [.12, .22, .14], open.slice(i * 3, i * 3 + 3), pts); }
+    // Round the grip of a gun the middle finger often meets the trigger guard first: it follows the ring finger instead of standing out.
+    if (o.trig && as[1][0] + as[1][1] < (as[2][0] + as[2][1]) * .8) { as[1] = as[2].slice(); bend(H.J[2], 0, as[1], shut.slice(6, 9), pts); }
     // A thorn or a ribbon in the way of one finger does not leave it standing out from the fist.
     if (o.fist) { const mid = as.map((a) => a[0] + a[1]).sort((x, y) => x - y)[2]; as.forEach((a, n) => { if (a[0] + a[1] < mid * .75) { const b = as.find((q) => q[0] + q[1] === mid); bend(H.J[n + 1], 0, b, shut.slice(n * 3 + 3, n * 3 + 6), pts); } }); }
     if (o.thumb === 'lay' || o.thumb === 'ahead') {

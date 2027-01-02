@@ -1,5 +1,5 @@
-// How a driver stands on the Drivers screen: a stance of their own, eyes on whoever looks. The body moves on RIG's bones,
-// the hands are GRIP's. The same stance works on the outfits' own models (game/src/armour.js).
+// How a driver stands in the menus: a stance and a rifle of their own across the chest, eyes on whoever looks. The body moves on
+// RIG's bones, GRIP's hands close round the weapon. The same stance works on the outfits' own models (game/src/armour.js).
 // Exposes window.HERO {of(id), make(id), hold(root, id, size)}.
 (() => {
   if (typeof THREE === 'undefined' || !window.RIG || !window.GRIP) return;
@@ -14,6 +14,17 @@
     zuri: { rest: 'fold', over: 'R', turn: [0, -.10, 0], chest: [-.05, 0, 0], head: [.15, .10, .04], hip: .025 },
   };
   const of = (id) => WAY[id] || WAY.ace;
+  // What each of them holds. at: where the right hand has it, in lengths of an arm from the middle between the shoulders; to: where the muzzle points; down: where
+  // the magazine points (x to their left, y up, z ahead); el*: the elbows.
+  const ARM = {
+    ace: { w: 'kodiak', at: [-.24, -.52, .46], to: [.74, -.50, .30], down: [-.3, -1, .25] },
+    nova: { w: 'wraith', at: [-.16, -.64, .54], to: [.56, .76, .16], down: [.5, -1, .35] },
+    blaze: { w: 'redliner', at: [-.26, -.70, .44], to: [.62, .62, .36], down: [.2, -1, .3] },
+    yuki: { w: 'sandviper', at: [-.16, -.56, .48], to: [.70, .60, .26], down: [.4, -1, .3] },
+    bear: { w: 'hammerhead', at: [-.30, -.74, .40], to: [.72, -.24, .58], down: [0, -1, .2] },
+    zuri: { w: 'solstice', at: [-.22, -.50, .46], to: [.68, -.62, .26], down: [-.4, -1, .25] },
+  };
+  for (const k in ARM) Object.assign(ARM[k], { elR: [-.75, -1, -.35], elL: [.75, -1, -.1] });
 
   const M = new X.Matrix4(), a = v(0, 0, 0), b = v(0, 0, 0), c0 = v(0, 0, 0), sL = v(0, 0, 0), sR = v(0, 0, 0), mid = v(0, 0, 0), left = v(0, 0, 0), fore = v(0, 0, 0);
   // Where the hands are, in lengths of an arm from the middle between the shoulders: x out to the arm's own side, below 0 across to the other one, y up, z ahead of the chest.
@@ -30,14 +41,28 @@
   /**
    * Both hands, in `root`. o: {size of the hands, len: of an arm, wide: further out on a bulky outfit}.
    * step(dt, up) moves them on and gives {R, L}: where the wrists are; up(side, out) says where that arm begins. el: where the elbows point.
+   * Without o.rest they take their weapon as soon as it is there; until then the hands rest.
    */
   function hold(root, id, o) {
-    const c = of(id), H = REST[o.rest || c.rest], as = (s) => H.both || (s === c.over ? H.over : H.under), hand = {}, out = { R: v(0, 0, 0), L: v(0, 0, 0), k: 1, el: {}, dress, again() {} }; let T = 0;
+    const c = of(id), H = REST[o.rest || c.rest], as = (s) => H.both || (s === c.over ? H.over : H.under), hand = {}, out = { R: v(0, 0, 0), L: v(0, 0, 0), k: 1, el: {}, dress, again() {} }, arm = o.rest ? null : ARM[id] || ARM.ace; let T = 0, gun = null, grip = null, real = false;
     for (const s of ['R', 'L']) { hand[s] = GRIP.slack(GRIP.hand(s, id, { scale: o.size }), as(s).shut); root.add(hand[s].g); const e = as(s).el; out.el[s] = [e[0] * (s === 'L' ? 1 : -1), e[1], e[2]]; }
-    function dress() { for (const s of ['R', 'L']) hand[s].m.material = D.palm(id, s).mat; }
+    function dress() { for (const s of ['R', 'L']) { const m = D.palm(id, s).mat; hand[s].m.material = m; if (grip) grip.hands[s].m.material = m; } }
+    /** The rifle, once its model has come. Without a connection something like it from the armory, until the real one is there. */
+    function take() {
+      const I = window.IRONS, here = !I || !I.has(arm.w) || !!I.slim(arm.w); if (!here) I.lean(arm.w); if (!window.HANDS || gun && (real || !here) || !here && T < 4) return;
+      if (gun) { root.remove(gun, grip.hands.R.g, grip.hands.L.g); } real = here; gun = HANDS.make(arm.w, null, true, {}, true); gun.name = 'driver-gun'; gun.traverse((m) => { if (m.isMesh) m.castShadow = m.receiveShadow = true; }); root.add(gun);
+      grip = GRIP.pair(root, gun, { id, size: o.size, scale: 1, span: .29 * o.size, bare: true }); out.gun = gun; for (const s of ['R', 'L']) { hand[s].g.visible = false; out.el[s] = arm['el' + s]; grip.hands[s].g.traverse((m) => { m.frustumCulled = false; }); }
+    }
+    const A = { R: { at: sR, l: o.len }, L: { at: sL, l: o.len } }, gm = new X.Matrix4();
     out.step = (dt, up) => {
       T += dt; const br = Math.sin(T * 1.7), w = o.wide || 0; up('L', sL); up('R', sR); mid.addVectors(sL, sR).multiplyScalar(.5); left.subVectors(sL, sR).setY(0).normalize(); fore.set(-left.z, 0, left.x);
       const way = (out, q, p) => out.set(0, p[1], 0).addScaledVector(left, q * p[0]).addScaledVector(fore, p[2]);
+      if (arm) take();
+      if (gun) {
+        // Held still, it moves with the breath and with the shoulders; arms that are too short pull it in.
+        way(a, 1, arm.to).normalize(); way(b, 1, arm.down).negate(); b.addScaledVector(a, -b.dot(a)).normalize(); c0.crossVectors(b, a); gun.quaternion.setFromRotationMatrix(M.makeBasis(c0, b, a)); way(gun.position, 1, arm.at).multiplyScalar(o.len).add(mid).addScaledVector(fore, w + br * .003); gun.position.y += br * .003;
+        gun.position.sub(b.fromArray(gun.userData.hold.R).applyQuaternion(gun.quaternion)); gun.updateMatrix(); gm.copy(gun.matrix); grip.tick(dt || 1, { hot: 0, open: 0 }, up, gm); gun.position.add(GRIP.near(grip, A)); for (const s of ['R', 'L']) out[s].copy(grip[s].p); return out;
+      }
       for (const s of ['R', 'L']) {
         const f = as(s), q = s === 'L' ? 1 : -1, p = out[s]; way(p, q, f.at).multiplyScalar(o.len).add(mid).addScaledVector(fore, (f.at[2] < 0 ? -w : w * (f.at[2] > .3)) + br * .002); p.y += br * .003;
         way(a, q, f.way).normalize(); way(b, q, f.palm); b.addScaledVector(a, -b.dot(a)).normalize(); c0.crossVectors(b, a); hand[s].g.position.copy(p); hand[s].g.quaternion.setFromRotationMatrix(M.makeBasis(a, c0, b));
@@ -85,5 +110,5 @@
     const dress = (q) => { const k = q ? q.id : ''; if (wears === k) return; wears = k; F.dress(q); h.dress(); sleeve(); };
     g.traverse((o) => { o.frustumCulled = false; }); g.updateMatrixWorld(true); inv.copy(g.matrixWorld).invert(); h.R.set(R.haR.x, R.haR.y, R.haR.z); h.L.set(R.haL.x, R.haL.y, R.haL.z); RIG.solve(r, pose(0)); g.updateMatrixWorld(true); g.userData = { tick, dress, y: F.y, F, hold: h, id, leg, hip: H, seat(y, z) { sat = [y, z]; } }; tick(0.0001); return g;
   }
-  window.HERO = { REST, WAY, STERN, stern, of, make, hold };
+  window.HERO = { REST, WAY, ARM, STERN, stern, of, make, hold };
 })();

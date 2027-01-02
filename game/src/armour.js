@@ -81,8 +81,8 @@
     // The driver's own stance, as HERO has it for the bare body: x to their left there is -z here, ahead is x.
     let own = null, eyes = []; const W = hero && !rifle && window.HERO ? HERO.of(sel) : null, polW = {}, upAt = (s, o) => o.setFromMatrixPosition(B['up' + s].matrixWorld).applyMatrix4(gi2);
     function stand(dt) {
-      gi2.copy(g.matrixWorld).invert(); if (!own) { own = HERO.hold(g, sel, { size, len: (len.aL + len.bL) * k, wide: .035 }); for (const s of ['R', 'L']) { const e = own.el[s]; polW[s] = new V3(e[2], e[1], -e[0]); } for (const s of ['R', 'L']) g.remove(bare[s].g); head.traverse((o) => { if (o.name === 'eye') eyes.push(o); }); }
-      const h = own.step(dt, upAt); for (const s of ['R', 'L']) reach(s, t0.copy(h[s]).applyMatrix4(g.matrixWorld).applyMatrix4(inv), polW[s]); for (const e of eyes) e.rotation.set(-W.head[0] * h.k * .9, 0, 0);
+      gi2.copy(g.matrixWorld).invert(); if (!own) { own = HERO.hold(g, sel, { size, len: (len.aL + len.bL) * k, wide: .035 }); for (const s of ['R', 'L']) { polW[s] = new V3(); g.remove(bare[s].g); } head.traverse((o) => { if (o.name === 'eye') eyes.push(o); }); }
+      const h = own.step(dt, upAt); for (const s of ['R', 'L']) { const e = h.el[s]; polW[s].set(e[2], e[1], -e[0]); } for (const s of ['R', 'L']) reach(s, t0.copy(h[s]).applyMatrix4(g.matrixWorld).applyMatrix4(inv), polW[s]); for (const e of eyes) e.rotation.set(-W.head[0] * h.k * .9, 0, 0);
     }
     // At ease: the arms hang clear of the plates on the hips, the palms to the body.
     const px = new V3(), py = new V3(), pz = new V3(), pm = new X.Matrix4(), gi2 = new X.Matrix4(), pole = new V3(-1, -.1, 0);
