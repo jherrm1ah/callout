@@ -260,7 +260,7 @@ vec3 p=vec3(b.x*.9,w*2.1+b.x*.9*sign(b.x)+b.z*.55,b.z*.9);p+=(vec3(vn(b*1.7),vn(
   }
   // ---- what they wear: q is an entry of shared/suits.js, or null for the team's own suit
   const worn = () => window.SUITS ? SUITS.cur() : null, dark = (c) => lum(c) > .25 ? 0x17181c : c;
-  const cut = (d, q) => q ? { suit: Object.assign({}, d.suit, { a: q.a, b: q.b, c: q.c, d: q.c }), glove: Object.assign({}, d.glove, { c: dark(q.b), c2: q.c, full: true }, q.glove ? { c: q.glove.c, c2: q.glove.t, made: q.glove } : {}) } : { suit: d.suit, glove: d.glove };
+  const cut = (d, q) => q ? { suit: Object.assign({}, d.suit, { a: q.a, b: q.b, c: q.c, d: q.c }), glove: Object.assign({}, d.glove, { c: dark(q.b), c2: q.c, full: true }, q.glove ? q.glove.k === 'open' ? { c: q.glove.c, c2: q.glove.t, full: false } : { c: q.glove.c, c2: q.glove.t, made: q.glove } : {}) } : { suit: d.suit, glove: d.glove };
   // The outfit's picture, read into a smoothed height field: bright scales/trim stand high, the gaps sit low.
   let _dc;
   function heightMap(img) {
@@ -409,7 +409,7 @@ float ln=gap*step(.4,1.-pl)*(1.-cp);em+=uT*uK.z*ln;c=mix(c,uT,min(1.,uK.z)*ln*.6
     for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) N[i * 3 + c] *= f; bn[i * 3] = N[i * 3]; bn[i * 3 + 1] = N[i * 3 + 1]; bn[i * 3 + 2] = -N[i * 3 + 2]; pn[i] = N[i * 3 + 2]; const cf = sm(-.012, -.034, al[i * 3]), k = .0012 + proud(d.glove, al[i * 3], al[i * 3 + 1], tip[i], pn[i]); for (let c = 0; c < 3; c++) P[i * 3 + c] += N[i * 3 + c] * k; P[i * 3 + 1] *= 1 - .24 * cf; P[i * 3 + 2] = (P[i * 3 + 2] - .006) * (1 - .24 * cf) + .006; P[i * 3] = Math.max(P[i * 3], -.022 + P[i * 3] * .1); }
     for (let i = 0; i < n0; i++) if (tip[i] < .1 && P[i * 3] > .034 && P[i * 3] < .108 && N[i * 3 + 2] > .55) pal.push([P[i * 3], P[i * 3 + 1] * s, P[i * 3 + 2]]);
     const geo = mesh(TT, P, { al: [al, 3], tip: [tip, 1], pn: [pn, 1], bn: [bn, 3] }); geo.setAttribute('skinIndex', new X.BufferAttribute(si, 4)); geo.setAttribute('skinWeight', new X.BufferAttribute(sw, 4)); if (f < 0) for (let i = 0; i < n * 3; i++) geo.attributes.normal.array[i] *= -1;
-    const M = made(d.glove), mat = shade({ key: 'grip1' + M.key, m: { side: X.DoubleSide, envMapIntensity: M.env }, post: '' }, { al: 'vec3', tip: 'float', pn: 'float', bn: 'vec3' }, Object.assign({ uB: u('vec3', lin(d.glove.c)), uC: u('vec3', lin(d.glove.c2)), uSkin: u('vec3', lin(d.skin)) }, M.U), GLOVE + M.code + 'diffuseColor.rgb=c;'); mat.skinning = true;
+    const M = made(d.glove), open = !!q && !d.glove.full, mat = shade({ key: 'grip1' + (open ? 'o' : '') + M.key, m: { side: X.DoubleSide, envMapIntensity: M.env }, post: '' }, { al: 'vec3', tip: 'float', pn: 'float', bn: 'vec3' }, Object.assign({ uB: u('vec3', lin(d.glove.c)), uC: u('vec3', lin(d.glove.c2)), uSkin: u('vec3', lin(d.skin)) }, M.U), GLOVE + (open ? BARE : '') + M.code + 'diffuseColor.rgb=c;'); mat.skinning = true;
     return palms[key] = { geo, mat, J: I[sex].j, palm: pal, size: Math.hypot(...I[sex].j[2][0]), d };
   }
 

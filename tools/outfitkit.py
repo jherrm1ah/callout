@@ -174,17 +174,17 @@ def pack(R, S):
 
 # ------------------------------------------------------------------ the build: what is modelled is broad and short; this gives it the long legs, the narrow waist and the head of an athlete
 LEGS, KNEE, FOOT = 1.15, (-.019, -.007), (-.003, -.014)                                          # how much longer the legs are, and how far the knee and the foot go back and in, so that he stands up straight. tools/armour.mjs moves the bones by the same
-def figure(P, W, head=.83, arm=.86, leg=.77):
-    """Every point draws in towards the bone it hangs on; below the hips everything goes down as far as the longer legs take it."""
+def figure(P, W, head=.83, arm=.86, leg=.77, trunk=1):
+    """trunk=0, the others 1: it is modelled slim already, and only the legs grow. Every point draws in towards the bone it hangs on; below the hips everything goes down as far as the longer legs take it."""
     s = np.sign(P[:, 2]) + (P[:, 2] == 0); y = P[:, 1]; w = lambda *b: W[:, list(b)].sum(1)
     hd, ar, cl, ft = w(5) + .6 * w(4), w(*range(7, 19), *range(20, 32)), w(6, 19), w(34, 35, 38, 39); lg = w(32, 33, 36, 37); tr = np.clip(1 - hd - ar - cl - ft - lg, 0, 1); D = np.zeros_like(P)
-    D += hd[:, None] * (P - [.094, .368, 0]) * (head - 1); D += (tr + .5 * cl)[:, None] * (P - [.086, 0, 0]) * (I(y, [-.05, .03, .11, .19, .27, .36], [.86, .84, .80, .88, .95, .88]) - 1)[:, None] * [1, 0, 1]
+    D += hd[:, None] * (P - [.094, .368, 0]) * (head - 1); D += (tr + .5 * cl)[:, None] * (P - [.086, 0, 0]) * (I(y, [-.05, .03, .11, .19, .27, .36], [.86, .84, .80, .88, .95, .88]) - 1)[:, None] * trunk * [1, 0, 1]
     ax = np.stack([I(y, [.024, .137, .305], [.135, .092, .084]), y, s * I(y, [.024, .137, .305], [.189, .157, .103])], -1); D += ar[:, None] * ((P - ax) * [arm - 1, 0, arm - 1]);
     ax = np.stack([I(y, [-.436, -.206, .04], [.111, .135, .104]), y, s * I(y, [-.436, -.206, .04], [.103, .083, .068])], -1); D += lg[:, None] * (P - ax) * [leg - 1, 0, leg - 1]; D += ft[:, None] * (P - ax) * [0, 0, .90 - 1]
     q = [-.436, -.206, .04]; D += (lg + ft)[:, None] * np.stack([I(y, q, [FOOT[0], KNEE[0], 0]), 0 * y, s * I(y, q, [FOOT[1], KNEE[1], 0])], -1)
     low = np.where(y > .04, 0, np.where(y > -.436, (y - .04) * (LEGS - 1), -.476 * (LEGS - 1))); D[:, 1] += low * (1 - ar); return P + D
 
-def finish(M, out, paint, S=2048, samples=48, grain=.35, cape=False, glow=.06, cut=None):
+def finish(M, out, paint, S=2048, samples=48, grain=.35, cape=False, glow=.06, build={}):
     """Sheet, paint and files for tools/armour.mjs."""
     L = M.L; PAD = 5
     for p in L:
@@ -222,7 +222,10 @@ def finish(M, out, paint, S=2048, samples=48, grain=.35, cape=False, glow=.06, c
         def obj(n_, f): me = bpy.data.meshes.new(n_); ii, r = np.unique(f, return_inverse=True); me.from_pydata((P[ii] * 10).tolist(), [], r.reshape(-1, 3).tolist()); o = bpy.data.objects.new(n_, me); sc.collection.objects.link(o); me.uv_layers.new(name='UV'); uv = U[f.reshape(-1)].copy(); uv[:, 1] = 1 - uv[:, 1]; me.uv_layers.active.data.foreach_set('uv', uv.astype('f4').reshape(-1)); me.shade_smooth(); me.normals_split_custom_set(N[f.reshape(-1)].tolist()); return o
         a = obj('a', F[tw == 0]); obj('b', F[tw == 1]) if tw.any() else None; im = bpy.data.images.new('o', S, S, float_buffer=True); mt = bpy.data.materials.new('m'); mt.use_nodes = True; nd = mt.node_tree.nodes.new('ShaderNodeTexImage'); nd.image = im; mt.node_tree.nodes.active = nd; a.data.materials.append(mt)
         sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.cycles.samples = samples; sc.cycles.use_denoising = False; sc.world = bpy.data.worlds.new('w'); sc.world.light_settings.distance = .7; a.select_set(True); bpy.context.view_layer.objects.active = a; sc.render.bake.margin = 4; bpy.ops.object.bake(type='AO'); z = np.zeros(S * S * 4, 'f4'); im.pixels.foreach_get(z); ao = z.reshape(S, S, 4)[::-1, :, 0].copy(); np.save(cache, dict(ao=ao, sig=sig), allow_pickle=True)
-    ao = gaussian_filter(np.where(got, ao, 1), .8); print('shade', flush=True)
+    ao = gaussian_filter(np.where(got, ao, 1), .8)
+    for i, p in enumerate(L):
+        if 'lit' in p['look']: m = who == i; ao[m] = np.maximum(ao[m], p['look']['lit'](pos[m]))                 # what lies hidden at rest, and comes out when a joint bends
+    print('shade', flush=True)
     # ---- paint
     C = np.zeros((S, S, 3), np.float32); H = np.zeros((S, S), np.float32); ro = np.full((S, S), .8, np.float32); me_ = np.zeros((S, S), np.float32); al = np.ones((S, S), np.float32)
     for i, p in enumerate(L):
@@ -235,7 +238,7 @@ def finish(M, out, paint, S=2048, samples=48, grain=.35, cape=False, glow=.06, c
     shade = (.30 + .70 * np.clip(ao * 1.12, 0, 1) ** 1.35)[near[0], near[1]]; C = np.clip(C * shade[..., None], 0, 255)
     Image.fromarray(np.dstack([C, al * 255]).astype(np.uint8), 'RGBA').save(f'{out}/{M.name}.png'); Image.fromarray(((n3 * .5 + .5) * 255).astype(np.uint8)).save(f'{out}/{M.name}-n.png'); Image.fromarray((np.dstack([np.zeros_like(ro), ro, me_]) * 255).clip(0, 255).astype(np.uint8)).resize((512, 512), Image.LANCZOS).save(f'{out}/{M.name}-m.png')
     o = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, o, 1); w /= w.sum(1, keepdims=True)
-    P = figure(P, W)
+    P = figure(P, W, **build)
     for q, v, t in (('p', P, np.float32), ('n', N, np.float32), ('u', U, np.float32), ('j', o, np.uint8), ('w', w, np.float32), ('f', F, np.uint16)): v.astype(t).tofile(f'{out}/{M.name}.{q}')
     assert np.isfinite(P).all(); json.dump(dict(name=M.name, cape=cape, metal=1, rough=1, glow=glow, legs=LEGS, knee=KNEE, foot=FOOT, size=S, fine=1024, grain=grain), open(f'{out}/{M.name}.json', 'w')); print(M.name, 'done', flush=True)
 
