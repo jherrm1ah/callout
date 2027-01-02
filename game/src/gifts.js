@@ -20,7 +20,7 @@
   function pic(r, n = 30) {
     const mid = (h) => `<div style="position:absolute;left:0;right:0;top:12%;text-align:center;line-height:0">${h}</div>`;
     if (r.coins) return mid(`<span style="color:#ffd77a">${big(W.COIN, n)}</span>`); if (r.gems) return mid(big(W.GEM, n)); if (r.mythic) return mid(CORE(n + 6));
-    if (r.suit) return `<div style="position:absolute;left:0;right:0;top:0;height:74%;${SUITS.css(SUITS.nth(r.suit).id).replace('500% 500%', '500% auto')}"></div>`;
+    if (r.suit) return `<div style="position:absolute;left:0;right:0;top:0;aspect-ratio:100/72;overflow:hidden">${SUITS.top(SUITS.nth(r.suit).id)}</div>`;
     if (r.av) return `<div style="position:absolute;left:50%;top:5px;width:${Math.round(n * 1.4)}px;aspect-ratio:1;transform:translateX(-50%);border-radius:9px;${AVATAR.css(r.av)}"></div>`;
     if (r.skin === 1) return mid('<svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true"><path d="M3 15l2-5 4-2h6l4 3 2 1v3zM7 16.500a1.800 1.800 0 1 0 0-.1M17 16.500a1.800 1.800 0 1 0 0-.1" fill="none" stroke="#fff" stroke-width="1.7" stroke-linejoin="round"/></svg>');
     if (r.skin) return VAULT.pic(r.skin); if (r.gun) return `<div style="position:absolute;left:0;right:0;top:0;aspect-ratio:48/25;background:${VAULT.gunPic(r.gun)}"></div>`;

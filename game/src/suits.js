@@ -49,5 +49,7 @@
     return g;
   }
   window.SUITS = { D, st, mine, own, has, left, offer, borrow, spell, give, wear, buy, css, pic, when, uv, relief, cur, get key() { const q = cur(); return q ? q.id : ''; }, try(id) { shown = id; }, as(id, fn) { const was = shown; shown = id || ''; try { return fn(); } finally { shown = was; } },      // does something as if that suit were on: for the bodies of other players
+    // From the top of its box down: the whole figure is laid in, as wide as the box, and the box cuts it off at the waist. No box may be taller than three quarters of its width, or the legs show.
+    top: (id) => `<div style="position:absolute;left:0;top:0;width:100%;aspect-ratio:2/3;pointer-events:none;${css(id)}"></div>`,
     get shown() { return shown; }, nth: (n) => D.of(D.order(st.seed)[Math.max(1, Math.min(D.RACE.length, n | 0)) - 1]) };
 })();
