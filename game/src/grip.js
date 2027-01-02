@@ -29,9 +29,9 @@
   }
 
   // ---------------------------------------------------------------- what is there to touch
-  const CELL = .004, N = 72;
+  const CELL = .004, N = 72, fa = v(0, 0, 0), fb = v(0, 0, 0), FAR = (p, a, b) => { fa.subVectors(b, a); fb.subVectors(p, a); return fb.addScaledVector(fa, -clamp(fb.dot(fa) / (fa.lengthSq() || 1), 0, 1)).lengthSq(); };
   /** The surface of a weapon near a point, as small cubes. */
-  function field(gun, at) {
+  function field(gun, at, more) {
     const b = new Uint8Array(N * N * N), o = at.clone().addScalar(-N * CELL / 2), inv = new X.Matrix4(), M = new X.Matrix4(), a = v(0, 0, 0), c = v(0, 0, 0), d = v(0, 0, 0), S = N * CELL; gun.updateMatrixWorld(true); inv.copy(gun.matrixWorld).invert();
     gun.traverse((m) => {
       if (!m.isMesh || m.userData.fx || m.isSkinnedMesh || !m.visible) return; const P = m.geometry.attributes.position, I = m.geometry.index, n = I ? I.count : P.count, get = (i, t) => t.fromBufferAttribute(P, I ? I.getX(i) : i).applyMatrix4(M).sub(o); M.multiplyMatrices(inv, m.matrixWorld);
@@ -41,7 +41,7 @@
       }
     });
     /** Is anything within r of p? */
-    return (p, r) => { const x = (p.x - o.x) / CELL - .5, y = (p.y - o.y) / CELL - .5, z = (p.z - o.z) / CELL - .5, e = r / CELL, e2 = e * e; for (let k = Math.max(0, Math.ceil(z - e)); k <= Math.min(N - 1, z + e); k++) for (let j = Math.max(0, Math.ceil(y - e)); j <= Math.min(N - 1, y + e); j++) for (let i = Math.max(0, Math.ceil(x - e)); i <= Math.min(N - 1, x + e); i++) if (b[(k * N + j) * N + i] && (i - x) ** 2 + (j - y) ** 2 + (k - z) ** 2 < e2) return true; return false; };
+    return (p, r) => { if (more) for (const [a, b] of more) if (Math.sqrt(FAR(p, a, b)) < r + .0085) return true; const x = (p.x - o.x) / CELL - .5, y = (p.y - o.y) / CELL - .5, z = (p.z - o.z) / CELL - .5, e = r / CELL, e2 = e * e; for (let k = Math.max(0, Math.ceil(z - e)); k <= Math.min(N - 1, z + e); k++) for (let j = Math.max(0, Math.ceil(y - e)); j <= Math.min(N - 1, y + e); j++) for (let i = Math.max(0, Math.ceil(x - e)); i <= Math.min(N - 1, x + e); i++) if (b[(k * N + j) * N + i] && (i - x) ** 2 + (j - y) ** 2 + (k - z) ** 2 < e2) return true; return false; };
   }
 
   // ---------------------------------------------------------------- closing the hand
@@ -53,6 +53,27 @@
   }
   /** The thumb: how far (0..1) each bone has gone from open to closed. */
   function thumb(f, s, dirs, t, out, pts) { const was = new Q4(), q = new Q4(); pts[0].copy(f[0]); for (let j = 0; j < 3; j++) { t1.subVectors(f[j + 1], f[j]); const l = t1.length(); t1.divideScalar(l); t2.set(dirs[j][0], dirs[j][1] * s, dirs[j][2]).normalize().lerp(t1, 1 - t[j]).normalize(); q.setFromUnitVectors(t1, t2); out[j].copy(was).invert().multiply(q); was.copy(q); pts[j + 1].copy(t2).multiplyScalar(l).add(pts[j]); } }
+  /**
+   * A thumb that lies on the weapon: of all the ways it can go, the one that points along `want` (in the hand's axes), has its pad on the surface, on the outside of the weapon, and none of its
+   * outer bones in anything. near2(p, r): is anything of the weapon within r of a point in the hand's axes? side: the way the pad should be from the middle of the hold.
+   */
+  const MID = v(.30, .50, .70).normalize(), FLEX = [.75, -.5, -.1];
+  function lay(f, s, want, near2, side, out, pts) {
+    const d = [v(0, 0, 0), v(0, 0, 0), v(0, 0, 0)], ax = v(0, 0, 0), u = v(0, 0, 0), e1 = v(0, 0, 0), e2 = v(0, 0, 0), c = MID.clone().setY(MID.y * s), c0 = v(0, 0, 0), L = [0, 1, 2].map((j) => f[j].distanceTo(f[j + 1])); e1.set(1, 0, 0).cross(c).normalize(); e2.crossVectors(c, e1); let best = 1e9, B = null;
+    for (let a = 0; a <= 1.16; a += .145) for (let n = a ? Math.round(6 + a * 12) : 1, i = 0; i < n; i++) {
+      const t = i / n * PI * 2; d[0].copy(c).multiplyScalar(Math.cos(a)).addScaledVector(e1, Math.sin(a) * Math.cos(t)).addScaledVector(e2, Math.sin(a) * Math.sin(t)); ax.crossVectors(d[0], u.set(FLEX[0], FLEX[1] * s, FLEX[2])).normalize(); pts[1].copy(d[0]).multiplyScalar(L[0]).add(f[0]); if (near2(pts[1], .0062) || near2(u.lerpVectors(f[0], pts[1], .72), .0055) || near2(u.lerpVectors(f[0], pts[1], .45), .0035)) continue;
+      for (let p = -.1; p < 1; p += .18) {
+        d[1].copy(d[0]).applyAxisAngle(ax, p); pts[2].copy(d[1]).multiplyScalar(L[1]).add(pts[1]); if (near2(u.lerpVectors(pts[1], pts[2], .33), .0072) || near2(u.lerpVectors(pts[1], pts[2], .68), .0075) || near2(pts[2], .0075)) continue;
+        for (let q = -.3; q < 1.1; q += .2) {
+          d[2].copy(d[1]).applyAxisAngle(ax, q); pts[3].copy(d[2]).multiplyScalar(L[2]).add(pts[2]); u.lerpVectors(pts[2], pts[3], .62); const off = side.n ? u.clone().sub(side.at).dot(side.n) : 1; if (off < .006) continue; let e = .030 * (1 - d[1].dot(want)) + .022 * (1 - d[2].dot(want)) + .004 * a + .002 * (Math.abs(p) + Math.abs(q)) + Math.max(0, .014 - off) * 2; if (e > best || near2(u, .0072) || near2(pts[3], .0060) || near2(c0.lerpVectors(pts[2], pts[3], .3), .0072)) continue;
+          for (const g of [.0095, .012, .016, .022, .030]) { if (near2(u, g)) break; e += .006; } if (e < best && !(side.n && [.009, .014, .020, .026, .032, .040, .048].some((g) => near2(c0.copy(u).addScaledVector(side.n, g), .0045)))) { best = e; B = d.map((w) => w.clone()); }
+        }
+      }
+    }
+    if (B) thumb(f, s, B.map((w) => [w.x, w.y * s, w.z]), [1, 1, 1], out, pts); return !!B;
+  }
+  // Ways for the right palm to sit on a grip, the best first [turned further, further in, lower], and which one each weapon took the last time.
+  const SEATS = [[0, 0, 0], [0, .007, 0], [-.15, .010, 0], [-.25, .010, 0], [0, .007, .010], [-.25, .010, .008], [-.25, .010, .016], [0, .007, .024], [-.25, .010, .028]], FOUND = {};
   const KNOWN = new Map();                                                           // holds worked out before: the same weapon in the same hand
   const four = () => [0, 1, 2, 3].map(() => v(0, 0, 0)), set = () => Array.from({ length: 15 }, () => new Q4());
 
@@ -62,8 +83,8 @@
    */
   function take(H, gun, c, at, Q, size, o) {
     let n = 0; gun.traverse((m) => { if (m.isMesh && m.visible) n += m.geometry.attributes.position.count; });
-    const key = [H.side, n, size, ...H.J[2][0].toArray(), ...at.toArray(), ...Q.toArray(), o.ref, o.up, o.thumb, o.fist, ...(o.trig ? o.trig.toArray() : []), ...(o.rest ? o.rest.toArray() : [])].map((q) => typeof q === 'number' ? q.toFixed(4) : q).join(); let R = KNOWN.get(key);
-    if (!R) { R = fit(H, field(gun, c), at, Q, size, o); if (KNOWN.size > 60) KNOWN.delete(KNOWN.keys().next().value); KNOWN.set(key, R); } return Object.assign({}, R, { p: R.p.clone(), q: R.q.clone() });
+    const key = [H.side, n, size, ...H.J[2][0].toArray(), ...at.toArray(), ...Q.toArray(), o.ref, o.up, o.thumb, o.fist, ...(o.lie ? o.lie.toArray() : []), o.over, o.into, ...(o.trig ? o.trig.toArray() : []), ...(o.rest ? o.rest.toArray() : [])].map((q) => typeof q === 'number' ? q.toFixed(4) : q).join(); let R = KNOWN.get(key);
+    if (!R) { R = fit(H, o.near ? o.near() : field(gun, c, o.more), at, Q, size, o); if (KNOWN.size > 60) KNOWN.delete(KNOWN.keys().next().value); KNOWN.set(key, R); } return Object.assign({}, R, { p: R.p.clone(), q: R.q.clone() });
   }
   function fit(H, near, at, Q, size, o) {
     // How high a palm sits behind a grip: as high as it can without the frame above keeping it off the grip (small hands sit lower).
@@ -71,13 +92,18 @@
     const p = v(0, 0, 0), P = v(0, 0, 1).applyQuaternion(Q), w = v(0, 0, 0), ref = v(o.ref || .080, (o.up || 0) * H.s, 0).multiplyScalar(size).applyQuaternion(Q), pal = H.palm.map((c) => v(c[0], c[1] * H.s, c[2]).multiplyScalar(size).applyQuaternion(Q)); let k = -.12, hit = 0, most = 0, mk = -.03;
     for (; k < .05; k += .002) { p.copy(at).sub(ref).addScaledVector(P, k); hit = 0; for (const c of pal) if (near(w.copy(c).add(p), .0035) && ++hit > 4) break; if (hit > most) { most = hit; mk = k; } if (hit > 4) break; } if (hit <= 4) k = mk; p.copy(at).sub(ref).addScaledVector(P, k + .003);
     const shut = set(), open = set(), pts = four(), touch = (j, r) => { for (let e = j ? .3 : .45; e <= 1; e += .23) { w.lerpVectors(pts[j], pts[j + 1], e).multiplyScalar(size).applyQuaternion(Q).add(p); if (near(w, r * size)) return true; } return false; };
-    const close = (i, rate, out, from = -.12) => { const a = [from, .02, .02], n = i * 3; let free = 0; for (let step = 0; step < 80 && free < 3; step++) { for (let j = free; j < 3; j++) a[j] = Math.min(TOP[j], a[j] + rate[j] * .045); bend(H.J[i], i === 1 ? -(o.fan || 0) * H.s : 0, a, out.slice(n, n + 3), pts); for (let j = 2; j >= free; j--) if (touch(j, RAD[j])) { free = j + 1; break; } } return a; };
-    const as = []; for (let i = 1; i < 5; i++) { as[i - 1] = close(i, i === 1 && o.trig ? RATE.flat : RATE.fist, shut); bend(H.J[i], (2.5 - i) * -.05 * H.s, [.12, .22, .14], open.slice(i * 3, i * 3 + 3), pts); }
+    const close = (i, rate, out, from) => { const a = from ? from.slice() : [-.12, .02, .02], n = i * 3; let free = 0; for (let step = 0; step < 80 && free < 3; step++) { for (let j = free; j < 3; j++) a[j] = Math.min(TOP[j], a[j] + rate[j] * .045); bend(H.J[i], i === 1 ? -(o.fan || 0) * H.s : 0, a, out.slice(n, n + 3), pts); for (let j = 2; j >= free; j--) if (touch(j, RAD[j])) { free = j + 1; break; } } return a; };
+    const into = (i, out) => { let B = null; for (const c of [[.15, .5, .25], [.25, .9, .45], [.45, 1.1, .6], [.7, 1.2, .7]]) { const n = i * 3; bend(H.J[i], 0, c, out.slice(n, n + 3), pts); if (!touch(1, .006) && !touch(2, .006)) B = c; } return B; };
+    const as = []; for (let i = 1; i < 5; i++) { as[i - 1] = close(i, i === 1 && o.trig ? RATE.flat : RATE.fist, shut, o.into && i > 1 ? into(i, shut) : null); bend(H.J[i], (2.5 - i) * -.05 * H.s, [.12, .22, .14], open.slice(i * 3, i * 3 + 3), pts); }
     // Round the grip of a gun the middle finger often meets the trigger guard first: it follows the ring finger instead of standing out.
     if (o.trig && as[1][0] + as[1][1] < (as[2][0] + as[2][1]) * .8) { as[1] = as[2].slice(); bend(H.J[2], 0, as[1], shut.slice(6, 9), pts); }
+    // The first finger of the other hand does not point past a bar that the rest close on.
+    if (!o.trig && !o.fist && as[0][0] + as[0][1] < (as[1][0] + as[1][1]) * .6) { as[0] = as[1].map((a) => a * .9); bend(H.J[1], -(o.fan || 0) * H.s, as[0], shut.slice(3, 6), pts); }
     // A thorn or a ribbon in the way of one finger does not leave it standing out from the fist.
     if (o.fist) { const mid = as.map((a) => a[0] + a[1]).sort((x, y) => x - y)[2]; as.forEach((a, n) => { if (a[0] + a[1] < mid * .75) { const b = as.find((q) => q[0] + q[1] === mid); bend(H.J[n + 1], 0, b, shut.slice(n * 3 + 3, n * 3 + 6), pts); } }); }
-    if (o.thumb === 'lay' || o.thumb === 'ahead') {
+    const back = Q.clone().invert(), laid = o.lie && lay(H.J[0], H.s, o.lie.clone().applyQuaternion(back).normalize(), (c, r) => near(w.copy(c).multiplyScalar(size).applyQuaternion(Q).add(p), r * size), { at: at.clone().sub(p).applyQuaternion(back).divideScalar(size), n: o.over && v(1, 0, 0).applyQuaternion(back) }, shut.slice(0, 3), pts); if (o.over && !laid) return { laid, p, q: Q.clone() };
+    if (laid) thumb(H.J[0], H.s, THUMB.side, [0, 0, 0], open.slice(0, 3), pts);
+    else if (o.thumb === 'lay' || o.thumb === 'ahead') {
       // Laid along the side: from fully closed back to open, the first way in which neither of its two outer bones is in anything; then the tip comes down onto the surface.
       const d = THUMB[o.thumb] || AHEAD.map((q) => { t1.fromArray(q).applyQuaternion(Q.clone().invert()); return [t1.x, t1.y * H.s, t1.z]; }), back = v(-1, 0, 0).applyQuaternion(Q.clone().invert()), out = shut.slice(0, 3), t = [1, 1, 1], hits = (r) => touch(1, r) || touch(2, r); thumb(H.J[0], H.s, d, t, out, pts); while (t[0] > 0 && hits(.0088)) { t[0] = Math.max(0, t[0] - .04); t[1] = Math.max(0, t[1] - .04); t[2] = t[1]; thumb(H.J[0], H.s, d, t, out, pts); }
       const e = d.map((q) => q.slice()); for (let n = 0; n < 24 && !hits(.0100); n++) { for (const j of [1, 2]) { if (o.thumb === 'lay') e[j][0] += .05 * j; else { e[j][0] += back.x * .05 * j; e[j][1] += back.y * H.s * .05 * j; e[j][2] += back.z * .05 * j; } } thumb(H.J[0], H.s, e, t, out, pts); } thumb(H.J[0], H.s, d, [0, 0, 0], open.slice(0, 3), pts);
@@ -93,10 +119,14 @@
     }
     // Round something else (a magazine, the handle of the bolt).
     const hold = set(); for (let i = 1; i < 5; i++) bend(H.J[i], 0, [.62, .95, .55], hold.slice(i * 3, i * 3 + 3), pts); thumb(H.J[0], H.s, THUMB.wrap, [.6, .6, .6], hold.slice(0, 3), pts);
-    return { p, q: Q.clone(), shut, open, hold, trig, miss, hit };
+    return { laid, p, q: Q.clone(), shut, open, hold, trig, miss, hit };
   }
 
   // ---------------------------------------------------------------- both hands on a weapon
+  /** The bones of a hand that holds something, as lines in the weapon's space: the other hand closes over them. */
+  function limbs(H, F, size) {
+    const out = [], q = new Q4(); H.J.forEach((f, i) => { q.set(0, 0, 0, 1); let a = f[0].clone(); for (let j = 0; j < 3; j++) { q.multiply(F.shut[i * 3 + j]); const b = f[j + 1].clone().sub(f[j]).applyQuaternion(q).add(a); out.push([a, b]); a = b; } }); return out.map((l) => l.map((c) => c.clone().multiplyScalar(size).applyQuaternion(F.q).add(F.p)));
+  }
   const M4 = new X.Matrix4(), axes = (s, m, a) => { m.normalize(); a.addScaledVector(m, -a.dot(m)).normalize(); const y = a.clone().multiplyScalar(s); return new Q4().setFromRotationMatrix(M4.makeBasis(m, y, m.clone().cross(y))); };
   const turn = (x, y, z, ax, an) => v(x, y, z).applyAxisAngle(ax, an), XX = v(1, 0, 0), YY = v(0, 1, 0);
   const lead = .30;                                                                 // on a haft the hand lies aslant: the wrist nearer to the pommel
@@ -110,13 +140,16 @@
     if (!blade) {
       const R = v().fromArray(c.R ? [0, c.R[0] / 100, c.R[1] / 100] : H.R), k = c.k || .35, tr = v(0, c.t[0] / 100, c.t[1] / 100 + .008); if (c.R) H.R = R.toArray();
       // Fingers go forward along the driver's right side and round the front of the grip.
-      const a = v(0, Math.cos(k * .62), Math.sin(k * .62)), m = v(0, -Math.sin(k * .62), Math.cos(k * .62)).applyAxisAngle(a, c.tw || (k > .8 ? -.30 : -.50)), Q = axes(-1, m, a), up = clamp(tr.clone().sub(R).dot(a) / size - .036, -.03, .022);
-      T.R = take(hands.R, gun, R, R, Q, size, { trig: tr, up: -(c.up == null ? up : c.up), ref: c.rr || .078, thumb: c.tr, seat: c.up != null, rest: c.rest && v().fromArray(c.rest) });
+      const a = v(0, Math.cos(k * .62), Math.sin(k * .62)), up = clamp(tr.clone().sub(R).dot(a) / size - .036, -.03, .022); let F = null; const near = () => F = F || field(gun, R);
+      const seat = (tw, rr, low, over) => take(hands.R, gun, R, R, axes(-1, v(0, -Math.sin(k * .62), Math.cos(k * .62)).applyAxisAngle(a, tw), a), size, { trig: tr, up: -(c.up == null ? up : c.up) + low, ref: rr, thumb: c.tr, lie: over && v(-.10, -.10 - .25 * k, 1), over, near, into: c.into, seat: c.up != null, rest: c.rest && v().fromArray(c.rest) });
+      // The thumb goes over to the other side of the grip: the palm further in, further round or a little lower, until there is a way for it.
+      const tw = c.tw || (k > .8 ? -.50 : -.75), rr = c.rr || .070; const n0 = FOUND[U.shape || id] || 0; for (let n = -1; n < SEATS.length; n++) { const [t, d, low] = SEATS[n < 0 ? n0 : n]; if ((T.R = seat(tw + t, rr - d, low, 1)).laid) { if (n >= 0) FOUND[U.shape || id] = n; break; } }
+      if (!T.R.laid) T.R = seat(c.tw || (k > .8 ? -.30 : -.50), c.rr || .078, 0);
       if (c.P) H.L[2] = c.P / 100; if (style !== 'cup' && !H.pump && !post && c.L) H.L[2] = Math.max(c.L / 100, Math.min(H.L[2], c.M / 100 || 9, H.R[2] + (o.span || .29)));
       const L = v().fromArray(H.L), nl = L.clone(); let QL, e = {};
-      if (style === 'post') { const r = c.a || 0, al = v(0, Math.cos(r), Math.sin(r)); QL = axes(1, v(0, -Math.sin(r), Math.cos(r)).applyAxisAngle(al, .62), al); }
-      else if (style === 'cup') { QL = axes(1, v(-.45, -.15, .88), v(0, .97, .24)); L.set(.004, H.R[1] - .012, H.R[2] + .030); e = { ref: .092, thumb: 'side' }; }
-      else { QL = axes(1, v(-.87, .30, .38), v(.38, .12, .92)); e = { ref: c.ref || .106, thumb: c.th || 'side', fan: c.roll ? .05 : .14 }; if (c.roll) QL.premultiply(new Q4().setFromAxisAngle(v(0, 0, 1), c.roll)); }
+      if (style === 'post') { const r = c.a || 0, al = v(0, Math.cos(r), Math.sin(r)); e = { lie: v(-.35, .05, .94) }; QL = axes(1, v(0, -Math.sin(r), Math.cos(r)).applyAxisAngle(al, .62), al); }
+      else if (style === 'cup') { QL = axes(1, v(-.68, -.22, .70), v(0, .97, .24)); L.set(.004, H.R[1] - .012, H.R[2] + .030); e = { ref: .088, lie: v(.02, .12, .98), more: limbs(hands.R, T.R, size) }; }
+      else { QL = axes(1, v(-.87, .30, .38), v(.38, .12, .92)); e = { ref: c.ref || .082, thumb: c.th || 'ahead', fan: .05, lie: v(-.15, .28, .95) }; QL.premultiply(new Q4().setFromAxisAngle(v(0, 0, 1), c.roll == null ? .5 : c.roll)); }
       T.L = take(hands.L, gun, nl, L, QL, size, e);
       // Taking a magazine: the palm from the left, the thumb up.
       const q = axes(1, v(-.42, -.10, .90), v(0, 1, .1)); T.L.grab = { q, p: v().fromArray(H.L).sub(v(.080, 0, .030).multiplyScalar(size).applyQuaternion(q)) };

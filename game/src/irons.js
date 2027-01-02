@@ -13,22 +13,22 @@
    * like: the gun that stands in. flat: its legs are folded in the file already.
    */
   const GUN = {
-    mossback: { T: [-13.3, -6.8], R: [-18.4, -9.4], k: .5, L: [9, -7], least: 4, muz: [70.3, 0], back: -47.5, port: [-6, .8, 2.4], rail: [-3, 2.1], like: 'pinewood', knob: [-13.6, -4.6, 5.5] },
+    mossback: { T: [-13.3, -6.8], R: [-18.4, -9.4], k: .5, L: [9, -7], least: 4, muz: [70.3, 0], back: -47.5, port: [-6, .8, 2.4], rail: [-3, 2.1], like: 'pinewood', knob: [-13.6, -4.6, 5.5], rest: [-.021, -.030, .052] },
     redliner: { T: [1.3, -6.3], R: [-4.6, -10.5], k: .35, L: [25, -6.5], least: 21, muz: [40.7, 2.4], back: -40.1, port: [4, 1, 3.6], axis: [-.5, 8.6], cross: 'doorway', rail: [7, 5.8], slide: 5, like: 'emberdrum' },
     timberline: { T: [-8.6, -7.6], R: [-13.2, -10.5], k: .3, L: [18.4, -10], s: 'post', a: .35, muz: [41, 0], back: -45.4, port: [2, 0, 2.4], rail: [0, 3.7], brake: [38, .95], slide: 6, like: 'goldmane' },
     wraith: { T: [-3.2, -7.4], R: [-8.6, -10.3], k: .4, L: [17.8, -8], s: 'post', a: .4, muz: [37.4, 0], back: -35, port: [1, 0, 2.3], axis: [-1, 7.3], cross: 'doorway', rail: [-1, 3.5], brake: [35.6, .85], slide: 5, like: 'ghostline' },
-    vulcan: { T: [-20.2, -6.5], R: [-24.8, -9.2], k: .4, L: [10, -8.5], least: 7, muz: [81.5, 0], back: -53.8, port: [-10, 1, 3], rail: [-2, 5.1], slide: 9, like: 'redkite' },
+    vulcan: { T: [-20.2, -6.5], R: [-24.8, -9.2], k: .4, L: [10, -8.5], least: 7, muz: [81.5, 0], back: -53.8, port: [-10, 1, 3], rail: [-2, 5.1], slide: 9, like: 'redkite', into: 1 },
     sandviper: { T: [-3.4, -5], R: [-9.4, -7.3], k: .6, L: [17, -9.5], least: 15, muz: [24.4, 0], back: -27.1, port: [6.6, 3.6, 2.6], axis: [8.8, 9.6], rail: [0, 5.6], slide: 6, like: 'badger' },
     kodiak: { T: [-6.3, -6.8], R: [-12.4, -10.5], k: .35, L: [19, -12], least: 14, muz: [45, 0], back: -44.7, port: [1, 0, 2.7], rail: [-1, 4.7], brake: [43, .9], slide: 11, like: 'dune' },
     cinder: { T: [-10, -8.3], R: [-14.8, -7.4], k: .45, s: 'cup', muz: [21.2, 1.4], back: -19.8, port: [-7, 0, 3], axis: [-5.3, 6.3], rail: [-5.3, 2.9], out: 1, like: 'thunderclap' },
-    outlaw: { T: [-11.3, -5.9], R: [-19.6, -6.8], k: .9, L: [14, -6], least: 9, muz: [46.1, 0], back: -47.8, port: [-5, .5, 2.4], rail: [-4, 2.6], like: 'gatekeeper', loop: [-16, -10.5] },
+    outlaw: { T: [-11.3, -5.9], R: [-19.6, -6.8], k: .9, L: [14, -6], least: 9, muz: [46.1, 0], back: -47.8, port: [-5, .5, 2.4], rail: [-4, 2.6], like: 'gatekeeper', loop: [-16, -10.5], into: 1 },
     hammerhead: { T: [-9.8, -6.8], R: [-15, -9.6], k: .3, L: [12, -9], least: 6, muz: [49.6, 0], back: -52, port: [0, 1, 3], rail: [-14, 4.6], brake: [47.6, 1.05], slide: 8, flat: 1, like: 'anvil' },
     bulwark: { T: [-14.6, -4.9], R: [-20.6, -8.6], k: .35, L: [12.3, -7], pump: 8, muz: [47.2, 0], back: -49.4, port: [1.2, .8, 2.4], axis: [-15, 5], rail: [-3, 3.3], like: 'doorman' },
     solstice: { T: [-8, -8.5], R: [-14.6, -12.4], k: .35, L: [20, -9.5], least: 12, muz: [45.4, 0], back: -45.6, port: [.4, 1.4, 2.4], axis: [-8, 5.6], rail: [0, 3.6], slide: 5, like: 'bluejay' },
   };
   const has = (id) => !!(GUN[id] && PICS.guns[id]), at = (o, p) => [p[1] - o.T[1] + SPOT[1], p[0] - o.T[0] + SPOT[0]], place = (o, p) => [0, ...at(o, p).map((v) => v / 100)];      // at: [up, ahead] in the game's cm
   for (const id in GUN) {
-    const o = GUN[id], [ry, rz] = at(o, o.R); if (window.GRIP) GRIP.G[id] = { t: [SPOT[1], SPOT[0]], k: o.k, R: [ry, rz], s: o.s, a: o.a, L: o.least == null ? 0 : at(o, [o.least, 0])[1] };
+    const o = GUN[id], [ry, rz] = at(o, o.R); if (window.GRIP) GRIP.G[id] = { t: [SPOT[1], SPOT[0]], k: o.k, R: [ry, rz], s: o.s, a: o.a, into: o.into, rest: o.rest, L: o.least == null ? 0 : at(o, [o.least, 0])[1] };
     if (window.PARTS) { const F = { sight: [...at(o, o.rail), 0] }; if (o.axis) F.axis = at(o, o.axis); if (o.brake) F.muzzle = [...at(o, [o.brake[0], o.muz[1]]), o.brake[1]]; PARTS.FIT[id] = F; }
   }
 
