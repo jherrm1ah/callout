@@ -41,7 +41,7 @@
   }
 
   // ---- one part of a look on one car. t: {id, m (body), wheels(list) -> void, ws (current wheels), root}
-  const base0 = (t) => t.id === 'concept' ? { xf: 1.008, xr: 1.016, wf: 1.288, wr: -1.603, cal: 0xa60000 } : Object.assign({ xf: .85, xr: .875 }, LAB.SPEC[t.id]);
+  const base0 = (t) => t.id === 'concept' ? Object.assign({ xf: 1.008, xr: 1.016, wf: 1.288, wr: -1.603, cal: 0xa60000 }, window.STANCE ? { xf: 1.038, xr: 1.046, R: STANCE.R, kit: {} } : {}) : Object.assign({ xf: .85, xr: .875 }, LAB.SPEC[t.id]);
   /** Frees what an old set of wheels kept on the graphics card; what the scan itself is made of stays. */
   function scrap(ws) { const keep = new Set(); for (const w of ORIG.w) w.traverse((o) => { if (o.isMesh) keep.add(o.geometry); }); for (const w of ws) w.traverse((o) => { if (!o.isMesh) return; for (const g of [o.geometry, o.userData.full]) if (g && g.dispose && !keep.has(g)) g.dispose(); if (o.material.userData.mine) o.material.dispose(); }); }
   function extra(t, k, L) {
