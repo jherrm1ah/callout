@@ -77,7 +77,7 @@
     { th: .93, bs: .5, sat: 1.16, con: 1.14, vig: .4, lift: [0, .02, .045], gain: [1.1, .99, .88] },   // dusk: golden highlights, teal shadows
     { th: .82, bs: .9, sat: 1.0, con: 1.14, vig: .45, lift: [0, .01, .04], gain: [.95, 1, 1.1] }       // night: cool, lights glow
   ];
-  const GARAGE = { th: .95, bs: .45, sat: 1.02, con: 1.1, vig: .4, lift: [0, 0, .01], gain: [1, 1, 1] };
+  const GARAGE = { th: .98, bs: .18, sat: 1.02, con: 1.1, vig: .4, lift: [0, 0, .01], gain: [1, 1, 1] };
 
   // ---- frame ------------------------------------------------------------------------------
   let slowFor = 0, lastT = performance.now(), blurAmt = 0;

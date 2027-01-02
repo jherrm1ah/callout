@@ -1,4 +1,4 @@
-/* The garage: a detailing studio at night. Hexagon ceiling lights, a polished floor with a true mirror
+/* The garage: a detailing studio at night. Hexagon ceiling lights, a matt concrete floor with a soft
    reflection, a glazed front onto the city, a workshop wall, a tyre wall and a car on the lift.
    Runs after index.html (uses S, R, cam, car, room, sun, hemi, sky, gfx, tm, lscr, gtab, view2, spin, idle, drag, glass)
    and before locker.js, which wraps garageCam again for the Drivers screen.
@@ -102,7 +102,7 @@
   }
   const PARK = [[-7.6, -6.6, .75, 0], [8.6, -5.3, 0, 1.68], [-7.4, 6.6, 2.35, 0]];
 
-  // ---- floor: polished concrete, painted light and shadow, mirror ---------------------------
+  // ---- floor: sealed matt concrete: painted light and shadow, and only a soft trace of what stands on it ---------------------------
   let fl = null, mir = null, under = null, beamsM = null; const mcam = new X.PerspectiveCamera(), U = { mr: { value: null }, mm: { value: new X.Matrix4() }, on: { value: 0 } };
   let ringM = null, glowM = null;
   // The light under the car, in the colour of what is chosen. A new choice dims it and the lamps for a moment, then they come up in the new colour.
@@ -114,8 +114,8 @@
     const want = mood.at && mood.at === GU.at ? hue(mood.tone, rank(curCar)) : rank(curCar);
     if (want !== mood.css) { if (mood.css) mood.dip = 1; mood.css = want; mood.to.set(want); GU.style.setProperty('--mood', rgb(want)); }
     mood.dip = Math.max(0, mood.dip - dt * 1.7); mood.now.lerp(mood.to, 1 - Math.exp(-dt * 4.5)); if (!glowM) return;
-    const a = (1 - .7 * Math.sin(mood.dip * PI)) * Math.max(.05, lit); glowM.color.copy(mood.now).multiplyScalar(.95 * a); ringM.color.copy(mood.now).lerp(WHITE, .45).multiplyScalar(.8 * ringOn * (1 - .5 * Math.sin(mood.dip * PI)));
-    hazeM.color.setScalar(.66 * a); hazeO.rotation.y += dt * .012;
+    const a = (1 - .7 * Math.sin(mood.dip * PI)) * Math.max(.05, lit); glowM.color.copy(mood.now).multiplyScalar(.55 * a); ringM.color.copy(mood.now).lerp(WHITE, .45).multiplyScalar(.42 * ringOn * (1 - .5 * Math.sin(mood.dip * PI)));
+    hazeM.color.setScalar(.56 * a); hazeO.rotation.y += dt * .012;
   }
   const WHITE = new X.Color(0xffffff);
   /** Drifting smoke, 0 to 1 for every point of a picture w by h that joins up left to right: slow clouds bent by other clouds, so that it has wisps and not blots. */
@@ -148,9 +148,9 @@
       s.vertexShader = 'uniform mat4 mm;varying vec4 mp;varying vec3 wp;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nwp=(modelMatrix*vec4(transformed,1.)).xyz;mp=mm*vec4(wp,1.);');
       s.fragmentShader = 'uniform sampler2D mr;uniform float on;varying vec4 mp;varying vec3 wp;\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
         if(on>.5){vec2 q=mp.xy/mp.w;float d=distance(cameraPosition,wp),f=pow(1.-clamp((cameraPosition.y-wp.y)/d,0.,1.),3.);
-        float grain=dot(diffuseColor.rgb,vec3(.33));vec2 b=vec2(.0010,.0030)*(1.+d*.10);vec3 r=texture2D(mr,q).rgb*.28;
-        r+=(texture2D(mr,q+b).rgb+texture2D(mr,q-b).rgb+texture2D(mr,q+vec2(b.x,-b.y)).rgb+texture2D(mr,q+vec2(-b.x,b.y)).rgb)*.13;r+=(texture2D(mr,q+vec2(0.,b.y*2.2)).rgb+texture2D(mr,q-vec2(0.,b.y*2.2)).rgb)*.10;
-        r=pow(clamp(r,0.,1.),vec3(2.2));diffuseColor.rgb+=r*(.50+.75*f)*(.75+min(grain*3.,.5));}`);
+        float grain=dot(diffuseColor.rgb,vec3(.33));vec2 b=vec2(.0045,.0110)*(1.+d*.06);vec3 r=texture2D(mr,q,SOFT).rgb*.22;
+        r+=(texture2D(mr,q+b,SOFT).rgb+texture2D(mr,q-b,SOFT).rgb+texture2D(mr,q+vec2(b.x,-b.y),SOFT).rgb+texture2D(mr,q+vec2(-b.x,b.y),SOFT).rgb)*.13;r+=(texture2D(mr,q+vec2(0.,b.y*2.2),SOFT).rgb+texture2D(mr,q-vec2(0.,b.y*2.2),SOFT).rgb)*.13;
+        r=pow(clamp(r,0.,1.),vec3(2.2));diffuseColor.rgb+=r*(.13+.30*f)*(.45+min(grain*4.,.8));}`).split('SOFT').join(R.capabilities.isWebGL2 ? '3.2' : '0.');
     };
     const sh = canvas(512, 896, (g, w, h) => { const k = w / 4, cx = w / 2, cy = h / 2; pool(g, cx, cy, 1.75 * k, 3.1 * k, '0,0,0', 1); g.save(); g.filter = 'blur(10px)'; g.fillStyle = 'rgba(0,0,0,.86)'; g.fillRect(cx - .86 * k, cy - 2.1 * k, 1.72 * k, 4.2 * k); g.restore(); for (const x of [-.84, .84]) for (const z of [-1.4, 1.38]) pool(g, cx + x * k, cy + z * k, .3 * k, .34 * k, '0,0,0', 1); });
     under = new X.Mesh(new X.PlaneGeometry(4, 7).rotateX(-PI / 2), basic({ map: sh, transparent: true, depthWrite: false })); under.position.y = Y + .006; under.renderOrder = 1; room.add(under);
@@ -165,7 +165,7 @@
     if (API.alt) return;
     if (gfx < 2 || view2 === 4) { U.on.value = 0; return; }
     const c = R.domElement, w = Math.min(960, c.width >> 1), h = Math.max(1, Math.round(w * c.height / c.width));
-    if (!mir) mir = new X.WebGLRenderTarget(w, h, { minFilter: X.LinearFilter, magFilter: X.LinearFilter, encoding: X.sRGBEncoding }); else if (mir.width !== w || mir.height !== h) mir.setSize(w, h);
+    if (!mir) mir = new X.WebGLRenderTarget(w, h, { minFilter: R.capabilities.isWebGL2 ? X.LinearMipmapLinearFilter : X.LinearFilter, magFilter: X.LinearFilter, generateMipmaps: !!R.capabilities.isWebGL2, encoding: X.sRGBEncoding }); else if (mir.width !== w || mir.height !== h) mir.setSize(w, h);
     cam.updateMatrixWorld(); P0.setFromMatrixPosition(cam.matrixWorld); L0.set(0, 0, -1).transformDirection(cam.matrixWorld).add(P0);
     mcam.position.set(P0.x, 2 * Y - P0.y, P0.z); mcam.up.set(0, 1, 0).applyQuaternion(cam.quaternion); mcam.up.y *= -1; mcam.lookAt(L0.x, 2 * Y - L0.y, L0.z);
     mcam.near = cam.near; mcam.far = 60; mcam.fov = cam.fov; mcam.aspect = cam.aspect; mcam.updateProjectionMatrix(); mcam.updateMatrixWorld();
@@ -180,11 +180,11 @@
     if (envT) return envT;
     const s = new X.Scene(), mk = (c, k) => basic({ color: new X.Color(c).multiplyScalar(k), side: X.DoubleSide }), q = (m, w, h, d, x, y, z, ry) => { const o = new X.Mesh(new X.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.rotation.y = ry || 0; s.add(o); };
     const y0 = -.7; q(mk(0x24262b, 1), W * 2, .1, D * 2, 0, y0, 0); q(mk(0x101216, 1), W * 2, .1, D * 2, 0, y0 + H, 0); q(mk(0x2a2b2f, 1), W * 2, H, .1, 0, y0 + H / 2, -D); q(mk(0x262c38, 1), .1, H, D * 2, -W, y0 + H / 2, 0); q(mk(0x3a3c40, 1), .1, H, D * 2, W, y0 + H / 2, 0); q(mk(0x3a3c40, 1), W * 2, H, .1, 0, y0 + H / 2, D);
-    const L = mk(0xe6efff, 6.2), C = mk(0xffd9cf, 5);
+    const L = mk(0xf0eeea, 2.6), C = mk(0xffe2d8, 2.2);      // broad and soft, so that paint looks like paint and not like wet glass
     // long soft panels at the sides: blue on the left, violet at the back, a little orange on the right
-    q(mk(0xd94a38, 4.2), .1, .9, 10, -W + .3, 1.7, 0); q(mk(0xc02a28, 3.2), 6, .9, .1, -7, 1.9, -D + .3); q(mk(0xff7426, 2.6), .1, .7, 7, W - .3, 1.3, -3); hexes((x, z, w, ry) => q(L, w * .95, .05, .11, x, y0 + H - .5, z, ry)); for (const x of [-9.4, 9.4]) q(C, .3, .06, 13, x, y0 + H - .6, 0); q(mk(0xeaf2ff, 2.0), 7, .8, .1, 0, 2.9, -D + .2);
-    for (let i = 0; i < 16; i++) q(mk(i % 3 ? 0xffc27a : 0xcfe2ff, 1.6), .5, .3, .1, -11 + i * 1.45, .2 + (i * 7 % 5) * .45, D - .2);
-    const p = new X.PMREMGenerator(R), t = p.fromScene(s, 0, .05, 60).texture; p.dispose(); s.traverse((o) => { if (o.isMesh) o.geometry.dispose(); }); return envT = t;
+    q(mk(0xd94a38, 2.3), .1, .9, 10, -W + .3, 1.7, 0); q(mk(0xc02a28, 1.9), 6, .9, .1, -7, 1.9, -D + .3); q(mk(0xff7426, 1.3), .1, .7, 7, W - .3, 1.3, -3); hexes((x, z, w, ry) => q(L, w * .95, .05, .24, x, y0 + H - .5, z, ry)); for (const x of [-9.4, 9.4]) q(C, .3, .06, 13, x, y0 + H - .6, 0); q(mk(0xf2f0ec, 1.3), 7, 1.1, .1, 0, 2.9, -D + .2);
+    for (let i = 0; i < 16; i++) q(mk(i % 3 ? 0xffc27a : 0xcfe2ff, .7), .5, .3, .1, -11 + i * 1.45, .2 + (i * 7 % 5) * .45, D - .2);
+    const p = new X.PMREMGenerator(R), t = p.fromScene(s, .04, .05, 60).texture; p.dispose(); s.traverse((o) => { if (o.isMesh) o.geometry.dispose(); }); return envT = t;
   }
   // real.js dims every material's reflections at dusk and night; indoors the light never changes.
   const shine = (on) => { for (const o of [car, room]) { const f = on ? Math.max(.03, lit) : tm === 2 ? o === car ? .27 : .16 : tm === 1 ? .7 : 1; o.traverse((q) => { if (q.isMesh) for (const m of Array.isArray(q.material) ? q.material : [q.material]) if (m.isMeshStandardMaterial) { if (m.userData.envBase == null) m.userData.envBase = m.envMapIntensity; m.envMapIntensity = m.userData.envBase * f; } }); } };
@@ -241,7 +241,7 @@
     const alt = API.alt || null; if (alt) { alt.visible = true; room.visible = false; if (API.altTick && !alt.userData.plain) { const t = performance.now(); API.altTick(Math.min(.05, (t - (API.altAt || t)) / 1000)); API.altAt = t; } } // the Mythic page brings a stage of its own
     back = { hid, alt, e: S.environment, s: sun.intensity, c: sun.color.getHex(), h: hemi.intensity, b: beam.intensity, sky: sky.visible }; S.environment = env(); shine(true); sky.visible = false; const dim = lit * (1 - .45 * Math.sin(mood.dip * PI));
     if (lscr === 'drivers' && !alt || body()) { back.own = true; sun.color.set(0xfff1e2); } else {                          // the Drivers screen (locker.js) sets lamps of its own
-      sun.intensity = 1.6 * dim; sun.color.set(0xfff6f1); hemi.intensity = .55 * lit; if (alt || view2 === 4) beam.intensity = 0; else rim(2.4 * dim); } if (alt && !body()) { sun.intensity = 1.9; hemi.intensity = .75; }
+      sun.intensity = 1.6 * dim; sun.color.set(0xfff6f1); hemi.intensity = .72 * lit; if (alt || view2 === 4) beam.intensity = 0; else rim(2.4 * dim); } if (alt && !body()) { sun.intensity = 1.9; hemi.intensity = .75; }
   };
   S.onAfterRender = function () { if (!back) return; if (back.alt) { back.alt.visible = false; room.visible = true; } for (const o of back.hid) o.visible = true; S.environment = back.e; shine(false); sun.intensity = back.s; sun.color.setHex(back.c); hemi.intensity = back.h; beam.intensity = back.b; if (back.rim) { const q = back.rim; beam.position.copy(q.p); beam.target.position.copy(q.t); beam.color.copy(q.c); beam.angle = q.a; beam.penumbra = q.n; beam.distance = q.d; beam.decay = q.k; beam.target.updateMatrixWorld(); } sky.visible = back.sky; back = null; };
 
