@@ -3,13 +3,13 @@ const me = (o) => Object.assign({ got: [], level: 1, career: 0, rank: 0 }, o), k
 
 test('every reward card can really be got, and says where', () => {
   for (const q of M.SEASONS.slice(1)) for (const id of [q.fa, q.fb]) { const a = A.of(id), p = M.AVATARS[id]; assert.ok(a && a.kind === 'shop' && p[1] === 'coins', id + ': also in the Market, and never a premium one'); }
-  const given = new Set(); for (let t = 1; t <= M.SEASON.tiers; t++) for (const p of [false, true]) { const r = M.reward(t, p); if (r.av) { given.add(r.av); assert.equal(p, false, 'never behind the pass'); assert.ok(A.of(r.av).from.endsWith(`tier ${t}`), r.av); } }
+  const given = new Set(); for (let t = 1; t <= M.SEASON.tiers; t++) for (const p of [false, true]) { const r = M.reward(t, p); if (r.av && p) assert.equal(A.of(r.av).kind, 'shop', 'what the pass gives can be had without it too'); else if (r.av) { given.add(r.av); assert.ok(A.of(r.av).from.endsWith(`tier ${t}`), r.av); } }
   E.EVENTS.forEach((e, n) => { const r = E.TRACK.map((_, i) => E.reward(n, i)).filter((q) => q.av); assert.equal(r.length, 1); assert.equal(r[0].av, e.av); assert.ok(A.of(e.av).from.includes(e.name)); given.add(e.av); }); S.WEEK.forEach((w) => w.av && given.add(w.av));
   assert.deepEqual([...given].sort(), kind('gift').map((a) => a.id).sort());
 });
 test('levels, the career and the ranks each hand out theirs, one at a time', () => {
   const from = (k) => kind(k).map((a) => a.from).sort((a, b) => a - b);
-  assert.deepEqual(from('rank'), [3, 6]); assert.deepEqual(from('career'), [1, 2, 5, 6], 'the others are premium now, or gone');
+  assert.deepEqual(from('rank'), [2, 5]); assert.deepEqual(from('career'), [1, 2, 5, 6], 'the others are premium now, or gone');
   const lv = from('level'); assert.equal(new Set(lv).size, lv.length); assert.ok(lv[0] === 2 && lv[lv.length - 1] <= L.TOP); assert.ok(lv.every((n, i) => !i || n - lv[i - 1] <= 10), 'never long without a new one');
 });
 test('the Market: every avatar has a price, forty-nine of them in coins, the plain rest 10 or 15 gems, the thirty premium ones 30 to 50', () => {
@@ -21,7 +21,7 @@ test('no name twice, and every card on its sheet', () => {
   for (const a of A.LIST) { assert.ok(a.i < A.ACROSS[a.sheet] * A.ROWS[a.sheet], a.id); assert.match(A.place(a), /^[\d.]+% [\d.]+%\/\d+% \d+% no-repeat$/); }
 });
 test('who may use what', () => {
-  assert.ok(A.has('coder', me())); assert.ok(!A.has('ghost', me())); assert.ok(A.has('ghost', me({ got: ['ghost'] }))); assert.ok(!A.has('icefang', me({ rank: 2 }))); assert.ok(A.has('icefang', me({ rank: 3 })));
+  assert.ok(A.has('coder', me())); assert.ok(!A.has('ghost', me())); assert.ok(A.has('ghost', me({ got: ['ghost'] }))); assert.ok(!A.has('icefang', me({ rank: 1 }))); assert.ok(A.has('icefang', me({ rank: 2 })));
   assert.ok(!A.has('cybereye', me({ level: 19 }))); assert.ok(A.has('cybereye', me({ level: 20 }))); assert.ok(!A.has('shadowwolf', me({ career: 5 }))); assert.ok(A.has('shadowwolf', me({ career: 6 }))); assert.ok(!A.has('foxfire', me({ level: 60, career: 6, rank: 6 }))); assert.ok(A.has('foxfire', me({ got: ['foxfire'] }))); assert.ok(!A.has('viking', me({ level: 60 })));
   assert.ok(!A.has('kane', me({ got: ['kane'], rank: 6 }))); assert.ok(!A.has('nobody', me()));
 });

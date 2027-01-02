@@ -444,10 +444,10 @@ if(id=='b8k')for(const x of[-.3,-.15,.15,.3])pts.push([x,.42,-2.42]);else for(co
 for(const [x,y,z] of pts){const f=new T.Group();f.position.set(x,y,z);const o=new T.Mesh(cone(.15,1.9),am()),m=new T.Mesh(cone(.095,1.35),am()),c=new T.Mesh(cone(.045,.7),am()),s=new T.Sprite(new T.SpriteMaterial({map:gl,blending:T.AdditiveBlending,transparent:true,depthWrite:false}));
 f.add(o,m,c,s);f.userData.p=[o,m,c,s];g.add(f);g.userData.f.push(f)}g.visible=false;g.userData.tier='';car.add(g);return g}
 const FX={};let k=0,t0=performance.now();
-window.nitroFx=()=>{const now=performance.now(),dt=Math.min(.05,(now-t0)/1000);t0=now;const on=!!(K.nitro&&nitro>0||window.STUNT&&STUNT.flame());k+=((on?1:0)-k)*Math.min(1,dt*(on?14:6));
+window.nitroFx=()=>{const now=performance.now(),dt=Math.min(.05,(now-t0)/1000);t0=now;const on=!!(K.nitro&&nitro>0||window.STUNT&&STUNT.flame()||garage&&window.FLAIR&&FLAIR.trying&&FLAIR.trying.kind=='flame');k+=((on?1:0)-k)*Math.min(1,dt*(on?14:6));
 const key=curCar+'|'+(bodyM?bodyM.uuid:'');if(!FX[key]&&bodyM){for(const q in FX){car.remove(FX[q]);delete FX[q]}FX[key]=mk(curCar)}
 const g=FX[key];if(!g)return;g.visible=k>.03;if(k<.03)return;
-const own=window.MYTHIC&&MYTHIC.flame(),tier=PAL[own]?own:UP.nitro>0?'blue':'fire';if(g.userData.tier!=tier){g.userData.tier=tier;for(const f of g.userData.f){const p=f.userData.p,c=PAL[tier];for(let i=0;i<3;i++)p[i].material.color.setHex(c[i]);p[3].material.color.setHex(c[3])}}
+const own=window.MYTHIC&&MYTHIC.flame(),fl=window.FLAIR&&FLAIR.on('flame'),tier=PAL[own]?own:fl?fl.id:UP.nitro>0?'blue':'fire';if(fl&&!PAL[fl.id]){PAL[fl.id]=[...fl.cols,fl.cols[1]];OP[fl.id]=OP.fire}if(g.userData.tier!=tier){g.userData.tier=tier;for(const f of g.userData.f){const p=f.userData.p,c=PAL[tier];for(let i=0;i<3;i++)p[i].material.color.setHex(c[i]);p[3].material.color.setHex(c[3])}}
 const ps=Math.min(2,.9+.22*UP.nitro),R=Math.random;for(const f of g.userData.f){const p=f.userData.p,a=.8+R()*.4;const w1=a*1.35,L=k*ps*.72;p[0].scale.set(w1,w1,L*(.8+R()*.5));p[1].scale.set(w1,w1,L*(.75+R()*.5));p[2].scale.set(w1,w1,L*(.7+R()*.6));
 const s=(.5+R()*.2)*(.5+k)*ps;p[3].scale.set(s,s,1);p[3].position.z=.05;p.forEach((m,i)=>{m.material.opacity=Math.min(1,k*1.1)*OP[g.userData.tier][i]})}};
 })();

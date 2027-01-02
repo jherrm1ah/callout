@@ -9,10 +9,10 @@
   // career, yours when that many rivals of the career are beaten; rank, yours from that Riftfall rank.
   const SHEETS = {
     icons: [null, null, null, null, ['raven', 'Raven', 'career', 1], ['reddragon', 'Red Dragon', 'shop'],
-      ['greendragon', 'Green Dragon', 'shop'], ['icedragon', 'Ice Dragon', 'level', 30], ['voiddragon', 'Void Dragon', 'rank', 6], null, null, null,
+      ['greendragon', 'Green Dragon', 'shop'], ['icedragon', 'Ice Dragon', 'level', 30], ['voiddragon', 'Void Dragon', 'rank', 5], null, null, null,
       null, null, null, null, null, null,
       null, null, null, null, null, null,
-      null, ['shadowwolf', 'Shadow Wolf', 'career', 6], ['blueshield', 'Blue Shield', 'career', 2], ['redshield', 'Red Shield', 'gift', 'Season, free tier 18'], null, null],
+      null, ['shadowwolf', 'Shadow Wolf', 'career', 6], ['blueshield', 'Blue Shield', 'career', 2], ['redshield', 'Red Shield', 'gift', 'Season, free tier 36'], null, null],
     helmets: [null, null, null, null, null, null,
       null, null, null, ['ironside', 'Ironside', 'gift', 'The Iron Fortnight event'], null, null,
       null, null, null, ['nightowl', 'Night Shift', 'gift', 'The Night Shift event'], null, null,
@@ -27,7 +27,7 @@
     // The owner's own fifty, ten across (tools/avatars-legends.py).
     legends: [['violetveil', 'Violet Veil', 'shop'], ['blueskull', 'Blue Skull', 'shop'], ['viking', 'Viking', 'shop'], ['wink', 'Wink', 'shop'], ['orc', 'Orc', 'shop'], ['frostelf', 'Frost Elf', 'shop'], ['gizmo', 'Gizmo', 'free'], ['warmaiden', 'War Maiden', 'shop'], ['thedeep', 'The Deep', 'level', 40], ['goggles', 'Goggles', 'free'],
       ['redriot', 'Red Riot', 'shop'], ['bluereaper', 'Blue Reaper', 'shop'], ['lionheart', 'Lionheart', 'gift', 'Season, free tier 8'], ['moonlady', 'Moon Lady', 'shop'], ['spark', 'Spark', 'free'], null, ['amethystdragon', 'Amethyst Dragon', 'shop'], ['halo', 'Halo', 'gift', 'Daily rewards, day five'], ['mochi', 'Mochi', 'level', 2], null,
-      ['foxfire', 'Fox Fire', 'shop'], ['shogun', 'Shogun', 'shop'], ['luna', 'Luna', 'shop'], ['frostbeard', 'Frostbeard', 'shop'], ['astrocat', 'Astro Cat', 'free'], ['redmoon', 'Red Moon', 'shop'], ['coder', 'The Coder', 'free'], ['icefang', 'Ice Fang', 'rank', 3], ['nightprince', 'Night Prince', 'shop'], ['flora', 'Flora', 'shop'],
+      ['foxfire', 'Fox Fire', 'shop'], ['shogun', 'Shogun', 'shop'], ['luna', 'Luna', 'shop'], ['frostbeard', 'Frostbeard', 'shop'], ['astrocat', 'Astro Cat', 'free'], ['redmoon', 'Red Moon', 'shop'], ['coder', 'The Coder', 'free'], ['icefang', 'Ice Fang', 'rank', 2], ['nightprince', 'Night Prince', 'shop'], ['flora', 'Flora', 'shop'],
       ['oldoak', 'Old Oak', 'shop'], ['beanie', 'Beanie', 'shop'], ['steelface', 'Steel Face', 'shop'], ['phoenix', 'Phoenix', 'level', 50], ['goldenqueen', 'Golden Queen', 'shop'], ['fairy', 'Fairy', 'shop'], ['thecount', 'The Count', 'shop'], ['snowleopard', 'Snow Leopard', 'shop'], ['wizard', 'Wizard', 'shop'], ['bluebeat', 'Blue Beat', 'shop'],
       ['demon', 'Demon', 'career', 5], ['purplebeat', 'Purple Beat', 'level', 10], ['runebear', 'Rune Bear', 'shop'], ['dunerider', 'Dune Rider', 'shop'], ['ghost', 'Ghost', 'shop'], ['ronin', 'Ronin', 'shop'], ['warowl', 'War Owl', 'shop'], ['bluebell', 'Bluebell', 'shop'], ['crystal', 'Crystal', 'shop'], ['cybereye', 'Cyber Eye', 'level', 20]],
     // From the owner's second fifty: soldiers, ninjas and samurai (tools/avatars-shadows.py).
@@ -44,7 +44,7 @@
     brownwolf: 'bluebell', nightwolf: 'oldoak', redwolf: 'frostbeard', snowwolf: 'oldoak', whitewolf: 'warmaiden', duskdragon: 'whiteshroud', copperdragon: 'warmaiden', hooded: 'whiteshroud', warhelm: 'warmaiden', ironmask: 'redwanderer', outlaw: 'redwanderer', silvervine: 'redwanderer', starhood: 'iceprince', magmadragon: 'amethystdragon', sundragon: 'hornedone', crimsondragon: 'amethystdragon', mossdragon: 'snowleopard', irondragon: 'redeye', stormdragon: 'bluefire', violeteyes: 'keykeeper', foresthood: 'paleeyes', ashhood: 'paleeyes', deserthood: 'crimsonhood', greyhood: 'keykeeper', darkking: 'hornedlord', tattered: 'skullhood', ace: 'coder', nova: 'astrocat', blaze: 'coder', yuki: 'spark', bear: 'goggles', zuri: 'coder',
     neonvisor: 'gizmo', golddragon: 'astrocat', crown: 'coder', eagle: 'coder', midnight: 'coder', redline: 'coder', thunder: 'coder', wolf: 'goggles', bolt: 'coder', fullmoon: 'crystal', violethood: 'hornedone', redscarf: 'hornedone', royalhood: 'whiteshroud', tealhood: 'redwanderer', purplehood: 'hornedone', olivehood: 'paleeyes' };
   // Premium cards that used to be earned, and how: whoever had earned one before keeps it.
-  const EARNED = { bluebeat: ['level', 5], wink: ['level', 8], orc: ['level', 14], redriot: ['level', 17], flora: ['level', 26], ronin: ['level', 41], steelface: ['level', 32], runebear: ['level', 44], frostelf: ['level', 29], viking: ['level', 20], shogun: ['level', 53], bluereaper: ['rank', 4], reddragon: ['career', 3], greendragon: ['career', 4], blueskull: ['level', 38] };
+  const EARNED = { bluebeat: ['level', 5], wink: ['level', 8], orc: ['level', 14], redriot: ['level', 17], flora: ['level', 26], ronin: ['level', 41], steelface: ['level', 32], runebear: ['level', 44], frostelf: ['level', 29], viking: ['level', 20], shogun: ['level', 53], bluereaper: ['rank', 3], reddragon: ['career', 3], greendragon: ['career', 4], blueskull: ['level', 38] };
   // The card each rival of the career shows.
   const RIVAL = { mercer: 'moonlady', brandt: 'nightprince', cole: 'redriot', harlow: 'frostbeard', rourke: 'ronin', kane: 'thecount' };
   /** An avatar somebody may show to others: a known one. Otherwise nothing. */
@@ -56,7 +56,7 @@
   }
   /** The picture that goes with a name: a rival's own card, or one that is always the same for that name. */
   function face(name) { const n = String(name || '').toLowerCase(); if (Object.prototype.hasOwnProperty.call(RIVAL, n)) return RIVAL[n]; let h = 7; for (let i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) >>> 0; return FACES[h % FACES.length].id; }
-  /** May this player use it? o: {got: cards that were given or bought, level, career: rivals beaten, rank: the highest Riftfall rank so far (0 to 6)}. */
+  /** May this player use it? o: {got: cards that were given or bought, level, career: rivals beaten, rank: the highest Riftfall rank so far (0 to 5)}. */
   function has(id, o) { const a = of(id); return !!a && (a.kind === 'free' || (a.kind === 'gift' || a.kind === 'shop') && o.got.includes(id) || (a.kind === 'level' || a.kind === 'career' || a.kind === 'rank') && o[a.kind] >= a.from); }
   /** Where a card stands on its sheet, as the background of anything square. */
   const place = (a) => `${(a.i % ACROSS[a.sheet]) * 100 / (ACROSS[a.sheet] - 1)}% ${Math.floor(a.i / ACROSS[a.sheet]) * 100 / (ROWS[a.sheet] - 1)}%/${ACROSS[a.sheet] * 100}% ${ROWS[a.sheet] * 100}% no-repeat`;

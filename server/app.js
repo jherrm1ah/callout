@@ -15,6 +15,7 @@ const { voiceFor } = require('./rival');
 const { MemoryStore } = require('./store');
 const { Friends, goodKey } = require('./friends');
 const { Weekly } = require('./weekly');
+const { Season } = require('./season');
 const { Accounts, Rest, cleanCode, hash } = require('./accounts');
 const R = require('../shared/rivals');
 
@@ -22,7 +23,7 @@ const E164 = /^\+[1-9]\d{7,14}$/;
 const cleanPhone = p => String(p || '').replace(/[\s().-]/g, '');
 
 function createApp({ cfg, store, makeClient, db, log = console, metrics = new Metrics() }) {
-  const callouts = new Callouts(store, cfg.secret), weekly = new Weekly(store, cfg.secret), pals = new Friends(store);
+  const callouts = new Callouts(store, cfg.secret), weekly = new Weekly(store, cfg.secret), season = new Season(store, cfg.secret), pals = new Friends(store);
   const base = db || (cfg.db && cfg.db.url && cfg.db.key ? new Rest(cfg.db.url, cfg.db.key) : null), accounts = base && new Accounts(base, { log });
   const tw = Object.assign({}, cfg.twilio);
   const mode = cfg.twilio.enabled ? 'twilio' : 'browser';
@@ -107,6 +108,12 @@ function createApp({ cfg, store, makeClient, db, log = console, metrics = new Me
       kept = r.kept;
     }
     send(res, 200, Object.assign(await weekly.view(id), { kept, shared: !!cfg.redisUrl }));
+  }
+
+  /** The ranked board of the season. */
+  async function ranked(req, res) {
+    const id = req.headers['x-player']; if (req.method === 'POST') { if (!await limit('sn:' + ip(req), 120, 3600)) return send(res, 429, { error: 'Too many at once. Try again later.' }); const r = await season.submit(id, await json(req)); if (r.error) return send(res, 400, r); }
+    send(res, 200, Object.assign(await season.view(id), { shared: !!cfg.redisUrl }));
   }
 
   // ---- the game page: gzip once, then serve from memory with an ETag ----------------
@@ -288,6 +295,7 @@ function createApp({ cfg, store, makeClient, db, log = console, metrics = new Me
         return send(res, 200, metrics.text(), 'text/plain; version=0.0.4');
       }
       if ((m === 'GET' || m === 'POST') && p === '/api/weekly') return await board(req, res);
+      if ((m === 'GET' || m === 'POST') && p === '/api/season') return await ranked(req, res);
       { const a = p.match(/^\/api\/account(?:\/(\w+))?$/); if (a) return await account(req, res, a[1]); }
       if (p === '/api/friends') return await friends(req, res);
       if (m === 'GET' && p === '/api/me') return await me(req, res);

@@ -149,6 +149,8 @@ E('div', 'font-size:12px;line-height:1.35;margin-top:10px;opacity:.8', 'Slide to
   }
   window.LOCKER = { prep, draw,
     /** The season's screen: the driver in this suit; nothing puts them back as they were. */
+    /** Plays an emote on whoever stands here. */
+    act(k) { const w = lone(); return !!(w && w.userData.act && w.userData.act(k)); },
     model(id) { tab = id ? 'suit' : 'driver'; pv = null; lvl = null; if (id) rot = 0; if (W()) W().try(id || null); },
     FACES, stage, get piece() { return { yaw, tilt }; }, show(k, v) { tab = k; msg = ''; if (W()) W().try(k === 'suit' && v ? v : null); pv = k === 'driver' ? v : null; lvl = k === 'helmet' ? v : null; rot = 0; gDraw(); }, get tab() { return tab; } };
 })();

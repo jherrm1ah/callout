@@ -7,7 +7,7 @@
   const read = (k, d) => { try { const v = JSON.parse(load(k) || 'null'); return v && typeof v === 'object' ? v : d; } catch (e) { return d; } };
   const mine = Object.fromEntries(Object.entries(read('apex-ghosts', {})).filter(([, g]) => G.decode(g))), sent = (Array.isArray(read('apex-sent', [])) ? read('apex-sent', []) : []).filter((s) => s && G.decode(s.g));
   const bestOf = (map) => mine[map] ? G.decode(mine[map]) : null, myName = () => G.cleanName(load('apex-name') || (window.DRIVERS ? DRIVERS.cur.name : ''));
-  const myId = () => { let id = load('apex-id'); if (!/^[\w-]{16,64}$/.test(id || '')) { id = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join(''); save('apex-id', id); } return id; };
+  const myId = () => { let id = load('apex-id'); if (!/^[\w-]{16,64}$/.test(id || '')) { id = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join(''); save('apex-id', id); } return id; }; window.playerId = myId;
 
   // ------------------------------------------------------------------ the see-through car
   const skins = {}, glow = new X.MeshLambertMaterial({ color: 0xffffff, emissive: 0x8d9298, transparent: true, opacity: .62 });

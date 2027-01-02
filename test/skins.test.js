@@ -3,7 +3,7 @@ const test = require('node:test'), assert = require('node:assert'), fs = require
 const K = require('../shared/skins.js'), day = (n) => new Date(Date.UTC(2026, 11, 1 + n)).toISOString().slice(0, 10);
 
 test('every skin is complete, has artwork, and its price fits its tier', () => {
-  const art = fs.readFileSync(path.join(__dirname, '../game/src/skins.js'), 'utf8'), ids = new Set();
+  const art = fs.readFileSync(path.join(__dirname, '../game/src/skins.js'), 'utf8') + fs.readFileSync(path.join(__dirname, '../game/src/passskins.js'), 'utf8'), ids = new Set();
   for (const s of K.LIST) {
     assert.ok(!ids.has(s.id), s.id); ids.add(s.id); assert.ok(s.name && s.line && K.TIERS[s.tier], s.id); assert.equal(s.fin.length, 3); assert.equal(s.fx.length, 3);
     assert.ok(new RegExp(`\\b${s.id}\\b`).test(art), s.id + ' is drawn');

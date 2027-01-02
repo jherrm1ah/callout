@@ -1,4 +1,4 @@
-// The emblems of the seven Riftfall ranks (names in shared/riftsim.js), drawn as cut metal and stone: every shape is a few
+// The emblems of the six Riftfall ranks (names in shared/riftsim.js), drawn as cut metal and stone: every shape is a few
 // flat facets, the left half is the right half mirrored and lit a little brighter. Exposes window.RIFTRANK.
 (() => {
   // Each colour family runs from the darkest facet to the brightest.
@@ -27,6 +27,7 @@
     () => [...blade('indigo', 15, 14, 39, -45, 6, 3), ...blade('indigo', 16, 20, 49, -29, 6, 2), ...blade('indigo', 15, 26, 49, -10, 5.5, 3), ...blade('indigo', 13, 32, 42, 9, 5, 2), ...blade('gold', 13, 30, 33, -10, 5, 2), Q('indigo', 2, [0, -34], [9, -40], [23, -33], [23, -6], [0, -6]), Q('indigo', 3, [0, -34], [9, -40], [23, -33], [12, -31]), ...plate('gold', 'indigo', [[0, -26], [15, -20], [22, -2], [16, 20], [0, 46]], .8, 0, 3), Q('indigo', 0, [0, -21], [12, -16], [17, -2], [13, 14], [0, 28]), ...star('violet', -1, 17, .36), ...gem('gold', 36, 4.500, 7)],
     () => [...blade('night', 8, 6, 36, -34, 9, 2), ...blade('night', 12, 12, 49, -11, 9, 3), ...blade('night', 14, 18, 47, 11, 7, 1), ...plate('night', 'night', [[0, -48], [11, -17], [27, -4], [25, 17], [0, 45]], .8, 2, 3), Q('night', 3, [0, -40], [7, -14], [0, -2]), Q('gold', 3, [0, 11], [21, -7], [19, 2], [0, 21]), Q('gold', 4, [0, -14], [4, -3], [0, 7]), Q('gold', 2, [0, 21], [19, 2], [15, 9], [0, 25]), Q('night', 4, [0, 28], [9, 20], [0, 38])],
   ];
+  ART.splice(5, 1);      // six ranks
   const memo = [];
   /** The emblem of rank i as a picture, `px` high (any CSS length). */
   function emblem(i, px = 28) {

@@ -12,8 +12,8 @@
   const tell = (t) => { queue.push(t); }; setInterval(() => { if (queue.length && performance.now() > qt) { qt = performance.now() + 2700; MODES.toast(queue.shift()); } }, 200);
   function hear(what, info) {
     today(); let hit = false;
-    list.forEach((m, i) => { if (ok(i)) return; const n = m[4](what, info); if (!n) return; hit = true; s.p[i] = Math.min(m[2], s.p[i] + n); if (ok(i)) { MODES.money(m[3]); tell(`Mission done: ${m[1]}  +${m[3]}`); } });
-    if (!hit) return; if (!s.all && [0, 1, 2].every(ok)) { s.all = true; MODES.money(Q.BONUS); tell(`All three missions done  +${Q.BONUS.toLocaleString()}`); } if (what !== 'nitro') store2();
+    list.forEach((m, i) => { if (ok(i)) return; const n = m[4](what, info); if (!n) return; hit = true; s.p[i] = Math.min(m[2], s.p[i] + n); if (ok(i)) { MODES.money(m[3]); const x = window.SEASON ? SEASON.earn(PASSDATA.DAILYXP) : 0; tell(`Mission done: ${m[1]}  +${m[3]} coins${x ? `, +${x} season XP` : ''}`); } });
+    if (!hit) return; if (!s.all && [0, 1, 2].every(ok)) { s.all = true; MODES.money(Q.BONUS); const x = window.SEASON ? SEASON.earn(PASSDATA.DAILYALL) : 0; tell(`All three missions done  +${Q.BONUS.toLocaleString()} coins${x ? `, +${x} season XP` : ''}`); } if (what !== 'nitro') store2();
   }
   // Things the races do not announce by themselves.
   let seen = CO.state.hist.reduce((a, c) => Math.max(a, c.at), 0), rk = 0, rkT = 0, nit = 0, fast = false, wall = 0, last = 0, rung = false;

@@ -139,7 +139,7 @@
     const clips = g('clips', {});
     if (!V.clip && clips.engine) { const s = A.createBufferSource(); s.buffer = clips.engine; s.loop = true; s.connect(V.clipG); s.start(); V.clip = s; }
 
-    const id = g('curCar', 'concept'), p = voiceFor(id), UP = g('UP', {});
+    const fl = window.FLAIR && FLAIR.on('sound'), id = fl && VOICES[fl.voice] ? fl.voice : g('curCar', 'concept'), p = voiceFor(id), UP = g('UP', {});      // a season's engine sound goes on every car
     const e = (UP.engine || 0) / 3, n = (UP.nitro || 0) / 3, tr = (UP.transmission || 0) / 3, w = (UP.weight || 0) / 3;
     const key = id + ':' + (UP.engine | 0) + (UP.nitro | 0) + (UP.transmission | 0) + (UP.weight | 0);
     const garage = g('garage', false), inside = g('inside', false), run = g('run', false), K = g('K', {});
@@ -150,7 +150,7 @@
       const k = 1.1 + (p.electric ? 0 : (p.synth || .1) * 4 + e * 2.4);
       if (Math.abs(k - V.drive) > .01) { V.shaper.curve = curve(k); V.drive = k; }
       if (!first) {
-        const name = (g('CN', {})[id]) || id;
+        const name = fl ? fl.name : (g('CN', {})[id]) || id;
         if (sameCar || !(garage && typeof lscr !== 'undefined' && /^(market|garage)$/.test(lscr))) say(sameCar ? `<b>${name}</b><br><small>${stageLine(p, UP)} · sound upgraded</small>` : `<b>${name}</b><br><small>${p.label} · ${stageLine(p, UP)}</small>`);
         if (garage && !(window.GARAGE && GARAGE.playing)) blip = 1;
       }
@@ -337,5 +337,5 @@
   const orig = sound;
   sound = function () { orig.apply(this, arguments); try { drive(); } catch (err) { if (!window.__engErr) { window.__engErr = err; console.warn('engine voice', err); } } };
 
-  window.engineVoice = { /** How loud the engines are, in percent. */ get vol() { return Math.round(loud * 100); }, set vol(n) { loud = Math.max(0, Math.min(1.5, n / 100)); if (out) out.gain.value = .56 * loud; try { localStorage.setItem('apex-engvol', String(Math.round(loud * 100))); } catch (e) {} }, VOICES, voiceFor, get graph() { return V; }, get rivals() { return rv; }, say, land };
+  window.engineVoice = { /** One rev in the garage. */ rev() { try { audio(); } catch (e) {} blip = 1; }, /** How loud the engines are, in percent. */ get vol() { return Math.round(loud * 100); }, set vol(n) { loud = Math.max(0, Math.min(1.5, n / 100)); if (out) out.gain.value = .56 * loud; try { localStorage.setItem('apex-engvol', String(Math.round(loud * 100))); } catch (e) {} }, VOICES, voiceFor, get graph() { return V; }, get rivals() { return rv; }, say, land };
 })();

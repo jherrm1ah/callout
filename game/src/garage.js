@@ -201,27 +201,32 @@
   }
   function start(id, tap) {
     if (!want || calm || !built) return; const full = !seen.has(id); seen.add(id); if (tap) try { audio(); } catch (e) {}
-    show = { t: 0, full, id, done: {} }; API.playing = full; API.fire = false; API.revs = 0; idle = 0;
+    show = { t: 0, full, id, done: {}, way: full && window.FLAIR && (FLAIR.on('entry') || {}).way || '', body: bodyM, by: bodyM ? bodyM.position.y : 0 }; API.playing = full; API.fire = false; API.revs = 0; idle = 0;
     if (full && !view2 && (lscr !== 'garage' || gtab === 'Cars')) { aim = null; spin = .62; }
   }
   let ringOn = 1;
-  function stop() { show = null; lit = 1; API.playing = API.fire = false; API.revs = 0; GU.style.opacity = ''; if (beamsM) beamsM.visible = false; if (under) under.position.z = under.userData.glow.position.z = 0; paintLights(() => 1); }
+  /** Plays the entrance again, to see it. */
+  function enter() { seen.delete(curCar); const w = want; want = true; start(curCar, true); want = w; }
+  function stop() { if (show && show.ropes) { room.remove(show.ropes); show.ropes.geometry.dispose(); show.ropes.material.dispose(); } if (show && show.way && show.body === bodyM && bodyM) { bodyM.position.y = show.by; for (const w of wheels) w.rotation.y = 0; } show = null; lit = 1; API.playing = API.fire = false; API.revs = 0; GU.style.opacity = ''; if (beamsM) beamsM.visible = false; if (under) under.position.z = under.userData.glow.position.z = 0; paintLights(() => 1); }
   function paintLights(f) { HEX.forEach((m, i) => m.color.setScalar(f('hex', i))); ringOn = f('ring'); for (const [m, c, g] of dim) m.color.copy(c).multiplyScalar(f(g)); }
   function once(k, at, fn) { if (show.t >= at && !show.done[k]) { show.done[k] = 1; fn(); } }
   function play(dt) {
     if (!show) return; if (!ROOMS.test(lscr) || view2 === 4) return stop();
     show.t += dt; const t = show.t, full = show.full; if (t > (full ? END : 1.1)) return stop();
-    const at = (i) => full ? 1.15 + i * .2 : .08 + i * .09, hex = (i) => flick(t - at(i)), base = full ? .035 : .30, sum = [0, 1, 2, 3, 4, 5, 6].reduce((a, i) => a + hex(i), 0) / 7; lit = base + (1 - base) * sum;
+    const way = show.way, at = (i) => way === 'dark' ? 2.3 + Math.abs(i - 3) * .12 : way === 'drop' ? .5 + i * .1 : full ? 1.15 + i * .2 : .08 + i * .09, hex = (i) => flick(t - at(i)), base = full ? .035 : .30, sum = [0, 1, 2, 3, 4, 5, 6].reduce((a, i) => a + hex(i), 0) / 7; lit = base + (1 - base) * sum;
     const sign = full ? flick((t - 2.35) * .55) : 1, strip = full ? flick(t - 1.75) : lit, ring = full ? ease(STOP - .1, STOP + .25, t) : 1;
     paintLights((g, i) => g === 'hex' ? .02 + .98 * hex(i) : g === 'sign' ? .03 + .97 * sign : g === 'strip' ? .02 + .98 * strip : g === 'ring' ? .03 + .97 * ring : lit);
     for (let i = 0; i < 7; i++) once('h' + i, at(i), () => snap(full ? .5 : .18, 1500 + i * 130, .09));
     if (!full) return;
     GU.style.transition = 'opacity .35s'; GU.style.opacity = t < STOP - .3 ? .3 : 1;
-    once('off', .01, () => snap(.7, 240, .25)); once('head', .35, () => snap(.45, 2400, .06)); once('crank', .45, () => { if (show.id !== 'b8z') crank(); }); once('sign', 2.35, () => snap(.3, 3200, .12));
+    once('off', .01, () => snap(.7, 240, .25)); once('head', .35, () => snap(.45, 2400, .06)); if (way === 'drop') { once('hook', .7, () => snap(.6, 900, .2)); once('land', 2.06, () => { snap(1, 150, .4); snap(.5, 620, .2); }); } if (way === 'dark') { once('flash', 1.05, () => snap(.4, 2400, .06)); once('flash2', 1.45, () => snap(.4, 2400, .06)); } once('crank', .45, () => { if (show.id !== 'b8z') crank(); }); once('sign', 2.35, () => snap(.3, 3200, .12));
     API.fire = t > .95; API.revs = t < .95 ? 0 : t < 1.6 ? .5 * Math.sin((t - .95) / .65 * PI) : t < STOP + .15 ? .12 * (1 - ease(STOP - .5, STOP, t)) : .85 * Math.pow(Math.sin(Math.min(1, (t - STOP - .15) / .8) * PI), .8);
-    const go = ease(1.2, STOP, t), z = Z0 * (1 - go), dz = z - (show.z == null ? Z0 : show.z); show.z = z; car.position.z = z; under.position.z = under.userData.glow.position.z = z; for (const w of wheels) w.rotation.x += dz / (w.userData.r || .36);
+    // Three other ways in, from the seasons: sideways and caught at the last moment, down from the lift, or there all along with only its lamps to see.
+    if (way === 'slide') { const a = ease(1.25, 1.75, t) * (1 - ease(2.1, STOP + .12, t)); car.rotation.y = .62 * a; car.position.x = -.55 * Math.sin(ease(1.2, STOP + .1, t) * PI); if (bodyM) bodyM.rotation.z = -.035 * a; for (const w of wheels) if (w.position.z > 0) w.rotation.y = -.5 * a; }
+    if (way === 'drop') { const h = 1.9 * Math.pow(1 - ease(.7, 2.06, t) * .96, 1) * (t < 2.06), b = t - 2.06; car.position.y += h; if (!show.ropes) { const g = new X.BufferGeometry(), v = []; for (const x of [-.72, .72]) for (const z of [-1.1, 1.1]) v.push(x, .78, z, x * .25, 9, z * .25); g.setAttribute('position', new X.Float32BufferAttribute(v, 3)); show.ropes = new X.LineSegments(g, new X.LineBasicMaterial({ color: 0x15171a })); room.add(show.ropes); } show.ropes.position.y = car.position.y + Math.max(0, b) * 9; show.ropes.visible = b < .8; if (b > 0 && bodyM) bodyM.position.y = show.by - .055 * Math.exp(-5 * b) * Math.cos(b * 13); }
+    const go = way === 'drop' || way === 'dark' ? 1 : ease(1.2, STOP, t), z = Z0 * (1 - go), dz = z - (show.z == null ? Z0 : show.z); show.z = z; car.position.z = z; under.position.z = under.userData.glow.position.z = z; for (const w of wheels) w.rotation.x += dz / (w.userData.r || .36);
     if (bodyM) { const a = t - STOP; bodyM.rotation.x = a < 0 ? -.008 * Math.sin(go * PI) : .016 * Math.exp(-5 * a) * Math.cos(a * 11); if (API.revs > .3) bodyM.rotation.z = .0035 * Math.sin(t * 60) * API.revs; }
-    const q = window.CARLAB && CARLAB.SPEC[show.id], zf = q ? q.zF : 2.2, on = t < .35 ? 0 : t < .40 ? .8 : t < .45 ? .2 : 1; beamsM.visible = true; beamsM.position.z = z + zf + 3.0; beamsM.material.color.setScalar(on * (1 - .9 * lit) * (1 - ease(STOP, END, t)));
+    const q = window.CARLAB && CARLAB.SPEC[show.id], zf = q ? q.zF : 2.2, on = way === 'dark' && (t > 1.05 && t < 1.15 || t > 1.3 && t < 1.45) ? 0 : t < .35 ? 0 : t < .40 ? .8 : t < .45 ? .2 : 1; beamsM.visible = true; beamsM.position.z = z + zf + 3.0; beamsM.material.color.setScalar(on * (1 - .9 * lit) * (1 - ease(STOP, END, t)));
   }
   const swap0 = swapCar; swapCar = function (id) { const was = curCar, o = swap0.apply(this, arguments); if (garage && curCar !== was && ROOMS.test(lscr)) start(curCar, true); return o; };
   R.domElement.addEventListener('pointerdown', () => { if (show && show.full && show.t > .3) stop(); });
@@ -281,5 +286,5 @@
     if (lscr === 'market' && name !== 'Mythic' && innerHeight <= 430 && !view2) { cam.projectionMatrix.elements[8] += name === 'Guns' ? .16 : .1; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); }          // a low phone: the middle of what the panel leaves free
     sky.position.copy(cam.position); mirror();
   };
-  window.GARAGE = Object.assign(API, { body, smoke, hue, rank, rgb, tone: (c) => { mood.tone = c; mood.at = GU.at; }, face: (a) => { aim = a == null ? .82 : a; idle = 0; }, SHOT, env, room, start, stop, seen }); Object.defineProperty(API, 'cars', { get: () => cars }); Object.defineProperty(API, 'show', { get: () => show }); Object.defineProperty(API, 'mood', { get: () => mood.css });
+  window.GARAGE = Object.assign(API, { body, smoke, hue, rank, rgb, tone: (c) => { mood.tone = c; mood.at = GU.at; }, face: (a) => { aim = a == null ? .82 : a; idle = 0; }, SHOT, env, room, start, stop, enter, seen }); Object.defineProperty(API, 'cars', { get: () => cars }); Object.defineProperty(API, 'show', { get: () => show }); Object.defineProperty(API, 'mood', { get: () => mood.css });
 })();

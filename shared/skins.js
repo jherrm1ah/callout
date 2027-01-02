@@ -38,6 +38,25 @@
     ['mirage', 'Mirage', 'ultra', 0, 'Not for sale. Only from the Dead Desert season.', [.3, .35, .8], [0, .4, 0xffb765]],
     ['xenoform', 'Xenoform', 'ultra', 0, 'Not for sale. Only from the Invasion season.', [.24, .2, 1], [1.5, 0, 0]],
     ['afterburner', 'Afterburner', 'ultra', 0, 'Not for sale. Only from the Iron Sky season.', [.36, .7, .3], [1.3, 0, 0]],
+    // The others of each season: two on the pass, and one at the end of the row that is free for everybody.
+    ['static', 'Static', 'epic', 0, 'Between two stations, all there is to hear.', [.5, .3, .3]],
+    ['broadcast', 'Broadcast', 'epic', 0, 'Deep red, with the mast lying along the doors.', [.2, .3, 1]],
+    ['frequency', 'Frequency', 'ultra', 0, 'Every voice on the line has a shape.', [.3, .4, .9], [.9, 0, 0]],
+    ['blackice', 'Black Ice', 'epic', 0, 'You see it when you are already on it.', [.07, .35, 1]],
+    ['icebreaker', 'Icebreaker', 'epic', 0, 'Hull paint, scraped white along the waterline.', [.38, .2, .6]],
+    ['northwind', 'Northern Light', 'ultra', 0, 'Curtains of light over a frozen harbour.', [.16, .3, 1], [1.1, 0, 0]],
+    ['platform', 'Platform Two', 'epic', 0, 'Tiles, green enamel and sixty years of soot.', [.3, .05, .8]],
+    ['thirdrail', 'Third Rail', 'epic', 0, 'Bare steel and the yellow that means it is live.', [.5, .5, .15]],
+    ['nightline', 'Night Line', 'ultra', 0, 'The whole network, and the one train still on it.', [.22, .25, 1], [.9, 0, 0]],
+    ['dustrunner', 'Dust Runner', 'epic', 0, 'Rally stripes under three thousand kilometres of sand.', [.8, .05, 0]],
+    ['saltflat', 'Salt Flat', 'epic', 0, 'Dried to plates, white to the horizon.', [.72, .05, 0]],
+    ['sundown', 'Sundown', 'ultra', 0, 'The last light behind the mesas.', [.2, .25, 1], [.55, 0, 0]],
+    ['firstcontact', 'First Contact', 'epic', 0, 'Somebody signed the field overnight.', [.4, .3, .5], [.8, 0, 0]],
+    ['hivemind', 'Hive Mind', 'epic', 0, 'Cell by cell, and some of them are awake.', [.24, .3, 1], [.5, 0, 0]],
+    ['resistance', 'Resistance', 'ultra', 0, 'Painted by hand, in a hurry, and meant.', [.82, .1, 0]],
+    ['recon', 'Recon', 'epic', 0, 'Two greys and no lights. Nobody heard it pass.', [.62, .25, .05]],
+    ['squadron', 'Squadron', 'epic', 0, 'Bare metal, rivets and a chequered nose.', [.26, .9, .2]],
+    ['airspace', 'Airspace', 'ultra', 0, 'Sky camouflage under a pilot’s chart.', [.36, .3, .5]],
   ].map(([id, name, tier, price, line, fin, fx]) => ({ id, name, tier, price, line, fin, fx: fx || [0, 0, 0], cur: tier === 'ultra' ? 'gems' : 'coins' }));
   const of = (id) => LIST.find((s) => s.id === id) || null, SALE = LIST.filter((s) => s.price > 0);
   const num = (day) => Math.floor(Date.parse(day + 'T00:00:00Z') / 864e5) || 0;

@@ -60,9 +60,10 @@
     }
     if (k === 'Glow') {
       let gl = t.root.children.find((c) => c.name === 'uglow');
-      if (!i) { if (gl) gl.visible = false; return; }
+      const fl = window.FLAIR ? t.root === car ? FLAIR.on('glow') : L.fl && FLAIR.of(L.fl.glow) : null;      // one from a season goes over the plain ones
+      if (!i && !fl) { if (gl) gl.visible = false; return; }
       if (!gl) { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 4, 32, 32, 32); r.addColorStop(0, '#fff'); r.addColorStop(.55, '#999'); r.addColorStop(1, '#000'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); gl = new X.Mesh(new X.PlaneGeometry(3.3, 6.2).rotateX(-Math.PI / 2), new X.MeshBasicMaterial({ map: new X.CanvasTexture(c), blending: X.AdditiveBlending, transparent: true, depthWrite: false, fog: false, toneMapped: false })); gl.name = 'uglow'; gl.userData.keep = true; gl.position.y = .035; gl.renderOrder = 1; t.root.add(gl); }
-      gl.visible = true; gl.material.color.set(OPT.Glow[i][1]).multiplyScalar(.8);
+      gl.visible = true; gl.material.color.set(fl ? fl.col : OPT.Glow[i][1]).multiplyScalar(.8);
     }
   }
 
@@ -81,7 +82,7 @@
     if (EXTRA.includes(k)) { extra(mine(), k, cfg); if (k === 'Wheels') { part('Rims'); part('Calipers'); } return; }
     if (cfg[k] != null && !OPT[k][cfg[k]]) delete cfg[k];
     tint((m, n, mesh) => { keep(m); if (cfg[k] == null && (KEY[k] ? KEY[k].test(n) : glass.includes(mesh))) { for (const p of PROPS[k]) if (p === 'color') m.color.copy(m.userData.f0.color); else m[p] = m.userData.f0[p]; m.needsUpdate = true; } });
-    _apply(k); if (k === 'Tint') tintU(bodyM, cfg.Tint);
+    _apply(k); if (k === 'Tint') tintU(bodyM, cfg.Tint); if (k === 'Rims' && window.FLAIR) tint((m, n) => { if (KEY.Rims.test(n)) { FLAIR.rim(m, null); FLAIR.rim(m, FLAIR.on('rim')); } });
   }
   const plate = () => { if (bodyM && bodyM.userData.plate) bodyM.userData.plate(cfg.plate || ''); };
   const _swap = swapCar; swapCar = function (id) { const r = _swap(id); plate(); return r; };
@@ -89,11 +90,12 @@
   // ---- looks over the network
   const N1 = { Paint: 1, Finish: 1, Rims: 1, Calipers: 1, Tint: 1, Livery: 1, LiveryCol: 1, Wheels: 1, Aero: 1, Glow: 1 };
   const txt = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9 ]/g, '').slice(0, 8);
-  function look() { const o = { car: curCar }; for (const k in N1) if (cfg[k] != null) o[k] = cfg[k]; if (cfg.hex != null) o.hex = cfg.hex; if (window.SKINS && SKINS.worn()) { o.Skin = SKINS.worn(); if (MYTHICDATA.of(o.Skin)) o.My = MYTHIC.shown(o.Skin); } if (cfg.plate) o.plate = txt(cfg.plate); if (cfg.gear) o.gear = Object.assign({}, cfg.gear); if (window.ARMS) { o.gun = ARMS.gun(); o.skl = ARMS.skill(); } return o; }
+  function look() { const o = { car: curCar }; for (const k in N1) if (cfg[k] != null) o[k] = cfg[k]; if (cfg.hex != null) o.hex = cfg.hex; if (window.SKINS && SKINS.worn()) { o.Skin = SKINS.worn(); if (MYTHICDATA.of(o.Skin)) o.My = MYTHIC.shown(o.Skin); } if (cfg.plate) o.plate = txt(cfg.plate); if (window.FLAIR) o.fl = FLAIR.share(); if (cfg.gear) o.gear = Object.assign({}, cfg.gear); if (window.ARMS) { o.gun = ARMS.gun(); o.skl = ARMS.skill(); } return o; }
   function clean(d) {
     const o = {}; if (!d || typeof d !== 'object') return o; if (d.car === 'concept' || LAB.SPEC[d.car]) o.car = d.car;
     for (const k in N1) if (Number.isInteger(d[k]) && OPT[k][d[k]]) o[k] = d[k];
     if (Number.isInteger(d.hex) && d.hex >= 0 && d.hex <= 0xffffff) o.hex = d.hex; o.plate = txt(d.plate); if (typeof d.Skin === 'string' && window.SKINS && SKINS.of(d.Skin) && MYTHICDATA.fits(d.Skin, o.car)) { o.Skin = d.Skin; if (MYTHICDATA.of(d.Skin)) o.My = Math.max(1, MYTHICDATA.level(d.My)); }
+    if (window.FLAIR && d.fl) o.fl = FLAIR.clean(d.fl);
     o.gear = {}; for (const k of ['shield', 'armour', 'ram', 'rack']) o.gear[k] = Math.max(0, Math.min(3, (d.gear || {})[k] | 0)); if (window.ARMS) { if (ARMS.isGun(d.gun)) o.gun = d.gun; if (ARMS.D.isSkill(d.skl)) o.skl = d.skl; } return o;
   }
   // Rebuild a rival's car as `id` and give it a look (already cleaned).
@@ -105,6 +107,7 @@
     if (L.Paint != null) { const c = L.Paint === CUSTOM ? (L.hex != null ? L.hex : 0x38f2c8) : OPT.Paint[L.Paint][1]; each(KEY.Paint, (m) => { m.map = null; m.color.set(c); }); }
     if (L.Finish != null) { const f = OPT.Finish[L.Finish]; each(KEY.Finish, (m) => { m.roughness = f[1]; m.metalness = f[2]; m.clearcoat = f[3]; m.roughnessMap = m.metalnessMap = null; }); }
     if (L.Rims != null) each(KEY.Rims, (m) => { m.map = null; m.color.set(OPT.Rims[L.Rims][1]); });
+    if (L.fl && window.FLAIR) { const q = FLAIR.of(L.fl.rim); if (q) each(KEY.Rims, (m) => FLAIR.rim(m, q)); if (L.fl.decal) FLAIR.stick(P.m, b.g, FLAIR.of(L.fl.decal)); }
     if (L.Calipers != null) each(KEY.Calipers, (m) => { m.map = null; m.color.set(OPT.Calipers[L.Calipers][1]); });
     if (L.Skin && window.SKINS) SKINS.put(P.m.userData.U, L.Skin, false, (f) => each(KEY.Paint, f), L.My); if (window.MYTHIC) MYTHIC.fit(b.g, id, L.Skin, L.My);
     tintU(P.m, L.Tint); if (P.m.userData.plate && L.plate) P.m.userData.plate(L.plate);

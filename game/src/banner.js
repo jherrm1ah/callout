@@ -25,6 +25,8 @@
   function wear(k) { if (!list().includes(k)) return false; st.sel = k; keep(); return true; }
   /** Buys one for gems. Returns 0, how many are missing, or -1 when there is nothing to buy. */
   function buy(k) { if (!shop().includes(k)) return -1; const lack = PRICE - WALLET.have('gems'); if (lack > 0) return lack; if (!WALLET.take('gems', PRICE, 'banner-' + k)) return -1; st.own.push(k); st.sel = k; keep(); return 0; }
+  /** Puts one in without paying. */
+  function give(k) { if (!ok(k) || free(k) || st.own.includes(k)) return false; st.own.push(k); keep(); return true; }
   /** Is dark writing easier to read on it than white? */
   const pale = (i) => { const [r, g, b] = [0, 2, 4].map((k) => { const v = parseInt(BASE[i].substr(k, 2), 16) / 255; return v <= .04 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }), l = .2126 * r + .7152 * g + .0722 * b; return l > .24; };
   /** The picture at the right end, its own colour for the rest. It fills whatever holds it. */
@@ -36,5 +38,5 @@
     q.insertAdjacentHTML('afterbegin', `<span class="np" aria-hidden="true"><i style="background:linear-gradient(90deg,#17191dd9,#17191d59 55%,#17191d26),url(${SHEET[n / 20 | 0]}) ${n % 4 * 100 / 3}% ${(n % 20 >> 2) * 25}%/400% 500%,#${BASE[n]}"></i><u></u></span>`); if (lv) p.innerHTML = `<em>${lv}</em>`;
     if (t && t.children[1]) t.children[1].textContent = `${prof.races} RACES  ·  ${prof.wins} WINS${window.REP ? '  ·  REP ' + REP.v : ''}`; if (t && t.children[2]) t.children[2].className = 'lv'; return r;
   };
-  window.BANNER = { N, FREE, PRICE, name, st, shop, buy, pale, mine, now, list, wear, ten, plate };
+  window.BANNER = { N, FREE, PRICE, name, st, shop, buy, give, pale, mine, now, list, wear, ten, plate };
 })();

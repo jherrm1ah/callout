@@ -24,7 +24,7 @@
   /** Your rank: how far up it is, what you did, and what your car can do out there. */
   function ranks() {
     const K = RIFTFALL.rank, T = RIFTSIM.tier(K.pts), C = RIFTSIM.CARS[curCar] || RIFTSIM.CARS.vanta, P = RIFTSIM.POWERS[C.kind], tm = (n) => `${n / 60 | 0}:${String(Math.floor(n % 60)).padStart(2, '0')}`;
-    pg.open(`<div class="top"><h2>${T.n.toUpperCase()}</h2><button data-x>Close</button></div><p>${K.pts.toLocaleString('en-US')} rank points${T.of ? `, ${(T.of - T.at).toLocaleString('en-US')} to the next step` : ''}. Today: ${Math.max(0, RIFTFALL.today)} of ${RIFTSIM.DAY}.</p><div class="lad">${RIFTSIM.RANKS.map((n, i) => `<span class="${i === T.i ? 'on' : i < T.i ? 'was' : ''}">${window.RIFTRANK ? RIFTRANK.emblem(i, 34) : ''}<br>${n.slice(5)}</span>`).join('')}</div><div class="nu">${[['Matches', K.games || 0], ['Wins', K.wins || 0], ['Best place', K.best ? '#' + K.best : '-'], ['Eliminations', K.kos || 0], ['Avg damage', K.games ? Math.round((K.dmg || 0) / K.games) : 0], ['Avg time', K.games ? tm((K.sec || 0) / K.games) : '-']].map(([a, b]) => `<span>${a}<b>${b}</b></span>`).join('')}</div><p><b>${esc(CN[curCar] || curCar)}: ${P.n}.</b> ${P.d}</p>`);
+    pg.open(`<div class="top"><h2>${T.n.toUpperCase()}</h2><button data-x>Close</button></div><p>${K.pts.toLocaleString('en-US')} rank points${T.of ? `, ${(T.of - T.at).toLocaleString('en-US')} to the next step` : ''}. Today: ${Math.max(0, RIFTFALL.today)} of ${RIFTSIM.DAY}.</p><div class="lad">${RIFTSIM.RANKS.map((n, i) => `<span class="${i === T.i ? 'on' : i < T.i ? 'was' : ''}">${window.RIFTRANK ? RIFTRANK.emblem(i, 34) : ''}<br>${n}</span>`).join('')}</div><div class="nu">${[['Matches', K.games || 0], ['Wins', K.wins || 0], ['Best place', K.best ? '#' + K.best : '-'], ['Eliminations', K.kos || 0], ['Avg damage', K.games ? Math.round((K.dmg || 0) / K.games) : 0], ['Avg time', K.games ? tm((K.sec || 0) / K.games) : '-']].map(([a, b]) => `<span>${a}<b>${b}</b></span>`).join('')}</div><p><b>${esc(CN[curCar] || curCar)}: ${P.n}.</b> ${P.d}</p>`);
   }
   /** Solo or squad, ranked or not. While real friends wait with you: how many there are, and the way out. */
   function how() {
@@ -39,7 +39,7 @@
   function corner() {
     if (lscr !== 'home' || !garage || MODES.fresh() && !waits()) return; const m = now(), T = RIFTSIM.tier(+read('apex-rift').pts || 0), d = document.createElement('div'); d.id = 'dep';
     d.innerHTML = `<button class="rk" aria-label="Your rank: ${T.n}">${window.RIFTRANK ? RIFTRANK.emblem(T.i, 40) : ''}<span>${T.n}<i><u style="width:${T.of ? Math.round(T.at / T.of * 100) : 100}%"></u></i></span></button>${m.n === 'Riftfall' && !seeks() ? how() : ''}<button class="md"${seeks() ? ' disabled' : ''} style="${art(m.n)}" aria-label="Mode: ${esc(m.n)}. Change"><b${m.n.length > 11 ? ' class="lg"' : ''}>${esc(m.n.toUpperCase())}</b><small>${esc(line(m))}</small>${seeks() ? '' : '<em>Change</em>'}</button>`;
-    GU.appendChild(d); d.querySelector('.rk').onclick = ranks; d.querySelector('.md').onclick = open;
+    GU.appendChild(d); d.querySelector('.rk').onclick = () => window.SEASON ? SEASON.open('', 0, 'ranked') : ranks(); d.querySelector('.md').onclick = open;
     for (const b of d.querySelectorAll('[data-h]')) b.onclick = () => { const k = b.dataset.h; if (k === 'out') RIFTFALL.free(); else if (k === 'r') RIFTFALL.rate(!RIFTFALL.ranked); else RIFTFALL.pick(+k); };
   }
   /** DEPLOY: these two go straight in from here, everything else opens as it does on its own card. */

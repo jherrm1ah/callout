@@ -69,7 +69,7 @@ test('rewards stay under a thousand coins, and the ranks go up', () => {
   assert.ok(R.reward({ place: 1, teams: 20, kos: 19 }).coins <= 990); assert.ok(R.reward({ place: 1, teams: 20, kos: 2 }).coins > R.reward({ place: 9, teams: 20, kos: 2 }).coins); 
   const P = (o, at = 0) => R.points(Object.assign({ place: 20, teams: 40, squad: 1, sec: 300, kos: 0 }, o), at).total; assert.ok(P({ place: 40, sec: 60 }, 600) < 0); assert.ok(P({ place: 1, kos: 3 }) > 40); assert.strictEqual(P({ place: 40, sec: 10 }, 0), 0, 'nobody falls below nothing');
   for (const k of ['kos', 'assists', 'revives', 'objectives', 'challenges', 'sec']) assert.ok(P({ [k]: k === 'sec' ? 440 : 2 }) > P({ sec: k === 'sec' ? 0 : 300 }), `${k} earns points`); assert.ok(P({ place: 1, teams: 10, squad: 4 }) > P({ place: 1, teams: 10 }), 'a squad victory'); assert.ok(P({ kos: 3 }, 12000) < P({ kos: 3 }, 100), 'harder at the top'); assert.ok(P({ quit: true, kos: 8 }, 900) < -20);
-  const F = R.FROM; assert.strictEqual(R.tier(0).n, 'Rift Initiate V'); assert.strictEqual(R.tier(499).n, 'Rift Initiate I'); assert.strictEqual(R.tier(500).n, 'Rift Striker V'); assert.strictEqual(R.tier(F[5] - 1).n, 'Rift Phantom I'); assert.strictEqual(R.tier(F[5]).n, 'Rift Sovereign V'); assert.strictEqual(R.tier(F[6] - 1).n, 'Rift Sovereign I'); assert.strictEqual(R.tier(F[6]).n, 'Rift Master'); assert.strictEqual(R.tier(F[6] * 9).n, 'Rift Master'); assert.strictEqual(R.tier(350).at, 50);
+  const F = R.FROM; assert.deepStrictEqual(R.RANKS, ['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond', 'Rift Master']); assert.strictEqual(R.tier(0).n, 'Bronze V'); assert.strictEqual(R.tier(F[1] - 1).n, 'Bronze I'); assert.strictEqual(R.tier(F[1]).n, 'Silver V'); assert.strictEqual(R.tier(F[4] - 1).n, 'Platinum I'); assert.strictEqual(R.tier(F[4]).n, 'Diamond V'); assert.strictEqual(R.tier(F[5] - 1).n, 'Diamond I'); assert.strictEqual(R.tier(F[5]).n, 'Rift Master'); assert.strictEqual(R.tier(F[5] * 9).n, 'Rift Master'); assert.strictEqual(R.tier(350).at, 150);
   for (let s = 0; s < 50; s++) assert.strictEqual(new Set(R.feats(s).map((f) => f.k)).size, 3); assert.deepStrictEqual(R.feats(9), R.feats(9));
 });
 test('Rift Master takes two to three months of good matches, and nobody is there sooner', () => {
@@ -77,8 +77,10 @@ test('Rift Master takes two to three months of good matches, and nobody is there
   const good = { place: 5, sec: 380, kos: 4, challenges: 2 }, best = { place: 1, sec: 400, kos: 8, challenges: 3, objectives: 2 }, fair = { place: 40, sec: 250, kos: 1, challenges: 1 };
   const d = climb(good, 8); assert.ok(d >= 60 && d <= 95, `${d} days`); assert.ok(climb(best, 40) >= 60, 'winning all day long does not get round it'); assert.strictEqual(climb(fair, 8), 2000, 'the middle of the field does not arrive by playing on');
 });
-test('the longer climb leaves everybody the rank they had, and the highest is earned anew', () => {
-  for (const p of [0, 80, 499, 500, 1234, 1999, 2499]) { const i = Math.floor(p / 500), t = R.tier(R.longer(p)); assert.strictEqual(t.i, i); assert.strictEqual(5 - t.div, Math.floor((p - i * 500) / 100)); } for (const p of [2500, 2999, 3000, 90000]) assert.strictEqual(R.tier(R.longer(p)).i, 5); let b = -1; for (let p = 0; p < 7000; p += 7) { const n = R.longer(p); assert.ok(n >= b); b = n; }
+test('ranks from before the long climb and from before the six ranks are brought along, once', () => {
+  let b = -1; for (let p = 0; p < 7000; p += 7) { const n = R.longer(p); assert.ok(n >= b); b = n; }
+  for (const pts of [0, 700, 5200, 16000, 40000]) { const k = R.renew({ v: 2, pts, top: pts, had: 0 }); assert.strictEqual(k.pts, pts, 'nobody loses points'); assert.strictEqual(k.had, R.tier(pts).i); assert.strictEqual(k.v, 3); assert.strictEqual(k.stop, pts); assert.strictEqual(k.sg, 0); k.sg = 4; assert.deepStrictEqual(R.renew(Object.assign({}, k)), k, 'a second time changes nothing'); }
+  for (let had = 0; had <= 6; had++) assert.ok(R.renew({ v: 2, pts: 0, top: 0, had }).had <= 5); assert.ok(R.renew({ pts: 1200, top: 3000 }).had >= 4);
 });
 test('a snapshot is small enough to send ten times a second', () => { const m = R.create({ seed: 2, cars: field(20), world }); for (let i = 0; i < 2000; i++) m.tick(1 / 30); assert.ok(JSON.stringify(m.snapshot()).length < 2600); });
 

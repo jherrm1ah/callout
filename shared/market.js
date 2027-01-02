@@ -9,37 +9,45 @@
   /** For reaching a level: a few each time, more on every fifth. */
   const levelGems = (n) => n < 2 ? 0 : n % 10 === 0 ? 50 : n % 5 === 0 ? 25 : 8;
 
-  // ---- the season: six weeks, thirty tiers, a free row for everybody and a second row for the pass.
-  // SEASONS: six different ones, one after the other; the seventh is the first again. What belongs to one alone: fa and fb, two avatar cards
-  // (free tiers 8 and 18); sa and sb, two skins (free tiers 10 and 20); gun and skin (pass tiers 10 and 20); and top, the skin at the end of the pass.
-  // car: a complete car at the end of the free row, for everybody who gets that far; the gems that lie there otherwise move two tiers down.
-  // The first is as it always was: people are in the middle of it.
+  // ---- the season: sixty days, a hundred tiers, a free row for everybody and a second row for the pass.
+  // SEASONS: six different ones, one after the other; the seventh is the first again. What belongs to one alone: fa and fb, two avatar cards; sa and
+  // sb, two skins; gun, a weapon; free, the skin at the end: all of these on the free row, and so is car, a complete car. On the pass, looks only: one, skin, two and top, four skins;
+  // fits, two outfits; av, an avatar. bans: a name banner for each row. Whatever drives or shoots better is never behind the pass.
   const SEASONS = [
-    { name: 'Open Line', line: 'The radio is on, and everybody is listening.', hue: '#ff5a48', fa: 'lionheart', fb: 'redshield', sa: 'nightcamo', sb: 'ink', gun: 'hornets', skin: 'shatter', top: 'openline' },
-    { name: 'Cold Front', line: 'The harbour has frozen over. Nobody is going home.', hue: '#9fd0f2', fa: 'snowpilot', fb: 'polarunit', sa: 'arctic', sb: 'carbon', gun: 'needle', skin: 'mercury', top: 'whiteout', car: 'outrider' },
-    { name: 'Deep Station', line: 'Lights out below. The last train is still running.', hue: '#f2c14a', fa: 'gasmask', fb: 'nightrain', sa: 'stealth', sb: 'nightraid', gun: 'breaker', skin: 'tracer', top: 'lasttrain' },
-    { name: 'Dead Desert', line: 'The sand takes the road first, and then the cars.', hue: '#e8a257', fa: 'redwanderer', fb: 'bronzemask', sa: 'sandstorm', sb: 'warpaint', gun: 'furnace', skin: 'mantle', top: 'mirage' },
-    { name: 'Invasion', line: 'They did not come to talk.', hue: '#8fdc6a', fa: 'ambervisor', fb: 'signal', sa: 'dazzle', sb: 'tiger', gun: 'cutter', skin: 'shift', top: 'xenoform' },
-    { name: 'Iron Sky', line: 'Whoever owns the air owns the road below it.', hue: '#a9b6c6', fa: 'orangecomms', fb: 'eyepatch', sa: 'hotrod', sb: 'maple', gun: 'hammer', skin: 'kintsugi', top: 'afterburner' },
+    { name: 'Open Line', line: 'The radio is on, and everybody is listening.', hue: '#ff5a48', fa: 'lionheart', fb: 'redshield', sa: 'nightcamo', sb: 'ink', gun: 'hornets', skin: 'shatter', top: 'openline', one: 'static', two: 'broadcast', free: 'frequency', fits: ['nightwatch', 'livewire'], av: 'redriot', bans: [83, 80] },
+    { name: 'Cold Front', line: 'The harbour has frozen over. Nobody is going home.', hue: '#9fd0f2', fa: 'snowpilot', fb: 'polarunit', sa: 'arctic', sb: 'carbon', gun: 'needle', skin: 'mercury', top: 'whiteout', car: 'outrider', one: 'blackice', two: 'icebreaker', free: 'northwind', fits: ['whiteclaw', 'frostking'], av: 'frostelf', bans: [75, 41] },
+    { name: 'Deep Station', line: 'Lights out below. The last train is still running.', hue: '#f2c14a', fa: 'gasmask', fb: 'nightrain', sa: 'stealth', sb: 'nightraid', gun: 'breaker', skin: 'tracer', top: 'lasttrain', one: 'platform', two: 'thirdrail', free: 'nightline', fits: ['shadowstep', 'stormlord'], av: 'steelface', bans: [79, 64] },
+    { name: 'Dead Desert', line: 'The sand takes the road first, and then the cars.', hue: '#e8a257', fa: 'redwanderer', fb: 'bronzemask', sa: 'sandstorm', sb: 'warpaint', gun: 'furnace', skin: 'mantle', top: 'mirage', one: 'dustrunner', two: 'saltflat', free: 'sundown', fits: ['wanderer', 'sunking'], av: 'dunerider', bans: [73, 90] },
+    { name: 'Invasion', line: 'They did not come to talk.', hue: '#8fdc6a', fa: 'ambervisor', fb: 'signal', sa: 'dazzle', sb: 'tiger', gun: 'cutter', skin: 'shift', top: 'xenoform', one: 'firstcontact', two: 'hivemind', free: 'resistance', fits: ['toxin', 'prism'], av: 'orc', bans: [70, 91] },
+    { name: 'Iron Sky', line: 'Whoever owns the air owns the road below it.', hue: '#a9b6c6', fa: 'orangecomms', fb: 'eyepatch', sa: 'hotrod', sb: 'maple', gun: 'hammer', skin: 'kintsugi', top: 'afterburner', one: 'recon', two: 'squadron', free: 'airspace', fits: ['ironguard', 'firebird'], av: 'bluereaper', bans: [89, 92] },
   ], theme = (n) => SEASONS[(Math.max(1, whole(n)) - 1) % SEASONS.length];
-  const SEASON = { first: '2026-12-21', days: 42, tiers: 30, step: 150, price: 400 };
-  /** The season a day falls in: {n, from, to, left}. Days before the first season count as the first. */
-  function season(day) { const d = Math.max(0, num(day) - num(SEASON.first)), n = Math.floor(d / SEASON.days), from = num(SEASON.first) + n * SEASON.days, iso = (k) => new Date(k * DAY).toISOString().slice(0, 10); return { n: n + 1, from: iso(from), to: iso(from + SEASON.days), left: SEASON.days - d % SEASON.days }; }
+  const SEASON = { first: '2026-12-21', days: 60, tiers: 100, step: 300, price: 400 };
+  /** The season a day falls in: {n, from, to, left, day}. Days before the first season count as the first. */
+  function season(day) { const d = Math.max(0, num(day) - num(SEASON.first)), n = Math.floor(d / SEASON.days), from = num(SEASON.first) + n * SEASON.days, iso = (k) => new Date(k * DAY).toISOString().slice(0, 10); return { n: n + 1, from: iso(from), to: iso(from + SEASON.days), left: SEASON.days - d % SEASON.days, day: d % SEASON.days }; }
   /** The day season n starts. */
   const begins = (n) => new Date((num(SEASON.first) + (Math.max(1, whole(n)) - 1) * SEASON.days) * DAY).toISOString().slice(0, 10);
   const tier = (points) => Math.min(SEASON.tiers, Math.floor(whole(points) / SEASON.step));
-  // suit: 1 to 25, a place in the player's own order of the race suits (shared/suits.js): five each season, so the free row differs from player to player.
-  const ROWS = SEASONS.map((q) => [{ 2: { suit: 1 }, 5: { gems: 10 }, 7: { suit: 2 }, 8: { av: q.fa }, 10: { skin: q.sa }, 12: { suit: 3 }, 15: { gems: 15 }, 17: { suit: 4 }, 18: { av: q.fb }, 20: { skin: q.sb }, 22: { suit: 5 }, 25: { gems: 15 }, ...(q.car ? { 28: { gems: 40 }, 30: { car: q.car } } : { 30: { gems: 40 } }) },
-    { 1: { mythic: 1 }, 10: { gun: q.gun }, 15: { mythic: 1 }, 20: { skin: q.skin }, 25: { mythic: 1 }, 30: { skin: q.top } }]);
+  // suit: 1 to 25, a place in the player's own order of the race suits (shared/suits.js): five each season, so the free row differs from player to player. boost: so many points count double.
+  const ROWS = SEASONS.map((q, i) => { const f = (k, x = '') => ({ flair: k + (i + 1) + x }); return [
+    { 1: f('badge'), 5: { boost: 600 }, 8: { av: q.fa }, 10: { coins: 1000 }, 13: { suit: 1 }, 16: { skin: q.sa }, 18: { crate: 1 }, 20: f('rim'), 24: { suit: 2 }, 27: { gems: 20 }, 30: { boost: 1000 }, 33: { gun: q.gun }, 36: { av: q.fb }, 40: { crate: 1 }, 43: f('emote'), 45: q.car ? { car: q.car } : { mythic: 1 }, 47: { suit: 3 }, 50: { suit: 4 }, 52: { boost: 1000 }, 55: { gems: 20 }, 57: f('frame'), 60: { coins: 2000 },
+      62: { crate: 1 }, 65: { skin: q.sb }, 67: { suit: 5 }, 70: f('decal'), 74: { boost: 1500 }, 78: { crate: 1 }, 80: { ban: q.bans[0] }, 84: { gems: 20 }, 88: { mythic: 1 }, 90: f('badge', 'g'), 93: { crate: 1 }, 96: { gems: 40 }, 100: { skin: q.free } },
+    { 1: { skin: q.one }, 4: { gems: 15 }, 7: { crate: 1 }, 10: { fit: q.fits[0] }, 12: { gems: 15 }, 15: { crate: 1 }, 20: f('glow'), 25: f('rim', 'p'), 28: { gems: 15 }, 30: f('emote', 'p'), 35: f('entry'), 38: { gems: 15 }, 40: { skin: q.skin }, 44: { av: q.av }, 47: { ban: q.bans[1] }, 50: { fit: q.fits[1] }, 53: { gems: 15 }, 55: f('sound'), 58: { crate: 1 }, 60: f('frame', 'a'), 63: { gems: 15 }, 66: { mythic: 1 }, 70: { skin: q.two }, 73: { gems: 15 },
+      76: { crate: 1 }, 80: f('flame'), 83: { gems: 20 }, 86: { boost: 1500 }, 90: { mythic: 2 }, 95: { gems: 50 }, 100: { skin: q.top } }]; });
   /** What a tier gives on the free row (pass false) or the pass row (pass true) of season n. */
-  function reward(t, pass, n = 1) { if (!(t >= 1 && t <= SEASON.tiers)) return null; n = Math.max(1, whole(n)) - 1; const s = ROWS[n % ROWS.length][pass ? 1 : 0][t]; if (s && s.suit) return { suit: s.suit + n % 5 * 5 }; if (s) return s; return pass ? t % 3 === 0 ? { gems: 15 } : { coins: 400 + 10 * t } : { coins: 150 + 10 * t }; }
+  function reward(t, pass, n = 1) { if (!(t >= 1 && t <= SEASON.tiers)) return null; n = Math.max(1, whole(n)) - 1; const s = ROWS[n % ROWS.length][pass ? 1 : 0][t]; if (s && s.suit) return { suit: s.suit + n % 5 * 5 }; if (s) return s; return { coins: pass ? 250 + 5 * Math.round(t / 2) : 100 + 5 * Math.round(t / 2) }; }
+  /** The gems on the first season's old, shorter rows: phones that were offline may still hand those in. */
+  const before = (t, pass) => pass ? t % 3 === 0 && t < 30 && t !== 15 ? 15 : 0 : { 5: 10, 15: 15, 25: 15, 30: 40 }[t] || 0;
 
-  /** One player's season out of whatever was saved: {n, pts, pass, f, p}. A new season starts empty. f and p: tiers already taken. */
-  function mine(s, day) { const n = season(day).n, ok = !!s && s.n === n, L = (a) => ok && Array.isArray(a) ? [...new Set(a.map(whole))].filter((t) => t >= 1 && t <= SEASON.tiers) : []; return { n, pts: ok ? whole(s.pts) : 0, pass: ok && !!s.pass, f: L(s && s.f), p: L(s && s.p) }; }
+  /** One player's season out of whatever was saved: {v, n, pts, pass, f, p, bo, s, wk, ch, past}. s: matches, wins and eliminations. A new season starts empty, only the seasons gone by (past) stay. f and p: tiers already taken; bo: points that still count double.
+   *  The first season had thirty tiers of 150 points: whoever was in it keeps the tier they had reached, and what they had taken; where a thing now lies in place of money, it can be taken. */
+  function mine(s, day) {
+    const n = season(day).n, ok = !!s && s.n === n, old = ok && !s.v, L = (a, p) => ok && Array.isArray(a) ? [...new Set(a.map(whole))].filter((t) => { if (!(t >= 1 && t <= SEASON.tiers)) return false; const r = old && reward(t, p, n); return !old || !!(r.coins || r.gems); }) : [];
+    return { v: 2, n, pts: ok ? whole(s.pts) * (old ? 2 : 1) : 0, pass: ok && !!s.pass, f: L(s && s.f, false), p: L(s && s.p, true), bo: ok ? whole(s.bo) : 0, s: ok && s.s && typeof s.s === 'object' ? { m: whole(s.s.m), w: whole(s.s.w), k: whole(s.s.k) } : { m: 0, w: 0, k: 0 }, wk: ok && s.wk && Array.isArray(s.wk.p) ? s.wk : null, ch: ok && s.ch && typeof s.ch === 'object' ? s.ch : {}, past: s && Array.isArray(s.past) ? s.past.slice(-12) : [] };
+  }
   /** What is reached and not taken yet: [[tier, on the pass row?], ...]. */
   function ready(s) { const L = []; for (let t = 1; t <= tier(s.pts); t++) { if (!s.f.includes(t)) L.push([t, false]); if (s.pass && !s.p.includes(t)) L.push([t, true]); } return L; }
   /** Coins in place of a thing the player already has. */
-  const INSTEAD = { car: 6000, av: 300, suit: 400, skin: 700, gun: 900, skill: 900, racer: 2000 };
+  const INSTEAD = { fit: 1500, ban: 600, flair: 500, car: 2000, av: 300, suit: 400, skin: 700, gun: 900, skill: 900, racer: 2000 };
 
   // ---- the daily spin: free, once a day, and the odds are printed on the wheel. It can never be bought.
   const SPIN = [{ coins: 200, w: 34 }, { coins: 400, w: 25 }, { coins: 800, w: 14 }, { gems: 5, w: 15 }, { gems: 15, w: 7 }, { skin: 1, w: 4 }, { gems: 60, w: 1 }];
@@ -88,5 +96,5 @@
   const SONGS = [{ id: 'lightsout', file: 'theme4', name: 'Lights Out', line: 'Slow, heavy and dark. War drums under a deep beat.', price: 60 }];
   const ADS = Object.freeze({ on: false, coins: 150, day: 5 }); // a rewarded advert, by choice, never in a race
   const PACKS = Object.freeze({ on: false, list: Object.freeze([{ id: 'g100', gems: 100 }, { id: 'g550', gems: 550 }, { id: 'g1200', gems: 1200 }]) });
-  return { levelGems, SEASON, SEASONS, theme, begins, season, tier, reward, mine, ready, INSTEAD, bundlePrice, ADS, SPIN, odds, land, racer, cut, CARS, WON, PREMIUM, AVATARS, cars, worth, BUNDLES, bundle, SONGS, PACKS };
+  return { levelGems, SEASON, SEASONS, theme, begins, season, tier, reward, before, mine, ready, INSTEAD, bundlePrice, ADS, SPIN, odds, land, racer, cut, CARS, WON, PREMIUM, AVATARS, cars, worth, BUNDLES, bundle, SONGS, PACKS };
 });
