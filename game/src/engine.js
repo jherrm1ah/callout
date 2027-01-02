@@ -6,6 +6,7 @@
 // turbo louder, transmission stages add ignition-cut pops on upshifts and
 // straight-cut gear whine, and weight stages strip sound deadening.
 (() => {
+  let out = null, loud = 1; try { const n = localStorage.getItem('apex-engvol'); if (n !== null && n >= 0 && n <= 150) loud = n / 100; } catch (e) {}
   if (typeof audio !== 'function' || typeof sound !== 'function') return;
   const g = (k, d) => { try { const r = eval(k); return r === undefined ? d : r; } catch (e) { return d; } };
 
@@ -46,7 +47,7 @@
     for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
 
     const comp = A.createDynamicsCompressor(); comp.threshold.value = -12; comp.ratio.value = 4; comp.attack.value = .004;
-    const stop = A.createDynamicsCompressor(); stop.threshold.value = -5; stop.ratio.value = 20; stop.knee.value = 3; stop.attack.value = .001; stop.release.value = .09; comp.connect(stop); stop.connect(gain(.56, snd.out)); // a backfire on top of a full-throttle engine never overloads the speaker, and the guns stay above it
+    const stop = A.createDynamicsCompressor(); stop.threshold.value = -5; stop.ratio.value = 20; stop.knee.value = 3; stop.attack.value = .001; stop.release.value = .09; comp.connect(stop); stop.connect(out = gain(.56 * loud, snd.out)); // a backfire on top of a full-throttle engine never overloads the speaker, and the guns stay above it
     const cabin = filt('lowpass', 20000, .5, comp);          // muffles the exterior note in cockpit view
     const master = gain(0, cabin);
     const shaper = A.createWaveShaper(); shaper.oversample = '2x'; shaper.connect(master);
@@ -336,5 +337,5 @@
   const orig = sound;
   sound = function () { orig.apply(this, arguments); try { drive(); } catch (err) { if (!window.__engErr) { window.__engErr = err; console.warn('engine voice', err); } } };
 
-  window.engineVoice = { VOICES, voiceFor, get graph() { return V; }, get rivals() { return rv; }, say, land };
+  window.engineVoice = { /** How loud the engines are, in percent. */ get vol() { return Math.round(loud * 100); }, set vol(n) { loud = Math.max(0, Math.min(1.5, n / 100)); if (out) out.gain.value = .56 * loud; try { localStorage.setItem('apex-engvol', String(Math.round(loud * 100))); } catch (e) {} }, VOICES, voiceFor, get graph() { return V; }, get rivals() { return rv; }, say, land };
 })();

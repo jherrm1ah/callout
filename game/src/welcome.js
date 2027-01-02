@@ -24,7 +24,7 @@
   }
 
   // ---- by itself once a day, when Home is quiet
-  const quiet = () => garage && lscr === 'home' && !(window.COVER && COVER.on) && !document.getElementById('ld') && !document.hidden && !(window.GARAGE && GARAGE.playing) && !(window.callout && callout.state.active) && ![...stage.querySelectorAll('.mpage,#entry,#pm,#arintro,#rep,#ctl,#coSet,#coBook,#grPick')].some((e) => e.style.display && e.style.display !== 'none');
+  const quiet = () => garage && lscr === 'home' && !(window.COVER && COVER.on) && !document.getElementById('ld') && !document.hidden && !(window.GARAGE && GARAGE.playing) && !(window.callout && callout.state.active) && ![...stage.querySelectorAll('.mpage,#entry,#pm,#arintro,#rep,#stg,#coSet,#coBook,#grPick')].some((e) => e.style.display && e.style.display !== 'none');
   let asked = '', calm = 0; setInterval(() => { if (!garage && pg.el.style.display === 'flex') pg.shut(); calm = quiet() && !(window.RIFTHUD && RIFTHUD.up) && !(window.FRIENDS && FRIENDS.up) ? calm + 1 : 0; const t = SK.today(); if (calm > 3 && asked !== t && wait()) { asked = t; open(); } }, 400);
 
   // ---- the banner

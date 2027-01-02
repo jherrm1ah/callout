@@ -263,7 +263,7 @@
   let warmed = 0;
 
   // ---- the garage stands still behind a full page: draw it once and leave it, so the page itself is quick
-  const PAGES = ['pm', 'grPick', 'arintro', 'ctl', 'coSet'], up = (k) => { const e = document.getElementById(k); return !!e && !!e.style.display && e.style.display !== 'none'; };
+  const PAGES = ['pm', 'grPick', 'arintro', 'stg', 'coSet'], up = (k) => { const e = document.getElementById(k); return !!e && !!e.style.display && e.style.display !== 'none'; };
   let cover = '', since = 0, last2 = 0; document.addEventListener && document.addEventListener('visibilitychange', () => { cover = ''; });
   function covered() {
     const pg = garage && !document.getElementById('ld') ? (/^(events|settings|missions)$/.test(lscr) ? lscr : PAGES.find(up) || '') : ''; if (!pg) { cover = ''; return false; }

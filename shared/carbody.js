@@ -46,9 +46,9 @@
   function land(b, hit, g) {
     const tp = -Math.atan2(clamp((g[0] + g[1] - g[2] - g[3]) / 2, -2.4, 2.4), 2 * AXLE), e = b.px - tp; b.vy -= Math.min(3.4, hit * .3); b.vp += clamp(-e * 2.2, -1.5, 1.5) + hit * .05; b.land = Math.min(1, hit / 14); return clamp((Math.abs(e) - .18) / .6, 0, 1);
   }
-  /** How far a wheel at (x to the left, z ahead) of the middle sits above or below its place in the body. k is where its last answer is kept, most how far it can go. */
-  function wheel(b, g, x, z, air, k, dt, most = TRAVEL) {
-    const s = x / TRACK, e = z / AXLE, y = ((g[0] * (1 + s) + g[1] * (1 - s)) * (1 + e) + (g[2] * (1 + s) + g[3] * (1 - s)) * (1 - e)) / 4, w = air ? -most * .85 : clamp(y - (b.hy - Math.sin(b.px) * z + Math.sin(b.rz) * x), -most, most);
+  /** How far a wheel at (x to the left, z ahead) of the middle sits above or below its place in the body. k is where its last answer is kept, most how far it can go down, up how far up. */
+  function wheel(b, g, x, z, air, k, dt, most = TRAVEL, up = most) {
+    const s = x / TRACK, e = z / AXLE, y = ((g[0] * (1 + s) + g[1] * (1 - s)) * (1 + e) + (g[2] * (1 + s) + g[3] * (1 - s)) * (1 - e)) / 4, w = air ? -most * .85 : clamp(y - (b.hy - Math.sin(b.px) * z + Math.sin(b.rz) * x), -most, up);
     return b.off[k] += (w - b.off[k]) * (1 - Math.exp(-(air ? 9 : 34) * dt));
   }
 
