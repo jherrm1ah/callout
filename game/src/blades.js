@@ -158,6 +158,6 @@
   // The big parts of each, so that they can be forged a little at a time before anyone asks for the whole.
   const HEAD = { bloodmoon: ['moon', MOON], thornheart: ['thorn', THORN], nightwing: ['wing', WING], sunbreaker: ['sun', SUN], stormglass: ['storm', STORM], deadlock: ['sickle', SICKLE] }, busy = new Map();
   /** Works on an item for about ms milliseconds. True once its head is done. */
-  function warm(id, ms) { const h = HEAD[id]; if (!h || cache.has(h[0])) return true; let w = busy.get(id); if (!w) busy.set(id, w = forge(h[1])); const t = performance.now(); do { const q = w.next(); if (q.done) { cache.set(h[0], q.value); busy.delete(id); return true; } } while (performance.now() - t < ms); return false; }
+  function warm(id, ms) { const h = HEAD[id], t = performance.now(); if (!h) return true; for (const [name, P] of [h, [h[0] + '-mag', h[1].mag]]) { if (!P || cache.has(name)) continue; let w = busy.get(name); if (!w) busy.set(name, w = forge(P)); for (;;) { const q = w.next(); if (q.done) { cache.set(name, q.value); busy.delete(name); break; } if (performance.now() - t >= ms) return false; } } return true; }
   window.FORGE = { tools: { X, part, std, disc, star, rng, soft, cracks, HEAD, MAKE }, warm, has: (id) => !!MAKE[id], make(id, dim, kit) { const g = new X.Group(), k = kit(), M = stuff(dim); k.kit = kit; const h = MAKE[id](g, k, M, dim); k.done(g); g.userData = { hold: h }; return g; } };
 })();

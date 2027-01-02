@@ -54,7 +54,7 @@
   }
 
   /** The driver `sel` in the armour, holding `rifle`, or nothing; null while the model is not there. hero: in the stance and with the weapon of HERO, for the Drivers screen. Gives a group: soles at y 0, looking along +z. userData.tick(dt, v) moves it; */
-  function make(id, sel, rifle, hero) {
+  function make(id, sel, rifle, hero, other) {
     const src = ready[id]; if (!src) return null;
     // Every body is a copy with bones of its own. The player has up to three at once (one for each weapon, one in the lobby): sharing one model left the others empty.
     const g = new X.Group(), F = DRIVERS.figure(sel, {}), J = F.J.neck, k = J.y / (NECK - FLOOR), body = twin(pure[id]), B = {}, mix = new X.AnimationMixer(body), act = {};
@@ -65,7 +65,7 @@
     const head = new X.Group(); head.name = 'driver-head'; for (const o of F.g.children.slice()) if (!F.parts.includes(o)) head.add(o); for (const p of F.parts) p.geometry.dispose(); trim(head, J);
     const at = B.neck.getWorldPosition(new V3()); head.position.set(at.x - J.x, -.05, at.z - J.z + .015); g.add(head); head.updateMatrixWorld(true); B.head.attach(head);
     // What they carry hangs between the shoulders (HANDS.carry moves it); both hands reach for it.
-    const gun = new X.Group(), size = F.J.wristR.distanceTo(F.J.fingR) / DRIVERS.palm(sel, 'R').size, grip = rifle ? GRIP.pair(g, rifle, { id: sel, size, scale: 1, span: .29 * size }) : null, arms = rifle ? HANDS.carry(rifle) : { blade: true, up: 0, hot: 0, yaw: 0, twist: 0, tick() {} }, bare = rifle ? null : { R: GRIP.slack(GRIP.hand('R', sel, { scale: size })), L: GRIP.slack(GRIP.hand('L', sel, { scale: size })) }; gun.name = 'driver-gun'; if (rifle) gun.add(rifle); else g.add(bare.R.g, bare.L.g); gun.position.set(0, B.chest.getWorldPosition(new V3()).y, 0); g.add(gun); gun.updateMatrixWorld(true); const gunY = gun.position.y, chestY = gunY, mt = new X.Matrix4(), sh = { R: { at: new V3(), l: 0 }, L: { at: new V3(), l: 0 } }, gi = new X.Matrix4(); gloves(skin);
+    const gun = new X.Group(), size = F.J.wristR.distanceTo(F.J.fingR) / DRIVERS.palm(sel, 'R').size, pair = () => GRIP.pair(g, rifle, { id: sel, size, scale: 1, span: .29 * size, bare: !!other }); let grip = rifle ? pair() : null, arms = rifle ? HANDS.carry(rifle) : { blade: true, up: 0, hot: 0, yaw: 0, twist: 0, tick() {} }; const bare = rifle ? null : { R: GRIP.slack(GRIP.hand('R', sel, { scale: size })), L: GRIP.slack(GRIP.hand('L', sel, { scale: size })) }; gun.name = 'driver-gun'; if (rifle) gun.add(rifle); else g.add(bare.R.g, bare.L.g); gun.position.set(0, B.chest.getWorldPosition(new V3()).y, 0); g.add(gun); gun.updateMatrixWorld(true); const gunY = gun.position.y, chestY = gunY, mt = new X.Matrix4(), sh = { R: { at: new V3(), l: 0 }, L: { at: new V3(), l: 0 } }, gi = new X.Matrix4(); gloves(skin);
     for (const n of ['idle', 'walk', 'run']) { act[n] = mix.clipAction(src.animations.find((a) => a.name === n)); act[n].play(); act[n].setEffectiveWeight(n === 'idle' ? 1 : 0); }
     const len = {}; for (const s of ['L', 'R']) { len['a' + s] = rest['lo' + s].length(); len['b' + s] = rest['ha' + s].length(); }
 
@@ -130,7 +130,10 @@
       T += dt; if (cape.length) { const over = W && W.rest === 'back' && own ? own.k : 0; const w = clamp(sp / 6.6, -.3, 1), beat = Math.sin(T * (3 + 8 * Math.abs(w))) * (.02 + .07 * Math.abs(w)); const dn = po ? Math.min(1.1, .26 * (F.duck || 0) * (1 - (F.lie || 0)) + .9 * (F.lie || 0)) : 0; cape[0].position.x = capeX - .022 * over; cape[0].rotation.set(Math.sin(T * 1.3) * .02, 0, -.03 - .30 * w - beat - dn - over * .30); wave += dt * (1.6 + 9 * Math.abs(w)); for (const o of skin) { const u = o.material.cloth.uWave.value; u.x = wave; u.y = .0025 + .013 * Math.abs(w); }      // close to the ground it trails behind
         cape[1].rotation.set(Math.sin(T * 1.7 + 1) * .03, 0, -.02 - .24 * w + beat * 1.4 + dn * .5 + over * .34); }
     }
-    g.traverse((o) => { o.frustumCulled = false; if (o.isMesh) { o.castShadow = true; o.receiveShadow = !!o.isSkinnedMesh; } }); g.rotation.order = 'YXZ'; g.userData = { tick, rifle, arms, grip, armour: id, y: F.y, hold: () => own }; tick(0, 0); return g;
+    g.traverse((o) => { o.frustumCulled = false; if (o.isMesh) { o.castShadow = true; o.receiveShadow = !!o.isSkinnedMesh; } }); g.rotation.order = 'YXZ'; g.userData = { tick, rifle, arms, grip, armour: id, y: F.y, hold: () => own };
+    /** Another weapon in the same hands. Gives back what was there. */
+    if (rifle) g.userData.rearm = (now) => { const old = [rifle, grip.hands.R.g, grip.hands.L.g]; gun.remove(rifle); g.remove(old[1], old[2]); rifle = now; gun.add(rifle); grip = pair(); arms = HANDS.carry(rifle); Object.assign(g.userData, { rifle, grip, arms }); return old; };
+    tick(0, 0); return g;
   }
   window.ARMOUR = { trim, has, get, make, ready: (id) => !!ready[id] };
 })();

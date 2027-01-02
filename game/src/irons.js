@@ -52,10 +52,17 @@
   /** The pictures of a gun take 50 MB on the graphics chip. Those not touched for the longest leave it; they come back by themselves when drawn. */
   function touch(id) { const i = used.indexOf(id); if (i >= 0) used.splice(i, 1); used.push(id); while (used.length > 2) { const m = ready[used.shift()].mat; for (const k of ['map', 'normalMap', 'roughnessMap', 'emissiveMap']) if (m[k]) m[k].dispose(); } }
 
+  // For the hands of other players: the same gun with pictures a quarter as wide. The big ones are let go at once, so that five guns on one street take less room than one of our own.
+  const thin = {}, asked = {};
+  const small = (t, n) => { const i = t.image, c = document.createElement('canvas'), k = Math.min(1, n / i.width); c.width = Math.max(1, i.width * k); c.height = Math.max(1, i.height * k); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); const q = new X.CanvasTexture(c); q.flipY = t.flipY; q.encoding = t.encoding; q.wrapS = t.wrapS; q.wrapT = t.wrapT; q.anisotropy = 2; return q; };
+  function slender(S, free) { const mat = S.mat.clone(), had = new Map(); for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap']) { const t = S.mat[k]; if (!t || !t.image) continue; if (!had.has(t)) had.set(t, small(t, k === 'map' || k === 'normalMap' ? 512 : 256)); mat[k] = had.get(t); } if (free) for (const t of had.keys()) { t.dispose(); if (t.image.close) t.image.close(); } return { parts: S.parts, mat }; }
+  /** Fetches that one, once; slim(id): is it here? */
+  function lean(id) { if (!has(id) || asked[id] || lost['-' + id] && Date.now() - lost['-' + id] < 8000) return; asked[id] = 1; (async () => { thin[id] = ready[id] ? slender(ready[id]) : slender(await load(PICS.guns[id]), true); })().catch((e) => { console.warn('gun', id, e); delete asked[id]; lost['-' + id] = Date.now(); }); }
+
   // ---------------------------------------------------------------- the model
   /** dim: outdoors, where the sky would wash it out. on: the parts fitted to it. */
-  function make(id, dim, on) {
-    const o = GUN[id], S = ready[id], g = new X.Group(), mat = S.mat.clone(), N = {}; touch(id); mat.envMapIntensity = dim ? .9 : 1.15; mat.color.setScalar(dim ? .85 : 1); mat.userData.show = 1.6;
+  function make(id, dim, on, slim) {
+    const o = GUN[id], S = slim ? thin[id] : ready[id], g = new X.Group(), mat = S.mat.clone(), N = {}; if (!slim) touch(id); mat.envMapIntensity = dim ? .9 : 1.15; mat.color.setScalar(dim ? .85 : 1); mat.userData.show = 1.6;
     let glass = null; if (S.parts.pane) { glass = mat.clone(); glass.transparent = true; glass.opacity = .22; glass.depthWrite = false; } for (const k in S.parts) { const p = S.parts[k], m = new X.Mesh(p.geo, k === 'pane' ? glass : mat), n = new X.Group(); n.name = k; n.position.fromArray(p.at); m.castShadow = k !== 'pane'; m.userData.raw = 1; n.add(m); g.add(n); N[k] = n; }
     if (on && on.sight) for (const k of ['optic', 'pane']) if (N[k]) g.remove(N[k]); if (N.legs && dim && !o.flat) N.legs.rotation.x = -PI / 2 + .06;                      // carried: the legs lie along the barrel
     const muz = place(o, o.muz), hold = { R: place(o, o.R), L: o.L ? place(o, o.L) : [.004, -.012 + place(o, o.R)[1], .03 + place(o, o.R)[2]], muz, len: [place(o, [o.back, 0])[2], muz[2]] }; if (o.pump) hold.pump = 1; if (o.out) hold.out = 1;
@@ -78,5 +85,5 @@
     }
     return A;
   }
-  window.IRONS = { load, GUN, has, get, ready: (id) => !!ready[id], warm, make, like: (id) => GUN[id].like, cross: (id) => ready[id] && GUN[id].cross || '' };
+  window.IRONS = { load, GUN, has, get, ready: (id) => !!ready[id], slim: (id) => !!thin[id], lean, warm, make, like: (id) => GUN[id].like, cross: (id) => ready[id] && GUN[id].cross || '' };
 })();

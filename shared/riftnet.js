@@ -26,6 +26,9 @@
     let inbox = [], out = [], acts = [], used = 0, sendT = 0, wholeT = 0, turn = 0, told = 0; const left = new Set();
     const N = { host: !!host, off: false, get quiet() { return told; }, stale: false, away() { if (!N.host) N.stale = true; }, hear, lead, follow, gone, alone, flush, whole };
     for (const c of S.cars) c.far = c.human && c.id !== me;
+    // What a real player shoots: c.gun is [where to, seen from where they face, how high, how many shots so far (0 to 99), silenced], c.gunAt when that came.
+    const firing = (c) => c.human && c.state === 'live' && !!c.gun && S.t - c.gunAt < .2, aims = (c) => [r2(c.gun[0]), r2(c.gun[1]), c.gun[2], c.gun[3]];
+    function shoots(c, a, up, n, q) { if (!good(a) || !good(up) || !Number.isInteger(n)) return; c.gun = [Math.atan2(Math.sin(a), Math.cos(a)), Math.max(-1.5, Math.min(1.5, up)), (n % 100 + 100) % 100, q ? 1 : 0]; c.gunAt = S.t; }
     const others = () => S.cars.some((c) => c.far && !left.has(c.id));
 
     // ---- what the leader says
@@ -33,7 +36,7 @@
       const P = S.cars.filter((c) => c.human && c.state !== 'out'), d = (x, z) => P.reduce((a, c) => Math.min(a, hyp(c.x - x, c.z - z)), 1e9), c1 = []; turn++;
       for (const c of S.cars) { if (c.state !== 'live' && c.state !== 'down' || !full && turn % 3 && !c.human && d(c.x, c.z) > FAR) continue; c1.push(c.i, c.x, c.y, c.z, c.h, c.v, Math.ceil(c.hp), Math.round(c.armour), (c.air ? 1 : 0) + ((c.foot > 0 ? c.low : c.onRoad) ? 2 : 0) + (c.on > 0 ? 4 : 0) + (c.emp > 0 ? 8 : 0)); }
       const e = []; let n = 0; for (const q of out) { if (SMALL[q.t]) { const c = S.by.get(q.id == null ? q.a : q.id), o = S.by.get(q.to != null ? q.to : q.by != null ? q.by : q.b); if (!(c.human || o && o.human) && (n > 30 || Math.min(d(c.x, c.z), o ? d(o.x, o.z) : 1e9) > NEAR) || n > 80) continue; n++; } const p = Object.assign({}, q); for (const k in p) if (typeof p[k] === 'number') p[k] = r2(p[k]); e.push(p); } out = [];
-      const T = S.truck, m = { t: r2(S.t), k: T.gone ? -1 : r1(T.s), o: T.open ? 1 : 0, c: squeeze(c1) }; if (e.length) m.e = e; const q = S.recalls.filter((b) => b.t > 0).map((b) => [b.i, r1(b.t), b.team, b.held ? 1 : 0]); if (q.length) m.r = q; if (full) m.f = whole(); return m;
+      const T = S.truck, m = { t: r2(S.t), k: T.gone ? -1 : r1(T.s), o: T.open ? 1 : 0, c: squeeze(c1) }; if (e.length) m.e = e; const y = S.cars.filter(firing).map((c) => [c.i, ...aims(c)]); if (y.length) m.y = y; const q = S.recalls.filter((b) => b.t > 0).map((b) => [b.i, r1(b.t), b.team, b.held ? 1 : 0]); if (q.length) m.r = q; if (full) m.f = whole(); return m;
     }
     /** Everything that is not a position: the zone, the crates, what every car has. */
     function whole() {
@@ -48,7 +51,7 @@
     // ---- what the others make of it
     function put(m) {
       if (!m || typeof m.c !== 'string' || !good(m.t)) return; const c0 = unsqueeze(m.c); if (!c0) return; m = { ...m, c: c0 }; told = 0; S.t = Math.abs(m.t - S.t) > .4 ? m.t : S.t + (m.t - S.t) * .15; const T = S.truck; if (m.k < 0) T.gone = true; else { T.gone = false; T.s = Math.abs(m.k - T.s) > 9 ? m.k : T.s + (m.k - T.s) * .2; } T.open = !!m.o; for (const b of S.recalls) { const q = (m.r || []).find((e) => e[0] === b.i); if (!q) { b.t = 0; b.team = null; b.held = false; } else { if (Math.abs(b.t - q[1]) > .4) b.t = q[1]; b.team = q[2]; b.held = !!q[3]; } }
-      for (const e of m.e || []) news(e);
+      for (const e of m.e || []) news(e); if (Array.isArray(m.y)) for (const q of m.y) { const c = Array.isArray(q) && S.cars[q[0]]; if (c && c.human && c !== own) shoots(c, ...q.slice(1, 5)); }
       for (let j = 0; j + 8 < m.c.length; j += 9) {
         const c = S.cars[m.c[j]]; if (!c || c.state === 'out') continue; const [, x, y, z, h, v, hp, ar, f] = m.c.slice(j, j + 9); c.hp = hp; c.armour = ar; if (!(f & 4)) c.on = 0; else if (!(c.on > 0)) c.on = .5; if (!(f & 8)) c.emp = 0; else if (!(c.emp > 0)) c.emp = .5;
         if (c === own) { if ((!own.moved || N.stale) && own.state !== 'truck') { Object.assign(own, { x, y, z, h, v, air: false }); own.moved = S.t; N.stale = false; astray = null; } else if (own.state === 'live' && hyp(own.x - x, own.z - z) > 150) { if (astray == null) astray = S.t; else if (S.t - astray > 2.5) { astray = null; Object.assign(own, { x, y, z, h, v, air: false, vy: 0 }); own.moved = S.t; inbox.push({ t: 'placed', id: me }); } } else astray = null; continue; } c.air = !!(f & 1); c.onRoad = !!(f & 2); c.low = c.foot > 0 && c.onRoad; if (c.state === 'truck') continue; c.aim = [x, y, z, h, v]; c.moved = S.t;
@@ -110,7 +113,7 @@
 
     // ---- what the leader is asked to do. Nobody can act for anybody else, and the match checks every one of these itself.
     const DO = { deploy: (id) => real.deploy(id), power: (id) => real.power(id), skill: (id, way) => real.skill(id, way), kit: (id) => real.kit(id), rescue: (id) => real.rescue(id), leave: (id) => real.leave(id), exit: (id, x, y, z, h) => { const c = S.by.get(id); if (![x, y, z, h].every(good) || hyp(c.x - x, c.z - z) > 14) return false; Object.assign(c, { x, y, z, h, v: 0, air: false }); return real.exit(id); }, enter: (id, want) => { const c = S.by.get(id), A = c.aim; if (A) [c.x, c.y, c.z] = A; return real.enter(id, Number.isInteger(want) ? want : -1); }, gate: (id, i) => real.gate(id, i), knock: (id, i, a) => Number.isInteger(i) && real.knock(id, i, a), swap: (id) => real.swap(id), take: (id, i, n, was) => Number.isInteger(i) && Number.isInteger(n) && real.take(id, i, n, was), toss: (id, k, w) => real.toss(id, k, w), use: (id, k) => real.use(id, k), lob: (id, k, x, z) => real.lob(id, k, x, z), hand: (id, w) => real.hand(id, w), swing: (id, n) => real.swing(id, n), upgrade: (id, w) => real.upgrade(id, w), bring: (id, n) => good(n) && real.bring(id, n), order: (id, k, x, z, to) => real.order(id, k, x, z, to), spend: (id, n) => good(n) && n > 0 && real.spend(id, n), hit: (id, to, n, how) => good(n) && real.hit(id, to, n, how === 'gun' ? how : undefined), hurt: (id, n, how) => good(n) && n > 0 && real.hurt(id, Math.min(n, 200), null, how === 'water' ? how : 'crash') };
-    function asked(id, d) { const c = S.by.get(id); if (!c || !c.human || !c.far || !d || typeof d !== 'object') return; if (Array.isArray(d.m)) real.move(id, ...d.m.slice(0, 7)); if (Array.isArray(d.a)) for (const a of d.a.slice(0, 60)) if (Array.isArray(a) && Object.prototype.hasOwnProperty.call(DO, a[0])) DO[a[0]](id, ...a.slice(1, 5)); }
+    function asked(id, d) { const c = S.by.get(id); if (!c || !c.human || !c.far || !d || typeof d !== 'object') return; if (Array.isArray(d.m)) real.move(id, ...d.m.slice(0, 7)); if (Array.isArray(d.g) && c.state === 'live') shoots(c, ...d.g.slice(0, 4)); if (Array.isArray(d.a)) for (const a of d.a.slice(0, 60)) if (Array.isArray(a) && Object.prototype.hasOwnProperty.call(DO, a[0])) DO[a[0]](id, ...a.slice(1, 5)); }
     /** Something came over the line from car number id. lead: did it come from the leader? */
     function hear(id, d, lead) { if (!d) return; if (N.host) { if (!d.p) asked(id, d); } else if (d.p && lead) put(d.p); }
 
@@ -154,7 +157,7 @@
     /** Sends what there is to send. */
     function flush() {
       sendT = 0; if (N.off) return; if (N.host) { if (!others()) { out = []; return; } const full = wholeT >= WHOLE; if (full) wholeT = 0; send({ p: pack(full) }); return; }
-      if (used) { ask('spend', r1(used)); used = 0; } const d = {}; if (!N.stale) if (own.state === 'live' || own.state === 'down') d.m = [r2(own.x), r2(own.y), r2(own.z), r2(own.h), r2(own.v), own.air ? 1 : 0, own.low ? 1 : 0]; if (acts.length) d.a = acts.splice(0, 60); if (d.m || d.a) send(d);
+      if (used) { ask('spend', r1(used)); used = 0; } const d = {}; if (!N.stale) if (own.state === 'live' || own.state === 'down') d.m = [r2(own.x), r2(own.y), r2(own.z), r2(own.h), r2(own.v), own.air ? 1 : 0, own.low ? 1 : 0]; if (d.m && firing(own)) d.g = aims(own); if (acts.length) d.a = acts.splice(0, 60); if (d.m || d.a) send(d);
     }
 
     // ---- the lead goes from one phone to another

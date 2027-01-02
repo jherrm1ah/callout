@@ -153,3 +153,11 @@ test('who does not lead picks from a crate, uses a thing and fires a grenade, an
   assert.ok(p.sim.lob(1, 'nade', at.x + 30, at.z)); T.run(3, stay); assert.strictEqual(x.bag.nade, 1); assert.strictEqual(p.me.bag.nade, 1); for (const q of T.P) { assert.ok(q.news.some((e) => e.t === 'lob' && e.id === 1), 'seen on phone ' + q.i); assert.strictEqual(q.news.filter((e) => e.t === 'burst' && e.id === 1).length, 1, 'one burst on phone ' + q.i); }
   for (const q of T.P) assert.deepStrictEqual(q.sim.crates[b.i].hold.map((e) => e.n), L.crates[b.i].hold.map((e) => e.n)); T.P[0].net.hear(1, { a: [['use', '__proto__'], ['use'], ['lob', 'nade', 'x', null], ['lob', 'constructor', 1, 1], ['lob', 'fog', 1e99, 0]] }); T.run(.3);
 });
+test('everybody sees the weapon a player holds and every shot of theirs, also after the lead has changed', () => {
+  const T = table(3), C = (p, i = 1) => p.sim.by.get(i), still = (p) => { const c = p.me; if (c.state === 'live') p.sim.move(c.id, c.x, c.y, c.z, c.h, 0, false); }, shot = (p, n) => { p.me.gun = [.5, -.1, n, 1]; p.me.gunAt = p.sim.t; };
+  T.run(6); for (const p of T.P) { p.sim.deploy(p.i); p.sim.hand(p.i, ['sentry', 'kodiak', 'redliner'][p.i]); } T.run(1, still); for (const p of T.P) assert.deepStrictEqual([0, 1, 2].map((i) => C(p, i).hand), ['sentry', 'kodiak', 'redliner'], `phone ${p.i}`);
+  T.P[1].sim.hand(1, 'goldmane'); T.run(.4, still); for (const p of T.P) assert.strictEqual(C(p).hand, 'goldmane', `phone ${p.i} sees the swap`);
+  shot(T.P[1], 7); T.run(.4, still); for (const p of [T.P[0], T.P[2]]) { assert.deepStrictEqual(C(p).gun, [.5, -.1, 7, 1]); assert.ok(p.sim.t - C(p).gunAt < .5); } shot(T.P[0], 3); T.run(.4, still); assert.strictEqual(C(T.P[1], 0).gun[2], 3, 'the leader too'); T.run(2, still); assert.ok(T.P[2].sim.t - C(T.P[2]).gunAt > 1, 'and it stops');
+  T.lead(2); shot(T.P[1], 9); T.run(.4, still); for (const p of [T.P[0], T.P[2]]) assert.strictEqual(C(p).gun[2], 9, 'under another leader');
+  T.P[2].net.hear(1, { m: [0, 0, 0, 0, 0], g: ['x', {}, 1e9] }); T.P[0].net.hear(2, { p: { t: T.P[0].sim.t, c: '', y: [[1], 5, null, [999, 0, 0, 1], [1, 0, 0, .5]] } }, true); for (const p of [T.P[0], T.P[2]]) assert.strictEqual(C(p).gun[2], 9, 'nonsense changes nothing');
+});

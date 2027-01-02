@@ -104,7 +104,7 @@
    */
   function pair(root, gun, o) {
     const U = gun.userData, H = U.hold, id = U.id, c = G[U.shape || id] || {}, blade = window.HANDDATA.of(id).kind === 'blade', size = (o.size || 1) / (o.scale || 1), hands = { R: hand('R', o.id, { scale: o.size || 1 }), L: hand('L', o.id, { scale: o.size || 1 }) }, T = {}, out = { hands, R: { p: v(0, 0, 0), q: new Q4() }, L: { p: v(0, 0, 0), q: new Q4() }, tick, fit: T, blade }; root.add(hands.R.g, hands.L.g);
-    const post = window.PARTS && PARTS.now !== undefined && PARTS.all(id).grip === 'upright', style = post ? 'post' : c.s || 'under';
+    const post = !o.bare && window.PARTS && PARTS.now !== undefined && PARTS.all(id).grip === 'upright', style = post ? 'post' : c.s || 'under';
     if (!blade) {
       const R = v().fromArray(c.R ? [0, c.R[0] / 100, c.R[1] / 100] : H.R), k = c.k || .35, tr = v(0, c.t[0] / 100, c.t[1] / 100 + .008); if (c.R) H.R = R.toArray();
       // Fingers go forward along the driver's right side and round the front of the grip.

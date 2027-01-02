@@ -1,10 +1,9 @@
 {
-  "n": 60,
-  "name": "2.9.40",
+  "n": 62,
+  "name": "2.9.42",
   "native": 14,
   "news": [
-    "Riftfall looks for players while you stay in the lobby: a timer at the top, and an X to stop",
-    "The game opens even when the browser blocks saving",
-    "Stadium Battle no longer shows keyboard keys on a phone"
+    "Riftfall: other players hold the gun they really carry, also right after they change it",
+    "Every shot of another player can be seen and heard, on foot and from the car"
   ]
 }
