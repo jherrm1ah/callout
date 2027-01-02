@@ -55,7 +55,7 @@
     if (!was) was = { i: lamp.intensity, c: lamp.color.clone(), p: lamp.position.clone(), a: lamp.angle, n: lamp.penumbra, d: lamp.distance, t: lamp.target.position.clone(), sp: sun.position.clone(), si: sun.intensity, di: dome.intensity };
     // The key comes low from the side, so that a face has a light and a dark half.
     const st = standing() || onStand(); sun.position.set(st ? 4.6 : was.sp.x, st ? 203.4 : was.sp.y, st ? 5.2 : was.sp.z).sub(sun.target.position).normalize().multiplyScalar(9).add(sun.target.position); if (!st) sun.position.copy(was.sp); sun.intensity = st ? 1.45 : was.si; dome.intensity = st ? .30 : was.di;
-    lamp.color.set(D.of(id).suit.c).lerp(WHITE, .35); lamp.intensity = 5; lamp.distance = 9; lamp.angle = .7; lamp.penumbra = .6; lamp.position.set(AT.x + 1.5, 202.5, AT.z - .95); lamp.target.position.set(AT.x, 201.25, AT.z); lamp.target.updateMatrixWorld();
+    lamp.color.set(D.of(id).suit.c).lerp(WHITE, .88); lamp.intensity = 2.6; lamp.distance = 9; lamp.angle = .7; lamp.penumbra = .6; lamp.position.set(AT.x + 1.5, 202.5, AT.z - .95); lamp.target.position.set(AT.x, 201.25, AT.z); lamp.target.updateMatrixWorld();
   }
   const WHITE = new X.Color(0xffffff);
   /** Behind the loading screen: the driver in use, so the first visit opens at once. */

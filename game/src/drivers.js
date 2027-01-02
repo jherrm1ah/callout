@@ -153,7 +153,7 @@ vec3 c=uA;float outer=nn.x*s;float bod=(1.-arm)*smoothstep(4.5,4.3,b.y);float si
 float yoke=smoothstep(.0,.03,b.y-(4.38+.55*smoothstep(0.,1.6,ax)));float cap=smoothstep(1.80,1.815,ax)*step(2.6,b.y);c=mix(c,uB,yoke*(1.-cap));c=mix(c,uB,side);
 float st=bod*smoothstep(.60,.63,outer)*(1.-smoothstep(.70,.73,outer));c=mix(c,uC,st);
 float al=dot(vec2(ax-1.75,5.1-b.y),vec2(.77,.64));c=mix(c,uB,arm*smoothstep(1.62,1.65,al));if(uFoot>.5){float lg=smoothstep(1.1,.9,b.y)*(1.-arm);float ky=dot(uA,vec3(.3,.59,.11));c=mix(c,mix(vec3(.026,.028,.031),uA,.014)*(1.-.35*side),lg);c*=mix(1.,mix(.80,.42,smoothstep(.2,.8,ky)),(1.-lg));}c=mix(c,uC,arm*smoothstep(.02,.0,abs(al-1.55)-.07));c=mix(c,uC,arm*smoothstep(.02,.0,abs(al-1.32)-.03));
-float belt=smoothstep(.02,.0,abs(b.y-1.05)-.17);c=mix(c,uB*.8,belt);float knee=smoothstep(.03,0.,abs(b.y+4.15)-.55)*step(.35,nn.z)*(1.-arm)*(1.-uFoot);c=mix(c,uB,knee);c=mix(c,mix(uB,vec3(.02),uFoot),smoothstep(-6.9,-6.95,b.y));
+float belt=smoothstep(.02,.0,abs(b.y-1.05)-.17);c=mix(c,uB*.8,belt);float knee=smoothstep(.03,0.,abs(b.y+4.15)-.55)*step(.35,nn.z)*(1.-arm)*(1.-uFoot);c=mix(c,c*.66+uB*.08,knee);c=mix(c,mix(uB,vec3(.02),uFoot),smoothstep(-6.9,-6.95,b.y));
 // zip, seams, quilting
 float seam=smoothstep(.022,.008,abs(ax-1.807))*step(2.6,b.y);seam=max(seam,smoothstep(.020,.008,abs(b.x))*step(.3,nn.z)*step(1.2,b.y));seam=max(seam,smoothstep(.018,.006,abs(abs(b.y-1.05)-.17)));seam=max(seam,arm*smoothstep(.022,.008,abs(al-.10)));seam=max(seam,smoothstep(.02,.008,abs(abs(b.y+4.15)-.55))*step(.35,nn.z)*(1.-arm));
 float pr=0.;float q=smoothstep(.05,.0,abs(fract((b.y+ax*.4)*3.2)-.5))*max(yoke,knee)*.9;
@@ -164,12 +164,15 @@ vec2 pb=vec2(-b.x/1.25,(b.y-3.6)/1.25);if(uRace>.5&&nn.z<-.25&&arm<.5&&abs(pb.x)
 float fine=1.-smoothstep(.0012,.0045,length(dFdx(vVp))+length(dFdy(vVp)));gr=0.;th=0.;pk=0.;
 if(fine>.01){sew(ax-1.807,b.y+b.z,step(2.6,b.y)*step(-.6,outer));sew((outer-.715)*.8,b.y,bod*step(b.y,4.2)*step(-6.8,b.y));sew(b.x,b.y,step(.3,nn.z)*step(1.25,b.y)*(1.-arm));
 sew(nn.z*.8,b.y,(1.-arm)*step(b.y,-1.)*step(-6.8,b.y)*step(outer,-.5));sew(abs(b.y+4.15)-.55,b.x+b.z,step(.35,nn.z)*(1.-arm)*step(b.y,0.));sew(al-1.64,b.z+b.y,arm);sew(abs(b.y-1.05)-.17,b.x+b.z,1.-arm);gr*=fine;}
-vec2 fold=clothFold(vFo,vRp);float deep=smoothstep(.1,.9,v_fo),n1=fbm(b*2.4),n2=vn(b*26.),tw=sin((b.x*.8+b.y+b.z*.6)*150.);
-c*=.86+.22*n1;c*=1.-.55*seam;float l0=dot(c,vec3(.3,.59,.11));c*=1.-.24*smoothstep(.35,.85,l0);c*=1.-.40*gr*(1.-seam);c=mix(c,c*.8+.05,th*fine*.7);c*=1.+(.05*tw*fine+.07*(n2-.5));diffuseColor.rgb=c;
-rg=.80+.12*n2-.06*tw*fine;bh=fold.x*.75+fbm(b*vec3(5.,3.6,5.)+3.)*.0022+n2*.00022+tw*.00006*fine-seam*.0006-gr*.0010+th*.00035*fine+pk*.00045-q*.0009+clamp(pr,-.25,.25)*.0045;
-ao=(1.-.42*fold.y)*(1.-.30*deep)*(1.-.35*exp(-ax*ax*5.-(b.y+.8)*(b.y+.8)*1.6))*(1.-.30*arm*exp(-al*al*3.)*smoothstep(.2,-.6,nn.y));`;
+vec2 fold=clothFold(vFo,vRp);float deep=smoothstep(.1,.9,v_fo),n1=fbm(b*2.4),n2=vn(b*26.),px=length(fwidth(b)),wv=1.-smoothstep(.0035,.0075,px),tw=sin((b.x*.8+b.y+b.z*.6)*420.)*wv;vec2 wr=vec2(0.);if(px<.15&&!(uHas>.5&&uRace<.5))wr=wrinkle(b,arm,al);
+c*=.86+.22*n1;c*=1.-.55*seam;float l0=dot(c,vec3(.3,.59,.11));c*=1.-.24*smoothstep(.35,.85,l0);c*=1.-.40*gr*(1.-seam);c=mix(c,c*.8+.05,th*fine*.7);c*=1.+(.05*tw*fine+.07*(n2-.5));c*=1.-.20*wr.y;{float soil=(smoothstep(-5.2,-6.9,b.y)+.55*knee+.5*arm*smoothstep(1.7,2.6,al))*(1.-arm*.3);c=mix(c,c*vec3(.66,.60,.52),soil*smoothstep(.38,.66,fbm(b*vec3(2.2,1.6,2.2)+5.))*.75);}diffuseColor.rgb=c;
+rg=.84+.12*n2-.06*tw*fine;bh=fold.x*.75+wr.x*.0040+fbm(b*vec3(5.,3.6,5.)+3.)*.0022+n2*.00022+tw*.00006*fine-seam*.0006-gr*.0010+th*.00035*fine+pk*.00045-q*.0009+clamp(pr,-.25,.25)*.0045;
+ao=(1.-.42*fold.y)*(1.-.34*wr.y)*(1.-.30*deep)*(1.-.35*exp(-ax*ax*5.-(b.y+.8)*(b.y+.8)*1.6))*(1.-.30*arm*exp(-al*al*3.)*smoothstep(.2,-.6,nn.y));`;
 
-  const SEW = `float gr,th,pk;void sew(float e,float a,float on){if(on<.01||abs(e)>.3)return;gr=max(gr,on*exp(-e*e*3200.));float d=abs(abs(e)-.050);th=max(th,on*smoothstep(.016,.006,d)*smoothstep(.12,.22,abs(fract(a*15.)-.5)));pk+=on*exp(-e*e*45.)*sin(a*24.+vn(vec3(a*2.,e,3.))*7.);}`;
+  // Creases too sharp for the mesh: thin ridges that run slantwise and die out, many where cloth is pushed together (over the boot, behind the knee, at the crotch, the elbow and the cuff). x: how high, y: how deep in a crease.
+  const WRINKLE = `vec2 wrinkle(vec3 b,float arm,float al){float w=arm>.5?al:b.y,k=arm>.5?.30+.8*exp(-pow((al-1.25)/.5,2.))+.7*exp(-pow((al-2.3)/.35,2.)):.28+.9*exp(-pow((b.y+5.7)/.7,2.))+.6*exp(-pow((b.y+4.3)/.8,2.))+.65*exp(-pow((b.y+.5)/.7,2.))+.35*exp(-pow((b.y-1.7)/.45,2.));
+vec3 p=vec3(b.x*.9,w*2.1+b.x*.9*sign(b.x)+b.z*.55,b.z*.9);p+=(vec3(vn(b*1.7),vn(b*1.7+9.),vn(b*1.7+21.))-.5)*1.3;float r1=1.-abs(2.*vn(p*1.5)-1.),r2=1.-abs(2.*vn(p*3.3+13.)-1.);r1=pow(r1,2.3);r2=pow(r2,2.);float on=smoothstep(.25,.65,vn(b*1.1+4.));float h=(r1*.85+r2*.16)*k*on;return vec2(h,clamp((1.-r1)*k*on*.5-.05,0.,1.));}`;
+  const SEW = WRINKLE + `float gr,th,pk;void sew(float e,float a,float on){if(on<.01||abs(e)>.3)return;gr=max(gr,on*exp(-e*e*3200.));float d=abs(abs(e)-.050);th=max(th,on*smoothstep(.016,.006,d)*smoothstep(.12,.22,abs(fract(a*15.)-.5)));pk+=on*exp(-e*e*45.)*sin(a*24.+vn(vec3(a*2.,e,3.))*7.);}`;
   const FUZZ = 'float fr=pow(1.-clamp(dot(normalize(vViewPosition),normal),0.,1.),3.);outgoingLight+=(diffuseColor.rgb*.55+.010)*fr*.40*(.15+outgoingLight);';      // the fibres that stand up catch the light at the edge
   const texOf = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new X.CanvasTexture(c); t.encoding = X.sRGBEncoding; t.anisotropy = 4; return t; };
   const css = (c) => '#' + new X.Color(c).getHexString();
@@ -199,19 +202,19 @@ ao=(1.-.42*fold.y)*(1.-.30*deep)*(1.-.35*exp(-ax*ax*5.-(b.y+.8)*(b.y+.8)*1.6))*(
   function drape(b, bn, P, N, strapped) {
     const n = P.length / 3, STEP = .3, mid = {}, no = CLOTH.noise, deep = new Float32Array(n), key = (x, y) => (x > 0 ? 1 : -1) * (100 + Math.round((y + 8) / STEP)); for (let i = 0; i < n; i++) { const y = b[i * 3 + 1]; if (y > .9 || Math.abs(b[i * 3]) > 3) continue; const m = mid[key(b[i * 3], y)] || (mid[key(b[i * 3], y)] = [0, 0, 0]); m[0] += P[i * 3]; m[1] += P[i * 3 + 2]; m[2]++; }
     // How far the cloth stands off, and how wide it is at least: by height, from the belt down to the boot (m).
-    const H = [[.9, 0, 0], [.2, .006, 0], [-1, .013, .084], [-2.4, .017, .088], [-3.6, .015, .084], [-4.3, .013, .080], [-5.2, .011, .079], [-6, .012, .078], [-6.45, .010, .074], [-6.8, 0, .052], [-7, 0, 0]], at = (y, k) => { let i = 0; while (i < H.length - 2 && H[i + 1][0] > y) i++; const u = sm(H[i][0], H[i + 1][0], y); return H[i][k] + (H[i + 1][k] - H[i][k]) * u; };
+    const H = [[.9, 0, 0], [.2, .006, 0], [-1, .013, .084], [-2.4, .017, .088], [-3.6, .015, .084], [-4.3, .011, .074], [-5.2, .009, .069], [-5.72, .011, .070], [-6.08, 0, .050], [-6.5, 0, .044], [-7, 0, 0]], at = (y, k) => { let i = 0; while (i < H.length - 2 && H[i + 1][0] > y) i++; const u = sm(H[i][0], H[i + 1][0], y); return H[i][k] + (H[i + 1][k] - H[i][k]) * u; };
     const axis = (x, y) => { const f = (y + 8) / STEP, a = Math.floor(f), s = x > 0 ? 1 : -1, p = mid[s * (100 + a)], q = mid[s * (100 + a + 1)]; if (!p || !q) { const o = p || q; return [o[0] / o[2], o[1] / o[2]]; } const u = f - a; return [p[0] / p[2] * (1 - u) + q[0] / q[2] * u, p[1] / p[2] * (1 - u) + q[1] / q[2] * u]; };
     const hump = (x, m, w) => Math.exp(-Math.pow((x - m) / w, 2));
     for (let i = 0; i < n; i++) {
       const x = b[i * 3], y = b[i * 3 + 1], z = b[i * 3 + 2], ax = Math.abs(x), side = x > 0 ? 1 : -1, out = bn[i * 3] * side, face = bn[i * 3 + 2]; if (y < -7 || y > 5.75) continue; const arm = ax > 1.85 && y > 2, al = (ax - 1.75) * .77 + (5.1 - y) * .64, w = arm ? al : y;
       // How much of it there is to fold: at the bend of the elbow and the knee, where it is gathered, at the hip and in the small of the back.
-      let k = arm ? .30 + .75 * hump(al, 1.25, .55) + .8 * hump(al, 2.3, .4) + .35 * hump(al, .1, .35) : y > .9 ? .22 + .85 * hump(y, 1.75, .5) + .25 * hump(y, 4.2, .6) * Math.max(0, out) : .40 + .75 * hump(y, -4.3, .75) * (face < 0 ? 1 : .55) + 1.25 * hump(y, -6.15, .65) + .65 * hump(y, -.45, .7), hold = 0;
-      if (!arm && Math.abs(y - 1.05) < .24) k *= sm(.17, .24, Math.abs(y - 1.05)); k *= sm(-6.95, -6.6, y) * sm(5.75, 5.2, y);
+      let k = arm ? .30 + .75 * hump(al, 1.25, .55) + .8 * hump(al, 2.3, .4) + .35 * hump(al, .1, .35) : y > .9 ? .22 + .85 * hump(y, 1.75, .5) + .25 * hump(y, 4.2, .6) * Math.max(0, out) : .40 + .75 * hump(y, -4.3, .75) * (face < 0 ? 1 : .55) + 1.25 * hump(y, -5.65, .5) + .65 * hump(y, -.45, .7), hold = 0;
+      if (!arm && Math.abs(y - 1.05) < .24) k *= sm(.17, .24, Math.abs(y - 1.05)); k *= sm(-6.15, -5.85, y) * sm(5.75, 5.2, y);
       if (strapped && !arm && y < 0) { for (const m of side < 0 ? [-1.25, -1.95, -3.72, -4.62] : [-3.72, -4.62]) hold = Math.max(hold, sm(.34, .13, Math.abs(y - m))); hold = Math.max(hold, sm(1.0, .75, Math.abs(y + 4.17)) * sm(.05, .4, face) * .8); }
       const lean = 1.7 * face + .9 * out * side, a1 = w * 4.3 + lean + no(x * .6 + 3, y * .5, z * .6) * 5.5, a2 = w * 8.4 - lean * 1.3 + no(x * .9 + 40, y * .7, z * .9 + 7) * 7, m1 = sm(.30, .68, no(x * .85 + 11, y * .75, z * .85)), m2 = sm(.35, .7, no(x * 1.2 + 23, y * 1.1, z * 1.2 + 5));
       const c1 = Math.pow(.5 + .5 * Math.sin(a1), 1.5) * m1, c2 = Math.pow(.5 + .5 * Math.sin(a2), 1.3) * m2, f = (c1 * .0140 + c2 * .0066 - .0042) * k * (1 - hold); deep[i] = clamp((1 - c1 - c2 * .5) * k * (m1 * .7 + m2 * .4), 0, 1) * (1 - hold);
       let nx = N[i * 3], ny = N[i * 3 + 1], nz = N[i * 3 + 2], d = f;
-      if (arm) d += (.0055 * hump(al, .75, .7) + .0065 * hump(al, 1.95, .55)) * sm(2.95, 2.6, al);
+      if (arm) d += (-.0075 * hump(al, .12, .42) + .0045 * hump(al, .85, .6) + .0065 * hump(al, 1.95, .55)) * sm(2.95, 2.6, al);
       else if (y > .9) d += .0070 * hump(y, 1.72, .5) * sm(1.2, 1.4, y);
       else {
         const c = axis(x, y), dx = P[i * 3] - c[0], dz = P[i * 3 + 2] - c[1], r = Math.hypot(dx, dz) || 1e-4, top = sm(-2.6, .4, y), inner = 1 - .9 * sm(.1, .8, -dx * side / r) * sm(-3.6, -.6, y), want = at(y, 2) * (1 - top), full = at(y, 1) + Math.max(0, want - r) * .85;
@@ -355,9 +358,9 @@ if(!gl_FrontFacing){c=vec3(.012);rg=.95;em=vec3(0.);}diffuseColor.rgb=c;`));
   // ------------------------------------------------------------------ hands for the cockpit
   const GLOVE = `
 vec3 q=v_al;float tip=v_tip,back=-v_bn.z;vec3 c=uB;float cuff=smoothstep(-.012,-.016,q.x);float palm=smoothstep(.25,.6,v_pn);
-c=mix(c,uC,smoothstep(.0015,0.,abs(q.x-.030-.15*abs(q.y))-.0045)*(1.-palm)*step(tip,.05));c=mix(c,uC,cuff*smoothstep(.0012,0.,abs(q.x+.026)-.0035));c=mix(c,uC*.55+uB*.45,palm*.8);
+c=mix(c,uC*.6,smoothstep(.0015,0.,abs(q.x-.030-.15*abs(q.y))-.0022)*(1.-palm)*step(tip,.05));c=mix(c,uC*.6,cuff*smoothstep(.0012,0.,abs(q.x+.026)-.0035));c=mix(c,uB*1.35+.006,palm*.8);
 float seam=smoothstep(.0011,.0004,abs(q.x+.013));for(int i=0;i<3;i++){float y=-.017+.0185*float(i);seam=max(seam,smoothstep(.0011,.0004,abs(q.y-y))*step(.022,q.x)*step(q.x,.078)*step(tip,.02)*(1.-palm));}
-float jn=exp(-pow((tip-1.)*7.,2.))+exp(-pow((tip-2.)*7.,2.));float pad=(1.-palm)*smoothstep(.25,.0,abs(tip-.45)-.16)*step(.12,tip);c=mix(c,uC,pad*.55);
+float jn=exp(-pow((tip-1.)*7.,2.))+exp(-pow((tip-2.)*7.,2.));float pad=(1.-palm)*smoothstep(.25,.0,abs(tip-.45)-.16)*step(.12,tip);c=mix(c,uB*1.7+.010,pad*.75);
 float wv=sin(q.x*3600.)*sin(q.y*3600.);bh=wv*.00001+vn(q*900.)*.00005+fbm(q*150.)*.0009*(.4+jn)-seam*.0006+pad*.0010+palm*.00006*sin(q.x*2600.)*sin(q.y*2600.);rg=mix(.80,.62,palm);c*=(.82+.34*fbm(q*90.))*(1.-.5*seam)*(1.-.22*jn);`;
   const BARE = `
 float cut=1.12+.05*sin(q.y*160.);float sk=smoothstep(cut,cut+.03,tip);vec3 s=uSkin*(.90+.20*fbm(q*120.));s=mix(s,s*vec3(1.12,.74,.68),jn*.55*(1.-palm));s=mix(s,s*vec3(1.10,.92,.88)+.02,palm*.5);float cr=0.;cr=max(cr,exp(-pow((tip-2.)*22.,2.)))*(1.-palm);s*=1.-.35*cr*vn(q*vec3(900.,300.,900.));
@@ -406,7 +409,7 @@ float ln=gap*step(.4,1.-pl)*(1.-cp);em+=uT*uK.z*ln;c=mix(c,uT,min(1.,uK.z)*ln*.6
     for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) N[i * 3 + c] *= f; bn[i * 3] = N[i * 3]; bn[i * 3 + 1] = N[i * 3 + 1]; bn[i * 3 + 2] = -N[i * 3 + 2]; pn[i] = N[i * 3 + 2]; const cf = sm(-.012, -.034, al[i * 3]), k = .0012 + proud(d.glove, al[i * 3], al[i * 3 + 1], tip[i], pn[i]); for (let c = 0; c < 3; c++) P[i * 3 + c] += N[i * 3 + c] * k; P[i * 3 + 1] *= 1 - .24 * cf; P[i * 3 + 2] = (P[i * 3 + 2] - .006) * (1 - .24 * cf) + .006; P[i * 3] = Math.max(P[i * 3], -.022 + P[i * 3] * .1); }
     for (let i = 0; i < n0; i++) if (tip[i] < .1 && P[i * 3] > .034 && P[i * 3] < .108 && N[i * 3 + 2] > .55) pal.push([P[i * 3], P[i * 3 + 1] * s, P[i * 3 + 2]]);
     const geo = mesh(TT, P, { al: [al, 3], tip: [tip, 1], pn: [pn, 1], bn: [bn, 3] }); geo.setAttribute('skinIndex', new X.BufferAttribute(si, 4)); geo.setAttribute('skinWeight', new X.BufferAttribute(sw, 4)); if (f < 0) for (let i = 0; i < n * 3; i++) geo.attributes.normal.array[i] *= -1;
-    const M = made(d.glove), mat = shade({ key: 'grip1' + M.key, m: { side: X.DoubleSide, envMapIntensity: M.env }, post: '' }, { al: 'vec3', tip: 'float', pn: 'float', bn: 'vec3' }, Object.assign({ uB: u('vec3', lin(d.glove.c)), uC: u('vec3', lin(d.glove.c2)), uSkin: u('vec3', lin(d.skin)) }, M.U), GLOVE.replace('c=mix(c,uC*.55+uB*.45,palm*.8)', 'c=mix(c,uB*1.35+.006,palm*.8)').replace('c=mix(c,uC,pad*.55)', 'c=mix(c,uC*.45,pad*.30)') + M.code + 'diffuseColor.rgb=c;'); mat.skinning = true;
+    const M = made(d.glove), mat = shade({ key: 'grip1' + M.key, m: { side: X.DoubleSide, envMapIntensity: M.env }, post: '' }, { al: 'vec3', tip: 'float', pn: 'float', bn: 'vec3' }, Object.assign({ uB: u('vec3', lin(d.glove.c)), uC: u('vec3', lin(d.glove.c2)), uSkin: u('vec3', lin(d.skin)) }, M.U), GLOVE + M.code + 'diffuseColor.rgb=c;'); mat.skinning = true;
     return palms[key] = { geo, mat, J: I[sex].j, palm: pal, size: Math.hypot(...I[sex].j[2][0]), d };
   }
 

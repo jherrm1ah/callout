@@ -7,9 +7,9 @@
   const X = THREE, V3 = X.Vector3, D = DRIVERS, sm = D.sm, PI = Math.PI, u = D.u, v = (x, y, z) => new V3(x, y, z);
   // Kinds of stuff, in the attribute `mt`: 0 heavy nylon, 1 nylon with rows of webbing, 2 moulded plastic, 3 rubber, 4 the driver's own colour, 5 leather.
   const STUFF = `
-float k=v_mt;vec3 b=v_bp;vec3 c=k<1.5?uK:k<2.5?vec3(.022,.023,.026):k<3.5?vec3(.012):k<4.5?uC:vec3(.020,.018,.017);float wv=sin(b.x*330.)*sin(b.y*330.+b.z*200.),n=fbm(b*3.);rg=.86;
+float k=v_mt;vec3 b=v_bp;vec3 c=k<1.5?uK:k<2.5?vec3(.022,.023,.026):k<3.5?vec3(.012):k<4.5?uC:vec3(.020,.018,.017);float px=length(fwidth(b)),near=1.-smoothstep(.004,.010,px),wv=sin(b.x*330.)*sin(b.y*330.+b.z*200.)*near,n=fbm(b*3.);rg=.86;
 if(k<1.5||k>3.5&&k<4.5){bh=wv*.00006+fbm(b*7.)*.0012;c*=.80+.4*n;}
-if(k>.5&&k<1.5){float r=abs(fract(b.y*3.4)-.5),w=smoothstep(.20,.24,r);float st=smoothstep(.06,.02,abs(fract(b.x*2.6)-.5))*w;c*=mix(.72,1.12,w)*(1.-.45*st);bh+=w*.0016-st*.0010;}
+if(k>.5&&k<1.5){float v=fract(b.y*2.05)-.5,e=.03+px*2.,w=smoothstep(.27+e,.27-e,abs(v)),u=fract(b.x*2.6+b.z*.9)-.5,tk=smoothstep(.055+px*2.,.02,abs(u))*w,puff=cos(u*6.2832)*-.5+.5;puff=(1.-puff)*w;float rib=sin(b.y*150.)*near*w;c*=mix(.80,1.16,w)*(1.+.05*rib)*(1.-.22*tk)*(1.-.45*smoothstep(-.44,-.28,v)*(1.-w)*step(v,0.)*(1.-tk));bh+=w*(.0007+.0008*puff)-tk*.0004+rib*.00005;}
 if(k>1.5&&k<2.5){rg=.52+.2*n;bh=vn(b*160.)*.00006;c*=.8+.5*n;}
 if(k>2.5&&k<3.5){rg=.92;bh=vn(b*60.)*.0004;}
 if(k>4.5){rg=.50+.22*n;bh=fbm(b*22.)*.0009;c*=.75+.6*n;}
@@ -88,7 +88,7 @@ c+=vec3(.050,.045,.038)*smoothstep(.52,.72,fbm(b*5.+2.))*.35;c*=v_sh;diffuseColo
   const shape = (h, w, r) => (x, y) => { const a = Math.abs(x) - w + r, b = Math.abs(y) - h + r; return r - Math.hypot(Math.max(a, 0), Math.max(b, 0)) - Math.min(Math.max(a, b), 0); }, any = Math.max, both = Math.min;
   /** What was sewn before: the same driver gets the same again at once. */
   const cut = new Map();
-  /** rig: from RIG.make, before anything else is hung on it. o.vest: with the plate carrier and the pack. o.only: nothing but those two, over the driving suit in the lobby. */
+  /** rig: from RIG.make, before anything else is hung on it. o.vest: with the plate carrier and the pack. o.only: nothing but those two and the boots, over the driving suit in the lobby. */
   function wear(r, o = {}) {
     const d = r.F.d, key = r.F.id + (o.vest ? '+' : '') + (o.only ? '!' : ''), known = cut.get(key), S = known ? null : skin(r), K = sewing(), mats = (kind) => D.shade({ key: kind, cloth: r.fold, m: { side: X.DoubleSide, envMapIntensity: .35 } }, { bp: 'vec3', mt: 'float', sh: 'float' }, { uK: u('vec3', D.lin(o.cloth || 0x25282b)), uC: u('vec3', D.lin(d.suit.c)) }, STUFF);
     const F = v(0, 0, 1), B = v(0, 0, -1), size = r.J.hipL.y / .95, arm = (q) => Math.abs(q.b.x) > 1.72 && q.b.y > 2;
@@ -112,7 +112,7 @@ c+=vec3(.050,.045,.038)*smoothstep(.52,.72,fbm(b*5.+2.))*.35;c*=v_sh;diffuseColo
     // Knees: a strap round, a pad, and a hard cap on it.
     const leg = (q) => q.b.y < 0 && !arm(q); for (const y of [-3.72, -4.62]) K.cloth(S, (q) => leg(q) && Math.abs(q.b.y - y) < .8 ? .10 - Math.abs(q.b.y - y) : -1, .009, 0, 0, 'rp', 'rn');
     const cap = (h, w) => { const f = shape(h, w, .28); return (q) => leg(q) && q.m.z > -.2 && Math.abs(q.b.y + 4.17) < 1.2 ? f(Math.atan2(q.m.x, q.m.z) * .62, q.b.y + 4.17) : -1; }; K.cloth(S, cap(.72, .56), .016, 0, 0, 'rp', 'rn'); K.cloth(S, cap(.52, .40), .033, 2); } }
-    const m = K.done(r, mats('kit'), known); cut.set(key, m.geometry); r.g.add(m); if (o.only) return m;
+    const m = K.done(r, mats('kit'), known); cut.set(key, m.geometry); r.g.add(m); 
     // Boots in place of the driving shoes, and the headset.
     const hard = mats('kit'), feet = r.F.parts.slice(1, 3); for (const [i, s] of [[0, 'L'], [1, 'R']]) { const old = feet[i], k = (r.F.y - .2) / 1.62; if (!old || !old.parent) continue; const b = laced(r, s, boot(k, s === 'L' ? 1 : -1), k, old, hard); b.castShadow = b.receiveShadow = true; b.name = 'boot'; old.parent.remove(old); old.geometry.dispose(); }
     return m;
