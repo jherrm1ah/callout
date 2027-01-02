@@ -56,20 +56,38 @@
   // ------------------------------------------------------------------ what is bolted to a car
   const box = (w, h, d) => new X.BoxGeometry(w, h, d), up = new V3(0, 1, 0);
   function parts(c) {
-    const m = M(), { add } = c, rod = (a, b, r, k, n = 8) => { const p = new V3(...a), t = new V3(...b), d = t.clone().sub(p), l = d.length(), o = add(new X.CylinderGeometry(r, r, l, n), k, (p.x + t.x) / 2, (p.y + t.y) / 2, (p.z + t.z) / 2); o.quaternion.setFromUnitVectors(up, d.multiplyScalar(1 / l)); return o; };
+    const m = M(), me = { into: null }, add = (g, k, x, y, z, p) => c.add(g, k, x, y, z, p || me.into || c.root), rod = (a, b, r, k, n = 8) => { const p = new V3(...a), t = new V3(...b), d = t.clone().sub(p), l = d.length(), o = add(new X.CylinderGeometry(r, r, l, n), k, (p.x + t.x) / 2, (p.y + t.y) / 2, (p.z + t.z) / 2); o.quaternion.setFromUnitVectors(up, d.multiplyScalar(1 / l)); return o; };
     const tube = (pts, r, k, n = 7) => add(new X.TubeGeometry(new X.CatmullRomCurve3(pts.map((p) => new V3(...p)), false, 'catmullrom', .25), pts.length * (far ? 3 : 5), r, far ? 5 : n), k);
     const ball = (p, r, k) => add(new X.SphereGeometry(r, 8, 6), k, ...p);
     /** A folded sheet: rows of points [x, y, z] from left to right. */
     const sheet = (rows, k) => { const pos = [], idx = [], n = rows[0].length; rows.forEach((w, j) => w.forEach((p, i) => { pos.push(...p); if (j + 1 < rows.length && i + 1 < n) { const o = j * n + i; idx.push(o, o + n, o + 1, o + 1, o + n, o + n + 1); } })); const g = new X.BufferGeometry(); g.setAttribute('position', new X.Float32BufferAttribute(pos, 3)); g.setIndex(idx); const f = g.toNonIndexed(); f.computeVertexNormals(); return add(f, k); };
     /** A round lamp in a deep bowl, with a guard across it. */
     const spot = (x, y, z, r, roof) => { const L = [add(new X.CylinderGeometry(r, r * .78, .07, 18).rotateX(PI / 2), m.guard, x, y, z), add(new X.TorusGeometry(r * .97, r * .09, 6, 20), m.steel, x, y, z + .036), add(new X.CircleGeometry(r * .9, 18), m.glass, x, y, z + .0365), add(new X.CircleGeometry(r * .42, 14), m.lamp, x, y, z + .038), add(box(r * 1.8, r * .09, .008), m.guard, x, y, z + .046), add(box(r * .09, r * 1.8, .008), m.guard, x, y, z + .046)]; if (roof) for (const o of L) o.userData.roof = true; };
-    return { m, rod, tube, ball, sheet, spot, bolt: (x, y, z, ax = 'z') => { const g = new X.CylinderGeometry(.011, .011, .014, 6); if (ax === 'z') g.rotateX(PI / 2); if (ax === 'x') g.rotateZ(PI / 2); add(g, m.steel, x, y, z); } };
+    return Object.assign(me, { m, rod, tube, ball, sheet, spot, bolt: (x, y, z, ax = 'z') => { const g = new X.CylinderGeometry(.011, .011, .014, 6); if (ax === 'z') g.rotateX(PI / 2); if (ax === 'x') g.rotateZ(PI / 2); add(g, m.steel, x, y, z); } });
   }
+  // ------------------------------------------------------------------ what moves with a wheel
+  // Way is -1 where the wheel is behind that line. A group named 'flex' holds parts drawn in the place they have on the car at rest. kind 'arm': it swings about a line across the car at [y, z];
+  // 'link': about a line along the car at [x, y]; 'coil': it is squeezed towards its upper end [y], `len` long; 'axle': both wheels of a pair carry it.
+  const flexed = new WeakMap();
+  function flexer(root, d) { const g = new X.Group(); g.name = 'flex'; g.userData = { flex: d }; root.add(g); return g; }
+  /** The wheel at side sx (front or not) stands `e` metres higher in its arch than at rest. */
+  function flex(root, sx, front, e) {
+    let L = flexed.get(root); if (!L) { L = root.children.filter((o) => o.name === 'flex'); for (const g of L) { g.userData.y0 = g.position.y; g.userData.e = [0, 0]; } flexed.set(root, L); }
+    for (const g of L) { const d = g.userData.flex, y0 = g.userData.y0; if (d.front !== front || d.sx && d.sx !== sx) continue;
+      if (d.kind === 'arm') { const a = -(d.way || 1) * Math.asin(Math.max(-.6, Math.min(.6, e / d.len))), c = Math.cos(a), s = Math.sin(a); g.rotation.x = a; g.position.y = y0 + d.y - (d.y * c - d.z * s); g.position.z = d.z - (d.y * s + d.z * c); }
+      else if (d.kind === 'link') { const a = sx * Math.asin(Math.max(-.6, Math.min(.6, e / d.len))), c = Math.cos(a), s = Math.sin(a); g.rotation.z = a; g.position.x = d.x - (d.x * c - d.y * s); g.position.y = y0 + d.y - (d.x * s + d.y * c); }
+      else if (d.kind === 'coil') { const k = Math.max(.45, Math.min(1.5, 1 - e / d.len)); g.scale.y = k; g.position.y = y0 + d.y * (1 - k); }
+      else { const q = g.userData.e; q[sx > 0 ? 0 : 1] = e; const a = Math.atan2(q[0] - q[1], 2 * d.x), c = Math.cos(a), s = Math.sin(a); g.rotation.z = a; g.position.x = d.y * s; g.position.y = y0 + (q[0] + q[1]) / 2 + d.y * (1 - c); } }
+  }
+  /** Where only the body leans and the wheels stay on the road: how far each wheel is from its place in it. */
+  function lean(root, ws, pitch, roll) { for (const w of ws) flex(root, Math.sign(w.position.x), w.position.z > 0, Math.max(-.14, Math.min(.14, Math.sin(pitch) * w.position.z - Math.sin(roll) * w.position.x))); }
+
   /** Springs, arms and hubs at all four corners. y: the height of the axles, x: how far out the wheels stand. */
   function corners(P, wheels, y, top) {
-    for (const [wz, xo] of wheels) for (const s of both) { const xi = xo - .22, a = Math.sign(wz);
+    for (const [wz, xo] of wheels) for (const s of both) { const xi = xo - .22, a = Math.sign(wz), root = P.c.root, front = wz > 0;
+      if (!far) P.into = flexer(root, { kind: 'link', sx: s, front, x: s * .38, y, len: xo - .38 });
       for (const e of [-.19, .17]) { P.rod([s * .34, y - .12, wz + e], [s * xi, y - .10, wz], .021, P.m.steel); P.rod([s * .46, y + .12, wz + e * .8], [s * xi, y + .11, wz], .015, P.m.guard, 6); } P.rod([s * xi, y - .12, wz], [s * xi, y + .13, wz], .034, P.m.steel); P.rod([s * .2, y, wz], [s * xi, y, wz], .024, P.m.guard);
-      const z = wz - a * .10, lo = [s * (xi - .05), y - .09, z], hi = [s * (xi - .15), top, z]; P.rod(lo, hi, .022, P.m.steel); const pts = []; for (let k = 0; k <= 48; k++) { const t = k / 48, q = t * 6 * 2 * PI, f = .2 + .72 * t; pts.push([lo[0] + (hi[0] - lo[0]) * f + Math.cos(q) * .047, lo[1] + (hi[1] - lo[1]) * f, z + Math.sin(q) * .047]); } P.c.add(new X.TubeGeometry(new X.CatmullRomCurve3(pts.map((p) => new V3(...p))), far ? 30 : 72, .0095, far ? 3 : 5), P.m.spring); }
+      if (!far) P.into = flexer(root, { kind: 'coil', sx: s, front, y: top, len: top - y + .09 }); const z = wz - a * .10, lo = [s * (xi - .05), y - .09, z], hi = [s * (xi - .15), top, z]; P.rod(lo, hi, .022, P.m.steel); const pts = []; for (let k = 0; k <= 48; k++) { const t = k / 48, q = t * 6 * 2 * PI, f = .2 + .72 * t; pts.push([lo[0] + (hi[0] - lo[0]) * f + Math.cos(q) * .047, lo[1] + (hi[1] - lo[1]) * f, z + Math.sin(q) * .047]); } P.c.add(new X.TubeGeometry(new X.CatmullRomCurve3(pts.map((p) => new V3(...p))), far ? 30 : 72, .0095, far ? 3 : 5), P.m.spring, 0, 0, 0, P.into || root); P.into = null; }
   }
   /** Everything a kit says, laid on a body that is still drawn low. c: what cars.js hands to a car's own dressing. */
   function dress(c) {
@@ -104,5 +122,5 @@
     const up1 = LIFT * .78, m = o.m, k = 1 / (m.scale.y || 1); m.updateMatrixWorld(true); for (const c of m.children) c.position.y += up1 * k; if (o.s) o.s.position.y += up1; if (eye) eye.y += up1;
     for (const p of o.w) { const sx = Math.sign(p.position.x), front = p.position.z > 0, kill = []; p.traverse((q) => { if (q.isMesh && /^Tire/.test(q.material.name)) kill.push(q); }); for (const q of kill) q.visible = false; p.position.y = R; p.position.x += sx * .03; shoe(p, sx, front, .318, W[front ? 0 : 1] - .02); }
   }
-  window.STANCE = { KIT, R, W, LIFT, ARCH, fit, shoe, dress, concept, get far() { return far; }, set far(v) { far = v; }, use: (std) => { CARLAB_STD = std; } };
+  window.STANCE = { flexer, flex, lean, KIT, R, W, LIFT, ARCH, fit, shoe, dress, concept, get far() { return far; }, set far(v) { far = v; }, use: (std) => { CARLAB_STD = std; } };
 })();

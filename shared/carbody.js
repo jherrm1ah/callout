@@ -27,7 +27,7 @@
 
   /**
    * The body on its springs. g: the ground under the wheels, against the height of the car: [front left, front right, back left, back right].
-   * o: {air, vy, v, acc (speeding up, m/s2), lat (pushed to the side in a bend, m/s2), nod (-1 brakes, 1 gas: tips it a little in the air)}.
+   * o: {air, vy, v, acc (speeding up, m/s2), lat (pushed to the side in a bend, m/s2), soft (how much more than others it leans, 1), nod (-1 brakes, 1 gas: tips it a little in the air)}.
    */
   function ride(b, g, o, dt) {
     dt = Math.min(dt, .05); const n = dt > .02 ? 3 : dt > .009 ? 2 : 1, q = dt / n; b.land *= Math.exp(-6 * dt);
@@ -37,7 +37,7 @@
         if (!b.up) { b.up = true; b.vp = clamp(b.vp, -.5, .5); b.vr = clamp(b.vr, -.6, .6); }
         const a = clamp(-Math.atan2(o.vy, Math.max(12, Math.abs(o.v))) * .8, -.6, .6) - (o.nod || 0) * .1; b.vp += ((a - b.px) * 7 - b.vp * 3) * q; b.vr += (-b.rz * 7 - b.vr * 1.6) * q; b.vy += (.05 - b.hy) * 60 * q - b.vy * 7 * q;
       } else {
-        b.up = false; const a = tp - clamp(o.acc, -24, 18) * .0048, s = tr + clamp(o.lat, -20, 20) * .0052; b.vp += ((a - b.px) * 210 - b.vp * 15) * q; b.vr += ((s - b.rz) * 210 - b.vr * 15) * q; b.vy += (clamp((f + r) / 2, -.06, .22) - b.hy) * 190 * q - b.vy * 11 * q;
+        b.up = false; const f1 = o.soft || 1, a = tp - clamp(o.acc, -24, 18) * .0048 * f1, s = tr + clamp(o.lat, -20, 20) * .0052 * f1; b.vp += ((a - b.px) * 210 - b.vp * 15) * q; b.vr += ((s - b.rz) * 210 - b.vr * 15) * q; b.vy += (clamp((f + r) / 2, -.06, .22) - b.hy) * 190 * q - b.vy * 11 * q;
       }
       { const m = o.air ? .75 : 1.1; b.px = clamp(b.px + b.vp * q, -m, m); if (Math.abs(b.px) === m) b.vp = 0; } b.rz = clamp(b.rz + b.vr * q, -.9, .9); b.hy += b.vy * q; if (b.hy < -.19) { b.hy = -.19; if (b.vy < 0) b.vy *= -.25; } if (b.hy > .3) { b.hy = .3; b.vy = Math.min(0, b.vy); }
     }
@@ -46,9 +46,9 @@
   function land(b, hit, g) {
     const tp = -Math.atan2(clamp((g[0] + g[1] - g[2] - g[3]) / 2, -2.4, 2.4), 2 * AXLE), e = b.px - tp; b.vy -= Math.min(3.4, hit * .3); b.vp += clamp(-e * 2.2, -1.5, 1.5) + hit * .05; b.land = Math.min(1, hit / 14); return clamp((Math.abs(e) - .18) / .6, 0, 1);
   }
-  /** How far a wheel at (x to the left, z ahead) of the middle sits above or below its place in the body. k is where its last answer is kept. */
-  function wheel(b, g, x, z, air, k, dt) {
-    const s = x / TRACK, e = z / AXLE, y = ((g[0] * (1 + s) + g[1] * (1 - s)) * (1 + e) + (g[2] * (1 + s) + g[3] * (1 - s)) * (1 - e)) / 4, w = air ? -TRAVEL * .85 : clamp(y - (b.hy - Math.sin(b.px) * z + Math.sin(b.rz) * x), -TRAVEL, TRAVEL);
+  /** How far a wheel at (x to the left, z ahead) of the middle sits above or below its place in the body. k is where its last answer is kept, most how far it can go. */
+  function wheel(b, g, x, z, air, k, dt, most = TRAVEL) {
+    const s = x / TRACK, e = z / AXLE, y = ((g[0] * (1 + s) + g[1] * (1 - s)) * (1 + e) + (g[2] * (1 + s) + g[3] * (1 - s)) * (1 - e)) / 4, w = air ? -most * .85 : clamp(y - (b.hy - Math.sin(b.px) * z + Math.sin(b.rz) * x), -most, most);
     return b.off[k] += (w - b.off[k]) * (1 - Math.exp(-(air ? 9 : 34) * dt));
   }
 
