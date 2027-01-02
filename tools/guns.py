@@ -1,14 +1,14 @@
 """Makes the web-sized models of the realistic guns: game/assets/guns/<id>.glb.
 python3 tools/guns.py <folder with <name>/<name>_mobile.glb> [id ...]   (needs numpy and Pillow)
 Out come the axes of game/src/hands.js (muzzle along +z, y up, metres) with the trigger always at the same spot, parts that never move joined to
-the body, 16-bit positions, 8-bit normals, and WebP pictures: colour and normals 2048, shine 1024."""
+the body, 16-bit positions, 8-bit normals, and WebP pictures: colour and normals 2048, shine 1024. (The Wraith is built by tools/wraith.py.)"""
 import io, json, os, struct, sys
 import numpy as np
 from PIL import Image
 
 # id: file, where the pad of the trigger is in the source (ahead, up; cm). Moving parts get the names that game/src/irons.js knows; the rest is body.
 GUNS = {
-    'mossback': ('sniper_rifle', -13.3, -6.8), 'redliner': ('redline_r12', 1.3, -6.3), 'timberline': ('timberline_tl7', -8.6, -7.6), 'wraith': ('wraith_wr5', -3.2, -7.4),
+    'mossback': ('sniper_rifle', -13.3, -6.8), 'redliner': ('redline_r12', 1.3, -6.3), 'timberline': ('timberline_tl7', -8.6, -7.6),
     'vulcan': ('vulcan_lr50', -20.2, -6.5), 'sandviper': ('sandviper_sv9', -3.4, -5.0), 'kodiak': ('kodiak_mk7', -6.3, -6.8), 'cinder': ('cinder_c6', -10.0, -8.3),
     'outlaw': ('outlaw_l45', -11.3, -5.9), 'hammerhead': ('hammerhead_h60', -9.8, -6.8), 'bulwark': ('bulwark_12', -14.6, -4.9), 'solstice': ('solstice_s7', -8.0, -8.5),
 }
@@ -17,7 +17,9 @@ MOVES = {'Trigger': 'trigger', 'Magazine': 'mag', 'Drum': 'mag', 'AmmoBox': 'mag
 # A sight that is still part of the body in the source: [ahead from, to, everything above] in cm. Whole pieces only.
 LOOSE = {'mossback': (-26, 26, 1.4), 'redliner': (-5.5, 3.2, 5.75)}
 # The window of a sight that is painted dark in the source: [middle, half height, half width] in cm. It becomes a part that light goes through.
-PANE = {'redliner': (8.6, 1.62, 1.45), 'wraith': (7.3, 1.5, 1.58)}
+PANE = {'redliner': (8.6, 1.62, 1.45)}
+# A drum that hangs across the gun instead of along it: quarter turn round its own middle; the pieces that reach above this height (cm, in the game's axes) are its neck and stay.
+ACROSS = {'redliner': -4.95}
 SPOT = (.036, -.036)                                    # the trigger in the game: ahead, up
 
 
@@ -56,6 +58,18 @@ def pane(part, y, h, w):
     t = (abs(m[:, 0]) > .95) & (abs(T[:, :, 1] * 100 - y) < h).all(1) & (abs(T[:, :, 2]) * 100 < w).all(1); assert t.any(); return (n, o, p, nn, uv, I[~t].reshape(-1)), ('Pane', o, p, nn, uv, I[t].reshape(-1))
 
 
+def across(p, n, ix, top):
+    _, one = np.unique(np.round(p * 1e5).astype(np.int64), axis=0, return_inverse=True); one = one.reshape(-1); T = one[ix].reshape(-1, 3); g = np.arange(one.max() + 1)
+    while True:
+        m = g[T].min(1); h = g.copy()
+        for c in range(3): np.minimum.at(h, T[:, c], m)
+        h = h[h]
+        if (h == g).all(): break
+        g = h
+    k = g[one]; hi, lo = np.full((len(g), 3), -9.), np.full((len(g), 3), 9.); np.maximum.at(hi, k, p); np.minimum.at(lo, k, p); t = ~((hi[k, 1] * 100 > top) & (hi[k, 0] - lo[k, 0] < .04)); z = (p[:, 2].min() + p[:, 2].max()) / 2; q, r = p.copy(), n.copy()
+    q[t, 0], q[t, 2], r[t, 0], r[t, 2] = p[t, 2] - z, z - p[t, 0], n[t, 2], -n[t, 0]; return q, r
+
+
 def make(gid, src, out):
     name, ahead, up = GUNS[gid]; parts, pics = read(os.path.join(src, name, name + '_mobile.glb'))
     if gid in LOOSE: parts = [q for p in parts for q in (split(p, *LOOSE[gid]) if p[0] == 'Body' else [p])]
@@ -63,6 +77,7 @@ def make(gid, src, out):
     turn = lambda p: np.stack([p[:, 2], p[:, 1], -p[:, 0]], 1)                       # muzzle from -x to +z
     move = np.array([0, SPOT[1] - up / 100, SPOT[0] - ahead / 100]); sets = {}
     for n, o, p, nn, uv, ix in parts: sets.setdefault(MOVES.get(n, 'body'), []).append((turn(o[None])[0] + move, turn(p) + move, turn(nn), uv, ix))
+    if gid in ACROSS: sets['mag'] = [(o, *across(p, nn, ix, ACROSS[gid]), uv, ix) for o, p, nn, uv, ix in sets['mag']]
     return write(gid, sets, pics, out)
 
 

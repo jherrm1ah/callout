@@ -14,15 +14,15 @@
     zuri: { rest: 'fold', over: 'R', turn: [0, -.10, 0], chest: [-.05, 0, 0], head: [.15, .10, .04], hip: .025 },
   };
   const of = (id) => WAY[id] || WAY.ace;
-  // What each of them holds. at: where the right hand has it, in lengths of an arm from the middle between the shoulders; to: where the muzzle points; down: where
+  // What each of them holds, the muzzle always to the ground and the stock up at the shoulder. at: where the right hand has it, in lengths of an arm from the middle between the shoulders; to: where the muzzle points; down: where
   // the magazine points (x to their left, y up, z ahead); el*: the elbows.
   const ARM = {
-    ace: { w: 'kodiak', at: [-.24, -.52, .46], to: [.74, -.50, .30], down: [-.3, -1, .25] },
-    nova: { w: 'wraith', at: [-.16, -.64, .54], to: [.56, .76, .16], down: [.5, -1, .35] },
-    blaze: { w: 'redliner', at: [-.26, -.70, .44], to: [.62, .62, .36], down: [.2, -1, .3] },
-    yuki: { w: 'sandviper', at: [-.16, -.56, .48], to: [.70, .60, .26], down: [.4, -1, .3] },
-    bear: { w: 'hammerhead', at: [-.30, -.74, .40], to: [.72, -.24, .58], down: [0, -1, .2] },
-    zuri: { w: 'solstice', at: [-.22, -.50, .46], to: [.68, -.62, .26], down: [-.4, -1, .25] },
+    ace: { w: 'kodiak', at: [-.24, -.48, .46], to: [.66, -.72, .26], down: [-.3, -1, .25] },
+    nova: { w: 'wraith', at: [-.22, -.44, .46], to: [.58, -.84, .24], down: [-.45, -1, .25] },
+    blaze: { w: 'redliner', at: [-.25, -.48, .46], to: [.62, -.76, .3], down: [-.35, -1, .3] },
+    yuki: { w: 'sandviper', at: [-.2, -.46, .47], to: [.66, -.7, .24], down: [-.35, -1, .25] },
+    bear: { w: 'hammerhead', at: [-.28, -.52, .46], to: [.62, -.66, .42], down: [-.2, -1, .25] },
+    zuri: { w: 'solstice', at: [-.22, -.46, .46], to: [.6, -.8, .24], down: [-.4, -1, .25] },
   };
   for (const k in ARM) Object.assign(ARM[k], { elR: [-.75, -1, -.35], elL: [.75, -1, -.1] });
 

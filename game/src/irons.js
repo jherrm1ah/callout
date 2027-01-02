@@ -16,7 +16,7 @@
     mossback: { T: [-13.3, -6.8], R: [-18.4, -9.4], k: .5, L: [9, -7], least: 4, muz: [70.3, 0], back: -47.5, port: [-6, .8, 2.4], rail: [-3, 2.1], like: 'pinewood', knob: [-13.6, -4.6, 5.5], rest: [-.021, -.030, .052] },
     redliner: { T: [1.3, -6.3], R: [-4.6, -10.5], k: .35, L: [25, -6.5], least: 21, muz: [40.7, 2.4], back: -40.1, port: [4, 1, 3.6], axis: [-.5, 8.6], cross: 'doorway', rail: [7, 5.8], slide: 5, like: 'emberdrum' },
     timberline: { T: [-8.6, -7.6], R: [-13.2, -10.5], k: .3, L: [18.4, -10], s: 'post', a: .35, muz: [41, 0], back: -45.4, port: [2, 0, 2.4], rail: [0, 3.7], brake: [38, .95], slide: 6, like: 'goldmane' },
-    wraith: { T: [-3.2, -7.4], R: [-8.6, -10.3], k: .4, L: [17.8, -8], s: 'post', a: .4, muz: [37.4, 0], back: -35, port: [1, 0, 2.3], axis: [-1, 7.3], cross: 'doorway', rail: [-1, 3.5], brake: [35.6, .85], slide: 5, like: 'ghostline' },
+    wraith: { T: [0, 0], R: [-5, -3.1], k: .45, L: [22.7, -2.4], s: 'post', a: .4, muz: [43.6, 6.7], back: -34.9, port: [3.7, 7.6, 2.8], rail: [6.5, 11.7], brake: [42.6, 1.5], slide: 5, like: 'ghostline' },                     // from its blueprint: tools/wraith.py
     vulcan: { T: [-20.2, -6.5], R: [-24.8, -9.2], k: .4, L: [10, -8.5], least: 7, muz: [81.5, 0], back: -53.8, port: [-10, 1, 3], rail: [-2, 5.1], slide: 9, like: 'redkite', into: 1 },
     sandviper: { T: [-3.4, -5], R: [-9.4, -7.3], k: .6, L: [17, -9.5], least: 15, muz: [24.4, 0], back: -27.1, port: [6.6, 3.6, 2.6], axis: [8.8, 9.6], rail: [0, 5.6], slide: 6, like: 'badger' },
     kodiak: { T: [-6.3, -6.8], R: [-12.4, -10.5], k: .35, L: [19, -12], least: 14, muz: [45, 0], back: -44.7, port: [1, 0, 2.7], rail: [-1, 4.7], brake: [43, .9], slide: 11, like: 'dune' },
@@ -38,7 +38,7 @@
   function open(g) {
     const parts = {}; let mat = null; for (const n of g.scene.children) {
       const p = n.geometry.attributes.position, v = new Float32Array(p.count * 3), w = n.userData.pivot, s = n.scale.x, d = [n.position.x - w[0], n.position.y - w[1], n.position.z - w[2]]; for (let i = 0; i < p.count; i++) { v[i * 3] = p.getX(i) * s + d[0]; v[i * 3 + 1] = p.getY(i) * s + d[1]; v[i * 3 + 2] = p.getZ(i) * s + d[2]; }
-      n.geometry.setAttribute('position', new X.BufferAttribute(v, 3)); n.geometry.boundingBox = n.geometry.boundingSphere = null; parts[n.name] = { geo: n.geometry, at: w }; mat = n.material;
+      n.geometry.setAttribute('position', new X.BufferAttribute(v, 3)); n.geometry.boundingBox = n.geometry.boundingSphere = null; n.geometry.userData.painted = 1; parts[n.name] = { geo: n.geometry, at: w }; mat = n.material;
     }
     for (const k of ['map', 'normalMap', 'roughnessMap', 'emissiveMap']) if (mat[k]) mat[k].anisotropy = 4; return { parts, mat };
   }
