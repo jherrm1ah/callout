@@ -95,7 +95,7 @@
     const r = rain0.apply(this, arguments); if (!G) return r; G.foes.forEach((f, k) => { if (f.suit) PO.lamps(f.suit.bar, k + 1); });
     if (!G.run && G.r && G.r.inside) { const f = prey(); f.b.g.position.y = P[wrap(L0 + f.b.p)].y + .02 + G.r.lift; if (G.r.inside > 1) f.b.g.visible = false; }      // up on the truck
     if (G.unit) {                                                           // the player's own car is a patrol car, seen from outside
-      const u = G.unit, on = !garage && !inside; u.g.visible = on; car.visible = !on; if (on) { u.g.position.copy(car.position); u.g.rotation.copy(car.rotation); PO.lamps(u.bar, 0); if (run) for (const w of u.ws) { w.rotation.order = 'YXZ'; w.rotation.x += v * dt / .36; if (w.position.z > 0) w.rotation.y = steer * .42; } }
+      const u = G.unit, on = !garage && !inside; u.g.visible = on; car.visible = !on; if (on) { u.g.position.copy(car.position); u.g.rotation.copy(car.rotation); PO.lamps(u.bar, 0); if (run) for (const w of u.ws) { w.rotation.order = 'YXZ'; w.rotation.x += v * dt / (w.userData.r || .36); if (w.position.z > 0) w.rotation.y = steer * .42; } }
     } return r;
   };
 

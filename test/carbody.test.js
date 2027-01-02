@@ -3,7 +3,7 @@ const C = require('../shared/carbody'), W = require('../shared/riftworld'), R = 
 const world = W.build(), flat = [0, 0, 0, 0], still = { air: false, vy: 0, v: 30, acc: 0, lat: 0 };
 
 test('springs: a landing dips the body, swings back and comes to rest, at any frame rate', () => {
-  for (const hz of [20, 30, 60, 120]) { const b = C.body(); C.land(b, 9, flat); let low = 0, high = 0; for (let i = 0; i < hz * 2; i++) { C.ride(b, flat, still, 1 / hz); low = Math.min(low, b.hy); if (low < -.05) high = Math.max(high, b.hy); } assert.ok(low < -.07 && low >= -.15, `${hz}: down ${low}`); assert.ok(high > .003, `${hz}: and up ${high}`); assert.ok(Math.abs(b.hy) < .003 && Math.abs(b.px) < .003, `${hz}: at rest`); }
+  for (const hz of [20, 30, 60, 120]) { const b = C.body(); C.land(b, 9, flat); let low = 0, high = 0; for (let i = 0; i < hz * 2; i++) { C.ride(b, flat, still, 1 / hz); low = Math.min(low, b.hy); if (low < -.05) high = Math.max(high, b.hy); } assert.ok(low < -.07 && low >= -.19, `${hz}: down ${low}`); assert.ok(high > .003, `${hz}: and up ${high}`); assert.ok(Math.abs(b.hy) < .003 && Math.abs(b.px) < .003, `${hz}: at rest`); }
   const b = C.body(); for (let i = 0; i < 60; i++) C.ride(b, flat, { ...still, acc: -24 }, 1 / 60); assert.ok(b.px > .05, 'brakes push the nose down'); for (let i = 0; i < 60; i++) C.ride(b, [.3, -.3, .3, -.3], still, 1 / 60); assert.ok(b.rz > .3, 'a side slope leans it over');
   b.px = .7; assert.ok(C.land(b, 9, flat) > .5, 'on its nose'); b.px = .05; assert.strictEqual(C.land(b, 9, flat), 0, 'flat');
 });

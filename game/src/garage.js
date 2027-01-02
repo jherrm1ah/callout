@@ -219,7 +219,7 @@
     GU.style.transition = 'opacity .35s'; GU.style.opacity = t < STOP - .3 ? .3 : 1;
     once('off', .01, () => snap(.7, 240, .25)); once('head', .35, () => snap(.45, 2400, .06)); once('crank', .45, () => { if (show.id !== 'b8z') crank(); }); once('sign', 2.35, () => snap(.3, 3200, .12));
     API.fire = t > .95; API.revs = t < .95 ? 0 : t < 1.6 ? .5 * Math.sin((t - .95) / .65 * PI) : t < STOP + .15 ? .12 * (1 - ease(STOP - .5, STOP, t)) : .85 * Math.pow(Math.sin(Math.min(1, (t - STOP - .15) / .8) * PI), .8);
-    const go = ease(1.2, STOP, t), z = Z0 * (1 - go), dz = z - (show.z == null ? Z0 : show.z); show.z = z; car.position.z = z; under.position.z = under.userData.glow.position.z = z; for (const w of wheels) w.rotation.x += dz / .36;
+    const go = ease(1.2, STOP, t), z = Z0 * (1 - go), dz = z - (show.z == null ? Z0 : show.z); show.z = z; car.position.z = z; under.position.z = under.userData.glow.position.z = z; for (const w of wheels) w.rotation.x += dz / (w.userData.r || .36);
     if (bodyM) { const a = t - STOP; bodyM.rotation.x = a < 0 ? -.008 * Math.sin(go * PI) : .016 * Math.exp(-5 * a) * Math.cos(a * 11); if (API.revs > .3) bodyM.rotation.z = .0035 * Math.sin(t * 60) * API.revs; }
     const q = window.CARLAB && CARLAB.SPEC[show.id], zf = q ? q.zF : 2.2, on = t < .35 ? 0 : t < .40 ? .8 : t < .45 ? .2 : 1; beamsM.visible = true; beamsM.position.z = z + zf + 3.0; beamsM.material.color.setScalar(on * (1 - .9 * lit) * (1 - ease(STOP, END, t)));
   }

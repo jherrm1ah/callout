@@ -5,7 +5,7 @@
   'use strict';
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ang = (a) => Math.atan2(Math.sin(a), Math.cos(a));
   // Half the wheelbase and the track, how far a wheel can go up and down, how hard a car turns into a hit (metres squared), how much a wall gives back.
-  const AXLE = 1.35, TRACK = .8, TRAVEL = .13, I = 2.1, RUB = .3, ENDS = 1.25, WIDE = .98;
+  const AXLE = 1.35, TRACK = .8, TRAVEL = .17, I = 2.1, RUB = .3, ENDS = 1.25, WIDE = .98;
   // What each ground holds on to and how much it slows. The road is in the hands of the caller: it always holds.
   const SOIL = { road: [1, 0], open: [.9, 0], wood: [.86, .3], peak: [.88, 0], dry: [.76, .9], snow: [.6, .2] };
   const body = () => ({ w: 0, loose: 0, hy: 0, vy: 0, px: 0, vp: 0, rz: 0, vr: 0, sq: 0, off: [0, 0, 0, 0], land: 0 });
@@ -37,9 +37,9 @@
         if (!b.up) { b.up = true; b.vp = clamp(b.vp, -.5, .5); b.vr = clamp(b.vr, -.6, .6); }
         const a = clamp(-Math.atan2(o.vy, Math.max(12, Math.abs(o.v))) * .8, -.6, .6) - (o.nod || 0) * .1; b.vp += ((a - b.px) * 7 - b.vp * 3) * q; b.vr += (-b.rz * 7 - b.vr * 1.6) * q; b.vy += (.05 - b.hy) * 60 * q - b.vy * 7 * q;
       } else {
-        b.up = false; const a = tp - clamp(o.acc, -24, 18) * .0034, s = tr + clamp(o.lat, -20, 20) * .0038; b.vp += ((a - b.px) * 330 - b.vp * 20) * q; b.vr += ((s - b.rz) * 330 - b.vr * 19) * q; b.vy += (clamp((f + r) / 2, -.06, .22) - b.hy) * 190 * q - b.vy * 11 * q;
+        b.up = false; const a = tp - clamp(o.acc, -24, 18) * .0048, s = tr + clamp(o.lat, -20, 20) * .0052; b.vp += ((a - b.px) * 210 - b.vp * 15) * q; b.vr += ((s - b.rz) * 210 - b.vr * 15) * q; b.vy += (clamp((f + r) / 2, -.06, .22) - b.hy) * 190 * q - b.vy * 11 * q;
       }
-      { const m = o.air ? .75 : 1.1; b.px = clamp(b.px + b.vp * q, -m, m); if (Math.abs(b.px) === m) b.vp = 0; } b.rz = clamp(b.rz + b.vr * q, -.9, .9); b.hy += b.vy * q; if (b.hy < -.15) { b.hy = -.15; if (b.vy < 0) b.vy *= -.25; } if (b.hy > .3) { b.hy = .3; b.vy = Math.min(0, b.vy); }
+      { const m = o.air ? .75 : 1.1; b.px = clamp(b.px + b.vp * q, -m, m); if (Math.abs(b.px) === m) b.vp = 0; } b.rz = clamp(b.rz + b.vr * q, -.9, .9); b.hy += b.vy * q; if (b.hy < -.19) { b.hy = -.19; if (b.vy < 0) b.vy *= -.25; } if (b.hy > .3) { b.hy = .3; b.vy = Math.min(0, b.vy); }
     }
   }
   /** It comes down at `hit` metres a second: the springs give, and swing back. Returns how badly it landed, 0 (flat) to 1 (on its nose). */

@@ -1,5 +1,5 @@
-// Engine voices. Each car gets its own engine character, built in Web Audio
-// around the recorded engine loop: cylinder count sets the firing note, an EQ
+// Engine voices. Each car gets its own engine character: loops worked out from the
+// way its cylinders fire (shared/growl.js), with the recorded engine far behind them: cylinder count sets the firing note, an EQ
 // and drive stage set the exhaust tone, and turbo, supercharger or electric
 // motor layers sit on top. Upgrades change the voice: engine stages open up
 // the exhaust (more bass, drive and overrun crackle), nitro stages make the
@@ -45,7 +45,8 @@
     const nb = A.createBuffer(1, A.sampleRate, A.sampleRate), nd = nb.getChannelData(0);
     for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
 
-    const comp = A.createDynamicsCompressor(); comp.threshold.value = -10; comp.ratio.value = 4; comp.connect(snd.out);
+    const comp = A.createDynamicsCompressor(); comp.threshold.value = -12; comp.ratio.value = 4; comp.attack.value = .004;
+    const stop = A.createDynamicsCompressor(); stop.threshold.value = -5; stop.ratio.value = 20; stop.knee.value = 3; stop.attack.value = .001; stop.release.value = .09; comp.connect(stop); stop.connect(gain(.56, snd.out)); // a backfire on top of a full-throttle engine never overloads the speaker, and the guns stay above it
     const cabin = filt('lowpass', 20000, .5, comp);          // muffles the exterior note in cockpit view
     const master = gain(0, cabin);
     const shaper = A.createWaveShaper(); shaper.oversample = '2x'; shaper.connect(master);
@@ -66,9 +67,36 @@
     const mechG = gain(0, master); { const n = A.createBufferSource(); n.buffer = nb; n.loop = true; n.connect(filt('bandpass', 2800, 1.2, mechG)); n.start(); }
     const popBus = filt('bandpass', 1100, 1.4, master);
 
-    return { A, gain, filt, nb, comp, cabin, master, shaper, high, peak, low, bus, clipG, synthLP, am, synthG, fire, fire2, lfo, lfoG,
+    // The engine itself: one pair of ears for the throttle (open, it barks; shut, it mutters), fed by the loops of the car one sits in.
+    const growlLP = filt('lowpass', 3000, .6, bus), deep = filt('lowshelf', 170, .7, growlLP), growlG = gain(0, deep); deep.gain.value = 7;
+    // Tyres that give way: two notes of rubber that never quite hold still, and the rumble under them.
+    const tyreG = gain(0, comp), sq1 = filt('bandpass', 820, 11, gain(1.5, tyreG)), sq2 = filt('bandpass', 1240, 14, gain(.9, tyreG)), rubG = gain(0, comp), rub = filt('lowpass', 240, .8, rubG);
+    { const n = A.createBufferSource(); n.buffer = nb; n.loop = true; for (const q of [sq1, sq2, rub]) n.connect(q); n.start(); }
+    return { A, gain, filt, nb, growlLP, growlG, tyreG, sq1, sq2, rubG, loops: null, comp, cabin, master, shaper, high, peak, low, bus, clipG, synthLP, am, synthG, fire, fire2, lfo, lfoG,
       turbo, turboBP, turboG, sc, scG, ev1, ev2, ev3, evG, whine, whineG, mechG, popBus, clip: null, drive: -1, key: '' };
   }
+
+  // ---- the loops. They are worked out once for each engine, one at a time between two frames, and kept.
+  const bank = new Map(), asked = new Set();
+  function loop(id, k) {
+    const q = (bank.get(id) || bank.set(id, []).get(id)); if (q[k] || asked.has(id + k)) return q[k]; asked.add(id + k);
+    setTimeout(() => { try { const o = GROWL.render(id, GROWL.steps(id)[k]), b = V.A.createBuffer(1, o.data.length, o.rate); b.getChannelData(0).set(o.data); b.rpm = o.rpm; q[k] = b; } catch (e) { console.warn('engine loop', e); } }, 30 + 60 * k); return null;
+  }
+  /** Gives the player's engine the loops of this car; the old ones fade first. */
+  function seat(id) {
+    const A = V.A, t = A.currentTime, old = V.loops; if (old) { for (const l of old.l) if (l) { l.g.gain.setTargetAtTime(0, t, .04); l.s.stop(t + .3); } } V.loops = { id, l: [null, null, null, null], st: GROWL.steps(id) };
+  }
+  function growl(id, rpm, thr, cutF, e, tc = .03) {
+    const A = V.A, t = A.currentTime; if (!V.loops || V.loops.id !== id) seat(id); const Q = V.loops, E = GROWL.E[id], at = E.lo + (E.top - E.lo) * rpm, m = GROWL.mix(Q.st, at); let ready = 0;
+    Q.st.forEach((_, k) => { let l = Q.l[k]; if (!l) { const b = loop(id, k); if (!b) return; l = Q.l[k] = { s: A.createBufferSource(), g: V.gain(0, V.growlG), r: b.rpm }; l.s.buffer = b; l.s.loop = true; l.s.connect(l.g); l.s.start(t, Math.random() * b.duration); } ready++; l.s.playbackRate.setTargetAtTime(at / l.r, t, tc); l.g.gain.setTargetAtTime(m[k], t, .04); });
+    V.growlG.gain.setTargetAtTime((thr ? .98 + rpm * .12 : .5 - rpm * .08) * cutF, t, thr ? .035 : .07); V.growlLP.frequency.setTargetAtTime(thr ? 1900 + rpm * 3300 + e * 1600 : 750 + rpm * 1100, t, .06); return ready > 3;
+  }
+  /** A blow in the chest: shifts, pops and landings are built on it. f0 to f1: how deep it starts and ends. */
+  function thump(amt, f0, f1, len, to) { const { A } = V, t = A.currentTime, o = A.createOscillator(), e = A.createGain(); o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len); e.gain.setValueAtTime(.0001, t); e.gain.exponentialRampToValueAtTime(amt, t + .006); e.gain.exponentialRampToValueAtTime(.0008, t + len); o.connect(e); e.connect(to || V.master); o.start(t); o.stop(t + len + .02); }
+  function burst(amt, f, q, len, to, type = 'bandpass') { const { A, nb } = V, t = A.currentTime, s = A.createBufferSource(), e = A.createGain(); s.buffer = nb; e.gain.setValueAtTime(amt, t); e.gain.exponentialRampToValueAtTime(.0008, t + len); s.connect(e); const h = V.filt(type, f, q, to || V.master); e.connect(h); s.start(t, Math.random() * .7); s.stop(t + len + .02); }
+  /** The car comes down on its springs. k: 0 (a kerb) to 1 (off a roof): the weight, the tyres, and the steel under it. */
+  let landed = -9;
+  function land(k) { if (!V || !V.A || V.A.state !== 'running') return; const t = V.A.currentTime; if (t - landed < .18) return; landed = t; k = Math.max(.05, Math.min(1, k)); thump(.35 + .75 * k, 105, 38, .2 + .16 * k, V.comp); burst(.8 * k + .15, 190, .8, .16 + .1 * k, V.comp, 'lowpass'); burst(.9 * k, 410, 5, .1, V.comp); if (k > .3) { burst(.7 * k, 930, 7, .07, V.comp); setTimeout(() => { if (V) { burst(.35 * k, 300, 4, .12, V.comp); thump(.3 * k, 70, 42, .16, V.comp); } }, 150); } if (k > .45) burst(.5 * k, 1050, 3, .22, V.comp); }
 
   function curve(k) {
     const n = 1024, c = new Float32Array(n), d = Math.tanh(k);
@@ -81,12 +109,15 @@
     s.buffer = nb; s.playbackRate.value = .6 + Math.random() * .8;
     e.gain.setValueAtTime(amount, t); e.gain.exponentialRampToValueAtTime(.001, t + len);
     s.connect(e); e.connect(popBus); popBus.frequency.setValueAtTime(700 + Math.random() * 1600, t);
-    s.start(t, Math.random() * .8); s.stop(t + len + .02);
+    s.start(t, Math.random() * .8); s.stop(t + len + .02); if (amount > .2) thump(amount * .8, 150, 62, .07 + len * .5);
   }
-  function blowOff(amount) {
+  function blowOff(amount, big) {
     const { A, nb, master } = V, t = A.currentTime, s = A.createBufferSource(), e = A.createGain(), f = A.createBiquadFilter();
     f.type = 'highpass'; f.frequency.value = 1800; s.buffer = nb; s.loop = true;
     e.gain.setValueAtTime(amount, t); e.gain.exponentialRampToValueAtTime(.001, t + .45);
+    if (big) { // a big compressor chokes on its own air: the sigh comes in beats that slow down
+      const c = A.createGain(), b = A.createBiquadFilter(); b.type = 'bandpass'; b.frequency.setValueAtTime(2300, t); b.frequency.exponentialRampToValueAtTime(900, t + .5); b.Q.value = 1.3; f.frequency.value = 500; c.gain.setValueAtTime(0, t); let at = t, gap = .034; for (let i = 0; i < 9; i++) { c.gain.linearRampToValueAtTime(1.7 * (1 - i * .08), at + gap * .35); c.gain.linearRampToValueAtTime(.12, at + gap * .95); at += gap; gap *= 1.16; } c.gain.linearRampToValueAtTime(0, at + .02); s.connect(f); f.connect(b); b.connect(c); c.connect(e); e.gain.cancelScheduledValues(t); e.gain.setValueAtTime(amount * 1.9, t); e.gain.linearRampToValueAtTime(0, at + .03); e.connect(master); s.start(t); s.stop(at + .05); return;
+    }
     s.connect(f); f.connect(e); e.connect(master); s.start(t); s.stop(t + .5);
   }
 
@@ -97,7 +128,7 @@
   let toastT = 0;
   function say(html) { toast.innerHTML = html; toast.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => toast.style.opacity = 0, 2600); }
 
-  let spool = 0, prevThr = false, prevGear = 0, cut = 0, blip = 0, lastKey = '', lastUp = '';
+  let spool = 0, prevThr = false, prevGear = 0, cut = 0, flare = 0, blip = 0, lastKey = '', lastUp = '';
   function stageLine(p, up) { return (p.electric ? EV_STAGES : STAGES)[up.engine | 0]; }
 
   function drive() {
@@ -143,12 +174,13 @@
 
     // Gear changes: ignition cut on upshifts, louder with transmission stages.
     const gear = g('G', 0);
-    if (!garage && gear > prevGear && thr && rpm > .45) { cut = .09 - tr * .04; if (!p.electric && tr > 0) pop(.25 + tr * .5, .06); }
-    prevGear = gear; cut = Math.max(0, cut - 1 / 60);
+    if (!garage && run && gear > prevGear && thr && rpm > .3) { cut = .10 - tr * .045; if (!p.electric) { pop(.24 + e * .15 + tr * .45, .06); thump(.34, 120, 52, .1); burst(.22, 620, 4, .05); } }
+    if (!garage && run && gear < prevGear && gear > 0 && !p.electric && Math.abs(g('v', 0)) > 8) { flare = .2; if (p.crackle > .2) setTimeout(() => { if (V) pop(.2 + e * .2, .05); }, 90); burst(.15, 540, 4, .05); }
+    prevGear = gear; cut = Math.max(0, cut - 1 / 60); flare = Math.max(0, flare - 1 / 60);
     const cutF = cut > 0 ? .25 : 1;
 
     if (p.electric) {
-      set(V.clipG.gain, 0); set(V.synthG.gain, 0); set(V.turboG.gain, 0); set(V.scG.gain, 0); set(V.lfoG.gain, 0);
+      set(V.clipG.gain, 0); set(V.synthG.gain, 0); set(V.turboG.gain, 0); set(V.scG.gain, 0); set(V.lfoG.gain, 0); set(V.growlG.gain, 0);
       const f = 180 + rpm * (3600 + e * 1800);
       set(V.ev1.frequency, f, .03); set(V.ev2.frequency, f * 1.5, .03); set(V.ev3.frequency, 7000 + e * 4000 + rpm * 2000, .03);
       set(V.evG.gain, (.1 + rpm * .35 + (thr ? .12 : 0)) * (1 + e * .8), .05);
@@ -157,11 +189,12 @@
       set(V.evG.gain, (p.ev || 0) * (thr ? .08 + rpm * .12 : .02) * (1 + e));
       set(V.ev1.frequency, 400 + rpm * 2600, .03); set(V.ev2.frequency, (400 + rpm * 2600) * 1.5, .03);
       if (V.clip) set(V.clip.playbackRate, p.idle + rpm * p.span, .04);
-      set(V.clipG.gain, (thr ? 1 : .55) * cutF, .03);
+      const full = window.GROWL && GROWL.E[id] ? growl(id, Math.min(1, rpm + flare * .5), thr || flare > 0, cutF, e) : false;
+      set(V.clipG.gain, (thr ? 1 : .55) * cutF * (full ? .16 : 1), .03);
       const rpmAbs = 1000 + rpm * 7000, fireF = rpmAbs * p.cyl / 120;
       set(V.fire.frequency, fireF, .03); set(V.fire2.frequency, fireF * 2.006, .03);
       set(V.synthLP.frequency, 300 + rpm * 1800 + (thr ? 600 : 0) + e * 800, .05);
-      set(V.synthG.gain, (p.synth + e * .07) * (thr ? 1 : .5) * cutF, .03);
+      set(V.synthG.gain, (p.synth + e * .07) * (thr ? 1 : .5) * cutF * (full ? .3 : 1), .03);
       // Cross-plane burble: uneven firing heard as amplitude wobble at half the firing rate.
       set(V.lfo.frequency, fireF / 2 * (1 + (Math.random() - .5) * .04), .02);
       set(V.lfoG.gain, p.burble * (.35 + e * .2) * (1 - rpm * .6), .05);
@@ -169,13 +202,13 @@
       // Turbo: spools with throttle and revs, whistles, and dumps on lift.
       const target = thr ? Math.min(1, rpm * 1.4) : 0;
       spool += (target - spool) * (thr ? .035 : .12);
-      if (p.turbo && prevThr && !thr && spool > .45) blowOff((.12 + n * .25) * p.turbo);
+      if (p.turbo && prevThr && !thr && spool > .45) blowOff((.20 + n * .25) * p.turbo, p.turbo >= .8);
       set(V.turbo.frequency, 1600 + spool * 6200, .05);
-      set(V.turboG.gain, p.turbo * spool * (.05 + n * .08 + e * .03), .05);
+      set(V.turboG.gain, p.turbo * spool * (.065 + n * .08 + e * .03), .05);
       set(V.sc.frequency, 300 + rpm * 2800, .03);
       set(V.scG.gain, p.sc * (.03 + rpm * .07) * (1 + e * .7 + n * .4) * (thr ? 1 : .4), .04);
       // Overrun crackle off throttle at high revs; more with exhaust stages.
-      const cr = p.crackle * (.2 + e * 1.4);
+      const cr = p.crackle * (.45 + e * 1.3);
       if (!thr && rpm > .35 && Math.random() < cr * .12) pop(.15 + Math.random() * (.2 + e * .5), .03 + Math.random() * .05);
     }
     prevThr = thr;
@@ -185,6 +218,9 @@
     set(V.whine.frequency, 200 + sp * (18 + gear * 2), .05);
     set(V.whineG.gain, garage ? 0 : Math.max(0, tr - .4) * .05 * Math.min(1, sp / 20), .1);
     set(V.mechG.gain, w * .03 * (.3 + rpm), .1);
+    // Tyres: how far the car slides says how loud, how fast it goes how high. On loose ground they only rumble.
+    { const R1 = window.RIFTFALL && RIFTFALL.on && RIFTFALL.state, me = R1 && R1.me, gone = !run || garage || !!me && (me.foot > 0 || me.inRig >= 0 || me.air || me.state !== 'live'), hard = !me || !!me.onRoad, sl = gone ? 0 : Math.max(0, Math.min(1, (Math.abs(g('slide', 0)) - .05) * 3.2)) * Math.min(1, sp / 12), wob = Math.sin(t * 9.1) * 22 + Math.sin(t * 23.7) * 14;
+      set(V.tyreG.gain, hard ? sl * .42 : sl * .05, .05); set(V.sq1.frequency, 640 + sp * 5.5 + wob, .04); set(V.sq2.frequency, 1010 + sp * 7 - wob * 1.4, .04); set(V.rubG.gain, gone ? 0 : sl * .75 + Math.min(1, sp / 60) ** 2 * .16, .06); { const k = g("snd"); if (k && k.skid) set(k.skid.gain, 0, .03); } }
     rivals(garage, run, inside);
   }
 
@@ -212,8 +248,8 @@
       const high = filt('highshelf', 3000, .7, shaper, p.hi), peak = filt('peaking', p.pf, 1.2, high, p.pg), low = filt('lowshelf', 140, .7, peak, p.low + 2);
       r.clipG = gain(0, low);
       const clips = g('clips', {});
-      if (clips.engine) { r.clip = A.createBufferSource(); r.clip.buffer = clips.engine; r.clip.loop = true; r.clip.connect(r.clipG); r.clip.start(A.currentTime + Math.random() * .3, Math.random() * clips.engine.duration); }
-      r.lp = filt('lowpass', 900, 1.2, gain(p.synth * 1.6, low));
+      r.id = Object.keys(VOICES).find((k) => VOICES[k] === p);
+      r.lp = filt('lowpass', 900, 1.2, gain(p.synth * .6, low));
       r.fire = A.createOscillator(); r.fire.type = 'sawtooth'; r.fire.connect(r.lp); r.fire.start();
       r.popBus = filt('bandpass', 1200, 1.3, gain(1, out));
     }
@@ -285,9 +321,9 @@
         const f = (180 + rpm * 3600) * r.dop;
         r.e1.frequency.setTargetAtTime(f, t, .03); r.e2.frequency.setTargetAtTime(f * 1.5, t, .03);
       } else {
-        if (!r.clip) { const clips = g('clips', {}); if (clips.engine) { r.clip = A.createBufferSource(); r.clip.buffer = clips.engine; r.clip.loop = true; r.clip.connect(r.clipG); r.clip.start(); } }
-        if (r.clip) r.clip.playbackRate.setTargetAtTime((r.p.idle + rpm * r.p.span) * r.dop, t, .04);
-        r.clipG.gain.setTargetAtTime(r.thr ? 1 : .5, t, .05);
+        if (!r.clip) { const b = loop(r.id, 2); if (b) { r.clip = A.createBufferSource(); r.clip.buffer = b; r.clip.loop = true; r.clip.connect(r.clipG); r.clip.start(t, Math.random() * b.duration); } }
+        if (r.clip) { const E = GROWL.E[r.id]; r.clip.playbackRate.setTargetAtTime((E.lo + (E.top - E.lo) * rpm) / r.clip.buffer.rpm * r.dop, t, .04); }
+        r.clipG.gain.setTargetAtTime(r.thr ? 1.25 : .55, t, .05);
         r.fire.frequency.setTargetAtTime((1000 + rpm * 7000) * r.p.cyl / 120 * r.dop, t, .03);
         r.lp.frequency.setTargetAtTime(300 + rpm * 1600 + (r.thr ? 500 : 0), t, .05);
         if (audible && !r.thr && rpm > .35 && dist < 90 && Math.random() < r.p.crackle * .08) rivalPop(r, .2 + Math.random() * .3);
@@ -300,5 +336,5 @@
   const orig = sound;
   sound = function () { orig.apply(this, arguments); try { drive(); } catch (err) { if (!window.__engErr) { window.__engErr = err; console.warn('engine voice', err); } } };
 
-  window.engineVoice = { VOICES, voiceFor, get graph() { return V; }, get rivals() { return rv; }, say };
+  window.engineVoice = { VOICES, voiceFor, get graph() { return V; }, get rivals() { return rv; }, say, land };
 })();

@@ -847,7 +847,7 @@
     h += yaw * Math.sign(v) * dt;
     let slip = ang(h - va); slip -= slip * Math.min(1, (drift ? 1.7 : 7) * (ice ? .3 : 1) * tyreGrip() * dt); slip = clamp(slip, ice ? -.9 : -.7, ice ? .9 : .7); va = h - slip; v -= v * Math.abs(slip) * (ice ? .15 : drift ? .2 : .45) * dt;
     latA = yaw * sp; slide = Math.abs(slip);
-    roll += rv * dt; rv += ((latA * .0032 - roll) * 120 - rv * 13) * dt; pitch += pv * dt; pv += ((-ax * .0028 - pitch) * 110 - pv * 12) * dt;
+    roll += rv * dt; rv += ((latA * .0046 - roll) * 85 - rv * 10) * dt; pitch += pv * dt; pv += ((-ax * .0042 - pitch) * 80 - pv * 9.5) * dt;
     x += Math.sin(va) * v * dt; z += Math.cos(va) * v * dt;
     if (slide > .12 && sp > 8) try { mark(); } catch (e) {}
   }

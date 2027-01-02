@@ -97,7 +97,7 @@
         bang(c, gap, side, m, me); if (Math.abs(side) > 1.1) { const s = Math.sign(side), w = wrap(idx); x += D[w].z * s * .12; z -= D[w].x * s * .12; c.off -= s * .12; } else if (gap > 0) { c.v = Math.min(c.v, v - 1); c.p = me - 4.6 / m; } else { v = Math.min(v, Math.max(0, c.v)); c.p = me + 4.6 / m; }
         if (c.cool < 0 && time > (M.struck || 0)) { c.cool = 2; M.struck = time + 1; v *= .93; h += (Math.random() - .5) * .07; M.bust += .04 + .01 * L; hurt(Q.hit); carT = performance.now(); shake = Math.max(shake, .35); thud(.7); MODES.say('Rammed', '', '#ff7a6a', 700); }
       }
-      place(c); for (const w of c.ws) w.rotation.x += c.v * dt / .36;
+      place(c); for (const w of c.ws) w.rotation.x += c.v * dt / (w.userData.r || .36);
     }
     for (const o of mates) { const d = Math.hypot((me - o.p) * m, off - o.off); M.near = Math.min(M.near, d); if (d < 12) close++; }
     glare();
@@ -295,7 +295,7 @@
   /** r: { p, off, stars, hp, bust, inside, cops, truck, heli }, all from the runner. */
   function guest(dt, r) {
     const m = T.m1(), me = T.fr(), off = T.side(), near = (o, p, u) => { o.p += u * dt / m; const e = p - o.p; o.p += Math.abs(e) * m > 25 ? e : e * Math.min(1, dt * 5); }; T.roll(dt, { near() {}, crash() {} }); Object.assign(M, { stars: r.stars, hp: r.hp, bust: r.bust, near: Math.hypot((r.p - me) * m, r.off - off) });
-    while (cops.length > r.cops.length) back(cops.pop()); r.cops.forEach((a, k) => { const c = cops[k] || (cops[k] = fresh(k, a.p)); c.v = a.v; near(c, a.p + a.v * r.age / m, a.v); c.off += (a.off - c.off) * Math.min(1, dt * 6); c.yaw = 0; place(c); for (const w of c.ws) w.rotation.x += c.v * dt / .36; });
+    while (cops.length > r.cops.length) back(cops.pop()); r.cops.forEach((a, k) => { const c = cops[k] || (cops[k] = fresh(k, a.p)); c.v = a.v; near(c, a.p + a.v * r.age / m, a.v); c.off += (a.off - c.off) * Math.min(1, dt * 6); c.yaw = 0; place(c); for (const w of c.ws) w.rotation.x += c.v * dt / (w.userData.r || .36); });
     if (r.heli && !M.heli) rise(); fly(dt, r.p, r.off, m); smash(dt, me, off, m, r.p, r.off); glare(); const g = r.truck; let t = M.truck;
     if (!g) { if (t) { S.remove(truck.g); M.truck = null; } } else {
       if (!t) { if (!truck) truck = KIT.truck(); S.add(truck.g); truck.set(1); truck.beam.visible = true; t = M.truck = { p: g.p, off: T.LANES[LANE], v: g.v, open: true, k: 1, left: g.left }; MODES.say('Their truck is here', '', '#ffd27a', 3000); }

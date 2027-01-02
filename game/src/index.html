@@ -356,7 +356,7 @@ let slip=Math.atan2(Math.sin(h-va),Math.cos(h-va));slip-=slip*Math.min(1,(drift?
 latA=yaw*sp;slide=Math.abs(slip)+(Math.abs(want)>cap*1.15&&sp>20?.08:0)+(spinW&&sp<25?.12:0);
 temp+=(slide*110+Math.abs(latA)*.22+sp*.03-(temp-40)*.09)*dt;wear=Math.min(1,wear+slide*.006*dt);
 if(Math.abs(slip)>.09&&sp>12||spinW&&sp<25||K.down&&use>.97&&sp>20)mark();
-roll+=rv*dt;rv+=((latA*.0032*(1-.2*UP.suspension)-roll)*120-rv*13)*dt;pitch+=pv*dt;pv+=((-ax*.0028-pitch)*110-pv*12)*dt}
+roll+=rv*dt;rv+=((latA*.0046*(1-.2*UP.suspension)-roll)*85-rv*10)*dt;pitch+=pv*dt;pv+=((-ax*.0042-pitch)*80-pv*9.5)*dt}
 const pc=window.STUNT?STUNT.pace():1;x+=Math.sin(va)*v*dt*pc;z+=Math.cos(va)*v*dt*pc;
 let bd=1e9,bi=idx;for(let j=-12;j<=12;j++){const k=wrap(idx+j),d=(P[k].x-x)**2+(P[k].z-z)**2;if(d<bd){bd=d;bi=k}}let dl=bi-idx;if(dl>N/2)dl-=N;if(dl<-N/2)dl+=N;prog+=dl;idx=bi;
 const nx=D[idx].z,nz=-D[idx].x,off=(x-P[idx].x)*nx+(z-P[idx].z)*nz;
