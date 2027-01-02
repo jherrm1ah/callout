@@ -1,5 +1,5 @@
 const test = require('node:test'), assert = require('node:assert'), M = require('../shared/market.js'), K = require('../shared/skins.js'), A = require('../shared/arms.js');
-const real = (r) => { if (r.skin && r.skin !== 1) assert.ok(K.of(r.skin), r.skin); if (r.gun) assert.ok(A.isWeapon(r.gun), r.gun); if (r.skill) assert.ok(A.isSkill(r.skill), r.skill); };
+const real = (r) => { if (r.car) assert.ok(r.car in M.CARS, r.car); if (r.skin && r.skin !== 1) assert.ok(K.of(r.skin), r.skin); if (r.gun) assert.ok(A.isWeapon(r.gun), r.gun); if (r.skill) assert.ok(A.isSkill(r.skill), r.skill); };
 test('every season tier gives something that exists, on both rows', () => { for (let n = 1; n <= 8; n++) for (let t = 1; t <= M.SEASON.tiers; t++) for (const p of [false, true]) { const r = M.reward(t, p, n); assert.ok(r && Object.keys(r).length === 1); real(r); } assert.equal(M.reward(0), null); assert.equal(M.reward(31, true), null); });
 test('the pass never pays for itself in gems, so gems keep their worth', () => { for (let n = 1; n <= 7; n++) { let g = 0; for (let t = 1; t <= M.SEASON.tiers; t++) for (const p of [false, true]) g += M.reward(t, p, n).gems || 0; assert.ok(g > 100 && g < M.SEASON.price, String(g)); } });
 test('season by season: each has its own name, avatars, skins and weapon, and ends with a skin that nobody sells', () => {
@@ -25,12 +25,19 @@ test('a bundle only charges for what is missing', () => {
 });
 test('adverts are off, and an owned prize still pays something', () => { assert.equal(M.ADS.on, false); for (const k of ['skin', 'gun', 'skill', 'racer']) assert.ok(M.INSTEAD[k] > 0); });
 test('cars are paid with gems, a few are there from the start, and nobody loses a car', () => {
-  const ids = Object.keys(M.CARS), free = ids.filter((id) => !M.CARS[id]); assert.equal(ids.length, 15); assert.deepEqual(ids.slice().sort(), Object.keys(require('../shared/riftsim.js').CARS).sort());
+  const ids = Object.keys(M.CARS), free = ids.filter((id) => !M.CARS[id]); assert.equal(ids.length, 16); assert.deepEqual(ids.slice().sort(), Object.keys(require('../shared/riftsim.js').CARS).sort());
   assert.ok(free.length === 3 && free.includes('concept')); for (const id of ids) assert.ok(!M.CARS[id] || M.CARS[id] >= 50 && M.CARS[id] <= 300);
-  assert.deepEqual(M.cars(null, false), free); assert.deepEqual(M.cars(null, true), ids); assert.deepEqual(M.cars([], true), free); assert.deepEqual(M.cars(['razor', 'nope', 7, 'razor'], false), [...free, 'razor']);
+  assert.deepEqual(M.cars(null, false), free); assert.deepEqual(M.cars(null, true), ids.filter((id) => !M.WON[id])); assert.deepEqual(M.cars([], true), free); assert.deepEqual(M.cars(['razor', 'nope', 7, 'razor'], false), [...free, 'razor']);
 });
 test('the strong weapons and skills cost gems, the rest coins', () => {
   const gems = (L) => L.filter((id) => A.cur(id) === 'gems').sort(); assert.deepEqual(gems(A.WEAPONS.map((w) => w.id)), ['cutter', 'hornets', 'needle']); assert.deepEqual(gems(Object.keys(A.SKILLS)), ['b8k', 'b8v', 'b8z', 'concept', 'veyronis']);
   for (const id of [...A.WEAPONS.map((w) => w.id), ...Object.keys(A.SKILLS)]) { const p = A.isWeapon(id) ? A.weapon(id).price : A.SKILLS[id]; if (p) assert.ok(A.cur(id) === 'gems' ? p < 200 : p >= 1000, id); }
   assert.equal(M.cut(130, .3, 'gems'), 90); assert.equal(M.cut(9000, .3), 6300); assert.equal(M.bundle('gold').cur, 'gems');
+});
+
+test('the Outrider is won in Cold Front, by everybody who finishes it, and no gems can buy it', () => {
+  const at = []; for (let n = 1; n <= 12; n++) for (let t = 1; t <= M.SEASON.tiers; t++) for (const p of [false, true]) { const r = M.reward(t, p, n); if (r.car) at.push([n, t, p, r.car]); }
+  assert.deepEqual(at, [[2, 30, false, 'outrider'], [8, 30, false, 'outrider']]); for (const [n, , , car] of at) assert.equal(M.theme(n), M.theme(M.WON[car]));
+  const gems = (n) => { let s = 0; for (let t = 1; t <= 30; t++) s += M.reward(t, false, n).gems || 0; return s; }; for (let n = 1; n <= 6; n++) assert.equal(gems(n), 80, 'the same gems on the free row of every season');
+  assert.ok(!M.cars(null, true).includes('outrider'), 'not handed out to those who played before'); assert.ok(!M.cars([], false).includes('outrider')); assert.ok(M.cars(['outrider'], false).includes('outrider'), 'and kept once it is won');
 });

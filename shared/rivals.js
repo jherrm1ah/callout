@@ -250,6 +250,7 @@
     grudge:   { spoken: 'Grudge', jibes: ["The Grudge? Lift it any higher and you will need a ladder.", "You brought a Grudge to a race. Holding one will not make you faster."] },
     anvil:    { spoken: 'Anvil', jibes: ["The Anvil? It has the right name. It corners like one.", "All that armour on your Anvil. What are you so afraid of?"] },
     mastodon: { spoken: 'Mastodon', jibes: ["The Mastodon? Eight wheels, and you still cannot keep up.", "A Mastodon. You know what happened to those, right?"] },
+    outrider: { spoken: 'Outrider', jibes: ["The Outrider? The front wheels got there. Will the rest of you?", "An Outrider. All that sand on it, and still no idea where the road is."] },
     concept:  { spoken: 'Car Concept', jibes: ["That's a concept car. So the winning is just a concept too?", "Did you steal that off a motor show stand? It still has the shine on it."] },
     fiend:    { spoken: 'Fiend', jibes: ["The Fiend? Great in a straight line. Has anyone told you about corners?", "All that noise from the Fiend, and nowhere to go."] },
     veyronis: { spoken: 'Veyronis', jibes: ["A Veyronis? Big money, and nobody taught you how to drive it.", "You picked the Veyronis. Heavy, expensive and about to be second."] },

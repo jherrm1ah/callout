@@ -42,11 +42,12 @@
     grudge: { n: 'HARPOON', d: 'Fires a hook on a chain into a rival, then drags them back to you.', col: '#d8b46a' },
     anvil: { n: 'SENTRY', d: 'A gun on legs that shoots the closest rival.', col: '#c9d2d8' },
     mastodon: { n: 'BARRAGE', d: 'Calls mortar shells down around a rival. The rings show where they land.', col: '#ff8a3a' },
+    outrider: { n: 'TAIL GUN', d: 'The gun on the bed wakes up and shoots the closest rival while you drive.', col: '#e8c98a' },
     b8z: { n: 'EMP OVERLOAD', d: 'A pulse that shorts every rival nearby: no weapons, no skills, no speed.', col: '#38f2c8' },
   };
   // What the Vault's Skill upgrade adds to each car's skill, per level (0 to 3); every level also charges 15% faster.
   const SKUP = {
-    grudge: (l) => `the hook hits for ${18 + 3 * l} and holds for ${(.8 + .15 * l).toFixed(1)} s`, anvil: (l) => `the sentry stands for ${9 + 1.5 * l} s`, mastodon: (l) => `${7 + l} shells fall`,
+    grudge: (l) => `the hook hits for ${18 + 3 * l} and holds for ${(.8 + .15 * l).toFixed(1)} s`, anvil: (l) => `the sentry stands for ${9 + 1.5 * l} s`, mastodon: (l) => `${7 + l} shells fall`, outrider: (l) => `the gun fires for ${7 + l} s`,
     vanta: (l) => `the blast hits for ${24 + 4 * l}`, razor: (l) => `the beam burns for ${(1.6 + .25 * l).toFixed(2)} s`, mantis: (l) => `${5 + l} missiles launch`,
     brute: (l) => `repairs ${30 + 6 * l} health`, kestrel: (l) => `lasts ${(4 + .5 * l).toFixed(1)} s`,
     fiend: (l) => `the crack runs ${40 + 6 * l} m and hits for ${28 + 3 * l}`,
@@ -69,7 +70,7 @@
   const MAXR = 150, idleW = (f) => { f.w = f.rds >= window.ARMS.weapon(f.gun).use ? 'gun' : null; f.ammo = f.w ? 1 : 0; };
   // Rivals gear up as well: about as much as you have (in a private match, the same everywhere: one of each kind by slot),
   // spent the way each car likes to fight.
-  const TASTE = { b8k: ['armour', 'ram', 'shield', 'rack'], auron: ['ram', 'ram', 'armour', 'rack'], b8v: ['rack', 'armour', 'shield', 'ram'], veyronis: ['rack', 'shield', 'armour', 'ram'], b8z: ['shield', 'rack', 'armour', 'ram'], concept: ['armour', 'rack', 'ram', 'shield'], fiend: ['ram', 'armour', 'rack', 'shield'], vanta: ['rack', 'ram', 'shield', 'armour'], razor: ['ram', 'rack', 'armour', 'shield'], mantis: ['rack', 'shield', 'armour', 'ram'], brute: ['armour', 'ram', 'shield', 'rack'], kestrel: ['shield', 'ram', 'rack', 'armour'], grudge: ['ram', 'armour', 'rack', 'shield'], anvil: ['armour', 'rack', 'shield', 'ram'], mastodon: ['armour', 'shield', 'rack', 'ram'] };
+  const TASTE = { b8k: ['armour', 'ram', 'shield', 'rack'], auron: ['ram', 'ram', 'armour', 'rack'], b8v: ['rack', 'armour', 'shield', 'ram'], veyronis: ['rack', 'shield', 'armour', 'ram'], b8z: ['shield', 'rack', 'armour', 'ram'], concept: ['armour', 'rack', 'ram', 'shield'], fiend: ['ram', 'armour', 'rack', 'shield'], vanta: ['rack', 'ram', 'shield', 'armour'], razor: ['ram', 'rack', 'armour', 'shield'], mantis: ['rack', 'shield', 'armour', 'ram'], brute: ['armour', 'ram', 'shield', 'rack'], kestrel: ['shield', 'ram', 'rack', 'armour'], grudge: ['ram', 'armour', 'rack', 'shield'], anvil: ['armour', 'rack', 'shield', 'ram'], mastodon: ['armour', 'shield', 'rack', 'ram'], outrider: ['rack', 'ram', 'armour', 'shield'] };
   function rivalGear(f) {
     const o = { shield: 0, armour: 0, ram: 0, rack: 0 }, t = TASTE[f.car] || TASTE.concept, own = gearOf(), mine = own.shield + own.armour + own.ram + own.rack;
     let pts = AR.net ? 2 : Math.max(0, Math.min(12, mine + (f.i % 3) - 1)); for (let k = 0; pts > 0 && k < 40; k++) { const q = t[k % 4]; if (o[q] < 3) { o[q]++; pts--; } } return o;
@@ -78,7 +79,7 @@
   const wear = (f) => { if (window.GEARKIT) window.GEARKIT.fit(f.g, f.car, f.gear); f.rig = window.GUN.fit(f.g, f.car, f.gear, f.gun); };
   // What each car carries on its roof and which skill it has: yours from the Vault, a friend's from their phone, and the
   // rivals each their own, the way they like to fight.
-  const ROOF = { concept: 'hammer', veyronis: 'needle', auron: 'furnace', b8v: 'cutter', b8k: 'rattler', b8z: 'cutter', fiend: 'hammer', vanta: 'needle', razor: 'rattler', mantis: 'hornets', brute: 'breaker', kestrel: 'rattler', grudge: 'breaker', anvil: 'cutter', mastodon: 'hammer' };
+  const ROOF = { concept: 'hammer', veyronis: 'needle', auron: 'furnace', b8v: 'cutter', b8k: 'rattler', b8z: 'cutter', fiend: 'hammer', vanta: 'needle', razor: 'rattler', mantis: 'hornets', brute: 'breaker', kestrel: 'rattler', grudge: 'breaker', anvil: 'cutter', mastodon: 'hammer', outrider: 'rattler' };
   function arm(f) { const L = f.net ? (f.b.look || {}) : null, A1 = window.ARMS; f.gun = f.me ? A1.gun() : L ? L.gun || 'rattler' : ROOF[f.car] || 'rattler'; f.skl = f.me ? A1.skill() : L ? L.skl || f.car : f.car; if (!SK[f.skl]) f.skl = 'concept'; }
   const lvl = (n) => clamp(n | 0, 0, 3), chg = (f) => 1 + .15 * (f.slv || 0);
   // Two teammates' skills within COMBO_MS of each other set off a combined strike, named for the pair.
@@ -90,7 +91,7 @@
     'concept+fiend': 'EARTHBREAKER', 'fiend+veyronis': 'BLADE CANYON', 'auron+fiend': 'ERUPTION', 'b8v+fiend': 'STORMQUAKE', 'b8k+fiend': 'ABYSS', 'b8z+fiend': 'AFTERSHOCK',
   };
   // Pairs without a name of their own take a word from each car.
-  const WORD = { concept: ['TITAN', 'COLOSSUS'], veyronis: ['BLADE', 'EDGE'], auron: ['MOLTEN', 'INFERNO'], b8v: ['STORM', 'THUNDER'], b8k: ['DARK', 'VORTEX'], b8z: ['STATIC', 'BLACKOUT'], fiend: ['SEISMIC', 'QUAKE'], vanta: ['PHANTOM', 'PHASE'], razor: ['CRIMSON', 'LANCE'], mantis: ['HORNET', 'SWARM'], brute: ['IRON', 'HAMMER'], kestrel: ['FROZEN', 'HOUR'], grudge: ['CHAINED', 'HOOK'], anvil: ['STEEL', 'SENTRY'], mastodon: ['SIEGE', 'BARRAGE'] };
+  const WORD = { concept: ['TITAN', 'COLOSSUS'], veyronis: ['BLADE', 'EDGE'], auron: ['MOLTEN', 'INFERNO'], b8v: ['STORM', 'THUNDER'], b8k: ['DARK', 'VORTEX'], b8z: ['STATIC', 'BLACKOUT'], fiend: ['SEISMIC', 'QUAKE'], vanta: ['PHANTOM', 'PHASE'], razor: ['CRIMSON', 'LANCE'], mantis: ['HORNET', 'SWARM'], brute: ['IRON', 'HAMMER'], kestrel: ['FROZEN', 'HOUR'], grudge: ['CHAINED', 'HOOK'], anvil: ['STEEL', 'SENTRY'], mastodon: ['SIEGE', 'BARRAGE'], outrider: ['DESERT', 'TAILGUN'] };
   const pairName = (a, b) => { const [p, q] = [a, b].sort(); return WORD[p] && WORD[q] ? `${WORD[p][0]} ${WORD[q][1]}` : 'TEAM STRIKE'; };
   const comboName = (a, b) => a === b ? 'DOUBLE ' + (SK[a] || SK.concept).n : COMBO[[a, b].sort().join('+')] || pairName(a, b);
   const WP = {
@@ -498,6 +499,7 @@
       case 'grudge': harpoon(f, tg); break;
       case 'anvil': sentry(f); break;
       case 'mastodon': barrage(f, tg); break;
+      case 'outrider': tailgun(f); break;
       default: titan(f);
     }
     if (AR.team && isHost()) tryCombo(f);
@@ -628,6 +630,12 @@
     hd.position.y = 1.18; g1.add(hd); put(hd, k.box, k.steel, .56, .40, .74, 0, 0, -.05); put(hd, k.box, k.dark, .16, .30, .42, .37, -.02, -.05); for (const s of [-1, 1]) { put(hd, k.rod, k.dark, .055, 1.0, .055, s * .13, .02, .75, PI / 2); put(hd, k.rod, k.steel, .08, .16, .08, s * .13, .02, 1.2, PI / 2); } const eye1 = put(hd, k.box, glow(0xff3020), .22, .06, .02, 0, .13, .33); eye1.castShadow = false;
     g1.position.set(AX + q[0], 0, AZ + q[1]); G0.add(g1); WAR.guns.push({ f, g: g1, hd, x: g1.position.x, z: g1.position.z, t: 9 + 1.5 * f.slv, d: .8, a: f.h }); sfx('servo', f.x, f.z, 1); sfx('clang', f.x, f.z, .8); puff(g1.position.x, .4, g1.position.z, 3, .7, 'smoke');
   }
+  // Outrider: the gun on its own bed. The same gun as the sentry's, but it rides along and has less to say.
+  function tailgun(f) {
+    const k = warKit(), g1 = new X.Group(), hd = new X.Group(), put = (g2, m, sx, sy, sz, px, py, pz, rx = 0) => { const o = new X.Mesh(g2, m); o.scale.set(sx, sy, sz); o.position.set(px, py, pz); o.rotation.x = rx; hd.add(o); return o; };
+    hd.position.y = 2.22; hd.scale.setScalar(.82); g1.add(hd); put(k.box, k.steel, .34, .28, .62, 0, 0, -.05); put(k.box, k.dark, .15, .24, .32, .25, -.02, -.05); put(k.box, k.dark, .10, .5, .10, 0, -.32, 0); for (const s of [-1, 1]) { put(k.rod, k.dark, .045, .9, .045, s * .08, .02, .68, PI / 2); put(k.rod, k.steel, .065, .14, .065, s * .08, .02, 1.1, PI / 2); } for (const s of [-1, 1]) put(k.box, k.steel, .30, .46, .03, s * .24, .04, .30);
+    G0.add(g1); WAR.guns.push({ f, ride: 1, g: g1, hd, x: f.x, z: f.z, t: 7 + f.slv, d: .5, a: f.h + PI }); sfx('servo', f.x, f.z, 1); sfx('clang', f.x, f.z, .6);
+  }
   // Mastodon: shells on a circle that closes round where the rival is going. A ring on the floor for each, so they can be dodged.
   function barrage(f, tg) {
     const k = warKit(), cx = tg ? tg.x + Math.sin(tg.h) * tg.v * .8 : f.x + Math.sin(f.h) * 28, cz = tg ? tg.z + Math.cos(tg.h) * tg.v * .8 : f.z + Math.cos(f.h) * 28, n = 7 + f.slv; for (let i = 0; i < 3; i++) setTimeout(() => { if (AR.on) { sfx('launch', f.x, f.z, 1.2); puff(f.x, 2, f.z, 2.5, .5, 'smoke'); } }, i * 170);
@@ -651,10 +659,10 @@
       for (let j = 0; j < n; j++) { const u = n < 2 ? 0 : j / (n - 1); q1.position.set(sx + (e.x - sx) * u, .9 - sag * Math.sin(u * PI), sz + (e.z - sz) * u); q1.rotation.set(PI / 2, 0, 0); q1.rotation.order = 'YXZ'; q1.rotation.y = yw; q1.rotation.z = j % 2 ? PI / 2 : 0; const w = Math.max(1, L / 64 / .34); q1.scale.set(1, w, 1); q1.updateMatrix(); e.chain.setMatrixAt(j, q1.matrix); } e.chain.count = n; e.chain.instanceMatrix.needsUpdate = true;
     }
     for (let i = WAR.guns.length - 1; i >= 0; i--) {
-      const e = WAR.guns[i], f = e.f; e.t -= dt; e.d -= dt; if (e.t <= 0) { explode(e.x, e.z, .5); G0.remove(e.g); WAR.guns.splice(i, 1); continue; }
+      const e = WAR.guns[i], f = e.f; e.t -= dt; e.d -= dt; if (e.ride) { e.x = f.x - Math.sin(f.h) * 1.76; e.z = f.z - Math.cos(f.h) * 1.76; e.g.position.set(e.x, f.y || 0, e.z); } if (e.t <= 0 || (e.ride && !f.alive)) { if (!e.ride) explode(e.x, e.z, .5); G0.remove(e.g); WAR.guns.splice(i, 1); continue; }
       let o = null, b = 38; for (const p of enemies(f)) { const d = Math.hypot(p.x - e.x, p.z - e.z); if (d < b && !blocked(e.x, e.z, p.x, p.z)) { b = d; o = p; } }
       if (o) e.a += clamp(ang(Math.atan2(o.x - e.x, o.z - e.z) - e.a), -5 * dt, 5 * dt); else e.a += dt * .8; e.hd.rotation.y = e.a; e.hd.position.z = 0;
-      if (o && e.d <= 0 && Math.abs(ang(Math.atan2(o.x - e.x, o.z - e.z) - e.a)) < .12) { e.d = .36; const s = Math.sin(e.a), c = Math.cos(e.a); tracer(e.x + s * 1.2, e.z + c * 1.2, o.x, o.z); puff(e.x + s * 1.4, 1.2, e.z + c * 1.4, .9, .08); sfx('gun', e.x, e.z, .6); damage(o, 3, f, 'the Sentry'); }
+      if (o && e.d <= 0 && Math.abs(ang(Math.atan2(o.x - e.x, o.z - e.z) - e.a)) < .12) { e.d = .36; const s = Math.sin(e.a), c = Math.cos(e.a); tracer(e.x + s * 1.2, e.z + c * 1.2, o.x, o.z); puff(e.x + s * 1.4, e.ride ? 2.3 : 1.2, e.z + c * 1.4, .9, .08); sfx('gun', e.x, e.z, .6); damage(o, 3, f, e.ride ? 'the Tail Gun' : 'the Sentry'); }
     }
     for (let i = WAR.shells.length - 1; i >= 0; i--) {
       const e = WAR.shells[i]; e.t -= dt; e.w.material.opacity = e.t < 1 ? .35 + .5 * ((e.t * 6 | 0) % 2) : 0; if (e.t < .8) { e.s.visible = true; e.s.position.set(e.x, .5 + e.t * 75, e.z); }
@@ -814,7 +822,7 @@
     else if (f.w === 'shock' && enemies(f).some((o) => Math.hypot(o.x - f.x, o.z - f.z) < 10)) { fire(f); act = true; }
     if (f.sk >= 1) {
       const n12 = enemies(f).filter((o) => Math.hypot(o.x - f.x, o.z - f.z) < 22).length;
-      const go = { concept: n12 >= 1, veyronis: tg && d < 70, auron: tg && d < 40 && a < .3, b8v: enemies(f).some((o) => Math.hypot(o.x - f.x, o.z - f.z) < 80), b8k: tg && d < 30 && a < .4, b8z: n12 >= 2 || (n12 >= 1 && f.hp < 50), fiend: tg && d < 38 && a < .22, vanta: tg && d < 60, razor: tg && d < 40 && a < .18, mantis: tg && d < 60, brute: f.hp < 55, kestrel: n12 >= 1, grudge: tg && d > 8 && d < 42 && a < .5, anvil: tg && d < 34, mastodon: tg && d < 90 }[f.skl];
+      const go = { concept: n12 >= 1, veyronis: tg && d < 70, auron: tg && d < 40 && a < .3, b8v: enemies(f).some((o) => Math.hypot(o.x - f.x, o.z - f.z) < 80), b8k: tg && d < 30 && a < .4, b8z: n12 >= 2 || (n12 >= 1 && f.hp < 50), fiend: tg && d < 38 && a < .22, vanta: tg && d < 60, razor: tg && d < 40 && a < .18, mantis: tg && d < 60, brute: f.hp < 55, kestrel: n12 >= 1, grudge: tg && d > 8 && d < 42 && a < .5, anvil: tg && d < 34, mastodon: tg && d < 90, outrider: tg && d < 40 }[f.skl];
       // AI allies wait up to eight seconds for a human teammate whose skill is nearly ready, then follow it up for the combo.
       const human = f.ally ? AR.F.filter((o) => (o.me || o.net) && o.alive && !o.gone) : [], cue = human.some((o) => o.skAt && performance.now() - o.skAt < COMBO_MS - 500);
       t.hold = human.some((o) => o.sk > .7) ? (t.hold || performance.now()) : 0;

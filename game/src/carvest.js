@@ -35,9 +35,10 @@
     let z1 = q.cab ? q.cab.yr[0][0] + .05 : 0; if (!z1) { z1 = 1.5; while (z1 > .6 && all.raw(0, z1 - .06) - all.raw(0, z1) < .032) z1 -= .02; } let z0 = z1 + .3; while (z0 < q.zF - .10 && top.raw(0, z0 + .04) > -5 && top.raw(0, z0) - top.raw(0, z0 + .04) < .044 && top.raw(.36, z0) - top.raw(.36, z0 + .04) < .058) z0 += .02;
     let half = .88; for (let z = z1 + .08; z < z0 - .12; z += .06) { const m = top.h(0, z); for (let x = .3; x < half; x += .02) if (Math.abs(top.h(x, z) - m) > .24 || Math.abs(top.h(x + .04, z) - top.h(x, z)) > .042) { half = Math.max(.58, x); break; } }
     // The door: between the wheel arches, from the sill to below the windows.
-    const d1 = Math.min(q.wf - R - .10, .93), d0 = Math.max(q.wr + R + .16, d1 - 1.42), zm = (d0 + d1) / 2; let out = 0, wide = .6; for (let y = .3; y < 1.2; y += .02) { const w = side.raw(zm, y); if (w > out) { out = w; wide = y; } }
+    const own = id === 'outrider', d1 = own ? .64 : Math.min(q.wf - R - .10, .93), d0 = own ? -.94 : Math.max(q.wr + R + .16, d1 - 1.42), zm = (d0 + d1) / 2; let out = 0, wide = .6; for (let y = .3; y < 1.2; y += .02) { const w = side.raw(zm, y); if (w > out) { out = w; wide = y; } }
     let y0 = wide, y1 = wide; while (y0 > .16 && side.raw(zm, y0 - .02) > out - .20 && side.raw(d1 - .05, y0 - .02) > out - .36 && side.raw(zm, y0 - .02) - side.raw(zm, y0 - .06) < .06) y0 -= .02; while (y1 < 1.6 && side.raw(zm, y1 + .02) > out - .17 && side.raw(zm, y1) - side.raw(zm, y1 + .04) < .05) y1 += .02;
     if (id === 'concept') { z1 = 1.54; z0 = 2.22; half = .72; y0 = .24; y1 = .78; }      // the starter car is one piece, glass and all: measured by hand
+    if (id === 'outrider') { z1 = .82; z0 = 1.98; half = .40; y0 = .84; y1 = 1.26; } // its doors sit behind the arms, its nose is narrow
     return maps[id] = { proud: id === 'mastodon' ? .055 : 0, top, side, z0, z1, half, d0, d1, y0: y0 + .02, y1 };
   }
 

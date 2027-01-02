@@ -15,7 +15,7 @@
     { id: 'needle', name: 'Needle', what: 'Railgun', kind: 'rail', price: 110, cur: 'gems', line: 'One shot, then wait. It goes through every car in line.', cd: 1.45, n: 1, hit: 14, use: 15, speed: 1e4, reach: 135, fan: 0, near: 80, push: 7, pierce: 1, unit: 'slugs', snd: 'rail' },
   ];
   // Every car has a skill of its own, free. The others can be bought and then fitted to any car.
-  const SKILLS = { grudge: 2000, anvil: 2300, mastodon: 2500, brute: 1600, auron: 1800, kestrel: 1900, razor: 2100, mantis: 2200, fiend: 2400, vanta: 2400, veyronis: 40, b8z: 40, b8v: 50, b8k: 60, concept: 70 }, DEAR = ['veyronis', 'b8z', 'b8v', 'b8k', 'concept']; // the strong ones, in gems
+  const SKILLS = { grudge: 2000, anvil: 2300, mastodon: 2500, outrider: 2400, brute: 1600, auron: 1800, kestrel: 1900, razor: 2100, mantis: 2200, fiend: 2400, vanta: 2400, veyronis: 40, b8z: 40, b8v: 50, b8k: 60, concept: 70 }, DEAR = ['veyronis', 'b8z', 'b8v', 'b8k', 'concept']; // the strong ones, in gems
   const weapon = (id) => WEAPONS.find((w) => w.id === id) || WEAPONS[0], isWeapon = (id) => WEAPONS.some((w) => w.id === id), isSkill = (id) => Object.prototype.hasOwnProperty.call(SKILLS, id);
   /** Harm in a second with the trigger held, everything hitting, in bullets of the machine gun. */
   const pace = (w) => w.n * w.hit / w.cd;

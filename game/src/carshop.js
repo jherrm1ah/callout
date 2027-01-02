@@ -14,9 +14,11 @@
   /** This is the car from now on. */
   function drive(id) { if (!own(id)) return false; back = ''; swap(id); save('apex-sel', id); return true; }
   /** Buys it. -1: nothing to buy, 0: done, else the gems that are missing. */
-  function buy(id) { const p = price(id); if (own(id) || !(id in M.CARS)) return -1; if (WALLET.gems < p) return p - WALLET.gems; if (!WALLET.take('gems', p, 'car ' + id)) return -1; list = M.cars([...list, id]); keep(); drive(id); return 0; }
+  function buy(id) { const p = price(id); if (own(id) || !(id in M.CARS) || M.WON[id]) return -1; if (WALLET.gems < p) return p - WALLET.gems; if (!WALLET.take('gems', p, 'car ' + id)) return -1; list = M.cars([...list, id]); keep(); drive(id); return 0; }
+  /** A car that was won: it joins the others, and the player stays in the one they have. */
+  function add(id) { if (own(id) || !(id in M.CARS)) return; list = M.cars([...list, id]); keep(); }
   const s0 = startRace; startRace = function () { home(); return s0.apply(this, arguments); };
-  window.CARSHOP = { own, price, look, home, drive, buy, get looking() { return !!back; }, get list() { return list.slice(); },
+  window.CARSHOP = { own, price, look, home, drive, buy, add, won: (id) => M.WON[id] || 0, get looking() { return !!back; }, get list() { return list.slice(); },
     /** The cars in the order of a shelf: yours first, then the others from cheap to dear. */
     shelf: () => CARS.slice().sort((a, b) => own(b.id) - own(a.id) || price(a.id) - price(b.id)) };
 })();

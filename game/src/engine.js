@@ -24,6 +24,7 @@
     grudge:   { label: 'Supercharged off-road V8', cyl: 8, idle: .42, span: .88, low: 10, pf: 240, pg: 6, hi: -2, synth: .16, turbo: 0, sc: .8, burble: 1.4, crackle: .9 },
     anvil:    { label: 'Twin-turbo diesel V8', cyl: 8, idle: .36, span: .66, low: 11, pf: 200, pg: 6, hi: -5, synth: .12, turbo: 1.15, sc: 0, burble: .5, crackle: .1 },
     mastodon: { label: 'Turbo diesel straight six', cyl: 6, idle: .30, span: .56, low: 12, pf: 160, pg: 7, hi: -6, synth: .12, turbo: 1.3, sc: 0, burble: .3, crackle: 0 },
+    outrider: { label: 'Turbo diesel V8', cyl: 8, idle: .40, span: .78, low: 10, pf: 220, pg: 6, hi: -3, synth: .13, turbo: 1.0, sc: 0, burble: .9, crackle: .4 },
     b8z:      { label: 'Dual electric motors', electric: true },
   };
   const FALLBACK = ['concept', 'auron', 'b8v', 'veyronis'];

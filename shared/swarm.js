@@ -26,14 +26,14 @@
     const { W, say, hurt, shove, rnd } = h, w = S.w, cars = S.cars;
     /** One of them: what it can take, and always on foot. */
     function cast(c, k) { c.alien = k; c.K = stats(k); c.max = c.hp = c.K.hp; c.armour = 0; c.kits = 0; c.foot = 1e9; c.husk = null; c.sentry = true; c.wait = 1 + rnd(); c.act = null; c.name = KIND[k].n; c.car = c.base = 'vanta'; return c; }
-    const sight = (c, o) => !W.blocked(w, c.x, c.y + midOf(c), c.z, o.x, o.y + midOf(o), o.z), wet = (x, z, y) => W.floor(w, x, z, y + .6).y < -.7;
+    const sight = (c, o) => !W.blocked(w, c.x, c.y + midOf(c), c.z, o.x, o.y + midOf(o), o.z), wet = (x, z, y) => W.floor(w, x, z, y + .6).y < -.7, sinks = (c, x, z) => wet(x, z, c.y) && W.floor(w, x, z, c.y + .6).y <= c.y; // whoever is in the water already may climb out of it
     /** One step on legs: towards (tx, tz) at the speed it wants, round what is in the way, never into deep water. face: where it looks, when that is not where it goes. */
     function stride(c, dt, tx, tz, want, B, face) {
       const A = c.ai; if (c.emp > 0) want = 0; A.see -= dt; let to = Math.atan2(tx - c.x, tz - c.z); const g = c.gait == null ? c.gait = c.h : c.gait;
       if (A.see <= 0) { A.see = .12; const a = want > .5 && !c.air && W.ahead(w, c.x, c.z, c.y, Math.sin(to), Math.cos(to), 3 + B.r + Math.abs(c.v) * .4, B.r); A.turn = a ? -a.side * (.5 + (1 - a.t) * 1.1) : Math.abs(A.turn) < .05 ? 0 : A.turn * .45; }
       to += A.turn; const e = ang(to - g); if (want > .3) c.gait = ang(g + clamp(e, -B.turn * dt, B.turn * dt)); const go = want * clamp(1.15 - Math.abs(e) * .75, .12, 1); if (!c.air) c.v += clamp(go - c.v, -B.acc * 1.6 * dt, B.acc * dt);
       const f = face == null ? c.gait : face; c.h = ang(c.h + clamp(ang(f - c.h), -B.turn * 1.3 * dt, B.turn * 1.3 * dt)); const s = Math.sin(c.gait), q = Math.cos(c.gait), k = Math.max(0, 1 - 3.2 * dt); let x = c.x + (s * c.v + (c.sx || 0)) * dt, z = c.z + (q * c.v + (c.sz || 0)) * dt; c.sx = (c.sx || 0) * k; c.sz = (c.sz || 0) * k;
-      if (!B.fly && wet(x, z, c.y)) { x = c.x; z = c.z; c.v = 0; A.path = null; } const p = W.push(w, x, z, c.y, B.r, () => {}); c.dist += hyp(p[0] - c.x, p[1] - c.z); c.x = p[0]; c.z = p[1]; const y = Math.max(W.floor(w, c.x, c.z, c.y + .5).y, B.fly ? 0 : -9) ;
+      if (!B.fly && sinks(c, x, z)) { x = c.x; z = c.z; c.v = 0; A.path = null; } let p = W.push(w, x, z, c.y, B.r, () => {}); if (!B.fly && sinks(c, p[0], p[1])) { p = [c.x, c.z]; c.v = 0; A.path = null; } c.dist += hyp(p[0] - c.x, p[1] - c.z); c.x = p[0]; c.z = p[1]; const y = Math.max(W.floor(w, c.x, c.z, c.y + .5).y, B.fly ? 0 : -9) ;
       if (c.air) { c.vy -= 16 * dt; c.y += c.vy * dt; if (c.y <= y && c.vy <= 0) { c.y = y; c.vy = 0; c.air = false; } } else if (c.y - y > .7) { c.air = true; c.vy = 0; } else c.y += (y - c.y) * Math.min(1, dt * 18);
       // standing still where it wants to go on: another way, and in the end a new place, unless somebody is there to see it
       if (S.t - A.pt > 1.2) { const m = hyp(c.x - A.px, c.z - A.pz); if (want > 2 && m < .8 && !(c.emp > 0)) { A.stuck++; A.path = null; A.goal = ''; A.think = 0; A.turn = (rnd() < .5 ? -1 : 1) * 1.5; A.see = .8; if (A.stuck > 1 && !c.alien && A.leg && c.husk) { A.stuck = 0; A.leg.back = true; } if (A.stuck > 4) { A.stuck = 0; if (c.alien && !cars.some((o) => o.human && hyp(o.x - c.x, o.z - c.z) < 130)) h.free(c); } } else if (m > 3) A.stuck = 0; A.px = c.x; A.pz = c.z; A.pt = S.t; }
@@ -97,7 +97,7 @@
       if (A.goal === 'rig' && A.rig && A.rig.who == null) { near = hyp(A.rig.x - c.x, A.rig.z - c.z); if (near < 60) { want = Math.max(0, (near - MAN.rig * .6) * .5); why = 'rig'; } }
       else if (A.goal === 'loot' && A.box && !A.box.open && !foe && calm(c) && (A.box.tier > 1 || (A.box.i * 7 + c.i * 3) % 5 < 2)) { near = hyp(A.box.x - c.x, A.box.z - c.z); if (near < 50) { want = Math.max(0, (near - MAN.box * .55) * .5); why = 'box'; } }
       else if (foe && A.goal === 'close' && c.hp > c.max * .35) { if (A.duel !== foe) { A.duel = foe; A.brave = rnd() < (foe.foot > 0 ? .6 : foe.human ? .34 : .13); } near = hyp(foe.x - c.x, foe.z - c.z); if (A.brave && near < MAN.duel && Math.abs(foe.v) < 20) { want = 0; why = 'duel'; } }
-      if (!why) return null; if (Math.abs(c.v) < 3 && !c.air && near < (why === 'rig' ? MAN.rig + 3 : why === 'box' ? MAN.box + 3 : MAN.duel) && h.exit(c.id)) { c.gait = c.h; c.outT = S.t; c.hand = GUNS[c.i % GUNS.length]; say('hand', { id: c.id, w: c.hand }); A.leg = { why, t: 0, back: false, o: why === 'rig' ? A.rig : why === 'box' ? A.box : foe }; A.path = null; A.see = 0; A.turn = 0; A.stuck = 0; if (why === 'duel') A.brave = false; } return want;
+      if (!why) return null; if (Math.abs(c.v) < 3 && !c.air && !wet(c.x, c.z, c.y) && near < (why === 'rig' ? MAN.rig + 3 : why === 'box' ? MAN.box + 3 : MAN.duel) && h.exit(c.id)) { c.gait = c.h; c.outT = S.t; c.hand = GUNS[c.i % GUNS.length]; say('hand', { id: c.id, w: c.hand }); A.leg = { why, t: 0, back: false, o: why === 'rig' ? A.rig : why === 'box' ? A.box : foe }; A.path = null; A.see = 0; A.turn = 0; A.stuck = 0; if (why === 'duel') A.brave = false; } return want;
     }
     /** On foot, one step: to the tank, to the box, or a fight; then back to the car before the time is up. */
     function afoot(c, dt) {
@@ -111,7 +111,7 @@
       else if (foe) { const d = hyp(foe.x - c.x, foe.z - c.z), to = Math.atan2(foe.x - c.x, foe.z - c.z), s = Math.sin(L.t * .9 + c.i) > 0 ? 1 : -1, a = to + s * (d > 28 ? .5 : d < 10 ? 2.5 : 1.5); tx = c.x + Math.sin(a) * 9; tz = c.z + Math.cos(a) * 9; want = d > 28 || d < 10 ? MAN.run : MAN.walk + 1.2; c.low = foe.foot > 0 && d > 16 && Math.sin(L.t * 1.7 + c.i * 2) > .55; if (c.low) want = 1.4; }
       const aims = foe && hyp(foe.x - c.x, foe.z - c.z) < MAN.reach; stride(c, dt, tx, tz, want, WALK, aims ? Math.atan2(foe.x - c.x, foe.z - c.z) : null); const X = c.x, Z = c.z; for (const o of h.parked(c)) { if (L.why === 'rig' && !L.back && o === L.o) continue; keep(c, o, o.car, .6); }
       // Squeezed between a car and a railing it is the car that gives way: nobody is pushed through the railing and left standing in the air.
-      if ((c.x !== X || c.z !== Z) && !c.air && W.floor(w, c.x, c.z, c.y + .5).y < c.y - 1.1) { c.x = X; c.z = Z; } if (aims) fire(c, foe, dt);
+      if ((c.x !== X || c.z !== Z) && !c.air && (W.floor(w, c.x, c.z, c.y + .5).y < c.y - 1.1 || sinks(c, c.x, c.z))) { c.x = X; c.z = Z; } if (aims) fire(c, foe, dt);
     }
     /** Out of the hand: shorter bursts than from the roof, and the same luck as everybody. */
     function fire(c, foe, dt) {

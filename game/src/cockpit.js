@@ -20,6 +20,7 @@
     grudge: { lea: 0x12130f, two: 0x23261a, tr: 0x8a7440, seat: 0x1c1e15, wh: 'round', scr: '#e8c070' },
     anvil: { lea: 0x101213, two: 0x1c2022, tr: 0xc9a227, seat: 0x16191a, wh: 'flat', scr: '#ffd06a' },
     mastodon: { lea: 0x11130e, two: 0x1f2416, tr: 0x6d7a48, seat: 0x181b12, wh: 'round', scr: '#b8d878' },
+    outrider: { lea: 0x12110d, two: 0x2b2416, tr: 0xb59a6e, seat: 0x1d1911, wh: 'flat', scr: '#ffc66a' },
     concept: { lea: 0x141518, two: 0x1c1d20, tr: 0x9fb4c8, seat: 0x1a1b1e, wh: 'gt', scr: '#ffa040' },
   };
   const seatUp = (id) => (window.CARLAB && CARLAB.SPEC[id] || {}).up || 0; // tall cars: the whole cabin sits higher
