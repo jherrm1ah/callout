@@ -14,7 +14,7 @@
   const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 512; const wt = new X.CanvasTexture(cv); wt.encoding = X.sRGBEncoding; const wall = new X.Mesh(new X.PlaneGeometry(16, 8), new X.MeshBasicMaterial({ map: wt, fog: false, toneMapped: false })); wall.position.set(AT.x, 201.2, AT.z - 1.05); stage.add(wall); let wk = '';
   /** Behind the driver: a plain wall in combat red, a little darker towards the floor. Nothing on it, so nothing pulls the eye off them. */
   function paint(d) {
-    if (wk) return; wk = d.id; const c = cv.getContext('2d'), g = c.createLinearGradient(0, 0, 0, cv.height); g.addColorStop(0, '#7e2d23'); g.addColorStop(.5, '#74291f'); g.addColorStop(.72, '#4a1a15'); g.addColorStop(1, '#1c0b0a'); c.fillStyle = g; c.fillRect(0, 0, cv.width, cv.height); wt.needsUpdate = true;
+    const sea = GARAGE.body() && SEASON.wall, key = sea ? sea.join() : 'red'; if (wk === key) return; wk = key; const c = cv.getContext('2d'); let g = c.createLinearGradient(0, 0, 0, cv.height); g.addColorStop(0, '#7e2d23'); g.addColorStop(.5, '#74291f'); g.addColorStop(.72, '#4a1a15'); g.addColorStop(1, '#1c0b0a'); if (sea) { g = c.createLinearGradient(0, 0, 0, cv.height); sea.forEach((q, i) => g.addColorStop([0, .46, .78][i], q)); } c.fillStyle = g; c.fillRect(0, 0, cv.width, cv.height); wt.needsUpdate = true;
   }
   let hel = null, hk = '', rel = null, real = null, asked = '', bad = ''; const W = () => window.SUITS; let yaw = -2.5, tilt = .10, vy = 0, vt = 0, at = null; const onStand = () => tab === 'piece', standing = () => tab !== 'helmet' && !onStand();
   const drop = (o) => { if (!o) return; if (o.parent) o.parent.remove(o); o.traverse((m) => { if (m.isMesh) m.geometry.dispose(); }); };
@@ -60,7 +60,7 @@
   const WHITE = new X.Color(0xffffff);
   /** Behind the loading screen: the driver in use, so the first visit opens at once. */
   const prep = () => { const P = window.PEOPLE; if (P && !P.on) return void P.get().then(() => { if (!shown && !hero) prep(); }); try { pose(); } catch (e) { console.warn('driver', e); } };
-  const on = () => garage && lscr === 'drivers', gc = garageCam;
+  const on = () => garage && (lscr === 'drivers' || GARAGE.body()), gc = garageCam;
   // The piece on display goes with the finger: sideways it turns, up and down the eye goes over and under it, and it runs on a little when let go.
   const lies = () => document.getElementById('stage').classList.contains('rot'), xy = (e) => lies() ? [e.clientY, -e.clientX] : [e.clientX, e.clientY];
   R.domElement.addEventListener('pointerdown', (e) => { if (!on() || tab !== 'piece' || at) return; const [x, y] = xy(e); at = { id: e.pointerId, x, y, last: performance.now() }; vy = vt = 0; });
@@ -78,7 +78,7 @@
     const h = tab === 'helmet'; k += ((h ? 1 : 0) - k) * Math.min(1, dt * 6);
     const who = lone(); if (rel && !real) rot = Math.max(-.62, Math.min(.8, rot)); if (who) who.userData.tick(Math.min(dt, .05), 0); aura(a, id0(), dt); (who || real || hero || shown.g).rotation.y = -.12 + (h ? 0 : rot) + Math.sin(t * .6) * .025; if (h && hel) { if (!drag) rot += dt * .35; hel.rotation.set(0, rot, 0); }
     // Down to the hands on the first page, head to foot for the suits; a little right of centre, between the cards and the words.
-    z += ((tab === 'suit' ? 0 : tab === 'piece' ? .82 : .70) - z) * Math.min(1, dt * 6); const as = innerWidth > innerHeight ? innerWidth / innerHeight : innerHeight / innerWidth, y = (lone() || real || hero || {}).userData ? (lone() || real || hero).userData.y : shown.y, far = 4.2 - 2.25 * z, side = (tab === 'piece' ? .045 : -.026) * far * as, look = y * .455 * (1 - z) + (y - .375) * z - (tab === 'piece' ? .11 : 0);
+    const sea = GARAGE.body(); z += ((sea ? .78 : tab === 'suit' ? 0 : tab === 'piece' ? .82 : .70) - z) * Math.min(1, dt * 6); const as = innerWidth > innerHeight ? innerWidth / innerHeight : innerHeight / innerWidth, y = (lone() || real || hero || {}).userData ? (lone() || real || hero).userData.y : shown.y, far = 4.2 - 2.25 * z, side = (sea ? 0 : tab === 'piece' ? .045 : -.026) * far * as, look = y * .455 * (1 - z) + (y - .375) * z - (tab === 'piece' ? .11 : sea ? .10 : 0);
     const A = new X.Vector3(AT.x + side, 200 + look + .06 * y, AT.z + far), B = new X.Vector3(AT.x + side, 200 + look, AT.z), C = new X.Vector3(HAT.x - .22, HAT.y + .10, HAT.z + 1.15), E = new X.Vector3(HAT.x - .22, HAT.y - .02, HAT.z);
     cam.position.lerpVectors(A, C, k); cam.lookAt(B.lerp(E, k)); if (tab === 'piece') swing(dt, as); cam.fov = 32 - k; cam.near = .05; cam.updateProjectionMatrix(); sky.position.copy(cam.position);
   };
@@ -147,5 +147,8 @@ E('div', 'font-size:12px;line-height:1.35;margin-top:10px;opacity:.8', 'Slide to
     }
     if (msg) { const m = E('div', 'margin-top:8px;font-size:12px;color:#fff', msg, pan); m.setAttribute('role', 'status'); }
   }
-  window.LOCKER = { prep, draw, FACES, stage, get piece() { return { yaw, tilt }; }, show(k, v) { tab = k; msg = ''; if (W()) W().try(k === 'suit' && v ? v : null); pv = k === 'driver' ? v : null; lvl = k === 'helmet' ? v : null; rot = 0; gDraw(); }, get tab() { return tab; } };
+  window.LOCKER = { prep, draw,
+    /** The season's screen: the driver in this suit; nothing puts them back as they were. */
+    model(id) { tab = id ? 'suit' : 'driver'; pv = null; lvl = null; if (id) rot = 0; if (W()) W().try(id || null); },
+    FACES, stage, get piece() { return { yaw, tilt }; }, show(k, v) { tab = k; msg = ''; if (W()) W().try(k === 'suit' && v ? v : null); pv = k === 'driver' ? v : null; lvl = k === 'helmet' ? v : null; rot = 0; gDraw(); }, get tab() { return tab; } };
 })();

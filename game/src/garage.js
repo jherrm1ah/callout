@@ -227,6 +227,8 @@
   R.domElement.addEventListener('pointerdown', () => { if (show && show.full && show.t > .3) stop(); });
   { const lab = () => 'Car entrance: ' + (want ? 'On' : 'Off'), b = btn(lab(), $('m'), () => { want = !want; save('apex-show', want ? '1' : '0'); b.textContent = lab(); if (!want && show) stop(); }); }
   const keep = new Set([room, car, sky]); let back = null;
+  /** The season's screen is showing a suit: the driver stands there, not the car. */
+  const body = () => lscr === 'season' && !!window.SEASON && SEASON.shot === 'Suit';
   /** The car's own headlamp, which has nothing to do in here, lights the edge of the car from behind, whichever side one looks from. */
   function rim(k) {
     back.rim = { p: beam.position.clone(), t: beam.target.position.clone(), c: beam.color.clone(), a: beam.angle, n: beam.penumbra, d: beam.distance, k: beam.decay };
@@ -236,10 +238,10 @@
   S.onBeforeRender = function () {
     if (show && !garage) stop(); // left for a race halfway through
     if (!garage || !built || back) return; const hid = []; for (const o of S.children) if (o.visible && !o.isLight && !keep.has(o) && !o.userData.garage && !(o.children.length === 1 && o.children[0].isLight)) { let lit = false; o.traverse((q) => { if (q.isLight) lit = true; }); if (!lit) { o.visible = false; hid.push(o); } }
-    const alt = API.alt || null; if (alt) { alt.visible = true; room.visible = false; if (API.altTick) { const t = performance.now(); API.altTick(Math.min(.05, (t - (API.altAt || t)) / 1000)); API.altAt = t; } } // the Mythic page brings a stage of its own
+    const alt = API.alt || null; if (alt) { alt.visible = true; room.visible = false; if (API.altTick && !alt.userData.plain) { const t = performance.now(); API.altTick(Math.min(.05, (t - (API.altAt || t)) / 1000)); API.altAt = t; } } // the Mythic page brings a stage of its own
     back = { hid, alt, e: S.environment, s: sun.intensity, c: sun.color.getHex(), h: hemi.intensity, b: beam.intensity, sky: sky.visible }; S.environment = env(); shine(true); sky.visible = false; const dim = lit * (1 - .45 * Math.sin(mood.dip * PI));
-    if (lscr === 'drivers' && !alt) { back.own = true; sun.color.set(0xfff1e2); } else {                          // the Drivers screen (locker.js) sets lamps of its own
-      sun.intensity = 1.6 * dim; sun.color.set(0xfff6f1); hemi.intensity = .55 * lit; if (alt || view2 === 4) beam.intensity = 0; else rim(2.4 * dim); } if (alt) { sun.intensity = 1.9; hemi.intensity = .75; }
+    if (lscr === 'drivers' && !alt || body()) { back.own = true; sun.color.set(0xfff1e2); } else {                          // the Drivers screen (locker.js) sets lamps of its own
+      sun.intensity = 1.6 * dim; sun.color.set(0xfff6f1); hemi.intensity = .55 * lit; if (alt || view2 === 4) beam.intensity = 0; else rim(2.4 * dim); } if (alt && !body()) { sun.intensity = 1.9; hemi.intensity = .75; }
   };
   S.onAfterRender = function () { if (!back) return; if (back.alt) { back.alt.visible = false; room.visible = true; } for (const o of back.hid) o.visible = true; S.environment = back.e; shine(false); sun.intensity = back.s; sun.color.setHex(back.c); hemi.intensity = back.h; beam.intensity = back.b; if (back.rim) { const q = back.rim; beam.position.copy(q.p); beam.target.position.copy(q.t); beam.color.copy(q.c); beam.angle = q.a; beam.penumbra = q.n; beam.distance = q.d; beam.decay = q.k; beam.target.updateMatrixWorld(); } sky.visible = back.sky; back = null; };
 
@@ -247,6 +249,7 @@
   const SHOT = { // a: angle, r: distance, y: height, t: point looked at (car frame), fov
     home: { a: .288, r: 7.3, y: 1.0, t: [.55, .70, .2], fov: 38, dx: 0, dy: 0, wide: 1 }, Squad: { a: 0, r: 8.7, y: 1.3, t: [.15, .68, 0], fov: 36, dx: 0, dy: 0, wide: 1 }, Cars: { r: 7.2, y: 1.45, t: [0, .55, 0], fov: 41, dx: .85, dy: -.52 }, Skins: { r: 6.6, y: 1.5, t: [0, .55, 0], fov: 41, dx: .5, dy: -.26 }, Body: { a: 2.55, r: 6.2, y: 1.55, t: [0, .65, -.3], fov: 41, dx: .95, dy: -.36 },
     Wheels: { a: 1.12, r: 4.3, y: .80, t: [.75, .42, 1.1], fov: 40, dx: .72, dy: -.20 }, Weapons: { a: .62, r: 4.7, y: 2.25, t: [0, 1.05, 0], fov: 40, dx: .45, dy: -.40 }, Skills: { r: 6.8, y: 1.45, t: [0, .55, 0], fov: 41, dx: .5, dy: -.26 },
+    Season: { a: .62, r: 8.2, y: 1.75, t: [0, .55, 0], fov: 38, dx: 0, dy: -.62 }, SeasonGun: { a: .62, r: 6.3, y: 2.35, t: [0, 1.0, 0], fov: 36, dx: 0, dy: -.50 },
     Offers: { a: .82, r: 8.8, y: 1.9, t: [0, .7, 0], fov: 43, dx: 1.7, dy: .14 }, Mythic: { a: .82, r: 8.6, y: 1.5, t: [0, .82, 0], fov: 43, dx: -1.15, dy: .52 }, Market: { r: 8.8, y: 1.6, t: [0, .55, 0], fov: 41, dx: 1.5, dy: .16 }, Guns: { a: .62, r: 8, y: 2.5, t: [0, 1.0, 0], fov: 40, dx: 1.18, dy: -.02 }, Parts: { a: .45, r: 8.2, y: 2.3, t: [0, .5, .3], fov: 41, dx: 1.5, dy: -.1 } };
   const cur = {}; let shot = '', aim = null, zoom = 1, wasDrag = null, pinch = 0, built = false; const touches = new Map(), RT = new X.Vector3(), UPV = new X.Vector3(), PP = new X.Vector3(), TT = new X.Vector3();
   const setZoom = (z) => { zoom = Math.max(.55, Math.min(1.18, z)); };
@@ -262,13 +265,13 @@
     const first = !built; if (first) { build(); paintLights(() => 1); built = true; for (const o of S.children) if (o === car.parent) keep.add(o); }
     if (!cars) { peers = []; const src = (ALL.length ? ALL : bots).filter((b) => b.g); cars = PARK.map(([x, z, r, up], i) => { const b = src[[0, 2, 3][i] % src.length]; if (!b) return null; const c = b.g.clone(true); c.visible = true; c.position.set(x, Y + up, z); c.rotation.set(0, r, 0); room.add(c); return c; }); }
     if (show && !garage) stop(); if (first && ROOMS.test(lscr)) start(curCar); const s0 = spin; gc(dt); play(dt); light(dt);
-    if (lscr === 'drivers' || view2 === 4) { shot = ''; mirror(); return; }
-    const name = lscr === 'garage' || lscr === 'market' ? window.VAULT ? VAULT.shot : gtab : API.squad && lscr === 'home' ? 'Squad' : 'home', q = SHOT[name] || SHOT.home, k = shot ? 1 - Math.exp(-dt * 5) : 1;
+    if (lscr === 'drivers' || body() || view2 === 4) { shot = ''; mirror(); return; }
+    const name = lscr === 'garage' || lscr === 'market' ? window.VAULT ? VAULT.shot : gtab : lscr === 'season' ? SEASON.shot : API.squad && lscr === 'home' ? 'Squad' : 'home', q = SHOT[name] || SHOT.home, k = shot ? 1 - Math.exp(-dt * 5) : 1;
     if (name !== shot) { idle = 0; if (shot && q.a != null) aim = q.a; else if (!shot && q.a != null) spin = q.a; zoom = 1; shot = name; if (view2 && q.a != null) aim = null; }
     if (drag && drag !== wasDrag) aim = null; wasDrag = drag;
     if (aim != null) { let d = (aim - s0) % (2 * PI); if (d > PI) d -= 2 * PI; if (d < -PI) d += 2 * PI; spin = s0 + d * k; if (Math.abs(d) < .004) aim = null; }
     if (name === 'Wheels' || name === 'Body') idle = Math.min(idle, 1); // hold still while you choose
-    const st = view2 ? SHOT.Cars : q, small = lscr === 'garage' && Math.min(innerWidth, innerHeight) < 430 ? 1.3 : 1, tx = { r: Math.min(8.8, st.r * small) * zoom, y: st.y * (.55 + .45 * zoom), x: st.t[0], h: st.t[1], z: st.t[2], fov: st.wide ? 360 / PI * Math.atan(Math.tan(st.fov * PI / 360) * Math.max(1, 2.14 / cam.aspect) * (st === SHOT.Squad ? Math.max(1, Math.min(1.3, 860 / innerWidth)) : 1)) : st.fov, dx: ROOMS.test(lscr) ? st.dx * zoom * (small > 1 ? .55 : 1) : 0, dy: st.dy * zoom };
+    const st = view2 ? SHOT.Cars : q, small = lscr === 'garage' && Math.min(innerWidth, innerHeight) < 430 ? 1.3 : 1, tx = { r: Math.min(8.8, st.r * small) * zoom, y: st.y * (.55 + .45 * zoom), x: st.t[0], h: st.t[1], z: st.t[2], fov: st.wide ? 360 / PI * Math.atan(Math.tan(st.fov * PI / 360) * Math.max(1, 2.14 / cam.aspect) * (st === SHOT.Squad ? Math.max(1, Math.min(1.3, 860 / innerWidth)) : 1)) : st.fov, dx: ROOMS.test(lscr) || lscr === 'season' ? st.dx * zoom * (small > 1 ? .55 : 1) : 0, dy: st.dy * zoom };
     if (show && show.full && !view2) { const o = 1 - ease(.9, STOP + .5, show.t); tx.r *= 1 - .10 * o; tx.y *= 1 - .45 * o; tx.z += show.z * .45 || 0; idle = 0; if (show.t < .2) for (const i in tx) cur[i] = tx[i]; }
     for (const i in tx) cur[i] = cur[i] == null ? tx[i] : cur[i] + (tx[i] - cur[i]) * k;
     const a = view2 ? [0, 0, PI / 2, PI][view2] : spin, side = Math.sin(a) < 0 && name === 'Wheels' ? -1 : 1; TT.set(cur.x * side, Y + cur.h, cur.z); PP.set(TT.x + Math.sin(a) * cur.r, Y + cur.y, TT.z + Math.cos(a) * cur.r);
@@ -278,5 +281,5 @@
     if (lscr === 'market' && name !== 'Mythic' && innerHeight <= 430 && !view2) { cam.projectionMatrix.elements[8] += name === 'Guns' ? .16 : .1; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); }          // a low phone: the middle of what the panel leaves free
     sky.position.copy(cam.position); mirror();
   };
-  window.GARAGE = Object.assign(API, { smoke, hue, rank, rgb, tone: (c) => { mood.tone = c; mood.at = GU.at; }, face: (a) => { aim = a == null ? .82 : a; idle = 0; }, SHOT, env, room, start, stop, seen }); Object.defineProperty(API, 'cars', { get: () => cars }); Object.defineProperty(API, 'show', { get: () => show }); Object.defineProperty(API, 'mood', { get: () => mood.css });
+  window.GARAGE = Object.assign(API, { body, smoke, hue, rank, rgb, tone: (c) => { mood.tone = c; mood.at = GU.at; }, face: (a) => { aim = a == null ? .82 : a; idle = 0; }, SHOT, env, room, start, stop, seen }); Object.defineProperty(API, 'cars', { get: () => cars }); Object.defineProperty(API, 'show', { get: () => show }); Object.defineProperty(API, 'mood', { get: () => mood.css });
 })();

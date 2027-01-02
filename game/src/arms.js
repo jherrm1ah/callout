@@ -106,7 +106,7 @@
     if (sys) sys.tick(dt, (b, x0, z0, x1, z1) => { const f = (x1 - at.x) * Math.sin(a) + (z1 - at.z) * Math.cos(a); if (f < 7.5 && b.y > at.y + .03) return false; b.u = .5; if (b.k !== 'flame' && b.k !== 'rocket') sys.spark(x1, Math.max(at.y + .1, b.y), z1, b.k === 'rail' ? 2.2 : .8); return true; }, () => G.own('blast', .5));
     return r;
   };
-  setInterval(() => { if (on && (!garage || !/^(garage|market)$/.test(lscr))) { if (garage || !window.arena || !arena.on) hide(); else { on = ''; rig = null; } } }, 300);
+  setInterval(() => { if (on && (!garage || !/^(garage|market|season)$/.test(lscr))) { if (garage || !window.arena || !arena.on) hide(); else { on = ''; rig = null; } } }, 300);
 
   window.ARMS = { D, W: D.WEAPONS, SKILLS: D.SKILLS, weapon: D.weapon, isGun, own, gun, skill, price, cur: D.cur, buy, add, use, show, hide, test, st, seen(id) { if (st.fresh.includes(id)) { st.fresh = st.fresh.filter((q) => q !== id); keep(); } }, get shown() { return on; }, get rig() { return rig; }, get sys() { return sys; } };
 })();

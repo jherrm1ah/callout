@@ -255,8 +255,8 @@
   // The list in the Market keeps its place when it is drawn again (gDraw only looks after its own children).
   const g0 = gDraw; gDraw = function () { const o = GU.querySelector('[data-keep]'), at = o && [o.dataset.keep + tier, o.scrollTop], r = g0.apply(this, arguments); if (at && at[1]) { const n = GU.querySelector('[data-keep]'); if (n && n.dataset.keep + tier === at[0]) n.scrollTop = at[1]; } return r; };
 
-  const u0 = ui; ui = function () { if (!(garage && (lscr === 'garage' || lscr === 'market'))) leave(); return u0.apply(this, arguments); };
-  window.VAULT = { avatars(id) { leave(); gtab = 'Avatars'; if (window.CARDPAGE) CARDPAGE.open(id); go2('garage'); }, vault, market, cats, tap, buy, pic, gunPic, carPic, wear, icon, gem, clunk, name: NM,
+  const u0 = ui; ui = function () { if (!(garage && /^(garage|market|season)$/.test(lscr))) leave(); return u0.apply(this, arguments); };
+  window.VAULT = { avatars(id) { leave(); gtab = 'Avatars'; if (window.CARDPAGE) CARDPAGE.open(id); go2('garage'); }, vault, market, cats, tap, buy, pic, gunPic, carPic, wear, icon, gem, clunk, name: NM, quit: leave,
     /** Which picture the camera should make. */
     get shot() { return lscr === 'garage' ? gtab : shop === 'Weapons' ? 'Guns' : shop === 'Upgrades' ? 'Parts' : shop === 'Mythic' ? 'Mythic' : shop === 'Offers' ? 'Offers' : 'Market'; },
     /** The Market, open at one thing or one kind of thing. */
